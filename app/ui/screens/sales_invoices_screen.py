@@ -98,6 +98,16 @@ class SalesInvoicesScreen(BaseScreen):
     NEW_TEXT = "جديد"
     COLUMNS = [("invoice_no", "رقم الفاتورة"), ("invoice_date", "التاريخ"), ("customer_name", "العميل"),
                ("customer_ref", "رقم أمر العميل"), ("total", "الإجمالي"), ("status", "الحالة")]
+    # النصوص اللي بتتغيّر في «الصرف الوهمي» (fake_dispatches_screen بيورث الشاشة دي):
+    SUBTITLE = "إذن الصرف — البضاعة بتطلع من المخزن بالمتوسط والقيد الواحد بيتعمل لوحده"
+    NUMBER_LABEL = "رقم الفاتورة"
+    DOC_WORD = "الفاتورة"
+    POST_ASK = "ترحيل الفاتورة؟ البضاعة هتطلع من المخزن والقيد هيتعمل ({total} ج)."
+    POSTED_MSG = "اترحّلت الفاتورة {label} ✔"
+    POSTED_TEXT = "✔ مرحّلة — البضاعة طلعت من المخزن والقيد اتعمل"
+    UNPOST_ASK = ("إلغاء ترحيل الفاتورة؟ البضاعة هترجع المخزن والقيد هيتمسح "
+                  "(والفاتورة هترجع مسودة برقمها).")
+    SEARCH_TITLE = "بحث — فواتير البيع"
 
     def __init__(self, service: SalesInvoiceService | None = None, parent: QWidget | None = None) -> None:
         self.service = service or SalesInvoiceService()
@@ -190,7 +200,7 @@ class SalesInvoicesScreen(BaseScreen):
         top.addWidget(self.status_badge)
         top.addStretch(1)
         left.addLayout(top)
-        sub = QLabel("إذن الصرف — البضاعة بتطلع من المخزن بالمتوسط والقيد الواحد بيتعمل لوحده")
+        sub = QLabel(self.SUBTITLE)
         sub.setObjectName("subtitleLabel")
         left.addWidget(sub)
         row.addLayout(left, 1)
@@ -341,7 +351,7 @@ class SalesInvoicesScreen(BaseScreen):
         self.project_combo.currentIndexChanged.connect(self._on_project)
         self.wh_pick = self._lookup_button(lambda: self._pick(self.wh_combo, "المخازن"))
         self.project_pick = self._lookup_button(lambda: self._pick(self.project_combo, "أوامر التوريد"))
-        page1 = self._grid([self._field("رقم الفاتورة", self.number_edit), self._field("التاريخ", self.date_edit),
+        page1 = self._grid([self._field(self.NUMBER_LABEL, self.number_edit), self._field("التاريخ", self.date_edit),
                             self._field("اسم العميل", self.customer_edit, self.customer_button),
                             self._field("الرقم الضريبي للعميل", self.tax_no_edit),
                             self._field("رقم أمر العميل", self.ref_edit), self._field("النوع", self.kind_combo),
@@ -611,7 +621,7 @@ class SalesInvoicesScreen(BaseScreen):
         self.wh_combo.blockSignals(True)
         self.wh_combo.clear()
         for w in self._choices["warehouses"]:
-            if w["is_active"] and not w["is_virtual"]:
+            if w["is_active"] and self._wh_allowed(w):
                 self.wh_combo.addItem(f"{w['code']} — {w['name_ar']}", int(w["id"]))
         self.wh_combo.blockSignals(False)
         self._fill_projects()
@@ -654,11 +664,11 @@ class SalesInvoicesScreen(BaseScreen):
 
     def _fill_add_choices(self) -> None:
         self.item_edit.set_items([(int(i["id"]), i["code"], f"{i['code']} — {i['name']}")
-                                  for i in self._choices["items"] if i["is_active"]])
+                                  for i in self._choices["items"] if i["is_active"] and self._item_allowed(i)])
         self.add_wh.blockSignals(True)
         self.add_wh.clear()
         for w in self._choices["warehouses"]:
-            if w["is_active"] and not w["is_virtual"]:
+            if w["is_active"] and self._wh_allowed(w):
                 self.add_wh.addItem(w["name_ar"], int(w["id"]))
         self.add_wh.blockSignals(False)
         self.add_tax.clear()
@@ -672,6 +682,15 @@ class SalesInvoicesScreen(BaseScreen):
             if c["is_active"]:
                 self.add_cur.addItem(c["code"], c["code"])
         self.add_cur.blockSignals(False)
+
+    @staticmethod
+    def _wh_allowed(w: dict[str, Any]) -> bool:
+        """المخازن اللي تتختار هنا: الحقيقية (الوهمي في «الصرف الوهمي»)."""
+        return not w["is_virtual"]
+
+    @staticmethod
+    def _item_allowed(i: dict[str, Any]) -> bool:
+        return True
 
     @staticmethod
     def _set_combo(combo: QComboBox, value: Any, text: str | None = None) -> None:
@@ -835,7 +854,7 @@ class SalesInvoicesScreen(BaseScreen):
         if item["is_service"]:
             return None
         wh = item.get("default_warehouse_id")
-        if not wh or wh not in self._whs or self._whs[wh]["is_virtual"] or not self._whs[wh]["is_active"]:
+        if not wh or wh not in self._whs or not self._wh_allowed(self._whs[wh]) or not self._whs[wh]["is_active"]:
             wh = self.wh_combo.currentData()
         return wh
 
@@ -994,7 +1013,7 @@ class SalesInvoicesScreen(BaseScreen):
             return 0
         added = 0
         for item_id in item_ids:
-            if item_id and int(item_id) in self._items:
+            if item_id and int(item_id) in self._items and self._item_allowed(self._items[int(item_id)]):
                 self._lines.append(self._new_line(int(item_id)))
                 added += 1
         if added:
@@ -1219,7 +1238,7 @@ class SalesInvoicesScreen(BaseScreen):
         elif problems:
             text, color = f"✖ {len(problems)} مشكلة قبل الترحيل — {problems[0]}", "#B91C1C"
         elif self.current_record and self.current_record.get("status") == "posted" and self.mode == "view":
-            text, color = "✔ مرحّلة — البضاعة طلعت من المخزن والقيد اتعمل", "#087443"
+            text, color = self.POSTED_TEXT, "#087443"
         else:
             text, color = ("✔ جاهزة للترحيل" + (f" · ⚠ {len(warns)} تنبيه" if warns else "")), "#087443"
         self.review_label.setText(text)
@@ -1336,11 +1355,10 @@ class SalesInvoicesScreen(BaseScreen):
         self._refresh_review()
         problems = self._problems()
         if problems:
-            messages.warn(self, "الترحيل", f"الفاتورة فيها مشاكل لازم تتصلّح قبل الترحيل:\n{problems}")
+            messages.warn(self, "الترحيل", f"{self.DOC_WORD} فيها مشاكل لازم تتصلّح قبل الترحيل:\n{problems}")
             return
         total = ((self._review or {}).get("calc") or {}).get("total_base")
-        if not messages.ask_yes_no(self, "ترحيل الفاتورة",
-                                   f"ترحيل الفاتورة؟ البضاعة هتطلع من المخزن والقيد هيتعمل ({money(total)} ج)."):
+        if not messages.ask_yes_no(self, f"ترحيل {self.DOC_WORD}", self.POST_ASK.format(total=money(total))):
             return
         try:
             if self.mode in EDITING:
@@ -1362,14 +1380,12 @@ class SalesInvoicesScreen(BaseScreen):
             return
         self.load(self.current_id)
         self._show_credit()
-        messages.info(self, "الترحيل", f"اترحّلت الفاتورة {invoice_label(self.current_record or {})} ✔")
+        messages.info(self, "الترحيل", self.POSTED_MSG.format(label=invoice_label(self.current_record or {})))
 
     def unpost_invoice(self) -> None:
         if not self.unpost_button.isEnabled():
             return
-        if not messages.ask_yes_no(self, "إلغاء الترحيل",
-                                   "إلغاء ترحيل الفاتورة؟ البضاعة هترجع المخزن والقيد هيتمسح "
-                                   "(والفاتورة هترجع مسودة برقمها)."):
+        if not messages.ask_yes_no(self, "إلغاء الترحيل", self.UNPOST_ASK):
             return
         try:
             self.service.unpost(self.current_id, expected_version=self.current_version)
@@ -1408,7 +1424,7 @@ class SalesInvoicesScreen(BaseScreen):
     def open_lookup(self) -> None:
         if self.mode in EDITING:
             return
-        dialog = SalesInvoiceSearchDialog(self.service, self)
+        dialog = SalesInvoiceSearchDialog(self.service, self, title=self.SEARCH_TITLE)
         if dialog.exec() and dialog.selected_id is not None:
             self.load(dialog.selected_id)
 
@@ -1436,7 +1452,8 @@ class SalesInvoicesScreen(BaseScreen):
     def _item_rows(self) -> list[dict[str, Any]]:
         return [{"id": i["id"], "code": i["code"], "name": i["name"], "unit_name": i["unit_name"],
                  "price": money(i["sale_price"]) if i["sale_price"] is not None else "—",
-                 "kind": "خدمي" if i["is_service"] else "مخزني"} for i in self._choices["items"] if i["is_active"]]
+                 "kind": "خدمي" if i["is_service"] else "مخزني"} for i in self._choices["items"]
+                if i["is_active"] and self._item_allowed(i)]
 
     def _find_items(self) -> None:
         """🔍 الأصناف: صنف واحد ← بينزل في «إضافة صنف» · أكتر من صنف (Ctrl / Shift) ← بينزلوا في الجدول على طول."""
@@ -1536,7 +1553,7 @@ class SalesInvoicesScreen(BaseScreen):
             self.ref_edit.clear()
             self.kind_combo.setCurrentIndex(0)
             default_wh = next((int(w["id"]) for w in self._choices["warehouses"]
-                               if w["is_default"] and w["is_active"] and not w["is_virtual"]), None)
+                               if w["is_default"] and w["is_active"] and self._wh_allowed(w)), None)
             self._set_combo(self.wh_combo, default_wh)
             self._fill_projects()
             self.employee_combo.setCurrentIndex(0)
@@ -1593,12 +1610,13 @@ class SalesInvoiceSearchDialog(QDialog):
                ("customer_ref", "رقم أمر العميل"), ("e_invoice_no", "الرقم الإلكتروني"), ("total", "الإجمالي"),
                ("status", "الحالة")]
 
-    def __init__(self, service: SalesInvoiceService, parent: QWidget | None = None) -> None:
+    def __init__(self, service: SalesInvoiceService, parent: QWidget | None = None,
+                 title: str = "بحث — فواتير البيع") -> None:
         super().__init__(parent)
         self.service = service
         self.selected_id: Any = None
         self.page = 1
-        self.setWindowTitle("بحث — فواتير البيع")
+        self.setWindowTitle(title)
         self.setLayoutDirection(Qt.RightToLeft)
         self.resize(960, 560)
         layout = QVBoxLayout(self)

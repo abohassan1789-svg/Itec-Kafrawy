@@ -98,6 +98,12 @@ def calculate(lines: list[dict[str, Any]], *, discount_amount: Any = ZERO, price
 
 
 class SalesInvoiceService:
+    # «الصرف الوهمي» (fake_dispatch_service) بيورث نفس الشغل بجدول وصلاحية ونوع مستند تاني.
+    PERM = PERM
+    DOC_TYPE = DOC_TYPE
+    ENTITY, ENTITY_LABEL = ENTITY, ENTITY_LABEL
+    WORD = "الفاتورة"
+
     def __init__(self, db: Database | None = None, repository: SalesInvoiceRepository | None = None,
                  ledger: StockLedgerService | None = None, audit: AuditService | None = None,
                  posting: PostingService | None = None) -> None:
@@ -109,17 +115,17 @@ class SalesInvoiceService:
         self.guard = ConcurrencyGuard(self.db)
 
     # ---- الصلاحيات الخاصة ---------------------------------------------------
-    @staticmethod
-    def can_show_cost() -> bool:
-        return SESSION.can(f"{PERM}.show_cost")
+    @classmethod
+    def can_show_cost(cls) -> bool:
+        return SESSION.can(f"{cls.PERM}.show_cost")
 
-    @staticmethod
-    def can_over_credit() -> bool:
-        return SESSION.can(f"{PERM}.over_credit")
+    @classmethod
+    def can_over_credit(cls) -> bool:
+        return SESSION.can(f"{cls.PERM}.over_credit")
 
-    @staticmethod
-    def can_negative() -> bool:
-        return SESSION.can(f"{PERM}.negative")
+    @classmethod
+    def can_negative(cls) -> bool:
+        return SESSION.can(f"{cls.PERM}.negative")
 
     # ---- قراية -------------------------------------------------------------
     def list_invoices(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
@@ -317,14 +323,7 @@ class SalesInvoiceService:
                     raise BusinessError(f"سطر {n}: اختار الصنف.")
                 item = items[item_id]
                 label = f"سطر {n} ({item['code']} {item['name']})"
-                warehouse_id = None
-                if not item["is_service"]:
-                    warehouse_id = self._id(r.get("warehouse_id")) or header["warehouse_id"]
-                    if warehouse_id is None or warehouse_id not in whs:
-                        raise BusinessError(f"{label}: اختار المخزن.")
-                    if whs[warehouse_id]["is_virtual"]:
-                        raise BusinessError(f"{label}: المخزن «{whs[warehouse_id]['name_ar']}» وهمي — البيع منه في "
-                                            "«الصرف الوهمي» (اختار مخزن حقيقي).")
+                warehouse_id = self._line_warehouse(label, item, r, header, whs)
                 unit_id = self._id(r.get("unit_id")) or int(item["unit_id"])
                 factor = ONE if unit_id == int(item["unit_id"]) else units.get(item_id, {}).get(unit_id)
                 if factor is None:
@@ -365,6 +364,19 @@ class SalesInvoiceService:
         if strict and not out:
             raise BusinessError("ضيف صنف واحد على الأقل للفاتورة.")
         return out
+
+    def _line_warehouse(self, label: str, item: dict[str, Any], row: dict[str, Any], header: dict[str, Any],
+                        whs: dict[int, dict]) -> int | None:
+        """مخزن السطر: الخدمي من غير مخزن · المخزني من السطر أو الافتراضي · **الوهمي ممنوع** (في «الصرف الوهمي»)."""
+        if item["is_service"]:
+            return None
+        warehouse_id = self._id(row.get("warehouse_id")) or header["warehouse_id"]
+        if warehouse_id is None or warehouse_id not in whs:
+            raise BusinessError(f"{label}: اختار المخزن.")
+        if whs[warehouse_id]["is_virtual"]:
+            raise BusinessError(f"{label}: المخزن «{whs[warehouse_id]['name_ar']}» وهمي — البيع منه في "
+                                "«الصرف الوهمي» (اختار مخزن حقيقي).")
+        return warehouse_id
 
     def _compute(self, header: dict[str, Any], lines: list[dict[str, Any]]) -> dict[str, Any]:
         calc = calculate(lines, discount_amount=header["discount_amount"],
@@ -601,7 +613,7 @@ class SalesInvoiceService:
             try:
                 center = self._cost_center(header)
                 out["entry"] = self._named(self.posting.build(
-                    DOC_TYPE, self._posting_lines(header, calc["lines"], costs), cost_center_id=center,
+                    self.DOC_TYPE, self._posting_lines(header, calc["lines"], costs), cost_center_id=center,
                     project_id=header["project_id"]))
                 if not show_cost:                                  # التكلفة مابتبانش من غير الصلاحية
                     out["entry"] = [e for e in out["entry"] if e["role_name"] not in ("تكلفة المبيعات", "المخزون")]
@@ -619,15 +631,15 @@ class SalesInvoiceService:
     def _lock(self, tx: Executor, invoice_id: int, expected_version: int | None, *, draft_only: bool = False,
               posted_only: bool = False) -> dict[str, Any]:
         before = self.repository.get_invoice(int(invoice_id), ex=tx, for_update=True)
-        self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=invoice_id)
+        self.guard.check(tx, before, expected_version, entity=self.ENTITY, entity_id=invoice_id)
         if before is None:
-            raise BusinessError("الفاتورة دي مش موجودة (ممكن تكون اتمسحت).")
+            raise BusinessError(f"{self.WORD} دي مش موجودة (ممكن تكون اتمسحت).")
         if before["year_status"] == "closed":
-            raise BusinessError(f"السنة المالية {before['year_code']} مقفولة — فواتيرها ماتتعدّلش.")
+            raise BusinessError(f"السنة المالية {before['year_code']} مقفولة — مستنداتها ماتتعدّلش.")
         if draft_only and before["status"] != "draft":
-            raise BusinessError(f"الفاتورة {invoice_label(before)} مرحّلة — الغي ترحيلها الأول عشان تعدّلها.")
+            raise BusinessError(f"{self.WORD} {invoice_label(before)} مرحّلة — الغي ترحيلها الأول عشان تعدّلها.")
         if posted_only and before["status"] != "posted":
-            raise BusinessError(f"الفاتورة {invoice_label(before)} مش مرحّلة.")
+            raise BusinessError(f"{self.WORD} {invoice_label(before)} مش مرحّلة.")
         before["lines"] = self.repository.lines(int(invoice_id), ex=tx)
         return before
 
@@ -638,7 +650,8 @@ class SalesInvoiceService:
 
     def _record(self, tx: Executor, action: str, invoice_id: int, before: dict | None, after: dict | None) -> None:
         row = after or before or {}
-        self.audit.record(tx, action=action, entity=ENTITY, entity_id=invoice_id, entity_label=ENTITY_LABEL,
+        self.audit.record(tx, action=action, entity=self.ENTITY, entity_id=invoice_id,
+                          entity_label=self.ENTITY_LABEL,
                           record_label=f"{invoice_label(row)} — {row.get('customer_name') or ''} — "
                                        f"{fmt(row.get('total_amount'))} {row.get('currency_code') or ''}",
                           before=before, after=after)
@@ -664,12 +677,12 @@ class SalesInvoiceService:
         self._check_credit(tx, before)
         updated = self.repository.set_status(invoice_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
-        self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=invoice_id)
+        self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
         v = self._snapshot(tx, invoice_id)
         stock_lines = [ln for ln in v["lines"] if not ln["is_service"]]
         costs: list[tuple[int | None, Decimal]] = []
         if stock_lines:
-            moved = self.ledger.post(tx, doc_type=DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"],
+            moved = self.ledger.post(tx, doc_type=self.DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"],
                                      movement_date=v["invoice_date"],
                                      lines=[StockLine(ln["item_id"], ln["warehouse_id"], -Decimal(ln["base_qty"]),
                                                       v["stock_kind"]) for ln in stock_lines],
@@ -679,7 +692,7 @@ class SalesInvoiceService:
         if Decimal(v["total_base"]) or any(c for _k, c in costs):
             note = v["description"] or "فاتورة بيع"
             ref = v["customer_ref"] or v["e_invoice_no"]
-            self.posting.post_document(tx, doc_type=DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"],
+            self.posting.post_document(tx, doc_type=self.DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"],
                                        entry_date=v["invoice_date"], description=f"{note} — {v['customer_name']}",
                                        reference=ref, lines=self._posting_lines(v, v["lines"], costs),
                                        cost_center_id=v["project_cost_center_id"], project_id=v["project_id"])
@@ -695,10 +708,10 @@ class SalesInvoiceService:
     # ---- حفظ مسودة / ترحيل / إلغاء ترحيل / مسح -------------------------------------
     def save_draft(self, invoice_id: int | None, data: dict[str, Any], expected_version: int | None = None,
                    post: bool = False) -> int:
-        PermissionService.require(f"{PERM}.create" if invoice_id is None else f"{PERM}.edit")
-        PermissionService.require(f"{PERM}.save")
+        PermissionService.require(f"{self.PERM}.create" if invoice_id is None else f"{self.PERM}.edit")
+        PermissionService.require(f"{self.PERM}.save")
         if post:
-            PermissionService.require(f"{PERM}.post")
+            PermissionService.require(f"{self.PERM}.post")
         header, calc = self._clean(data)
         lines = [{k: ln[k] for k in ("item_id", "warehouse_id", "unit_id", "factor", "qty", "unit_price",
                                      "discount_pct", "tax_code_id", "tax_rate", "currency_code", "fx_rate",
@@ -715,20 +728,20 @@ class SalesInvoiceService:
                     before = self._lock(tx, int(invoice_id), expected_version, draft_only=True)
                     updated = self.repository.update_invoice(int(invoice_id), header, ex=tx,
                                                              expected_version=expected_version)
-                    self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=invoice_id)
+                    self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
                 self.repository.replace_lines(int(invoice_id), lines, ex=tx)
                 after = self._snapshot(tx, int(invoice_id))
                 self._record(tx, "create" if before is None else "update", int(invoice_id), before, after)
                 if post:
                     self._post(tx, int(invoice_id), after)
         except psycopg.errors.UniqueViolation as exc:
-            raise BusinessError("الفاتورة دي اتعدّلت من جهاز تاني في نفس اللحظة — دوس «تحديث» وجرّب تاني.") from exc
+            raise BusinessError(f"{self.WORD} دي اتعدّلت من جهاز تاني في نفس اللحظة — دوس «تحديث» وجرّب تاني.") from exc
         except psycopg.errors.RaiseException as exc:
             raise _db_message(exc) from exc
         return int(invoice_id)
 
     def post(self, invoice_id: int, expected_version: int | None = None) -> str:
-        PermissionService.require(f"{PERM}.post")
+        PermissionService.require(f"{self.PERM}.post")
         try:
             with self.db.atomic() as tx:
                 before = self._lock(tx, int(invoice_id), expected_version, draft_only=True)
@@ -739,50 +752,51 @@ class SalesInvoiceService:
 
     def unpost(self, invoice_id: int, expected_version: int | None = None) -> None:
         """إلغاء الترحيل: الحركات والقيدين بيتمسحوا (البضاعة بترجع المخزن) والفاتورة مسودة برقمها."""
-        PermissionService.require(f"{PERM}.unpost")
+        PermissionService.require(f"{self.PERM}.unpost")
         try:
             with self.db.atomic() as tx:
                 before = self._lock(tx, int(invoice_id), expected_version, posted_only=True)
                 self.posting.unpost_document(tx, doc_type=RECEIPT_DOC, source_id=int(invoice_id))
-                self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(invoice_id))
-                self.ledger.remove(tx, doc_type=DOC_TYPE, source_id=int(invoice_id), allow_negative=self.can_negative())
+                self.posting.unpost_document(tx, doc_type=self.DOC_TYPE, source_id=int(invoice_id))
+                self.ledger.remove(tx, doc_type=self.DOC_TYPE, source_id=int(invoice_id),
+                                   allow_negative=self.can_negative())
                 updated = self.repository.set_status(int(invoice_id), "draft", None, ex=tx,
                                                      expected_version=expected_version)
-                self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=invoice_id)
+                self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
                 self._record(tx, "unpost", int(invoice_id), before, self._snapshot(tx, int(invoice_id)))
         except psycopg.errors.RaiseException as exc:
             raise _db_message(exc) from exc
 
     def set_e_invoice_no(self, invoice_id: int, value: Any, expected_version: int | None = None) -> None:
         """الرقم الإلكتروني (من المنظومة) — يتكتب أو يتعدّل حتى بعد الترحيل."""
-        PermissionService.require(f"{PERM}.edit")
+        PermissionService.require(f"{self.PERM}.edit")
         text = self._text(value, "الرقم الإلكتروني", 60)
         try:
             with self.db.atomic() as tx:
                 before = self._lock(tx, int(invoice_id), expected_version)
                 updated = self.repository.set_e_invoice_no(int(invoice_id), text, ex=tx,
                                                            expected_version=expected_version)
-                self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=invoice_id)
+                self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
                 self._record(tx, "update", int(invoice_id), before, self._snapshot(tx, int(invoice_id)))
         except psycopg.errors.RaiseException as exc:
             raise _db_message(exc) from exc
 
     def delete_invoice(self, invoice_id: int, expected_version: int | None = None) -> None:
-        PermissionService.require(f"{PERM}.delete")
+        PermissionService.require(f"{self.PERM}.delete")
         try:
             with self.db.atomic() as tx:
                 before = self._lock(tx, int(invoice_id), expected_version, draft_only=True)
                 if before["invoice_no"]:
-                    raise BusinessError(f"الفاتورة {before['invoice_no']} خدت رقم رسمي قبل كده — ماتتمسحش "
+                    raise BusinessError(f"{self.WORD} {before['invoice_no']} خدت رقم رسمي قبل كده — ماتتمسحش "
                                         "عشان الأرقام ماتعملش فجوة (عدّلها ورحّلها تاني).")
                 deleted = self.repository.delete_invoice(int(invoice_id), ex=tx, expected_version=expected_version)
-                self.guard.ensure(tx, deleted, expected_version, entity=ENTITY, entity_id=invoice_id)
+                self.guard.ensure(tx, deleted, expected_version, entity=self.ENTITY, entity_id=invoice_id)
                 self._record(tx, "delete", int(invoice_id), before, None)
         except psycopg.errors.RaiseException as exc:
             raise _db_message(exc) from exc
 
     def entry_for(self, invoice_id: int) -> dict[str, Any] | None:
-        return self.posting.entry_for(DOC_TYPE, int(invoice_id))
+        return self.posting.entry_for(self.DOC_TYPE, int(invoice_id))
 
     def receipt_entry_for(self, invoice_id: int) -> dict[str, Any] | None:
         return self.posting.entry_for(RECEIPT_DOC, int(invoice_id))

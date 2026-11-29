@@ -187,6 +187,12 @@ def _sales_returns() -> QWidget:
     return SalesReturnsScreen()
 
 
+def _fake_dispatches() -> QWidget:
+    from app.ui.screens.fake_dispatches_screen import FakeDispatchesScreen
+
+    return FakeDispatchesScreen()
+
+
 def _purchase_invoices() -> QWidget:
     from app.ui.screens.purchase_invoices_screen import PurchaseInvoicesScreen
 
@@ -285,6 +291,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "projects": _projects,
     "sales_invoices": _sales_invoices,
     "sales_returns": _sales_returns,
+    "fake_dispatches": _fake_dispatches,
     "supplier_groups": _supplier_groups,
     "suppliers": _suppliers,
     "purchase_invoices": _purchase_invoices,

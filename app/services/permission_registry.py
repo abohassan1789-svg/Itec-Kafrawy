@@ -158,6 +158,10 @@ SECTIONS: tuple[Section, ...] = (
             # البضاعة بترجع بتكلفتها الأصلية · «من غير رصيد» = إلغاء ترحيل مرتجع بضاعته اتباعت تاني.
             Target("sales_returns", "مرتجع المبيعات", "Sales Return", icon="↩️",
                    actions=("view", "create", "edit", "save", "delete", "export", "post", "unpost", "negative")),
+            # الصرف الوهمي (2026-11-29 — «زي فاتورة المبيعات في التصميم» · «نفس الأكسس حالياً»): من المخزن الوهمي بس
+            # كمية من غير قيد · «من غير رصيد» = الصرف أكتر من رصيد الوهمي · «حوّل لفاتورة بيع» بصلاحية إضافة فاتورة البيع.
+            Target("fake_dispatches", "الصرف الوهمي", "Virtual Dispatch", icon="📤",
+                   actions=("view", "create", "edit", "save", "delete", "export", "post", "unpost", "negative")),
         ), icon="👥"),
         Group("أوامر التوريد", (
             Target("projects", "أوامر التوريد", "Supply Orders", icon="📋",
