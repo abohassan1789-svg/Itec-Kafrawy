@@ -222,6 +222,10 @@ SECTIONS: tuple[Section, ...] = (
             Target("stock_counts", "الجرد والتسويات", "Stock Counts", icon="🧮",
                    actions=("view", "create", "edit", "save", "delete", "export", "import", "post", "unpost",
                             "negative", "show_book")),
+            # فروق التكلفة (2026-11-29 — النموذج 1 + التفاصيل منبثقة): «ترحيل» = قيّد الفروق · «إلغاء الترحيل» = إلغاء
+            # قيد الفروق.
+            Target("cost_differences", "فروق التكلفة", "Cost Differences", icon="⚖️",
+                   actions=("view", "export", "post", "unpost")),
         ), icon="📦"),
     )),
     # «الخزائن والبنوك» (2026-11-15): الخزائن ← البنوك (البنوك وحساباتها — النموذج 7).

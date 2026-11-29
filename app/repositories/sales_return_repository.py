@@ -65,8 +65,12 @@ _RETURNED = f"""(SELECT coalesce(sum(x.base_qty), 0) FROM {LINES} x
                   JOIN {TABLE} r ON r.id = x.return_id AND r.status = 'posted'
                  WHERE x.source_line_id = sl.id AND r.id IS DISTINCT FROM %s)"""
 
-# تكلفة الوحدة الأساسية اللي السطر طلع بيها: حركة الفاتورة رقمها = ترتيب السطر بين السطور المخزنية (زي الترحيل).
-_SOURCE_COST = """(SELECT m.booked_value / m.qty FROM inv.stock_movements m
+# تكلفة الوحدة الأساسية اللي السطر طلع بيها: حركة الفاتورة رقمها = ترتيب السطر بين السطور المخزنية (زي الترحيل)
+# — اللي اتقيّد في قيد الفاتورة + قيود «فروق التكلفة» المرحّلة عليها (0056: بعد قيد الفرق المرتجع بياخد التكلفة الصح).
+_SOURCE_COST = """(SELECT (m.booked_value + coalesce((SELECT sum(cl.diff) FROM inv.cost_adjustment_lines cl
+                                          JOIN inv.cost_adjustments ca ON ca.id = cl.adjustment_id
+                                         WHERE cl.movement_id = m.id AND ca.status = 'posted'), 0)) / m.qty
+                     FROM inv.stock_movements m
                     WHERE m.source_type = 'sales_invoice' AND m.source_id = sl.invoice_id AND m.qty <> 0
                       AND m.line_no = (SELECT count(*) FROM sales.sales_invoice_lines x
                                          JOIN inv.items xi ON xi.id = x.item_id

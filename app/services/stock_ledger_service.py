@@ -24,8 +24,8 @@
      (رد المستخدم): حقيقي ← وهمي = خروج بالمتوسط (بيطلع من قيمة المخزون) · وهمي ← حقيقي = دخول **بآخر متوسط**.
    * التحويل **من فاتورة لبيان (أو العكس)** مايعدّيش رصيد النوع في الشركة حتى بالصلاحية (التكلفة بتتنقل لمتوسط تاني).
 4. بيرجّع لكل سطر **تكلفته وقيمته** (المستند بيعمل بيهم سطور «المخزون» و«تكلفة المبيعات» في محرك الترحيل).
-   القيمة اللي اتقيّدت بتتحفظ (``booked_value``)، ولو إعادة الحساب غيّرت قيمة حركة، الفرق بيبان في
-   ``cost_differences`` (بند «فروق التكلفة» هيقيّده).
+   القيمة اللي اتقيّدت بتتحفظ (``booked_value``)، ولو إعادة الحساب غيّرت قيمة حركة، الفرق بيتقيّد من شاشة
+   «فروق التكلفة» (0056 — ``CostDifferenceService``) · ولما حركات مستند تتمسح، قيود فروقه بتتلغي معاها.
 
 الصلاحيات بتاعة المستند نفسه (المحرك بيتنادى من Service المستند بعد ما يتأكد منها) · سجل التعديلات بتاع المستند.
 """
@@ -241,6 +241,7 @@ class StockLedgerService:
                 start[row["item_id"]] = min(start.get(row["item_id"], movement_date), movement_date)
             history = {i: _History(self.repository.daily_qty(i, ex=tx)) for i in start}
             if old:
+                self._release_cost_adjustments(tx, doc["code"], int(source_id))
                 self.repository.delete_source(doc["code"], int(source_id), ex=tx)
             ids: list[int] = []
             for row in clean:
@@ -270,11 +271,18 @@ class StockLedgerService:
             items = self.repository.lock_items([int(m["item_id"]) for m in old], tx)
             start = self._starts(old)
             history = {i: _History(self.repository.daily_qty(i, ex=tx)) for i in start}
+            self._release_cost_adjustments(tx, doc["code"], int(source_id))
             self.repository.delete_source(doc["code"], int(source_id), ex=tx)
             self._replay_all(tx, items, start, history, allow_negative)
         except psycopg.errors.RaiseException as exc:
             raise _db_message(exc) from exc
         return True
+
+    def _release_cost_adjustments(self, tx: Executor, source_type: str, source_id: int) -> None:
+        """حركات المستند هتتمسح: قيود «فروق التكلفة» بتاعته بتتلغي وتتمسح معاه (0056)."""
+        from app.services.cost_difference_service import CostDifferenceService   # مفيش import دايري
+
+        CostDifferenceService(self.db).release_for_source(tx, source_type, source_id)
 
     def _doc(self, tx: Executor, doc_type: str) -> dict:
         doc = self.repository.doc_type(str(doc_type), ex=tx)

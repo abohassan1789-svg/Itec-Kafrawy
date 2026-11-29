@@ -175,6 +175,12 @@ def _stock_counts() -> QWidget:
     return StockCountsScreen()
 
 
+def _cost_differences() -> QWidget:
+    from app.ui.screens.cost_differences_screen import CostDifferencesScreen
+
+    return CostDifferencesScreen()
+
+
 def _sales_invoices() -> QWidget:
     from app.ui.screens.sales_invoices_screen import SalesInvoicesScreen
 
@@ -315,6 +321,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "opening_stock": _opening_stock,
     "stock_transfers": _stock_transfers,
     "stock_counts": _stock_counts,
+    "cost_differences": _cost_differences,
     "company": _company,
     "fiscal_years": _fiscal_years,
     "currencies": _currencies,
