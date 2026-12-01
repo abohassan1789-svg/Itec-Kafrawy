@@ -1,17 +1,23 @@
 """شاشة «المصروفات» — النموذج 1 «زي سند الصرف + تبويب التوزيع» (اختيار المستخدم 2026-12-01).
 
+تعديلات المستخدم (2026-12-01): **القايمة اللي على الشمال اتشالت** والفورم بقى بعرض الشاشة · زرار **«🔍 بحث»** فوق
+بيفتح نافذة منبثقة فيها كل المصروفات (فلتر تاريخ / حالة / كلمة + صفحات) ← تختار صف ← «اختيار» ← المصروف ينزل في
+الشاشة (تعدّله أو تحذفه) · **خانة «العملة» جنب الخزنة / البنك** بتظهر على طول (عملة الخزنة اللي اخترتها) وسعرها جنبها.
+
 ```
-┌ [مصروف جديد][تعديل][حفظ مسودة][ترحيل ✔][إلغاء الترحيل][حذف][إلغاء][تحديث][تصدير إكسل][خروج]        (عرض) ┐
-├──────────────────────────────────────────────┬──────────────────────────────────┤
-│ ┌ المصروف ┐ الرقم · التاريخ · الحالة                 │ ┌ المصروفات ┐ 🔍 رقم / نوع / بيان    │
-│   نوع المصروف 🔍 · صرفنا من [خزنة/بنك] 🔍            │   من [..] إلى [..]                 │
-│   المبلغ ☑ عليه ض.ق.م (· السعر) · المستلم           │   [الكل][مسودة][مرحّل]              │
-│   البيان · رقم الإيصال                              │   الرقم│التاريخ│النوع│المبلغ│الحالة  │
-│   التحميل على [عام/أمر/توزيع] · أمر التوريد 🔍        │                                    │
-│ [إجمالي المصروف] [رصيد الخزنة ← بعده] [النوع في الشهر] │                                    │
-│ ⚠️ الرصيد مش هيكفي (ممنوع إلا بصلاحية «من غير رصيد») │                                    │
-│ [🧾 التحميل على أوامر التوريد][📒 القيد]             │   › السابق  صفحة 1 من 3  التالي ‹     │
-└──────────────────────────────────────────────┴──────────────────────────────────┘
+┌ [🔍 بحث][مصروف جديد][تعديل][حفظ مسودة][ترحيل ✔][إلغاء الترحيل][حذف][إلغاء][تحديث][تصدير إكسل][خروج]   (عرض) ┐
+│ ┌ المصروف ───────────────────────────────────────────────────────────────────────────┐ │
+│ │ رقم المصروف · التاريخ · الحالة                                                          │ │
+│ │ نوع المصروف 🔍            │ صرفنا من [خزنة/بنك] [الاسم] 🔍  العملة [EGP — جنيه] (سعر USD) │ │
+│ │ المبلغ ☑ عليه ض.ق.م         │ المستلم                                                     │ │
+│ │ البيان                      │ رقم الإيصال                                                 │ │
+│ │ التحميل على [عام/أمر/توزيع] │ أمر التوريد 🔍                                              │ │
+│ └──────────────────────────────────────────────────────────────────────────────┘ │
+│ ⚠️ الرصيد مش هيكفي (ممنوع إلا بصلاحية «من غير رصيد»)                                        │
+│ [إجمالي المصروف]        │ [🧾 التحميل على أوامر التوريد][📒 القيد]                            │
+│ [رصيد الخزنة ← بعده]    │                                                                   │
+│ [النوع في الشهر]         │                                                                   │
+└──────────────────────────────────────────────────────────────────────────────────┘
 ```
 * المصروف واحد لكل مستند · العملة = عملة الخزنة / البنك (السعر بيظهر لو مش الأساسية ويتعدّل).
 * **التحميل**: من غير (مصروف عام) · أمر توريد واحد · **توزيع على أكتر من أمر** — في تبويب التوزيع: «⚖ بالتساوي» ·
@@ -24,17 +30,19 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QStringListModel, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QButtonGroup,
     QCheckBox,
     QComboBox,
     QCompleter,
     QDateEdit,
+    QDialog,
+    QFileDialog,
     QFormLayout,
     QFrame,
     QGroupBox,
@@ -55,8 +63,8 @@ from PySide6.QtWidgets import (
 from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.expense_service import PAGE_SIZE, ExpenseService, expense_label
 from app.ui.common import messages
-from app.ui.common.base_screen import EDITING, BaseScreen
-from app.ui.common.data_table import default_format
+from app.ui.common.base_screen import EDITING, BaseScreen, export_rows_to_excel
+from app.ui.common.data_table import DataTable, default_format
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
 from app.ui.screens.vouchers_screen import (
@@ -72,7 +80,6 @@ from app.ui.screens.vouchers_screen import (
     PAY_BG,
     ROW_GAP,
     ROW_HEIGHT,
-    STATUS_CHIPS,
     VALUE_STYLE,
     WARN_STYLE,
     WHITE_BUTTON,
@@ -105,17 +112,14 @@ class ExpensesScreen(BaseScreen):
     NEW_TEXT = "مصروف جديد"
     LIST_TITLE = "المصروفات"
     SEARCH_PLACEHOLDER = "🔍 رقم المصروف أو النوع أو البيان… (F1)"
+    # أعمدة نافذة «🔍 بحث» وتصدير الإكسل (القايمة نفسها مستخبية — الـ Base محتاجها بس).
     COLUMNS = [("expense_no", "الرقم"), ("expense_date", "التاريخ"), ("type_name", "النوع"),
+               ("source_name", "صرفنا من"), ("description", "البيان"), ("payee", "المستلم"),
                ("total_amount", "المبلغ"), ("status", "الحالة")]
-    FORM_STRETCH, LIST_STRETCH = 15, 8
     EXIT_LAST = True
 
     def __init__(self, service: ExpenseService | None = None, parent: QWidget | None = None) -> None:
         self.service = service or ExpenseService()
-        self.page = 1
-        self.pages = 1
-        self.status = "all"
-        self._last_query: tuple | None = None
         self._choices: dict[str, Any] = self._no_choices()
         self._filling = False
         self._allocs: list[dict[str, Any]] = []        # الموزّع: أوامر التوريد ونصيب كل أمر
@@ -124,9 +128,6 @@ class ExpensesScreen(BaseScreen):
         self._note = ""
         self._tax_code_id: int | None = None           # كود ض.ق.م بتاع المصروف المحفوظ
         self._rate_touched = False
-        today = dt.date.today()
-        self._from = today.replace(day=1)
-        self._to = (self._from + dt.timedelta(days=32)).replace(day=1) - dt.timedelta(days=1)
         self._timer = QTimer()
         self._timer.setSingleShot(True)
         self._timer.setInterval(250)
@@ -134,15 +135,12 @@ class ExpensesScreen(BaseScreen):
         super().__init__(parent)
         self.save_button.setText("حفظ مسودة")
         self.save_button.setMinimumWidth(self.save_button.fontMetrics().horizontalAdvance("حفظ مسودة") + 30)
-        self.count_label.parentWidget().layout().addLayout(self.paging)
-        # عمود «النوع» بياخد الباقي (اسم النوع الطويل مايطلّعش شريط تمرير أفقي في القايمة).
-        self.table.horizontalHeader().setSectionResizeMode(
-            [k for k, _t in self.COLUMNS].index("type_name"), QHeaderView.Stretch)
-        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        if self.table.rows:
-            first = self.table.rows[0]
-            self.load(first["id"])
-            self.table.select_id(first["id"])
+        try:                                                        # الشاشة بتفتح على آخر مصروف اتعمل
+            latest = self.service.list_expenses(None, None, page=1, page_size=1)
+        except Exception:  # noqa: BLE001 - الشاشة بتفتح فاضية
+            latest = []
+        if latest:
+            self.load(latest[0]["id"])
 
     # ---- البناء ------------------------------------------------------------
     def build_form(self, box: QGroupBox) -> None:
@@ -186,8 +184,15 @@ class ExpensesScreen(BaseScreen):
         self.rate_edit.setLayoutDirection(Qt.LeftToRight)
         self.rate_edit.setPlaceholderText("سعر الصرف")
         self.rate_edit.setToolTip("سعر عملة الخزنة / البنك بالجنيه بتاريخ المصروف (من جدول أسعار الصرف — وتقدر تعدّله)")
-        self.rate_edit.setMaximumWidth(86)
+        self.rate_edit.setMaximumWidth(78)
         self.rate_edit.textEdited.connect(self._on_rate_edited)
+        self.currency_edit = QLineEdit()                          # عملة الخزنة / البنك — بتظهر أول ما تختار
+        self.currency_edit.setReadOnly(True)
+        self.currency_edit.setFocusPolicy(Qt.NoFocus)
+        self.currency_edit.setToolTip("عملة الخزنة / الحساب البنكي اللي اخترته — المصروف بيتسجل بيها")
+        self.currency_edit.setStyleSheet("QLineEdit { background:#F4F6F9; color:#1D4ED8; font-weight:800; }")
+        self.currency_edit.setMinimumWidth(140)
+        self.currency_edit.setMaximumWidth(165)
         self.payee_edit = QLineEdit()
         self.payee_edit.setMaxLength(150)
         self.payee_edit.setPlaceholderText("اختياري — اللي استلم الفلوس")
@@ -218,8 +223,8 @@ class ExpensesScreen(BaseScreen):
             note.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             note.setMinimumHeight(20)
         for widget in (self.number_edit, self.date_edit, self.type_edit, self.source_kind, self.source_edit,
-                       self.amount_edit, self.rate_edit, self.payee_edit, self.description, self.receipt_no,
-                       self.mode_combo, self.project_edit):
+                       self.amount_edit, self.rate_edit, self.currency_edit, self.payee_edit, self.description,
+                       self.receipt_no, self.mode_combo, self.project_edit):
             widget.setMinimumHeight(ROW_HEIGHT)
 
         # ---- الترتيب ----
@@ -243,17 +248,18 @@ class ExpensesScreen(BaseScreen):
             left.insertWidget(0, label)
             both = QHBoxLayout()
             both.setSpacing(14)
-            both.addLayout(right, 8)                 # النص الشمال أعرض: «صرفنا من» فيه خزنة / بنك + الاسم + 🔍
-            both.addLayout(left, 14)
+            both.addLayout(right, 7)                 # النص الشمال أعرض: خزنة / بنك + الاسم + 🔍 + العملة وسعرها
+            both.addLayout(left, 18)
             return both
 
         form.addRow("رقم المصروف", row((self.number_edit, 2), "التاريخ *", (self.date_edit, 1), "الحالة",
                                        self.status_label))
         self.source_kind.setMaximumWidth(88)
         form.addRow("نوع المصروف *", halves(row((self.type_edit, 1), self.type_find),
-                                           row(self.source_kind, (self.source_edit, 1), self.source_find),
+                                           row(self.source_kind, (self.source_edit, 1), self.source_find,
+                                               "العملة", self.currency_edit, self.rate_label, self.rate_edit),
                                            "صرفنا من *"))
-        form.addRow("المبلغ *", halves(row((self.amount_edit, 1), self.vat_check, self.rate_label, self.rate_edit),
+        form.addRow("المبلغ *", halves(row((self.amount_edit, 1), self.vat_check),
                                       row((self.payee_edit, 1)), "المستلم"))
         form.addRow("البيان *", halves(row((self.description, 1)), row((self.receipt_no, 1)), "رقم الإيصال"))
         form.addRow("التحميل على", halves(row((self.mode_combo, 1)),
@@ -316,8 +322,10 @@ class ExpensesScreen(BaseScreen):
         return box
 
     def _build_kpis(self) -> QWidget:
+        """الكروت التلاتة فوق بعض في عمود يمين التبويبات (زي إجماليات الفواتير)."""
         bar = QWidget()
-        row = QHBoxLayout(bar)
+        bar.setFixedWidth(330)
+        row = QVBoxLayout(bar)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
         self.kpi_values: dict[str, QLabel] = {}
@@ -342,12 +350,13 @@ class ExpensesScreen(BaseScreen):
             col.addWidget(caption)
             col.addWidget(value)
             col.addWidget(note)
-            row.addWidget(card, 3 if key == "amount" else 4)
+            row.addWidget(card)
             caption.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             value.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             self.kpi_values[key] = value
             self.kpi_captions[key] = caption
             self.kpi_notes[key] = note
+        row.addStretch(1)
         return bar
 
     def _build_entry(self) -> QGroupBox:
@@ -374,12 +383,14 @@ class ExpensesScreen(BaseScreen):
         return self.entry_box
 
     def arrange_content(self, content: QHBoxLayout, form_box: QGroupBox, list_box: QGroupBox) -> None:
+        """الفورم بعرض الشاشة ← تنبيه الرصيد ← الكروت يمين والتبويبات جنبها. القايمة مستخبية (البحث بزرار)."""
+        list_box.setParent(self)                                    # الـ Base محتاجها — مابتبانش
+        list_box.hide()
         holder = QWidget()
         right = _ColumnLayout(holder)
         right.setContentsMargins(0, 0, 4, 0)
         right.setSpacing(10)
         right.addWidget(form_box)
-        right.addWidget(self._build_kpis())
         self.funds_label = QLabel("")
         self.funds_label.setWordWrap(True)
         self.funds_label.setStyleSheet(WARN_STYLE)
@@ -388,7 +399,13 @@ class ExpensesScreen(BaseScreen):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_allocations(), "🧾 التحميل على أوامر التوريد")
         self.tabs.addTab(self._build_entry(), "📒 القيد")
-        right.addWidget(self.tabs, 1)
+        bottom = QWidget()
+        lower = QHBoxLayout(bottom)
+        lower.setContentsMargins(0, 0, 0, 0)
+        lower.setSpacing(10)
+        lower.addWidget(self._build_kpis())                         # RTL: أول عنصر = يمين
+        lower.addWidget(self.tabs, 1)
+        right.addWidget(bottom, 1)
         scroll = QScrollArea()                                      # الشاشة الصغيرة: سكرول بدل ما البنود تتلزّق
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
@@ -399,11 +416,13 @@ class ExpensesScreen(BaseScreen):
         scroll.setWidget(holder)
         scroll.viewport().setAutoFillBackground(False)
         self.form_scroll = scroll
-        content.addWidget(scroll, self.FORM_STRETCH)                # RTL: أول عنصر = يمين
-        content.addWidget(list_box, self.LIST_STRETCH)
+        content.addWidget(scroll, 1)
         self._load_choices()
 
     def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
+        self.find_button = self._button("🔍 بحث", "new", self.open_lookup)
+        self.find_button.setToolTip("كل المصروفات في نافذة — اختار صف ودوس «اختيار» عشان ينزل في الشاشة (F1)")
+        layout.insertWidget(0, self.find_button)                    # أول زرار فوق
         self.post_button = self._button("ترحيل ✔", "primary", self.post_expense)
         self.post_button.setToolTip("بيعمل القيد ويرحّله وبياخد الرقم الرسمي — وانت بتعدّل = حفظ + ترحيل")
         self.unpost_button = self._button("إلغاء الترحيل", "lock", self.unpost_expense)
@@ -414,57 +433,11 @@ class ExpensesScreen(BaseScreen):
         layout.insertWidget(index + 1, self.post_button)
         layout.insertWidget(index + 2, self.unpost_button)
 
-    def add_list_filters(self, layout: QVBoxLayout) -> None:
-        period = QHBoxLayout()
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
-        for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
-            edit.setCalendarPopup(True)
-            edit.setDisplayFormat("dd/MM/yyyy")
-            edit.setLayoutDirection(Qt.LeftToRight)
-            edit.setDate(_qdate(value))
-            edit.dateChanged.connect(self._on_period)
-        period.addWidget(QLabel("من"))
-        period.addWidget(self.from_edit, 1)
-        period.addWidget(QLabel("إلى"))
-        period.addWidget(self.to_edit, 1)
-        layout.addLayout(period)
-        chips = QHBoxLayout()
-        chips.setSpacing(5)
-        self.status_buttons = QButtonGroup(self)
-        self.status_buttons.setExclusive(True)
-        for key, text in STATUS_CHIPS:
-            chip = QPushButton(text)
-            chip.setCheckable(True)
-            chip.setChecked(key == "all")
-            chip.setCursor(Qt.PointingHandCursor)
-            chip.setStyleSheet(CHIP_STYLE)
-            chip.setProperty("value", key)
-            self.status_buttons.addButton(chip)
-            chips.addWidget(chip)
-        self.status_buttons.buttonClicked.connect(self._on_status)
-        chips.addStretch(1)
-        layout.addLayout(chips)
-        self.paging = QHBoxLayout()
-        self.prev_button = QPushButton("› السابق")
-        self.next_button = QPushButton("التالي ‹")
-        for button in (self.prev_button, self.next_button):
-            button.setCursor(Qt.PointingHandCursor)
-            button.setStyleSheet(CHIP_STYLE)
-        self.prev_button.clicked.connect(lambda: self._go_page(self.page - 1))
-        self.next_button.clicked.connect(lambda: self._go_page(self.page + 1))
-        self.page_label = QLabel("")
-        self.page_label.setStyleSheet(f"color:{MUTED}; font-weight:800;")
-        self.paging.addStretch(1)
-        self.paging.addWidget(self.prev_button)
-        self.paging.addWidget(self.page_label)
-        self.paging.addWidget(self.next_button)
-        self.paging.addStretch(1)
-
     # ---- الاختيارات -----------------------------------------------------------
     @staticmethod
     def _no_choices() -> dict[str, Any]:
         return {"types": [], "treasuries": [], "banks": [], "projects": [], "vat": None, "payees": [],
-                "base_currency": "EGP"}
+                "currencies": {}, "base_currency": "EGP"}
 
     def _load_choices(self) -> None:
         """بتتحمّل من جديد مع «مصروف جديد» و«تعديل» (عشان اللي اتضاف من جهاز تاني يظهر)."""
@@ -492,13 +465,12 @@ class ExpensesScreen(BaseScreen):
                 if t["is_active"] and not t["has_children"]]
 
     def _source_rows(self, kind: str) -> list[tuple[int, str, str]]:
+        # العملة مش في الاسم — ليها خانة لوحدها جنبه («العملة»).
         if kind == "treasury":
-            return [(t["id"], t["code"], f"{t['code']} — {t['name_ar']}" +
-                     (f" ({t['currency_code']})" if t["currency_code"] != self._base() else ""))
+            return [(t["id"], t["code"], f"{t['code']} — {t['name_ar']}")
                     for t in self._choices["treasuries"] if t["is_active"]]
         return [(b["id"], b["code"], f"{b['bank_name']} — {b['code']}" +
-                 (f" ({b['account_number']})" if b.get("account_number") else "") +
-                 (f" ({b['currency_code']})" if b["currency_code"] != self._base() else ""))
+                 (f" ({b['account_number']})" if b.get("account_number") else ""))
                 for b in self._choices["banks"] if b["is_active"]]
 
     def _source(self) -> dict[str, Any] | None:
@@ -624,7 +596,22 @@ class ExpensesScreen(BaseScreen):
         self._rate_touched = False
         self._sync_rate_enabled()
 
+    def _show_currency(self) -> None:
+        """خانة «العملة» جنب الخزنة / البنك: عملته على طول أول ما يتختار (ومن غير خزنة ← فاضية)."""
+        if not hasattr(self, "currency_edit"):
+            return
+        source = self._source()
+        if source is None:
+            self.currency_edit.setText("")
+            self.currency_edit.setPlaceholderText("اختار الخزنة الأول")
+            return
+        code = source["currency_code"]
+        name = (self._choices.get("currencies") or {}).get(code)
+        self.currency_edit.setText(f"{code} — {name}" if name else code)
+        self.currency_edit.setCursorPosition(0)
+
     def _sync_rate_enabled(self) -> None:
+        self._show_currency()
         foreign = self._currency() != self._base()
         self.rate_edit.setEnabled(self.mode in EDITING and foreign)
         self.rate_edit.setVisible(foreign)
@@ -653,7 +640,8 @@ class ExpensesScreen(BaseScreen):
         self._on_source()
 
     def _on_source(self, *_args: Any) -> None:
-        """الخزنة / البنك اتغيّر ← العملة بتاعته وسعرها بتاريخ المصروف."""
+        """الخزنة / البنك اتغيّر ← العملة بتاعته (في خانتها على طول) وسعرها بتاريخ المصروف."""
+        self._show_currency()
         if self._filling:
             return
         if self.mode in EDITING:
@@ -1073,11 +1061,7 @@ class ExpensesScreen(BaseScreen):
             self.edit_button.setEnabled(self.edit_button.isEnabled() and self._is_editable_record())
             self.delete_button.setEnabled(self.delete_button.isEnabled() and self._is_editable_record()
                                           and not rec.get("expense_no"))
-        for chip in self.status_buttons.buttons():
-            chip.setEnabled(not editing)
-        self.from_edit.setEnabled(not editing)
-        self.to_edit.setEnabled(not editing)
-        self._update_paging(editing)
+        self.find_button.setEnabled(not editing)                    # البحث بيتقفل وانت بتعدّل (احفظ أو الغي الأول)
         self._sync_rate_enabled()
         self._sync_project_enabled()
         self._refresh_allocations()
@@ -1199,48 +1183,39 @@ class ExpensesScreen(BaseScreen):
         self.refresh_list()
         if not self.load(self.current_id):
             self.show_empty()
-        else:
-            self.table.select_id(self.current_id)
         self.record_saved.emit(self.current_id)
 
-    # ---- القائمة والصفحات --------------------------------------------------------
-    def _query(self, keyword: str) -> tuple:
-        return self._from, self._to, self.status, keyword
-
-    def _on_period(self, *_args: Any) -> None:
-        self._from, self._to = _pydate(self.from_edit.date()), _pydate(self.to_edit.date())
-        self._after_filter()
-
-    def _on_status(self, chip: QPushButton) -> None:
-        self.status = chip.property("value")
-        self._after_filter()
-
-    def _after_filter(self) -> None:
-        self.page = 1
-        self.refresh_list()
-        if self.mode == "view" and self.current_id is not None and not self.table.select_id(self.current_id):
-            self.show_empty()
-
-    def _go_page(self, page: int) -> None:
-        self.page = max(1, min(self.pages, page))
-        self.refresh_list()
-
-    def _update_paging(self, editing: bool = False) -> None:
-        if not hasattr(self, "prev_button"):
-            return
-        self.prev_button.setEnabled(not editing and self.page > 1)
-        self.next_button.setEnabled(not editing and self.page < self.pages)
-        self.page_label.setText(f"صفحة {self.page} من {self.pages}")
-
+    # ---- البحث (نافذة منبثقة) والتصدير ---------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        query = self._query(keyword)
-        if query != self._last_query:
-            self._last_query = query
-            self.page = 1
-        self._counts = self.service.count_expenses(*query)
-        self.pages = max(1, -(-self._counts["total"] // PAGE_SIZE))
-        self.page = min(self.page, self.pages)
-        return self.service.list_expenses(*query, page=self.page, page_size=PAGE_SIZE)
+        """القايمة اللي ورا مستخبية (البحث بقى بزرار «🔍 بحث») — مفيش استعلام على الفاضي."""
+        return []
+
+    def open_lookup(self) -> None:
+        """«🔍 بحث» (أو F1): نافذة بكل المصروفات ← تختار صف ← «اختيار» ← المصروف ينزل في الشاشة."""
+        if self.mode in EDITING:
+            return
+        try:
+            dialog = ExpenseSearchDialog(self.service, self.format_cell, self)
+        except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر البحث", exc)
+            return
+        if dialog.exec() and dialog.selected_id is not None:
+            self.load(dialog.selected_id)
+
+    def export_excel(self) -> None:
+        """تصدير كل المصروفات (من غير فلتر) لإكسل."""
+        if not self.can("export"):
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self.TITLE}.xlsx", "Excel (*.xlsx)")
+        if not path:
+            return
+        try:
+            rows = self.service.list_expenses(None, None, page_size=None)
+            export_rows_to_excel(Path(path), self.TITLE, self.COLUMNS, rows, self.format_cell)
+        except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر التصدير", exc)
+            return
+        messages.info(self, "تصدير إكسل", f"اتصدّر {len(rows):,} مصروف.")
 
     def format_cell(self, key: str, value: Any, row: dict) -> str:
         if key == "expense_no":
@@ -1250,27 +1225,9 @@ class ExpensesScreen(BaseScreen):
             return money(value) + (f" {code}" if code and code != self._base() else "")
         if key == "status":
             return "مرحّل" if value == "posted" else "مسودة"
+        if key in ("description", "payee", "source_name"):
+            return value or ""
         return default_format(key, value, row)
-
-    def refresh_list(self) -> None:
-        super().refresh_list()
-        cols = [k for k, _t in self.COLUMNS]
-        status_col, amount_col = cols.index("status"), cols.index("total_amount")
-        for r, row in enumerate(self.table.rows):
-            item = self.table.item(r, status_col)
-            if item is not None:
-                item.setForeground(QColor(OK_COLOR if row.get("status") == "posted" else DRAFT_COLOR))
-                font = item.font()
-                font.setBold(True)
-                item.setFont(font)
-            item = self.table.item(r, amount_col)
-            if item is not None:
-                item.setForeground(QColor(EXPENSE_COLOR))
-        counts = getattr(self, "_counts", None)
-        if counts is not None:
-            self.count_label.setText(f"{counts['total']:,} مصروف في الفترة · مسودة {counts['drafts']:,} · "
-                                     f"مرحّل {counts['posted']:,} ({money(counts['posted_amount'])} جنيه)")
-        self._update_paging(self.mode in EDITING)
 
     # ---- البيانات ----------------------------------------------------------
     def _show_status(self, record: dict | None) -> None:
@@ -1353,3 +1310,128 @@ class ExpensesScreen(BaseScreen):
 
     def delete_record(self, record_id: Any) -> None:
         self.service.delete_expense(int(record_id), expected_version=self.current_version)
+
+
+class ExpenseSearchDialog(QDialog):
+    """«🔍 بحث» في المصروفات: كل الإدخالات (من غير فلتر تاريخ في الأول) + فلتر حالة وكلمة + صفحات ←
+    تدوس على صف ← «اختيار» (أو دبل كليك / Enter) ← المصروف بينزل في الشاشة."""
+
+    def __init__(self, service: ExpenseService, formatter, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.service = service
+        self.selected_id: Any = None
+        self.page = 1
+        self.pages = 1
+        self.setWindowTitle("🔍 بحث — المصروفات")
+        self.setLayoutDirection(Qt.RightToLeft)
+        self.resize(1080, 580)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(8)
+        top = QHBoxLayout()
+        top.setSpacing(8)
+        self.all_dates = QCheckBox("كل التواريخ")
+        self.all_dates.setChecked(True)
+        self.all_dates.setToolTip("شيل العلامة عشان تحدد فترة")
+        today = dt.date.today()
+        self.date_from, self.date_to = QDateEdit(), QDateEdit()
+        for edit, value in ((self.date_from, today.replace(month=1, day=1)), (self.date_to, today)):
+            edit.setCalendarPopup(True)
+            edit.setDisplayFormat("dd/MM/yyyy")
+            edit.setLayoutDirection(Qt.LeftToRight)
+            edit.setDate(_qdate(value))
+            edit.setEnabled(False)
+        self.status = QComboBox()
+        for text, value in (("الكل", "all"), ("مسودات", "draft"), ("مرحّلة", "posted")):
+            self.status.addItem(text, value)
+        self.keyword = QLineEdit()
+        self.keyword.setPlaceholderText("🔍 رقم المصروف أو النوع أو البيان أو المستلم أو رقم الإيصال…")
+        self.keyword.setClearButtonEnabled(True)
+        top.addWidget(self.all_dates)
+        for widget, label in ((self.date_from, "من"), (self.date_to, "إلى"), (self.status, "الحالة")):
+            top.addWidget(QLabel(label))
+            top.addWidget(widget)
+        top.addWidget(self.keyword, 1)
+        layout.addLayout(top)
+        self.table = DataTable(ExpensesScreen.COLUMNS, formatter=formatter)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode([k for k, _t in ExpensesScreen.COLUMNS].index("description"), QHeaderView.Stretch)
+        layout.addWidget(self.table, 1)
+        bottom = QHBoxLayout()
+        self.count = QLabel("")
+        self.count.setStyleSheet(f"color:{MUTED}; font-weight:800;")
+        bottom.addWidget(self.count, 1)
+        self.prev_button = QPushButton("› السابق")
+        self.next_button = QPushButton("التالي ‹")
+        for b in (self.prev_button, self.next_button):
+            b.setCursor(Qt.PointingHandCursor)
+            b.setStyleSheet(CHIP_STYLE)
+            bottom.addWidget(b)
+        self.choose_button = QPushButton("✔ اختيار")
+        self.choose_button.setStyleSheet(GREEN_BUTTON)
+        self.choose_button.setToolTip("ينزّل المصروف المحدد في الشاشة (تعدّله أو تحذفه)")
+        close = QPushButton("إغلاق")
+        close.setStyleSheet(WHITE_BUTTON)
+        for b in (self.choose_button, close):
+            b.setCursor(Qt.PointingHandCursor)
+            b.setMinimumHeight(34)
+            b.setMinimumWidth(110)
+            bottom.addWidget(b)
+        layout.addLayout(bottom)
+        self.prev_button.clicked.connect(lambda: self._go(self.page - 1))
+        self.next_button.clicked.connect(lambda: self._go(self.page + 1))
+        self.choose_button.clicked.connect(self._choose)
+        close.clicked.connect(self.reject)
+        self.table.doubleClicked.connect(lambda _i: self._choose())
+        self.table.itemSelectionChanged.connect(self._sync_choose)
+        self.keyword.textChanged.connect(lambda _t: self._go(1))
+        self.keyword.returnPressed.connect(self._choose)
+        self.status.currentIndexChanged.connect(lambda _i: self._go(1))
+        self.all_dates.toggled.connect(self._on_all_dates)
+        for edit in (self.date_from, self.date_to):
+            edit.dateChanged.connect(lambda _d: self._go(1))
+        self._go(1)
+        self.keyword.setFocus()
+
+    def _on_all_dates(self, checked: bool) -> None:
+        self.date_from.setEnabled(not checked)
+        self.date_to.setEnabled(not checked)
+        self._go(1)
+
+    def _args(self) -> tuple:
+        if self.all_dates.isChecked():
+            return None, None, self.status.currentData(), self.keyword.text().strip()
+        return (_pydate(self.date_from.date()), _pydate(self.date_to.date()), self.status.currentData(),
+                self.keyword.text().strip())
+
+    def _go(self, page: int) -> None:
+        counts = self.service.count_expenses(*self._args())
+        self.pages = max(1, -(-counts["total"] // PAGE_SIZE))
+        self.page = min(max(1, page), self.pages)
+        rows = self.service.list_expenses(*self._args(), page=self.page, page_size=PAGE_SIZE)
+        self.table.set_rows(rows)
+        cols = [k for k, _t in ExpensesScreen.COLUMNS]
+        for r, row in enumerate(rows):
+            item = self.table.item(r, cols.index("status"))
+            if item is not None:
+                item.setForeground(QColor(OK_COLOR if row.get("status") == "posted" else DRAFT_COLOR))
+            item = self.table.item(r, cols.index("total_amount"))
+            if item is not None:
+                item.setForeground(QColor(EXPENSE_COLOR))
+        self.table.clearSelection()                                 # «اختيار» بيستنى لحد ما تدوس على صف
+        self.count.setText(f"{counts['total']:,} مصروف · مسودة {counts['drafts']:,} · مرحّل {counts['posted']:,} "
+                           f"({money(counts['posted_amount'])} جنيه) · صفحة {self.page} من {self.pages}")
+        self.prev_button.setEnabled(self.page > 1)
+        self.next_button.setEnabled(self.page < self.pages)
+        self._sync_choose()
+
+    def _sync_choose(self) -> None:
+        self.choose_button.setEnabled(self.table.current_id() is not None and bool(self.table.selectedItems()))
+
+    def _choose(self) -> None:
+        if not self.table.selectedItems():
+            return
+        record_id = self.table.current_id()
+        if record_id is None:
+            return
+        self.selected_id = record_id
+        self.accept()

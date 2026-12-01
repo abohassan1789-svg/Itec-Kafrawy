@@ -153,6 +153,7 @@ class ExpenseService:
                 "projects": self.repository.project_choices(),
                 "vat": self.repository.vat_code(),
                 "payees": self.repository.payees(),
+                "currencies": {c["code"]: c["name_ar"] for c in self.cash.currencies()},   # خانة العملة جنب الخزنة
                 "base_currency": self.base_currency}
 
     def rate_for(self, currency_code: str, day: dt.date) -> Decimal | None:

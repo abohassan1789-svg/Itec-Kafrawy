@@ -453,10 +453,7 @@ def test_two_devices(env):
 def make_screen(db):
     from app.ui.screens.expenses_screen import ExpensesScreen
 
-    screen = ExpensesScreen(ExpenseService(db))
-    screen.from_edit.setDate(screen.from_edit.date().addYears(-5))
-    screen.to_edit.setDate(screen.to_edit.date().addYears(5))
-    return screen
+    return ExpensesScreen(ExpenseService(db))
 
 
 def pick(edit, text):
@@ -505,7 +502,7 @@ def test_screen(env):
         assert not screen.edit_button.isEnabled() and screen.unpost_button.isEnabled()
         screen._refresh_side()
         assert screen.entry_box.title() == "القيد المرحّل" and screen.entry_table.rowCount() == 3
-        assert screen.table.rows[0]["expense_no"] == "EXP-2026-00001"
+        assert screen.currency_edit.text().startswith("EGP")       # عملة الخزنة جنبها على طول
         assert screen.vat_check.isChecked() and screen.payee_edit.text() == "شركة الكهرباء"
         # إلغاء الترحيل ← تعديل ← أمر توريد واحد ← ترحيل (وانت بتعدّل = حفظ + ترحيل)
         screen.unpost_expense()
@@ -575,6 +572,54 @@ def test_screen(env):
         assert "ممنوع" in screen.funds_label.text()
         screen.post_expense()
         assert "مالكش صلاحية «من غير رصيد»" in shown[-1] and screen.mode == "new"
+    finally:
+        screen.close()
+
+
+def test_screen_search_and_currency(env):
+    """تعديلات المستخدم 2026-12-01: مفيش قايمة جنب الفورم · «🔍 بحث» = نافذة بكل المصروفات و«اختيار» ·
+    والعملة جنب الخزنة / البنك على طول."""
+    from app.ui.screens.expenses_screen import ExpenseSearchDialog
+
+    db, svc = env["db"], env["svc"]
+    db.execute("UPDATE core.currencies SET is_active = true WHERE code = 'USD'")
+    db.execute("INSERT INTO core.exchange_rates (currency_id, rate_date, rate) "
+               "SELECT id, '2025-01-01', 48.5 FROM core.currencies WHERE code = 'USD'")
+    db.execute("UPDATE cash.treasuries SET currency_code = 'USD' WHERE code = 'TRS-002'")
+    old = svc.save_draft(None, data(db, amount="70", d=dt.date(2025, 3, 1), description="مصروف السنة اللي فاتت"))
+    new = svc.save_draft(None, data(db, amount="90", description="مصروف جديد"))
+    screen = make_screen(db)
+    try:
+        assert screen.table.parentWidget().isHidden() and screen.find_button.text() == "🔍 بحث"
+        assert screen.current_id == new                                   # بتفتح على آخر مصروف
+        # النافذة: كل المصروفات (حتى السنة اللي فاتت) و«اختيار» مقفول لحد ما تدوس على صف
+        dialog = ExpenseSearchDialog(svc, screen.format_cell, screen)
+        assert dialog.all_dates.isChecked() and dialog.table.rowCount() == 2
+        assert not dialog.choose_button.isEnabled()
+        dialog.keyword.setText("السنة اللي فاتت")
+        assert dialog.table.rowCount() == 1
+        dialog.table.select_index(0)
+        assert dialog.choose_button.isEnabled()
+        dialog._choose()
+        assert dialog.selected_id == old
+        dialog.all_dates.setChecked(False)                                # فترة السنة دي بس
+        dialog.keyword.clear()
+        assert dialog.table.rowCount() == 1 and dialog.table.rows[0]["id"] == new
+        dialog.close()
+        screen.load(old)                                                  # «اختيار» بينزّله في الشاشة
+        assert screen.description.text() == "مصروف السنة اللي فاتت" and screen.delete_button.isEnabled()
+        screen.delete()                                                   # وتقدر تحذفه
+        assert screen.current_id is None and svc.get_expense(old) is None
+        # العملة جنب الخزنة على طول
+        screen.new_record()
+        assert screen.currency_edit.text() == "EGP — جنيه مصري" and screen.rate_edit.isHidden()
+        assert not screen.find_button.isEnabled()                         # البحث مقفول وانت بتعدّل
+        screen.source_edit.set_value(treasury(db, "TRS-002"))
+        assert screen.currency_edit.text().startswith("USD") and not screen.rate_edit.isHidden()
+        screen.source_kind.setCurrentIndex(1)                             # بنك ← عملته
+        assert screen.currency_edit.text().startswith("EGP")
+        screen.cancel()
+        assert screen.find_button.isEnabled()
     finally:
         screen.close()
 
