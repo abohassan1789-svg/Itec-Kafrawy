@@ -115,6 +115,12 @@ def _supplier_cheques() -> QWidget:
     return SupplierChequesScreen()
 
 
+def _expenses() -> QWidget:
+    from app.ui.screens.expenses_screen import ExpensesScreen
+
+    return ExpensesScreen()
+
+
 def _expense_types() -> QWidget:
     from app.ui.screens.expense_types_screen import ExpenseTypesScreen
 
@@ -313,6 +319,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "supplier_payments": _supplier_payments,
     "customer_cheques": _customer_cheques,
     "supplier_cheques": _supplier_cheques,
+    "expenses": _expenses,
     "expense_types": _expense_types,
     "warehouses": _warehouses,
     "units_brands": _units_brands,

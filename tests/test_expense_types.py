@@ -400,6 +400,6 @@ def test_menu_and_registry():
     from app.ui.screen_registry import SCREEN_FACTORIES
 
     groups = {g.title: [t.code for t in g.targets] for g in reg.section("acc").groups}
-    assert groups["المصروفات"] == ["expense_types"]
+    assert groups["المصروفات"] == ["expenses", "expense_types"]
     assert reg.find_target("acc", "expense_types").name_ar == "أنواع المصروفات"
     assert "expense_types" in SCREEN_FACTORIES

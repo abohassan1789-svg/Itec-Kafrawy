@@ -139,6 +139,10 @@ SECTIONS: tuple[Section, ...] = (
         ), icon="🤝"),
         # أنواع المصروفات تحت «الحسابات» (رد المستخدم 2026-11-15: مش قسم جديد) — كل نوع مربوط بحساب مصروف.
         Group("المصروفات", (
+            # «المصروفات» (المرحلة 9 — النموذج 1 اختيار المستخدم 2026-12-01): مصروف من خزنة / بنك بقيد أوتوماتيك
+            # + التحميل على أوامر التوريد · «من غير رصيد» = يرحّل مصروف أكبر من رصيد الخزنة / البنك.
+            Target("expenses", "المصروفات", "Expenses", icon="💸",
+                   actions=("view", "create", "edit", "save", "delete", "export", "post", "unpost", "negative")),
             Target("expense_types", "أنواع المصروفات", "Expense Types", icon="🧾",
                    actions=("view", "create", "edit", "save", "delete", "export")),
         ), icon="🧾"),
