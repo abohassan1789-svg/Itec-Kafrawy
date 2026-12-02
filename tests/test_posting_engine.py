@@ -20,6 +20,7 @@ from app.services.journal_service import JournalService
 from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.posting_service import PostingLine as L
 from app.services.posting_service import PostingService
+from tests.helpers import raw_close_year
 
 D = dt.date(2026, 10, 31)
 
@@ -236,7 +237,7 @@ def test_errors_in_arabic(env):
     with pytest.raises(BusinessError, match="لازم يتكتب عليه مركز تكلفة"):
         engine.build("opening_balance", [L("line", "10", account_id=acc(db, "5203")), L("opening", "10")])
     # السنة المقفولة ← رسالة القاعدة بالعربي · والمستند كله بيرجع
-    db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2025'")
+    raw_close_year(db, '2025')
     with pytest.raises(BusinessError, match="مقفولة"):
         post(env, d=dt.date(2025, 5, 1))
     with pytest.raises(BusinessError, match="مفيش سنة مالية"):

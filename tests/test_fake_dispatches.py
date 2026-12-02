@@ -30,6 +30,7 @@ from app.services.sales_invoice_service import SalesInvoiceService
 from app.services.stock_ledger_service import StockLedgerService
 from app.services.stock_transfer_service import StockTransferService
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D0, D1, D2, D3 = dt.date(2026, 2, 1), dt.date(2026, 3, 1), dt.date(2026, 3, 2), dt.date(2026, 3, 3)
 D_ = Decimal
@@ -275,7 +276,7 @@ def test_database_guards(env):
         db.execute("DELETE FROM sales.fake_dispatches WHERE id = %s", [fid])
     with pytest.raises(psycopg.errors.RaiseException, match="سند مسودة"):
         s.save_draft(None, data(env, [line(env)]))
-        db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
 
 
 # ---- جهازين ----------------------------------------------------------------------

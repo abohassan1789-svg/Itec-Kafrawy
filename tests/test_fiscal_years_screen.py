@@ -14,21 +14,15 @@ from PySide6.QtCore import QDate
 from PySide6.QtWidgets import QApplication
 
 from app.database import migrator
-from app.security.password_hasher import PasswordHasher
 from app.security.session import SESSION
 from app.services import permission_registry as reg
 from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
 from app.services.company_service import CompanyService
-from app.services.errors import BusinessError, PermissionDenied
+from app.services.errors import BusinessError
 from app.services.fiscal_year_service import FiscalYearService, build_periods
-from app.services.permission_service import PermissionService
 from app.services.permissions_sync_service import PermissionsSyncService
-from app.services.user_service import UserService
 from app.ui.common import messages
-from app.ui.dialogs import action_password_dialog
-
-FAST = PasswordHasher(1_000)
-
+from tests.helpers import raw_close_year
 
 @pytest.fixture(scope="module")
 def qapp():
@@ -94,7 +88,7 @@ def test_database_rules(env):
     db.execute(ins, ["2027-28", date(2027, 1, 1), date(2028, 12, 31)])   # 24 شهر بالظبط مسموح
     assert db.fetch_value("SELECT count(*) FROM core.fiscal_periods") == 36
 
-    db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2026'")
+    raw_close_year(db, '2026')
     with pytest.raises(psycopg.errors.RaiseException, match="مقفولة"):
         db.execute("UPDATE core.fiscal_years SET notes = 'x' WHERE year_code = '2026'")
     with pytest.raises(psycopg.errors.RaiseException, match="مقفولة"):
@@ -149,66 +143,33 @@ def test_save_update_delete_with_audit(env):
     assert [r["year_code"] for r in service.list_years()] == ["2025", "2024"]      # الأحدث فوق
 
 
-def test_lock_unlock_audit_and_closed_year_protected(env):
+def test_closed_year_protected_and_no_lock_without_closing(env):
+    """«قفل / فتح السنة» القديم اتشال (المرحلة 10): القاعدة بترفض قفل سنة من غير «إقفال السنة»."""
     db, service = env["db"], env["service"]
-    ids = add_years(service, 2025, 2026)
-    service.set_closed(ids[2025], True)
-    row = service.get_year(ids[2025])
-    assert row["status"] == "closed" and row["closed_by_name"] == DEFAULT_ADMIN_USERNAME and row["closed_at"]
-    with pytest.raises(BusinessError, match="مقفولة أصلاً"):
-        service.set_closed(ids[2025], True)
+    ids = add_years(service, 2024, 2025)
+    assert not hasattr(service, "set_closed")
+    with pytest.raises(psycopg.errors.RaiseException, match="من غير قيد إقفال"):
+        db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2024'")
+    raw_close_year(db, "2024")                                  # (للاختبارات بس)
     with pytest.raises(BusinessError, match="مقفولة ومينفعش تتعدّل"):
-        service.save_year(ids[2025], year("2025", date(2025, 1, 1), date(2025, 12, 31), notes="x"))
+        service.save_year(ids[2024], year("2024", date(2024, 1, 1), date(2024, 12, 31), notes="x"))
     with pytest.raises(BusinessError, match="مقفولة ومينفعش تتمسح"):
-        service.delete_year(ids[2025])
-    service.set_closed(ids[2025], False)
-    assert service.get_year(ids[2025])["closed_by"] is None
-    logs = db.fetch_all("SELECT action FROM sec.audit_log WHERE entity='core.fiscal_years' "
-                        "AND action IN ('lock', 'unlock') ORDER BY id")
-    assert [log["action"] for log in logs] == ["lock", "unlock"]
-    assert service.summary(service.list_years()) == {"total": 2, "open": 2, "closed": 0}
+        service.delete_year(ids[2024])
+    assert service.summary(service.list_years()) == {"total": 2, "open": 1, "closed": 1}
 
 
-def test_lock_permission_and_action_password(env):
-    db, service = env["db"], env["service"]
-    assert "lock" in reg.PASSWORD_ACTIONS
+def test_lock_action_moved_to_year_closing():
+    assert "lock" not in reg.ACTION_NAMES_AR and {"close", "reopen"} <= set(reg.PASSWORD_ACTIONS)
     assert reg.find_target("sys", "fiscal_years").action_codes() == (
-        "view", "create", "edit", "save", "delete", "export", "lock")
-    ids = add_years(service, 2026)
-    perms = PermissionService(db)
-    pid = {p["permission_code"]: int(p["id"]) for p in perms.repository.list_permissions()}
-    with pytest.raises(BusinessError):                         # «قفل» من غير كلمة سر ← مرفوض
-        perms.save_role(None, {"role_code": "ACC", "role_name_ar": "المحاسبين"},
-                        {pid["sys.fiscal_years.view"]: True, pid["sys.fiscal_years.lock"]: True})
-    role = perms.save_role(None, {"role_code": "ACC", "role_name_ar": "المحاسبين"},
-                           {pid["sys.fiscal_years.view"]: True, pid["sys.fiscal_years.lock"]: True},
-                           {pid["sys.fiscal_years.lock"]: "9999"})
-    UserService(db, hasher=FAST).create_user({"username": "ahmed", "full_name": "أحمد", "role_id": role}, "pw")
-    clerk_role = perms.save_role(None, {"role_code": "VIEW", "role_name_ar": "عرض بس"},
-                                 {pid["sys.fiscal_years.view"]: True})
-    UserService(db, hasher=FAST).create_user({"username": "mona", "full_name": "منى", "role_id": clerk_role}, "pw")
-
-    SESSION.clear()
-    assert AuthService(db).login("mona", "pw").ok
-    with pytest.raises(PermissionDenied):
-        service.set_closed(ids[2026], True)
-    with pytest.raises(PermissionDenied):
-        service.save_year(None, year("2027", date(2027, 1, 1), date(2027, 12, 31)))
-
-    SESSION.clear()
-    assert AuthService(db).login("ahmed", "pw").ok
-    assert service.needs_lock_password()
-    with pytest.raises(BusinessError, match="غلط"):
-        service.set_closed(ids[2026], True, "1111")
-    service.set_closed(ids[2026], True, "9999")
-    assert service.get_year(ids[2026])["status"] == "closed"
+        "view", "create", "edit", "save", "delete", "export")
+    assert reg.find_target("acc", "year_closing").action_codes() == ("view", "print", "close", "reopen")
 
 
 # ---- الشاشة -----------------------------------------------------------------
 def test_screen_layout_and_first_open(env):
     service = env["service"]
     ids = add_years(service, 2024, 2025, date.today().year)
-    service.set_closed(ids[2024], True)
+    raw_close_year(env["db"], "2024")
     screen = make_screen(env["db"])
     assert screen.current_id == ids[date.today().year]                       # بيفتح على السنة الحالية
     assert screen.status_label.text() == "● مفتوحة — الحالية"
@@ -216,13 +177,12 @@ def test_screen_layout_and_first_open(env):
     assert screen.count_label.text() == "عدد السنين: 3 · مفتوحة 2 · مقفولة 1"
     statuses = [screen.table.item(r, 4).text() for r in range(screen.table.rowCount())]
     assert statuses == ["● مفتوحة — الحالية", "مفتوحة", "🔒 مقفولة"]
-    assert screen.new_button.text() == "سنة جديدة" and screen.lock_button.isEnabled()
-    # ترتيب شريط الأدوات زي النموذج: … تحديث · قفل/فتح · تصدير إكسل · خروج
-    bar = screen.lock_button.parentWidget().layout()
+    assert screen.new_button.text() == "سنة جديدة" and not hasattr(screen, "lock_button")   # «قفل / فتح» اتشال
+    # ترتيب شريط الأدوات: … تحديث · تصدير إكسل · خروج
+    bar = screen.refresh_button.parentWidget().layout()
     order = [bar.itemAt(i).widget() for i in range(bar.count()) if bar.itemAt(i).widget() is not None]
-    tail = [w for w in order if w in (screen.refresh_button, screen.lock_button, screen.export_button,
-                                       screen.exit_button)]
-    assert tail == [screen.refresh_button, screen.lock_button, screen.export_button, screen.exit_button]
+    tail = [w for w in order if w in (screen.refresh_button, screen.export_button, screen.exit_button)]
+    assert tail == [screen.refresh_button, screen.export_button, screen.exit_button]
     assert not screen.year_code.isEnabled() and not screen.start_date.isEnabled()
 
 
@@ -252,43 +212,14 @@ def test_screen_gap_error_shown_in_arabic(env):
     assert any("فجوة" in s for s in env["shown"]) and screen.mode == "new"
 
 
-def test_screen_lock_toggle_disables_edit_and_delete(env, monkeypatch):
+def test_screen_closed_year_disables_edit_and_delete(env):
     service = env["service"]
-    ids = add_years(service, 2025, 2026)
+    ids = add_years(service, 2024, 2025)
+    raw_close_year(env["db"], "2024")
     screen = make_screen(env["db"])
-    screen.load(ids[2026])
+    screen.load(ids[2025])
     assert screen.edit_button.isEnabled() and screen.delete_button.isEnabled()
-    env["answers"]["yes"] = False
-    screen.toggle_lock()                                                     # «لا» ← ولا حاجة
-    assert service.get_year(ids[2026])["status"] == "open"
-    env["answers"]["yes"] = True
-    screen.toggle_lock()
-    assert service.get_year(ids[2026])["status"] == "closed" and "اتقفلت" in env["shown"][-1]
-    assert screen.status_label.text().startswith("🔒 مقفولة — user")
+    screen.load(ids[2024])
+    assert screen.status_label.text().startswith("🔒 مقفولة")
     assert not screen.edit_button.isEnabled() and not screen.delete_button.isEnabled()
-    assert screen.closed_hint.isVisibleTo(screen)
-    screen.toggle_lock()
-    assert service.get_year(ids[2026])["status"] == "open" and screen.edit_button.isEnabled()
-
-
-def test_screen_asks_action_password_for_non_admin(env, monkeypatch):
-    db, service = env["db"], env["service"]
-    ids = add_years(service, 2026)
-    perms = PermissionService(db)
-    pid = {p["permission_code"]: int(p["id"]) for p in perms.repository.list_permissions()}
-    role = perms.save_role(None, {"role_code": "ACC", "role_name_ar": "المحاسبين"},
-                           {pid["sys.fiscal_years.view"]: True, pid["sys.fiscal_years.lock"]: True},
-                           {pid["sys.fiscal_years.lock"]: "9999"})
-    UserService(db, hasher=FAST).create_user({"username": "ahmed", "full_name": "أحمد", "role_id": role}, "pw")
-    SESSION.clear()
-    assert AuthService(db).login("ahmed", "pw").ok
-    screen = make_screen(db)
-    assert screen.new_button.isHidden() is False and not screen.new_button.isEnabled()   # مالوش «إضافة»
-    asked: list[str] = []
-    monkeypatch.setattr(action_password_dialog, "ask_action_password",
-                        lambda _p, action="": asked.append(action) or None)
-    screen.toggle_lock()                                                     # لغى نافذة كلمة السر
-    assert asked == ["قفل / فتح السنة"] and service.get_year(ids[2026])["status"] == "open"
-    monkeypatch.setattr(action_password_dialog, "ask_action_password", lambda _p, action="": "9999")
-    screen.toggle_lock()
-    assert service.get_year(ids[2026])["status"] == "closed"
+    assert screen.closed_hint.isVisibleTo(screen) and "إقفال السنة" in screen.closed_hint.text()

@@ -82,9 +82,9 @@ def run_app() -> int:
         get_db().close()
         return 0
 
-    from app.ui.main_window import MainWindow
+    from app.ui.main_window import MainWindow, year_closing_alert
 
-    window = MainWindow(auth)
+    window = MainWindow(auth, alert_provider=year_closing_alert)
     window.showMaximized()
     code = app.exec()
     auth.logout()          # لو اتقفل بأي طريقة تانية (قفل الجهاز) وقت الخروج يتسجل برضه

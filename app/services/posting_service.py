@@ -46,6 +46,8 @@ DEFAULTS_SCREEN = "الحسابات الافتراضية"
 PARTNER_CURRENT_KEY = "partner_cur"   # جاري الشريك ← حسابه لوحده تحت 32 (0042)
 PARTY_LABELS = {"customer": "العميل", "supplier": "المورد", "employee": "الموظف", "partner": "الشريك"}
 SIDE_LABELS = {"dr": "مدين", "cr": "دائن"}
+# قيد إقفال السنة (0058): سطر لكل حساب من غير مركز تكلفة حتى لو الحساب «لازم مركز تكلفة» (قرار المستخدم).
+NO_COST_CENTER_DOCS = frozenset({"year_closing"})
 _MASTER_FIELDS = {"treasury": ("treasury_id", "الخزنة"), "bank": ("bank_account_id", "الحساب البنكي"),
                   "expense": ("expense_type_id", "نوع المصروف")}
 
@@ -237,7 +239,8 @@ class PostingService:
                                "seen": len(groups), "account_id": account_id, "side": side, "raw": abs(amount),
                                "cost_center_id": center, "project_id": project, "party": party, "description": text,
                                "currency_code": currency, "fx_rate": rate, "fc": fc}
-                self._check_account(groups[key], accounts.get(account_id))
+                self._check_account(groups[key], accounts.get(account_id),
+                                    need_center=doc["code"] not in NO_COST_CENTER_DOCS)
             else:
                 group["raw"] += abs(amount)
                 if fc is not None:
@@ -267,7 +270,7 @@ class PostingService:
         return code, rate.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP), fc
 
     @staticmethod
-    def _check_account(g: dict[str, Any], account: dict[str, Any] | None) -> None:
+    def _check_account(g: dict[str, Any], account: dict[str, Any] | None, *, need_center: bool = True) -> None:
         name = g["role_name"]
         if account is None:
             raise BusinessError(f"«{name}»: الحساب مش موجود (ممكن يكون اتمسح).")
@@ -284,7 +287,7 @@ class PostingService:
                 raise BusinessError(f"«{name}»: الحساب «{label}» مالوش طرف — {PARTY_LABELS[party[0]]} "
                                     "مايتكتبش عليه.")
             raise BusinessError(f"«{name}»: الحساب «{label}» طرفه {PARTY_LABELS[kind]} — مش {PARTY_LABELS[party[0]]}.")
-        if account["requires_cost_center"] and not g["cost_center_id"]:
+        if need_center and account["requires_cost_center"] and not g["cost_center_id"]:
             raise BusinessError(f"«{name}»: الحساب «{label}» لازم يتكتب عليه مركز تكلفة.")
 
     @staticmethod

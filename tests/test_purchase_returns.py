@@ -27,6 +27,7 @@ from app.services.purchase_invoice_service import PurchaseInvoiceService
 from app.services.purchase_return_service import PurchaseReturnService, calculate
 from app.services.stock_ledger_service import NegativeStockError, StockLedgerService
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D1, D2, D3 = dt.date(2026, 3, 1), dt.date(2026, 3, 2), dt.date(2026, 3, 3)
 D_ = Decimal
@@ -342,7 +343,7 @@ def test_closed_year_blocks(env):
     _i, li = buy(env, [(env["item"], "10", "100")], d=dt.date(2025, 12, 1))
     rid = s.save_draft(None, ret(env, [rline(li[0], "1")], d=dt.date(2025, 12, 5)))
     with pytest.raises(psycopg.errors.RaiseException, match="مسودة"):
-        db.execute("UPDATE core.fiscal_years SET status = 'closed' WHERE year_code = '2025'")
+        raw_close_year(db, '2025')
     s.delete_return(rid)
 
 

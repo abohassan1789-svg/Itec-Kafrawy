@@ -107,11 +107,21 @@ def _info(parent: QWidget, title: str, text: str, icon=QMessageBox.Information) 
     box.exec()
 
 
+def year_closing_alert() -> dict | None:
+    """تنبيه «إقفال السنة» للواجهة الرئيسية (للي عنده صلاحية العرض بس)."""
+    from app.services.year_closing_service import YearClosingService
+
+    return YearClosingService().home_alert()
+
+
 class MainWindow(QMainWindow):
     def __init__(self, auth_service: AuthService | None = None,
                  factories: dict[str, ScreenFactory] | None = None,
-                 photo_provider: Callable[[], bytes | None] | None = None) -> None:
+                 photo_provider: Callable[[], bytes | None] | None = None,
+                 alert_provider: Callable[[], dict | None] | None = None) -> None:
         super().__init__()
+        self._alert_provider = alert_provider
+        self._badges: dict[str, str] = {}          # مفتاح الشاشة ← علامة جنبها في القايمة (زي «!» لإقفال السنة)
         self.auth_service = auth_service or AuthService()
         self.factories = SCREEN_FACTORIES if factories is None else factories
         self._photo_provider = photo_provider or self._load_photo
@@ -151,6 +161,7 @@ class MainWindow(QMainWindow):
         root.addWidget(self._rail)                 # RTL: أول عنصر = يمين
         root.addWidget(self._build_content(), 1)
         self._highlight(HOME)
+        self.refresh_alerts()
 
     # ---- من غير ✕ ---------------------------------------------------------
     def _hide_close_button(self) -> None:
@@ -287,6 +298,25 @@ class MainWindow(QMainWindow):
         box.addWidget(self.home_page, 1)
         return area
 
+    # ---- تنبيه «إقفال السنة» (المرحلة 10 — النموذج 10) ---------------------------------
+    def refresh_alerts(self) -> None:
+        """السنة اللي خلصت ولسه ماتقفلتش ← شريط أصفر في الرئيسية + «!» جنب «إقفال السنة» في القايمة."""
+        alert = None
+        if self._alert_provider is not None:
+            try:
+                alert = self._alert_provider()
+            except Exception:  # noqa: BLE001 - التنبيه عمره ما يوقّف البرنامج
+                alert = None
+        self._badges = {"year_closing": "!"} if alert else {}
+        if not alert:
+            self.home_page.set_alert(None)
+            return
+        state = ("جاهزة للإقفال ✔" if alert["ready"] else f"فيه {alert['blockers']} حاجة بتمنع الإقفال")
+        net = alert["net_profit"]
+        text = (f"⚠ السنة {alert['year_code']} خلصت من {alert['days']} يوم ولسه مااتقفلتش — صافي "
+                f"{'الربح' if net >= 0 else 'الخسارة'} {abs(net):,.2f} · {state}")
+        self.home_page.set_alert(text, "🔒 افتح إقفال السنة", lambda: self.open_screen("year_closing"))
+
     def _load_photo(self) -> bytes | None:
         if SESSION.user_id is None:
             return None
@@ -402,7 +432,10 @@ class MainWindow(QMainWindow):
                 sub.setObjectName("popSub")
                 lines.addWidget(sub)
             for item in group["items"]:
-                button = QPushButton(f"{item['icon']}   {item['title']}")
+                badge = self._badges.get(item["key"])
+                button = QPushButton(f"{item['icon']}   {item['title']}" + (f"   ⚠{badge}" if badge else ""))
+                if badge:
+                    button.setToolTip("السنة المالية خلصت ولسه مااتقفلتش")
                 button.setObjectName("popItem")
                 button.setCursor(Qt.PointingHandCursor)
                 if item["key"] == self._active_key:

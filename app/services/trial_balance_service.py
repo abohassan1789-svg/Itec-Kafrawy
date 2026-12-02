@@ -9,6 +9,8 @@
 * **الرصيد السابق**: حسابات الميزانية = كل اللي قبل «من» · الإيرادات والمصروفات = من أول السنة المالية بتاعة «من»
   (بتتقفل كل سنة في الأرباح المحتجزة). وصافي إيرادات ومصروفات السنين اللي قبل كده (لو لسه ماتقفلتش) بيتحط على حساب
   «الأرباح المحتجزة» في الرصيد السابق — عشان الميزان يفضل متوازن لحد ما قيد الإقفال يتعمل (المرحلة 10).
+* **قيد إقفال السنة** (المرحلة 10 — رد المستخدم 2026-12-02) **مستبعد افتراضياً** (السنة المقفولة بتطلع بإيراداتها
+  ومصروفاتها) + اختيار «بعد الإقفال» يدخّله (الإيرادات والمصروفات بتبقى صفر والربح في المحتجزة). في الحالتين متوازن.
 * **المرحّل بس** · الحسابات الصفرية (مالهاش رصيد ولا حركة) مستخبية إلا لو اتطلبت.
 * **الإجماليات** = مجموع الحسابات اللي مابتتكررش في العرض: في الشجرة و«الفرعي بس» ← الحسابات الفرعية · في مستوى
   معيّن ← حسابات المستوى ده (+ الفرعي اللي فوقه). ولازم مدين = دائن في كل عمودين.
@@ -73,7 +75,7 @@ class TrialBalanceService:
         return sorted({int(a["level"]) for a in self.repository.accounts()})
 
     def trial_balance(self, date_from: dt.date, date_to: dt.date, level: Any = "all",
-                      show_zero: bool = False) -> dict[str, Any]:
+                      show_zero: bool = False, include_closing: bool = False) -> dict[str, Any]:
         """الميزان كله في لقطة واحدة من القاعدة.
 
         ``level``: ``"all"`` (شجرة بكل المستويات) · ``"leaf"`` (الفرعي بس) · رقم المستوى.
@@ -89,7 +91,8 @@ class TrialBalanceService:
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             year_start = self.year_start(date_from, tx)
             accounts = self.repository.accounts(tx)
-            sums = {int(r["account_id"]): r for r in self.repository.balances(date_from, date_to, year_start, tx)}
+            sums = {int(r["account_id"]): r for r in self.repository.balances(date_from, date_to, year_start, tx,
+                                                                              include_closing=include_closing)}
             leaves = {int(a["id"]) for a in accounts if a["is_leaf"]}
             carried = sum((Decimal(r["carried"]) for k, r in sums.items() if k in leaves), ZERO)
             retained = self.repository.retained_account(tx) if abs(carried) >= CENT else None
@@ -127,7 +130,7 @@ class TrialBalanceService:
                   for t in TYPES}
         return {
             "date_from": date_from, "date_to": date_to, "year_start": year_start, "level": level,
-            "show_zero": show_zero, "accounts": shown, "type_totals": type_totals, "active_counts": active,
+            "show_zero": show_zero, "include_closing": include_closing, "accounts": shown, "type_totals": type_totals, "active_counts": active,
             "grand": grand, "balanced": is_balanced(grand), "carried": carried if retained else ZERO,
             "retained": retained,
         }

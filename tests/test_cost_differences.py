@@ -31,6 +31,7 @@ from app.services.sales_invoice_service import SalesInvoiceService
 from app.services.stock_ledger_service import StockLedgerService
 from app.services.stock_ledger_service import StockLine as S
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D_ = Decimal
 D0, D1, D2, D3, D4 = (dt.date(2026, 3, d) for d in (1, 2, 3, 4, 5))
@@ -266,7 +267,7 @@ def test_dates_and_closed_year(env):
         env["service"].book([sel(row)], dt.date(2027, 1, 5))
     # السنة ماتتقفلش وفيها فروق مستنية
     with pytest.raises(psycopg.errors.RaiseException, match="فروق التكلفة"):
-        env["db"].execute("UPDATE core.fiscal_years SET status = 'closed' WHERE year_code = '2026'")
+        raw_close_year(env["db"], '2026')
 
 
 def test_permissions(env, monkeypatch):

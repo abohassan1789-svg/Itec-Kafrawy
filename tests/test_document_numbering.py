@@ -38,10 +38,11 @@ def issue(env, doc_type, d):
 
 def test_types_seeded(env):
     types = {t["code"]: t for t in env["service"].list_types()}
-    assert len(types) == 25                                           # + سند قبض (0035) / سند صرف للمورد (0036) / حركة خزائن وبنوك (0037) / شيك وارد وصادر (0038) / صرف وتسوية عهدة (0040) / حركات الشركاء والتوزيع (0041) / تحويل بين المخازن (0046) / جرد وتسوية مخزون (0047) / إذن صرف وهمي (0055) / قيد فروق تكلفة (0056)
+    assert len(types) == 26                                           # + سند قبض (0035) / سند صرف للمورد (0036) / حركة خزائن وبنوك (0037) / شيك وارد وصادر (0038) / صرف وتسوية عهدة (0040) / حركات الشركاء والتوزيع (0041) / تحويل بين المخازن (0046) / جرد وتسوية مخزون (0047) / إذن صرف وهمي (0055) / قيد فروق تكلفة (0056) / قيد إقفال السنة (0058)
     assert [types[k]["prefix"] for k in ("partner_dep", "partner_wd", "partner_cap", "profit_dist")] == ["PD", "PW", "PC", "PF"]
     assert types["custody_disb"]["prefix"] == "CD" and types["custody_settle"]["prefix"] == "CS"
     assert types["cost_adjustment"]["prefix"] == "CV"                # CD مستخدم لصرف العهدة
+    assert types["year_closing"]["prefix"] == "YC"
     assert (types["sales_invoice"]["prefix"], types["sales_invoice"]["digits"]) == ("INV", 5)
     assert types["receipt"]["prefix"] == "RCV" and types["journal"]["prefix"] == "JV"
     assert types["customer_receipt"]["prefix"] == "RV" and types["supplier_payment"]["prefix"] == "PV"

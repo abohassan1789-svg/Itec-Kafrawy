@@ -28,6 +28,7 @@ from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.trial_balance_service import TrialBalanceService
 from app.services.voucher_service import VoucherService
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D = dt.date(2026, 3, 10)
 D_ = Decimal
@@ -196,7 +197,7 @@ def test_database_rules(env):
     # السنة ماتتقفلش وفيها مصروف مسودة
     svc.save_draft(None, data(db, amount="10"))
     with pytest.raises(psycopg.errors.RaiseException, match="مسودة"):
-        db.execute("UPDATE core.fiscal_years SET status = 'closed' WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
 
 
 def test_flow_vat_and_unpost(env):

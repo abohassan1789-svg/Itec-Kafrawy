@@ -26,6 +26,7 @@ from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.trial_balance_service import TrialBalanceService
 from app.services.voucher_service import VoucherService
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D = dt.date(2026, 3, 10)
 
@@ -148,7 +149,7 @@ def test_database_rules(env):
         db.execute("UPDATE cash.cash_transfers SET status = 'posted' WHERE id = %s", [tid])
     # السنة ماتتقفلش وفيها مسودة · تواريخها ماتسيبش حركة برّاها
     with pytest.raises(psycopg.errors.RaiseException, match="سند مسودة"):
-        db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
     with pytest.raises(psycopg.errors.RaiseException, match="برّا المدة"):
         db.execute("UPDATE core.fiscal_years SET start_date = '2026-04-01' WHERE year_code = '2026'")
     with pytest.raises((psycopg.errors.ForeignKeyViolation, psycopg.errors.RestrictViolation,
@@ -231,7 +232,7 @@ def test_transfer_flow(env):
     assert [r["id"] for r in ct.list_transfers(None, None, keyword="ct-2025-00001")] == [old]
     assert [r["id"] for r in ct.list_transfers(None, None, keyword="بنك مصر")] == [b2b]
     # السنة المقفولة ← مايتلغيش الترحيل · الميزان متوازن
-    db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2025'")
+    raw_close_year(db, '2025')
     with pytest.raises(BusinessError, match="مقفولة"):
         ct.unpost(old)
     assert TrialBalanceService(db).trial_balance(dt.date(2026, 1, 1), dt.date(2026, 12, 31))["balanced"]

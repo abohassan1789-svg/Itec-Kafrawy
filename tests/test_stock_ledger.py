@@ -19,6 +19,7 @@ from app.services.errors import BusinessError
 from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.stock_ledger_service import NegativeStockError, StockLedgerService
 from app.services.stock_ledger_service import StockLine as S
+from tests.helpers import raw_close_year
 
 D1, D2, D3, D4, D5 = (dt.date(2026, 3, d) for d in (1, 2, 3, 4, 5))
 
@@ -325,7 +326,7 @@ def test_database_guards(env):
 def test_closed_year(env):
     db = env["db"]
     buy(env, 1, 10, "100", dt.date(2025, 12, 20))
-    db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2025'")
+    raw_close_year(db, '2025')
     with pytest.raises(BusinessError, match="مقفولة"):
         buy(env, 2, 1, "100", dt.date(2025, 12, 21))
     with pytest.raises(BusinessError, match="مقفولة"):

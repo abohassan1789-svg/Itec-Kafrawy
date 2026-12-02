@@ -34,8 +34,13 @@ class TrialBalanceRepository:
             "FROM acc.accounts ORDER BY code")
 
     def balances(self, date_from: date, date_to: date, year_start: date,
-                 ex: Executor | None = None) -> list[dict]:
-        """لكل حساب (فرعي ورئيسي) فيه حركة لحد «إلى»: prev · debit · credit · carried — الرئيسي = مجموع اللي تحته."""
+                 ex: Executor | None = None, include_closing: bool = False) -> list[dict]:
+        """لكل حساب (فرعي ورئيسي) فيه حركة لحد «إلى»: prev · debit · credit · carried — الرئيسي = مجموع اللي تحته.
+
+        ``include_closing=False`` (الافتراضي — رد المستخدم 2026-12-02): قيود إقفال السنين (``year_closing``) مستبعدة،
+        فالسنة المقفولة بتطلع بإيراداتها ومصروفاتها مش أصفار. الميزان بيفضل متوازن ومفيش تكرار: ربح السنين اللي قبل
+        «من» بيرجع للمحتجزة عن طريق ``carried`` (صافي قائمة الدخل قبل أول السنة) بدل قيد الإقفال — نفس الرقم.
+        """
         return self._x(ex).fetch_all(
             "WITH RECURSIVE leaf AS ("
             "  SELECT l.account_id, "
@@ -48,7 +53,7 @@ class TrialBalanceRepository:
             "  FROM acc.journal_lines l "
             "  JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted' "
             "  JOIN acc.accounts a ON a.id = l.account_id "
-            "  WHERE e.entry_date <= %(t)s "
+            "  WHERE e.entry_date <= %(t)s AND (%(ic)s OR e.source_type <> 'year_closing') "
             "  GROUP BY l.account_id"
             "), up AS ("
             "  SELECT leaf.account_id AS leaf_id, leaf.account_id AS account_id FROM leaf "
@@ -59,7 +64,7 @@ class TrialBalanceRepository:
             "SELECT up.account_id, sum(leaf.prev) AS prev, sum(leaf.debit) AS debit, "
             "       sum(leaf.credit) AS credit, sum(leaf.carried) AS carried "
             "FROM up JOIN leaf ON leaf.account_id = up.leaf_id GROUP BY up.account_id",
-            {"f": date_from, "t": date_to, "ys": year_start})
+            {"f": date_from, "t": date_to, "ys": year_start, "ic": bool(include_closing)})
 
     def retained_account(self, ex: Executor | None = None) -> dict | None:
         """حساب «الأرباح المحتجزة» من الحسابات الافتراضية (وإلا أول حساب فرعي بدور «أرباح محتجزة»)."""

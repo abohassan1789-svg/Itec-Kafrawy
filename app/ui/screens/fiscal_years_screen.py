@@ -2,7 +2,7 @@
 (اختيار المستخدم 2026-11-07).
 
 ```
-┌ [سنة جديدة][تعديل][حفظ][حذف][إلغاء][تحديث][🔒 قفل / فتح السنة][تصدير إكسل][خروج]      (عرض) ┐
+┌ [سنة جديدة][تعديل][حفظ][حذف][إلغاء][تحديث][تصدير إكسل][خروج]                        (عرض) ┐
 ├──────────────────────────────────────┬──────────────────────────────────────┤
 │ ┌ بيانات السنة ┐ السنة* الاسم من* إلى* │ ┌ البحث والتسجيل ┐                     │
 │   الحالة (للعرض) ملاحظات              │ │ السنة │ الاسم │ من │ إلى │ الحالة │     │
@@ -12,7 +12,8 @@
 ```
 * «سنة جديدة» بتقترح السنة اللي بعد آخر سنة على طول (أو من «أول شهر في السنة» في بيانات الشركة).
 * الفترات بتتعمل لوحدها من «من/إلى» (بتتعرض وانت بتكتب، وبتتحفظ من القاعدة).
-* السنة المقفولة: «تعديل» و«حذف» مقفولين — لازم «فتح السنة» الأول (صلاحية لوحدها + كلمة سر إجراء).
+* السنة المقفولة: «تعديل» و«حذف» مقفولين. **الإقفال والفتح من شاشة «إقفال السنة» بس** (المرحلة 10 — زرار
+  «قفل / فتح السنة» القديم اتشال: مفيش سنة تتقفل من غير قيد إقفال).
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.services.fiscal_year_service import LOCK_ACTION_NAME, FiscalYearService, add_months, build_periods, fmt
+from app.services.fiscal_year_service import FiscalYearService, add_months, build_periods, fmt
 from app.ui.common import messages
 from app.ui.common.base_screen import RIGHT, BaseScreen
 from app.ui.common.data_table import DataTable, default_format
@@ -119,7 +120,7 @@ class FiscalYearsScreen(BaseScreen):
         self.status_label.setAlignment(RIGHT)
         self.notes = QPlainTextEdit()
         self.notes.setFixedHeight(60)
-        self.closed_hint = QLabel("🔒 السنة مقفولة — «تعديل» و«حذف» مقفولين لحد ما تتفتح.")
+        self.closed_hint = QLabel("🔒 السنة مقفولة — «تعديل» و«حذف» مقفولين (الإلغاء من «الحسابات» ← «إقفال السنة»).")
         self.closed_hint.setStyleSheet(f"color:{WARNING_TEXT}; font-weight:800;")
         self.closed_hint.setAlignment(RIGHT)
         form.addRow("السنة *", self.year_code)
@@ -159,11 +160,6 @@ class FiscalYearsScreen(BaseScreen):
         layout.addWidget(note)
         return self.periods_box
 
-    def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
-        self.lock_button = self._button("🔒 قفل / فتح السنة", "lock", self.toggle_lock)
-        layout.addWidget(self.lock_button)
-        self.lock_button.setVisible(self.has_action("lock"))
-
     def editable_widgets(self) -> list[QWidget]:
         return [self.year_code, self.name_ar, self.start_date, self.end_date, self.notes]
 
@@ -177,14 +173,6 @@ class FiscalYearsScreen(BaseScreen):
             self.edit_button.setEnabled(False)
             self.delete_button.setEnabled(False)
         self.closed_hint.setVisible(mode == "view" and self._is_closed())
-
-    def update_extra_buttons(self) -> None:
-        idle = self.mode == "view" and self.current_id is not None
-        self.lock_button.setEnabled(idle and self.can("lock"))
-        if idle:
-            self.lock_button.setToolTip("فتح السنة المقفولة" if self._is_closed() else "قفل السنة")
-        else:
-            self.lock_button.setToolTip("")
 
     # ---- القائمة -----------------------------------------------------------
     def format_cell(self, key: str, value: Any, row: dict) -> str:
@@ -336,33 +324,3 @@ class FiscalYearsScreen(BaseScreen):
 
     def delete_record(self, record_id: Any) -> None:
         self.years.delete_year(int(record_id), expected_version=self.current_version)
-
-    # ---- قفل / فتح السنة ---------------------------------------------------
-    def toggle_lock(self) -> None:
-        if self.mode != "view" or self.current_id is None or not self.can("lock"):
-            return
-        record = self.current_record or {}
-        closing = record.get("status") != "closed"
-        code = record.get("year_code", "")
-        if closing:
-            question = (f"هل تريد قفل السنة المالية {code}؟\n"
-                        "بعد القفل مش هينفع تتعدّل ولا تتمسح لحد ما تتفتح تاني.")
-        else:
-            question = f"هل تريد فتح السنة المالية {code}؟"
-        if not messages.ask_yes_no(self, "قفل السنة" if closing else "فتح السنة", question):
-            return
-        password = None
-        try:
-            if self.years.needs_lock_password():
-                from app.ui.dialogs.action_password_dialog import ask_action_password
-
-                password = ask_action_password(self, LOCK_ACTION_NAME)
-                if password is None:
-                    return
-            self.years.set_closed(int(self.current_id), closing, password, expected_version=self.current_version)
-        except Exception as exc:  # noqa: BLE001
-            self.report_error(LOCK_ACTION_NAME, exc)
-            return
-        self.refresh_list()
-        self.load(self.current_id)
-        messages.info(self, LOCK_ACTION_NAME, f"السنة المالية {code} {'اتقفلت' if closing else 'اتفتحت'}.")

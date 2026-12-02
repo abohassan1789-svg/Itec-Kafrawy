@@ -26,6 +26,7 @@ from app.services.opening_balance_service import OpeningBalanceService
 from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.supplier_service import SupplierService
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D = dt.date(2026, 1, 1)
 
@@ -230,7 +231,7 @@ def test_post_and_unpost(env):
     # السنة المقفولة ← مايتلغيش ترحيله
     service.unpost(header(db)["row_version"])
     service.save({"balance_date": dt.date(2025, 12, 31), "notes": ""}, [], header(db)["row_version"], post=True)
-    db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2025'")
+    raw_close_year(db, '2025')
     with pytest.raises(BusinessError, match="مقفولة"):
         service.unpost(header(db)["row_version"])
 

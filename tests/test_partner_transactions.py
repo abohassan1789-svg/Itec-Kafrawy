@@ -25,6 +25,7 @@ from app.services.partner_transaction_service import PartnerTransactionService, 
 from app.services.permissions_sync_service import PermissionsSyncService
 from app.ui.common import messages
 from tests.test_account_statement import entry
+from tests.helpers import raw_close_year
 
 D1, D2, D3 = dt.date(2026, 3, 1), dt.date(2026, 3, 10), dt.date(2026, 3, 20)
 
@@ -139,7 +140,7 @@ def test_database_rules(env):
         db.execute("UPDATE acc.profit_distribution_lines SET amount = 1 WHERE distribution_id = %s", [x])
     # السنة ماتتقفلش وفيها مسودة
     with pytest.raises(psycopg.errors.RaiseException, match="سند مسودة"):
-        db.execute("UPDATE core.fiscal_years SET status = 'closed' WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
 
 
 # ---- الإيداع والسحب ورأس المال ----------------------------------------------------

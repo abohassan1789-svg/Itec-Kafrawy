@@ -187,6 +187,12 @@ def _cost_differences() -> QWidget:
     return CostDifferencesScreen()
 
 
+def _year_closing() -> QWidget:
+    from app.ui.screens.year_closing_screen import YearClosingScreen
+
+    return YearClosingScreen()
+
+
 def _sales_invoices() -> QWidget:
     from app.ui.screens.sales_invoices_screen import SalesInvoicesScreen
 
@@ -321,6 +327,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "supplier_cheques": _supplier_cheques,
     "expenses": _expenses,
     "expense_types": _expense_types,
+    "year_closing": _year_closing,
     "warehouses": _warehouses,
     "units_brands": _units_brands,
     "item_categories": _item_categories,

@@ -38,7 +38,10 @@ SCREEN_ACTIONS: tuple[tuple[str, str, str], ...] = (
     # «إظهار التكلفة والربح» = يشوف تكلفة البضاعة والربح (من غيرها التكلفة والمتوسط مابيبانوش).
     ("over_credit", "تجاوز حد الائتمان", "Over Credit Limit"),
     ("show_cost", "إظهار التكلفة والربح", "Show Cost & Profit"),
-    ("lock", "قفل / فتح", "Lock / Unlock"),
+    # إقفال السنة (2026-12-02 — المرحلة 10): «قفل / فتح» القديم بتاع «السنة المالية والفترات» اتشال (قرار المستخدم:
+    # مفيش سنة تتقفل من غير قيد إقفال) — والإقفال وإلغاؤه صلاحيتين لوحدهم في شاشة «إقفال السنة».
+    ("close", "إقفال السنة", "Close Year"),
+    ("reopen", "إلغاء الإقفال", "Reopen Year"),
 )
 
 REPORT_ACTIONS: tuple[tuple[str, str, str], ...] = (
@@ -50,8 +53,8 @@ REPORT_ACTIONS: tuple[tuple[str, str, str], ...] = (
 )
 
 # إجراءات حساسة بيتحطلها كلمة سر وقت المنح، والبرنامج بيسأل عليها قبل التنفيذ.
-# «قفل / فتح» (السنة المالية) حساس برضه: بيوقف/يفتح الترحيل في سنة كاملة.
-PASSWORD_ACTIONS: tuple[str, ...] = ("delete_all", "show_totals", "lock")
+# «إقفال السنة» و«إلغاء الإقفال» حساسين برضه: بيوقفوا / يفتحوا الترحيل في سنة كاملة.
+PASSWORD_ACTIONS: tuple[str, ...] = ("delete_all", "show_totals", "close", "reopen")
 
 ACTION_NAMES_AR = {code: ar for code, ar, _en in (*SCREEN_ACTIONS, *REPORT_ACTIONS)}
 ACTION_NAMES_EN = {code: en for code, _ar, en in (*SCREEN_ACTIONS, *REPORT_ACTIONS)}
@@ -146,6 +149,12 @@ SECTIONS: tuple[Section, ...] = (
             Target("expense_types", "أنواع المصروفات", "Expense Types", icon="🧾",
                    actions=("view", "create", "edit", "save", "delete", "export")),
         ), icon="🧾"),
+        # «إقفال السنة» (المرحلة 10 — النموذج 10 اختيار المستخدم 2026-12-02): قيد الإقفال في «الأرباح المحتجزة» + قفل
+        # السنة · «إلغاء الإقفال» صلاحية لوحدها بسبب إجباري · الاتنين بكلمة سر الإجراء · الطباعة (التقرير) اتأجّلت.
+        Group("إقفال السنة", (
+            Target("year_closing", "إقفال السنة", "Year-End Closing", icon="🔒",
+                   actions=("view", "close", "reopen", "print")),
+        ), icon="🔒"),
     )),
     Section("sales", "المبيعات", "Sales", "🛒", groups=(
         Group("العملاء", (
@@ -267,7 +276,7 @@ SECTIONS: tuple[Section, ...] = (
             Target("company", "بيانات الشركة", "Company Info", icon="🏢",
                    actions=("view", "edit", "save")),
             Target("fiscal_years", "السنة المالية والفترات", "Fiscal Years & Periods", icon="📅",
-                   actions=("view", "create", "edit", "save", "delete", "export", "lock")),
+                   actions=("view", "create", "edit", "save", "delete", "export")),
             Target("currencies", "العملات وأسعار الصرف", "Currencies & Exchange Rates", icon="💱",
                    actions=("view", "create", "edit", "save", "delete", "export")),
             Target("tax_codes", "أكواد الضريبة", "Tax Codes", icon="🧾",

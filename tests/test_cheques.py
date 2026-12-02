@@ -25,6 +25,7 @@ from app.services.cheque_service import TRANSITIONS, ChequeService, due_bucket
 from app.services.errors import BusinessError, ConcurrentEditError, PermissionDenied
 from app.services.permissions_sync_service import PermissionsSyncService
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D = dt.date(2026, 3, 10)
 DUE = dt.date(2026, 4, 10)
@@ -298,7 +299,7 @@ def test_database_guards(env):
     # السنة ماتتقفلش وفيها شيك مسودة
     s.save_draft(None, cin(db, "x"))
     with pytest.raises(psycopg.errors.RaiseException, match="مسودة"):
-        db.execute("UPDATE core.fiscal_years SET status = 'closed' WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
 
 
 def test_permissions(env):

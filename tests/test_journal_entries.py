@@ -25,6 +25,7 @@ from app.services.errors import BusinessError, ConcurrentEditError, PermissionDe
 from app.services.journal_service import JournalService, parse_money
 from app.services.permissions_sync_service import PermissionsSyncService
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D = dt.date(2026, 10, 31)
 
@@ -183,11 +184,11 @@ def test_database_rules(env):
         db.execute("UPDATE acc.accounts SET party_kind = NULL WHERE code = '1103'")
     # السنة: ماتتقفلش وفيها مسودات · المقفولة مفيهاش أي تعديل ولا قيد جديد · اللي عليها قيود ماتتمسحش
     with pytest.raises(psycopg.errors.RaiseException, match="مسودة — رحّلهم أو امسحهم"):
-        db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
     old = raw_entry(db, d=dt.date(2025, 6, 1))
     post_sql(db, old)
     assert entry(db, old)["entry_no"] == "JV-2025-00001"
-    db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2025'")
+    raw_close_year(db, '2025')
     with pytest.raises(psycopg.errors.RaiseException, match="مقفولة"):
         db.execute("UPDATE acc.journal_entries SET status = 'draft' WHERE id = %s", [old])
     with pytest.raises(psycopg.errors.RaiseException, match="مقفولة"):

@@ -26,6 +26,7 @@ from app.services.errors import BusinessError, ConcurrentEditError, PermissionDe
 from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.trial_balance_service import TrialBalanceService
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D = dt.date(2026, 3, 10)
 
@@ -161,14 +162,14 @@ def test_database_rules(env):
     assert row(db, "customer_receipts", vid)["voucher_no"] is None            # الرقم رجع مع الـ rollback
     # السنة ماتتقفلش وفيها مسودة · تواريخها ماتسيبش سند برّاها
     with pytest.raises(psycopg.errors.RaiseException, match="سند مسودة"):
-        db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
     with pytest.raises(psycopg.errors.RaiseException, match="برّا المدة"):
         db.execute("UPDATE core.fiscal_years SET start_date = '2026-04-01' WHERE year_code = '2026'")
     # سند الصرف: المورد بدل العميل (نفس الحماية) · المسودة من غير رقم بتتمسح · الجدول التاني لوحده
     pid = ins("supplier_payments")
     db.execute("DELETE FROM cash.customer_receipts WHERE id = %s", [vid])
     with pytest.raises(psycopg.errors.RaiseException, match="فيها 1 سند مسودة"):   # مسودة الصرف بتتعدّ برضه
-        db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
     assert row(db, "supplier_payments", pid) is not None
     stopped = one(db, "INSERT INTO party.suppliers (seq, name_ar, group_id, currency_code, is_active) "
                       "SELECT 7, 'مورد موقوف', group_id, 'EGP', false FROM party.suppliers WHERE seq = 0 RETURNING id")
@@ -252,7 +253,7 @@ def test_receipt_flow(env):
     assert [r["id"] for r in rv.list_vouchers(None, None, keyword="rv-2025-00001")] == [old]
     assert [r["id"] for r in rv.list_vouchers(None, None, keyword="نقدي")] == [vid, old]
     # السنة المقفولة ← مايتلغيش الترحيل
-    db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2025'")
+    raw_close_year(db, '2025')
     with pytest.raises(BusinessError, match="مقفولة"):
         rv.unpost(old)
     # ميزان المراجعة متوازن والعميل عليه الحركة
@@ -486,4 +487,4 @@ def test_migration_keeps_used_customer_payments(temp_db, tmp_path):
     with pytest.raises(psycopg.errors.RaiseException, match="العميل مش موجود"):    # الحماية لسه شغالة
         db.execute("UPDATE cash.customer_payments SET customer_id = -1")
     with pytest.raises(psycopg.errors.RaiseException, match="سند مسودة"):
-        db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now()")
+        raw_close_year(db)

@@ -193,23 +193,20 @@ def _year(code: int) -> dict:
             "end_date": date(code, 12, 31)}
 
 
-def test_fiscal_years_two_devices_save_lock_delete(env):
+def test_fiscal_years_two_devices_save_delete(env):
+    """(«قفل / فتح السنة» اتشال — الإقفال وجهازين في tests/test_year_closing.py.)"""
     dev1, dev2 = env["dev1"], env["dev2"]
     svc1, svc2 = FiscalYearService(dev1), FiscalYearService(dev2)
     yid = svc1.save_year(None, _year(2026))
     seen = svc2.get_year(yid)
     svc1.save_year(yid, {**_year(2026), "notes": "من الأول"}, expected_version=seen["row_version"])
     for attempt in (lambda: svc2.save_year(yid, {**_year(2026), "notes": "من التاني"}, seen["row_version"]),
-                    lambda: svc2.set_closed(yid, True, expected_version=seen["row_version"]),
                     lambda: svc2.delete_year(yid, expected_version=seen["row_version"])):
         with pytest.raises(ConcurrentEditError, match=EDITED):
             attempt()
     year = svc1.get_year(yid)
     assert year["notes"] == "من الأول" and year["status"] == "open"
-    svc1.set_closed(yid, True, expected_version=year["row_version"])                  # القفل بيزوّد الإصدار
-    with pytest.raises(ConcurrentEditError, match=EDITED):
-        svc2.set_closed(yid, True, expected_version=year["row_version"])
-    assert svc1.get_year(yid)["row_version"] == year["row_version"] + 1
+    assert year["row_version"] == seen["row_version"] + 1
 
 
 def test_currencies_and_rates_two_devices(env):
@@ -384,21 +381,21 @@ def test_company_screen_two_devices(env):
     assert CompanyService(dev1).get_company()["name_ar"] == "الشركة — الأول"
 
 
-def test_fiscal_years_screen_lock_conflict(env):
+def test_fiscal_years_screen_save_conflict(env):
+    """(«قفل / فتح السنة» اتشال من الشاشة — المرحلة 10.) تعديل من جهازين على نفس السنة."""
     from app.ui.screens.fiscal_years_screen import FiscalYearsScreen
 
     dev1, dev2 = env["dev1"], env["dev2"]
     yid = FiscalYearService(dev1).save_year(None, _year(2026))
     s1 = FiscalYearsScreen(FiscalYearService(dev1))
     s1.load(yid)
+    s1.edit_record()
+    s1.notes.setPlainText("من الشاشة")
     seen = FiscalYearService(dev2).get_year(yid)
     FiscalYearService(dev2).save_year(yid, {**_year(2026), "notes": "اتعدّلت"}, seen["row_version"])
-    s1.toggle_lock()
-    assert any(EDITED in text for text in env["shown"])
-    year = FiscalYearService(dev1).get_year(yid)
-    assert year["status"] == "open" and s1.current_version == year["row_version"]    # مااتقفلتش واتحدّثت
-    s1.toggle_lock()                                           # بعد التحديث ← القفل بيشتغل
-    assert FiscalYearService(dev1).get_year(yid)["status"] == "closed"
+    s1.save()
+    assert EDITED in env["conflicts"][-1] and s1.mode == "edit"
+    assert FiscalYearService(dev1).get_year(yid)["notes"] == "اتعدّلت"
 
 
 def test_currencies_screen_two_devices(env):

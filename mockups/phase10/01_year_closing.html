@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نماذج «إقفال السنة» — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6330;--b:#2563EB;--bd:#1D4ED8;--r:#DC2626;--rd:#B91C1C;--gr:#4B5563;--grd:#374151;
+ --bo:#D7DEE7;--cb:#E5E7EB;--bg:#F5F7FA;--ro:#F4F6F9;--sel:#E7F6EE;--tot:#E8F5EC;--totb:#BFE6CF;--ft:#EAF6EF;--ftb:#D7EBDF;--tx:#111827;--pk:#BE185D}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;background:#DCE3EA;color:var(--tx);font-size:13px}
+.top{background:var(--gd);color:#fff;padding:12px 20px;position:sticky;top:0;z-index:20}
+.top h1{margin:0 0 3px;font-size:19px;font-weight:900}.top p{margin:0;font-size:13px;opacity:.92}
+.wrap{padding:16px;max-width:1560px;margin:auto}
+.note{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.75}
+.note ul,.qs ol{margin:4px 0 0;padding-right:20px}
+.qs{background:#EFF6FF;color:#1E3A8A;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}
+.qs li{margin-bottom:3px}
+.mnav{position:sticky;top:54px;z-index:15;background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px 10px;margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.mnav b{color:var(--g);font-weight:900;margin-left:4px}
+.mnav span{cursor:pointer;border:1px solid var(--bo);border-radius:8px;padding:4px 11px;font-weight:800;background:#fff;color:#334155}
+.mnav span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.mnav .go{margin-right:auto;display:flex;gap:6px}.mnav .go span{background:#F1F5F9}
+.mh{margin:0 0 4px;color:var(--g);font-size:19px;font-weight:900}.mh i{font-style:normal;display:inline-block;background:var(--g);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;margin-left:6px;font-size:14px}
+.md{color:#475569;font-size:13.5px;margin:0 0 8px}
+.demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FFFBEB;border:1px dashed #F59E0B;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12.5px;font-weight:800;color:#92400E}
+.chip{cursor:pointer;border:1px dashed #B45309;border-radius:12px;padding:2px 10px;background:#fff}
+.chip.on{background:#B45309;color:#fff;border-style:solid}
+.chip.bl{border-color:#2563EB;color:#1D4ED8}
+.scr{background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.15);position:relative}
+.wbar{height:30px;background:#fff;border-bottom:1px solid var(--cb);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px}
+.wbar .x{margin-right:auto;color:#64748B;letter-spacing:10px}
+.body{padding:6px 12px 10px;display:flex;flex-direction:column;gap:8px}
+.hdr{display:flex;align-items:flex-start;gap:12px;padding:4px 4px 0}
+.ttl{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:#1F2D3D}
+.ttl .ic{color:var(--g);font-size:22px}
+.sub{color:#6B7280;font-size:12px;font-weight:700}
+.meta{margin-right:auto;color:#6B7280;font-size:12px;font-weight:700;line-height:1.6;text-align:left;direction:rtl}
+.st{display:inline-block;border-radius:10px;padding:1px 10px;font-size:12px;font-weight:800;border:1px solid}
+.st.dr{background:#FEF3C7;color:#92400E;border-color:#FDE68A}.st.po{background:#E8F5EC;color:var(--g);border-color:#BFE6CF}
+.tbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 4px 6px;border-bottom:1px solid var(--cb)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:34px;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none}
+.btn.g{background:var(--g);color:#fff;border-color:var(--g)}.btn.g:hover{background:var(--gd)}
+.btn.b{background:var(--b);color:#fff;border-color:var(--b)}.btn.b:hover{background:var(--bd)}
+.btn.r{background:var(--r);color:#fff;border-color:var(--r)}.btn.r:hover{background:var(--rd)}
+.btn.w{background:#fff;color:#374151;border-color:var(--bo)}.btn.w:hover{background:#F3F4F6}
+.btn.k{background:var(--gr);color:#fff;border-color:var(--gr)}.btn.k:hover{background:var(--grd)}
+.btn.o{background:#fff;color:var(--g);border-color:var(--g)}.btn.o:hover{background:var(--sel)}
+.btn.off{background:#EAECEF!important;color:#AEB6C0!important;border-color:#EAECEF!important;cursor:default}
+.btn.sq{width:38px;justify-content:center;padding:0;font-size:15px}
+.ck{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:0 6px;cursor:pointer;white-space:nowrap}
+.ck input{width:16px;height:16px;accent-color:var(--g);cursor:pointer;margin:0}
+.secT{display:flex;align-items:center;gap:8px;color:var(--g);font-size:15px;font-weight:800;margin:2px 4px 6px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 20px;padding:0 4px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px}
+.fl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl>label{font-size:12px;font-weight:700;color:#111827;min-height:16px}
+.in,.sl{height:30px;border:1px solid var(--bo);border-radius:6px;background:#fff;padding:1px 8px;color:#111827;font:inherit;font-size:12px;font-weight:700;width:100%;min-width:0;outline:none}
+.in:focus,.sl:focus{border-color:var(--g)}
+.in.ro,.in:disabled,.sl:disabled{background:var(--ro);color:#374151}
+.in.bad,.sl.bad{border-color:#DC2626;background:#FEF2F2}
+.n{direction:ltr;text-align:left}
+.lkw{display:flex;gap:5px;align-items:center}.lkw .sl,.lkw .in{flex:1}
+.lkb{width:30px;height:30px;flex-shrink:0;border-radius:6px;background:var(--g);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.card{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:12px 16px 14px;box-shadow:0 2px 14px rgba(15,23,42,.09);min-width:0}
+.row{display:flex;gap:16px;align-items:stretch}
+.tblw{border:1px solid var(--cb);border-radius:8px;overflow:auto;background:#fff;min-height:210px;max-height:330px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-weight:700}
+.tbl th{background:var(--g);color:#fff;font-size:12px;font-weight:800;padding:9px 6px;text-align:center;position:sticky;top:0;z-index:1;white-space:nowrap}
+.tbl th.pf{background:var(--pk)}
+.tbl td{padding:8px 6px;border-bottom:1px solid #EEF1F4;color:#374151;text-align:center;white-space:nowrap}
+.tbl tr:nth-child(even) td{background:#FAFBFC}
+.tbl tr.sel td{background:var(--sel);color:#0B3B23}
+.tbl tr[data-row]{cursor:pointer}
+.tbl td.nm{text-align:right}
+.tbl td.pf{background:#FDF2F8!important}
+.tbl td .in,.tbl td .sl{height:26px;font-size:12.5px}
+.tbl td .in.q{width:70px}.tbl td .in.p{width:86px}.tbl td .in.d{width:54px}.tbl td .sl{width:auto}
+.av{display:inline-block;min-width:44px;border-radius:6px;padding:1px 6px;background:#ECFDF3;color:#087443}
+.av.low{background:#FEE2E2;color:#B91C1C}
+.ln-e{display:block;color:#B91C1C;font-size:11px;font-weight:800;white-space:normal;text-align:right}
+.ln-w{display:block;color:#92400E;font-size:11px;font-weight:800;white-space:normal;text-align:right}
+.ln-i{display:block;color:#1D4ED8;font-size:11px;font-weight:700;text-align:right;white-space:normal}
+.empty{color:#94A3B8;padding:40px 0!important;font-weight:700}
+.tfoot{display:flex;justify-content:space-between;align-items:center;background:var(--ft);border:1px solid var(--ftb);border-radius:8px;height:38px;padding:0 14px;margin-top:8px;color:#0B3B23;font-weight:800}
+.tfoot b{font-size:14px;direction:ltr}
+.side{width:340px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.sr{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#F9FAFB;border:1px solid #EEF1F4;border-radius:8px;min-height:44px;padding:4px 12px;font-weight:700}
+.sr b{font-size:14px;font-weight:800;direction:ltr}
+.sr .in{width:110px}
+.sr small.fc{display:block;color:#1D4ED8;font-size:11px;font-weight:700}
+.net{display:flex;align-items:center;justify-content:space-between;background:var(--tot);border:1px solid var(--totb);border-radius:10px;min-height:56px;padding:8px 14px;color:var(--g);font-weight:800;font-size:12.5px}
+.net b{font-size:17px;direction:ltr}
+.net.egp{min-height:40px;background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8}.net.egp b{font-size:14px}
+.ready{font-weight:800;font-size:13px;padding:4px 6px}.ready.ok{color:#087443}.ready.no{color:#B91C1C}
+.add{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.add .fl.it{flex:1;min-width:230px}
+.add .fl.s{width:92px}.add .fl.m{width:160px}
+.add .btn{height:36px;font-size:12.5px}
+.info{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:12px;font-weight:700;color:#475569}
+.info b{color:#1D4ED8;direction:ltr;unicode-bidi:isolate}
+.msg{border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px}
+.msg.ok{background:#ECFDF3;color:#087443;border:1px solid #B7E4C7}.msg.no{background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA}
+.msg.inf{background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE}
+.cf{background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px}
+.ckl{display:flex;flex-direction:column}
+.ckl div{display:flex;gap:6px;align-items:flex-start;font-size:12px;font-weight:700;padding:5px 2px;border-bottom:1px dashed #E2E8F0}
+.ckl b{width:16px;flex-shrink:0;text-align:center}
+.ckl .ok b{color:#087443}.ckl .no b{color:#B91C1C}.ckl .wr b{color:#B45309}.ckl .in b{color:#2563EB}
+.stabs{display:flex;gap:3px;border-bottom:2px solid var(--g)}
+.stabs span{flex:1;text-align:center;padding:6px 3px;font-weight:800;font-size:12px;background:#EEF2F6;color:#475569;border-radius:6px 6px 0 0;cursor:pointer}
+.stabs span.on{background:var(--g);color:#fff}
+.mini{width:100%;border-collapse:collapse;font-size:12px;font-weight:700}
+.mini th{background:#F1F5F9;color:#334155;padding:6px 5px;font-weight:800;text-align:right}
+.mini td{padding:6px 5px;border-bottom:1px solid #EEF1F4}
+.mini td.n,.mini th.n{text-align:left;direction:ltr}
+.ok-l{color:#087443;font-weight:800}.bad-l{color:#B91C1C;font-weight:800}
+.htabs{display:flex;gap:4px;padding:0 4px}
+.htabs span{padding:6px 16px;border-radius:8px 8px 0 0;font-weight:800;background:#EEF2F6;color:#475569;cursor:pointer;border:1px solid var(--cb);border-bottom:none}
+.htabs span.on{background:#fff;color:var(--g)}
+.hpane{background:#fff;border:1px solid var(--cb);border-radius:0 8px 8px 8px;padding:12px 12px 14px}
+.ccard{width:340px;flex-shrink:0;border-right:4px solid var(--pk)}
+.ccard .tp{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.ccard .avt{width:38px;height:38px;border-radius:50%;background:#FCE7F3;color:var(--pk);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-weight:700;font-size:12.5px;border-bottom:1px dashed #E5E7EB}
+.kv b{direction:ltr;unicode-bidi:isolate}
+.bar{height:9px;background:#F1F5F9;border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:var(--g)}.bar i.w{background:#F59E0B}.bar i.x{background:#DC2626}
+.pcard{border-right:4px solid #7C3AED}
+.pgrid{display:grid;grid-template-columns:1.6fr repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.pgrid .sr{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:54px}
+.pgrid .sr small{color:#6B7280;font-size:11.5px}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:8px}
+.strip .sr{flex-direction:column;align-items:flex-start;justify-content:center;min-height:60px;gap:2px}
+.strip .sr small{color:#6B7280;font-size:11.5px}
+.strip .sr .in{width:100%}
+.strip .net{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+.wcell{display:inline-block;min-width:54px;border-radius:6px;padding:2px 6px;background:#F1F5F9;font-weight:800}
+.wcell.up{background:#E8F5EC;color:#087443}
+.lock{background:#FDF2F8;border:1px dashed #F9A8D4;color:#9D174D;border-radius:8px;padding:8px 12px;font-weight:800;font-size:12.5px}
+/* شكل الأكسس */
+.acc{background:#ECE9D8;border:2px solid #7A96DF;border-radius:4px;font-family:Tahoma,Arial,sans-serif;font-size:12px;color:#000;flex:1}
+.acc .at{background:linear-gradient(#0A246A,#3A6EA5);color:#fff;padding:4px 8px;font-weight:bold}
+.acc .ab{padding:10px}
+.acc .ar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 14px;margin-bottom:8px}
+.acc label{display:block;font-weight:bold;color:#000080}
+.acc .ai{background:#fff;border:1px solid #7F9DB9;height:22px;padding:2px 4px;font-weight:normal;overflow:hidden;white-space:nowrap}
+.acc table{width:100%;border-collapse:collapse;background:#fff}
+.acc th{background:#D4D0C8;border:1px solid #808080;padding:3px;font-weight:bold}
+.acc td{border:1px solid #C0C0C0;padding:3px;text-align:center}
+.acc .abt{display:flex;gap:6px;margin-top:8px}.acc .abt span{background:#D4D0C8;border:2px outset #fff;padding:3px 12px}
+.chg{width:540px;flex-shrink:0}
+.chg li{margin-bottom:6px;line-height:1.6;font-weight:700;font-size:12.5px}
+</style>
+<style>
+.dpos{color:#B91C1C;font-weight:900}.dneg{color:#087443;font-weight:900}.dz{color:#64748B;font-weight:800}
+.tag{display:inline-block;border-radius:10px;padding:1px 9px;font-size:11.5px;font-weight:800;border:1px solid}
+.tag.op{background:#E8F5EC;color:var(--g);border-color:#BFE6CF}.tag.cl{background:#FDF2F8;color:#9D174D;border-color:#F9A8D4}.tag.dr{background:#FEF3C7;color:#92400E;border-color:#FDE68A}.tag.zr{background:#F1F5F9;color:#475569;border-color:#CBD5E1}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px;box-shadow:0 2px 10px rgba(15,23,42,.07);border-top:4px solid var(--g)}
+.kpi small{display:block;color:#6B7280;font-weight:800;font-size:12px}.kpi b{display:block;font-size:19px;font-weight:900;direction:ltr;text-align:right;margin-top:2px}
+.kpi.w{border-top-color:#F59E0B}.kpi.r{border-top-color:var(--r)}.kpi.b{border-top-color:var(--b)}.kpi.p{border-top-color:var(--pk)}
+.pop{position:absolute;inset:70px 120px auto 120px;z-index:30;background:#fff;border:2px solid var(--g);border-radius:12px;box-shadow:0 20px 50px rgba(15,23,42,.35);padding:12px 16px}
+.pop.red{border-color:var(--r)}
+.pop .ph{display:flex;align-items:center;gap:8px;color:var(--g);font-weight:900;font-size:16px;margin-bottom:8px}.pop.red .ph{color:var(--r)}.pop .ph span{margin-right:auto;cursor:pointer;color:#64748B;font-size:13px}
+.mw{display:flex;border:1px solid #94A3B8;border-radius:8px;overflow:hidden;background:var(--bg);min-height:300px;box-shadow:0 6px 18px rgba(15,23,42,.15)}
+.mw .nav{width:230px;background:var(--gd);color:#fff;padding:10px 0;flex-shrink:0}
+.mw .nav div{padding:7px 16px;font-weight:800;font-size:13px;opacity:.85}.mw .nav div.h{opacity:1;background:rgba(255,255,255,.12)}
+.mw .nav div.s{padding-right:30px;font-size:12.5px;opacity:.95}.mw .nav div.s.on{background:#fff;color:var(--gd)}
+.badge{display:inline-block;background:#F59E0B;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;margin-right:6px}
+.alert{background:#FFFBEB;border:1px solid #FCD34D;border-right:5px solid #F59E0B;border-radius:10px;padding:10px 14px;font-weight:800;color:#92400E;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.alert .btn{margin-right:auto}
+.grp td{background:#F1F5F9!important;font-weight:900;color:#0F172A;text-align:right}
+.tot td{background:var(--tot)!important;font-weight:900;color:#0B3B23}
+.steps{display:flex;gap:6px;padding:0 4px}
+.steps span{flex:1;text-align:center;padding:9px 6px;border-radius:8px;font-weight:800;background:#EEF2F6;color:#475569;cursor:pointer;border:1px solid var(--cb)}
+.steps span.dn{background:#E8F5EC;color:var(--g);border-color:#BFE6CF}.steps span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.steps span.bad{background:#FEF2F2;color:#B91C1C;border-color:#FECACA}
+.wnav{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:4px}
+.yc{flex:1;background:#fff;border:1px solid var(--cb);border-radius:12px;padding:12px 16px;cursor:pointer;border-top:6px solid #CBD5E1;box-shadow:0 2px 10px rgba(15,23,42,.07)}
+.yc.cl{border-top-color:var(--pk)}.yc.op{border-top-color:var(--g)}.yc.nx{border-top-color:var(--b)}
+.yc.sel{outline:3px solid var(--g);outline-offset:1px}
+.yc h3{margin:0 0 4px;font-size:20px;font-weight:900;color:#1F2D3D}.yc .kv{font-size:12px}
+.arrow{display:flex;align-items:center;justify-content:center;font-size:28px;color:#94A3B8;font-weight:900}
+.ckt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ckt div{background:#fff;border:1px solid var(--cb);border-radius:10px;padding:10px 12px;font-weight:700;font-size:12.5px;border-right:5px solid #CBD5E1;display:flex;flex-direction:column;gap:6px;min-height:92px}
+.ckt div.ok{border-right-color:#16A34A}.ckt div.no{border-right-color:var(--r);background:#FEF2F2}.ckt div.wr{border-right-color:#F59E0B;background:#FFFBEB}.ckt div.in{border-right-color:var(--b)}
+.ckt div b{font-size:15px}.ckt .btn{height:26px;font-size:11.5px;align-self:flex-start;margin-top:auto}
+.isl{display:flex;flex-direction:column;gap:4px}
+.isl div{display:flex;justify-content:space-between;padding:6px 10px;border-radius:6px;background:#F9FAFB;border:1px solid #EEF1F4;font-weight:700}
+.isl div b{direction:ltr}.isl div.t{background:var(--tot);border-color:var(--totb);color:#0B3B23;font-weight:900}
+.flow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:300px;flex-shrink:0}
+.flow .big{font-size:40px;color:var(--g)}
+.dlgw{position:relative;min-height:560px}
+.radio{display:flex;gap:18px;font-weight:800;padding:4px}
+.radio label{display:flex;gap:6px;align-items:center;cursor:pointer}.radio input{accent-color:var(--g);width:16px;height:16px}
+.pwrow{display:flex;gap:10px;align-items:flex-end;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>A-H CODE — نماذج «إقفال السنة» (المرحلة 10)</h1>
+  <p>بنفس استايل البرنامج (أخضر Hr GAD): الأزرار فوق ← اختيار السنة ← الإجماليات يمين والجدول جنبها. كل نموذج في صفحة لوحده (الأرقام فوق أو الأسهم ← →)، والبيانات وهمية، وكل النماذج شغالة على نفس الأرقام — جرّب «🔒 إقفال السنة» و«↩ إلغاء الإقفال» والشريط الأصفر.</p>
+</div>
+<div class="wrap">
+  <div class="note" id="note"></div>
+  <div class="qs" id="qs"></div>
+  <div class="mnav" id="mnav"></div>
+  <div id="page"></div>
+</div>
+<script>
+// ===== البيانات (وهمية) — bal = الرصيد بإشارة (موجب = مدين · سالب = دائن) لحد 31/12/2026 من القيود المرحّلة
+const Y={code:"2026",start:"2026-01-01",end:"2026-12-31",next:"2027"};
+const IS=[
+ {c:"4101",n:"مبيعات بضاعة",t:"rev",bal:-4850000},{c:"4102",n:"إيراد الخدمات",t:"rev",bal:-620000},
+ {c:"4103",n:"مردودات المبيعات",t:"rev",bal:96500},{c:"4301",n:"فروق عملة دائنة",t:"rev",bal:-18400},
+ {c:"5101",n:"تكلفة المبيعات",t:"exp",bal:3410000},{c:"5102",n:"تكلفة الخدمات",t:"exp",bal:280000},
+ {c:"5201",n:"المرتبات والأجور",t:"exp",bal:420000},{c:"5202",n:"الإيجار",t:"exp",bal:120000},
+ {c:"5203",n:"كهرباء ومياه",t:"exp",bal:38600},{c:"5206",n:"فروق تكلفة المخزون",t:"exp",bal:4120},
+ {c:"5208",n:"مصروفات بنكية",t:"exp",bal:6980},{c:"5303",n:"خصم مسموح به",t:"exp",bal:42300},
+ {c:"5401",n:"فروق عملة مدينة",t:"exp",bal:9750}];
+const BS=[
+ {c:"1101",n:"الخزينة الرئيسية",g:"asset",bal:186400},{c:"1102",n:"البنك الأهلي — جنيه",g:"asset",bal:742300},
+ {c:"1103",n:"العملاء",g:"asset",bal:1284500},{c:"1104",n:"بنك CIB — دولار (12,000 USD)",g:"asset",bal:601200},
+ {c:"1105",n:"المخزون",g:"asset",bal:917650},{c:"1201",n:"الأصول الثابتة (بالصافي)",g:"asset",bal:250000},
+ {c:"2101",n:"الموردين",g:"liab",bal:-812600},{c:"2102",n:"ض.ق.م مستحقة",g:"liab",bal:-64300},
+ {c:"2201",n:"مصروفات مستحقة",g:"liab",bal:-35000},
+ {c:"31",n:"رأس المال",g:"eq",bal:-1500000},{c:"3201",n:"جاري الشريك — أ. أحمد سالم (60%)",g:"eq",bal:-120000,sh:.6},
+ {c:"3202",n:"جاري الشريك — أ. محمود عادل (40%)",g:"eq",bal:-80000,sh:.4},{c:"33",n:"الأرباح المحتجزة",g:"eq",bal:-310000,ret:1}];
+const H=[{y:"2025",no:"YC-2025-00001",date:"2025-12-31",at:"25/01/2026 11:05",by:"مدير النظام",profit:410000,st:"مقفولة"}];
+const G={asset:"الأصول",liab:"الخصوم",eq:"حقوق الملكية"};
+const V={m:0,today:"2027-01-20",ny:1,dje:0,ddoc:0,cd:0,pc:1,pu:1,cf:0,closed:0,tab:1,step:1,pop:0,msg:"",mt:"ok",y:"2026",tgt:"ret",dlg:0};
+
+// ===== الحساب
+const r2=x=>Math.round((+x||0)*100)/100;
+const mf=n=>(+n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const sg=n=>(n>0?"+":n<0?"−":"")+mf(Math.abs(n));
+const fd=s=>s?s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4):"";
+const dr=b=>b>0?mf(b):"";const cr=b=>b<0?mf(-b):"";
+const revT=()=>r2(-IS.filter(a=>a.t==="rev").reduce((s,a)=>s+a.bal,0));
+const expT=()=>r2(IS.filter(a=>a.t==="exp").reduce((s,a)=>s+a.bal,0));
+const net=()=>r2(revT()-expT());
+const ret=()=>BS.find(a=>a.ret);
+const partners=()=>BS.filter(a=>a.sh);
+function jeLines(){const j=[];IS.forEach(a=>{if(!a.bal)return;j.push(a.bal>0?[a.c,a.n,0,a.bal]:[a.c,a.n,-a.bal,0]);});
+  const p=net();
+  if(V.tgt==="par")partners().forEach(x=>{const v=r2(p*x.sh);j.push(v>=0?[x.c,x.n,0,v]:[x.c,x.n,-v,0]);});
+  else j.push(p>=0?["33","الأرباح المحتجزة",0,p]:["33","الأرباح المحتجزة",-p,0]);
+  return j;}
+const jeD=()=>r2(jeLines().reduce((s,x)=>s+x[2],0)),jeC=()=>r2(jeLines().reduce((s,x)=>s+x[3],0));
+function after(a){if(V.tgt==="par"&&a.sh)return r2(a.bal-net()*a.sh);if(V.tgt==="ret"&&a.ret)return r2(a.bal-net());return a.bal;}
+const isClosedView=()=>V.y==="2025"||V.closed;
+function checks(){const r=[];
+  if(!V.pc)r.push(["no","مالكش صلاحية «إقفال السنة»",""]);
+  r.push(V.today>Y.end?["ok",`السنة 2026 خلصت (آخر يوم ${fd(Y.end)})`,""]:["no",`السنة 2026 لسه ماخلصتش — آخر يوم ${fd(Y.end)} والنهارده ${fd(V.today)}`,""]);
+  r.push(V.ny?["ok","السنة الجديدة 2027 متعرّفة (01/01/2027 – 31/12/2027) — مفتوحة",""]:["no","السنة 2027 مش متعرّفة — لازم تبقى موجودة عشان الأرصدة تكمّل فيها","＋ أضف 2027"]);
+  r.push(V.dje?["no",`${V.dje} قيد يومية مسودة بتاريخ 2026 — رحّلهم أو امسحهم`,"افتح القيود اليومية"]:["ok","مفيش قيود يومية مسودة في 2026",""]);
+  r.push(V.ddoc?["no",`${V.ddoc} مستند مسودة بتاريخ 2026 (فاتورة بيع مسودة 7 · سند صرف مسودة 12) — رحّلهم أو امسحهم`,"اعرض المسودات"]:["ok","مفيش مستندات مسودة بتاريخ 2026 (فواتير · مرتجعات · سندات · مصروفات · تحويلات)",""]);
+  r.push(V.cd?["no",`${V.cd} مستند فروق تكلفة مش متقيّد في 2026 (صافي +612.50) — قيّدهم الأول`,"افتح فروق التكلفة"]:["ok","فروق التكلفة كلها متقيّدة — «المخزون» 1105 مطابق لدفتر المخزون",""]);
+  r.push(["ok","ميزان المراجعة 2026 متوازن (المدين = الدائن)",""]);
+  r.push(["ok",V.tgt==="par"?"حسابات جاري الشركاء موجودة ونسبهم مجموعها 100%":"الحساب الافتراضي «الأرباح المحتجزة» = 33",""]);
+  r.push(["wr","فيه رصيد بعملة أجنبية: بنك CIB 12,000 USD بسعر الدفاتر 50.10 — تقييم آخر السنة مش جزء من الإقفال (لو عايز تعمله، قبل الإقفال)",""]);
+  r.push(["in","4 شيكات تحت التحصيل و2 دفعات مقدمة مفتوحة — بتكمّل زي ما هي في 2027",""]);
+  if(V.cf)r.push(["wr","جهاز تاني رحّل مستند بتاريخ 2026 بعد ما فتحت الشاشة — اعمل «⟳ تحديث» قبل الإقفال",""]);
+  return r;}
+const blockers=()=>checks().filter(x=>x[0]==="no");
+const ready=()=>!blockers().length&&!V.closed;
+
+// ===== أجزاء الشاشة
+const btn=(t,i,c,a="",off=false)=>`<span class="btn ${c} ${off?'off':''}" ${off?'':a}>${i} ${t}</span>`;
+const now=()=>fd(V.today).replace(/\//g,"-");
+function header(o={}){return `<div class="wbar"><span>🔒 ${o.win||"إقفال السنة"} — A-H CODE</span><span class="x">— ❐ ✕</span></div>
+ <div class="body"><div class="hdr"><div><div class="ttl"><span class="ic">${o.ic||"🔒"}</span>${o.title||"إقفال السنة"}</div><div class="sub">${o.sub||"قيد إقفال الإيرادات والمصروفات في الأرباح المحتجزة ← الأرصدة تكمّل في السنة الجديدة ← قفل نهائي للسنة"}</div></div>
+ <div class="meta">المستخدم: مدير النظام<br>التاريخ: ${now()}<br>الوقت: 10:42:15</div></div>
+ <div class="tbar">${o.bar||stdBar()}</div>`;}
+function stdBar(){const c=isClosedView();return `${btn("تحديث","⟳","b",'data-ref="1"')}${btn("إقفال السنة","🔒","g",'data-close="1"',!V.pc||c)}${btn("إلغاء الإقفال","↩","b",'data-unclose="1"',!V.pu||!c||V.y==="2025")}
+ ${btn("فتح القيد","📒","w",'data-openje="1"',!c)}${btn("الأرصدة الافتتاحية 2027","🏦","w",'data-ob="1"')}${btn("تصدير","⇩","w",'')}${btn("طباعة تقرير الإقفال","🖨","k",'')}${btn("خروج","⇥","k",'')}`;}
+const msgs=()=>V.msg?`<div class="msg ${V.mt}">${V.msg}</div>`:'';
+function yearCard(o={}){return `<div class="card"><div class="secT">📅 السنة المالية</div><div class="grid4" style="grid-template-columns:repeat(${o.cols||6},minmax(0,1fr))">
+ <div class="fl"><label>السنة</label><div class="lkw"><select class="sl" data-y="1"><option value="2026" ${V.y==="2026"?'selected':''}>2026 — ${V.closed?'مقفولة':'مفتوحة'}</option><option value="2025" ${V.y==="2025"?'selected':''}>2025 — مقفولة</option></select><span class="lkb">🔍</span></div></div>
+ <div class="fl"><label>من</label><input class="in ro" value="${V.y==="2025"?'01/01/2025':fd(Y.start)}" disabled></div>
+ <div class="fl"><label>إلى</label><input class="in ro" value="${V.y==="2025"?'31/12/2025':fd(Y.end)}" disabled></div>
+ <div class="fl"><label>الحالة</label><div style="padding-top:5px">${isClosedView()?'<span class="tag cl">🔒 مقفولة</span>':'<span class="tag op">مفتوحة</span>'}</div></div>
+ <div class="fl"><label>تاريخ قيد الإقفال</label><input class="in ro" value="${V.y==="2025"?'31/12/2025':fd(Y.end)} (آخر يوم)" disabled></div>
+ <div class="fl"><label>السنة الجديدة</label><div style="padding-top:5px">${V.ny?'<span class="tag op">2027 متعرّفة ✔</span>':'<span class="tag dr">2027 مش موجودة</span> <span class="btn o" style="height:24px;font-size:11px" data-ny="1">＋ أضفها</span>'}</div></div>
+ </div></div>`;}
+function lockBanner(){if(V.y==="2025")return `<div class="lock">🔒 السنة 2025 مقفولة من 25/01/2026 بواسطة مدير النظام — قيد الإقفال <span dir="ltr">YC-2025-00001</span> (صافي الربح 410,000.00 ← 33) · مفيش قيد ولا مستند يتسجل أو يتعدّل بتاريخها.</div>`;
+  if(V.closed)return `<div class="lock">🔒 السنة 2026 مقفولة — قيد الإقفال <span dir="ltr">YC-2026-00001</span> بتاريخ 31/12/2026 مرحّل · صافي الربح ${mf(net())} ${V.tgt==="par"?'اتوزّع على جاري الشركاء':'اترحّل لـ 33 «الأرباح المحتجزة»'} · مفيش قيد ولا مستند يتسجل أو يتعدّل بتاريخ 2026.</div>`;return '';}
+function totals(o={}){const p=net();const R=ret();
+ return `<div class="sr"><span>الإيرادات (بالصافي)</span><b>${mf(revT())}</b></div>
+ <div class="sr"><span>المصروفات والتكاليف</span><b>${mf(expT())}</b></div>
+ <div class="net"><span>${p>=0?'صافي ربح 2026':'صافي خسارة 2026'}</span><b>${mf(Math.abs(p))}</b></div>
+ ${V.tgt==="par"?partners().map(x=>`<div class="sr"><span>${x.n.replace('جاري الشريك — ','نصيب ')}</span><b>${mf(r2(p*x.sh))}</b></div>`).join(""):
+ `<div class="sr"><span>الأرباح المحتجزة 33 قبل الإقفال</span><b>${mf(-R.bal)}</b></div>
+ <div class="net egp"><span>المحتجزة بعد الإقفال</span><b>${mf(-after(R))}</b></div>`}
+ ${o.nodate?'':`<div class="sr"><span>تاريخ القيد</span><b>${fd(Y.end)}</b></div>`}`;}
+function readyLine(){if(isClosedView())return '<div class="ready ok">🔒 السنة مقفولة</div>';return ready()?'<div class="ready ok">✔ جاهز — «🔒 إقفال السنة» هيعمل القيد ويقفل السنة (بكلمة سر الإجراء)</div>':`<div class="ready no">✖ مش جاهز: ${blockers().map(x=>x[1]).join(" · ")}</div>`;}
+const ico=k=>k==="ok"?'✔':k==="no"?'✖':k==="wr"?'⚠':'ℹ';
+function ckList(){return `<div class="ckl">${checks().map(([k,t,l])=>`<div class="${k}"><b>${ico(k)}</b><span>${t}${l?` <span class="btn o" style="height:22px;font-size:11px;padding:1px 7px" data-fix="${l}">${l}</span>`:''}</span></div>`).join("")}</div>`;}
+function side(o={}){let inner=totals()+(o.review?`<div class="secT" style="font-size:13px;margin-top:4px">🔎 مراجعة قبل الإقفال</div>${ckList()}`:readyLine());
+ return `<div class="card side">${o.noT?'':'<div class="secT">∑ الإجماليات</div>'}${inner}</div>`;}
+function jeTbl(o={}){if(V.y==="2025")return `<div class="empty" style="text-align:center;padding:30px">قيد إقفال 2025 <span dir="ltr">YC-2025-00001</span> — «📒 فتح القيد» يعرضه في «القيود اليومية»</div>`;
+ const j=jeLines();const h=o.h||300;
+ return `<div class="tblw" style="min-height:${h}px;max-height:${h+60}px"><table class="tbl"><tr><th>#</th><th>الحساب</th><th>الاسم</th><th>رصيده في 2026</th><th>مدين</th><th>دائن</th><th>البيان</th></tr>
+ ${j.map((x,i)=>{const a=IS.find(a=>a.c===x[0]);return `<tr class="${a?'':'sel'}"><td>${i+1}</td><td dir="ltr">${x[0]}</td><td class="nm">${x[1]}</td><td class="n">${a?(a.bal>0?mf(a.bal)+' م':mf(-a.bal)+' د'):'—'}</td><td class="n">${x[2]?mf(x[2]):''}</td><td class="n">${x[3]?mf(x[3]):''}</td><td style="font-size:11.5px;color:#64748B">${a?(a.t==="rev"?'إقفال إيراد':'إقفال مصروف'):(V.tgt==="par"?'نصيب الشريك من صافي الربح':'صافي ربح 2026')}</td></tr>`;}).join("")}</table></div>
+ <div class="tfoot"><span>قيد ${V.closed?'<span dir="ltr">YC-2026-00001</span> مرحّل':'<span dir="ltr">YC-2026-00001</span> (هيتعمل مع الإقفال)'} · ${j.length} سطر</span><span>مدين <b>${mf(jeD())}</b> · دائن <b>${mf(jeC())}</b> ${jeD()===jeC()?'<span class="ok-l">✔ متوازن</span>':'<span class="bad-l">✖</span>'}</span></div>`;}
+function jeCard(o={}){return `<div class="card" style="flex:1"><div class="secT">📒 قيد الإقفال ${V.closed?'<span class="tag op">مرحّل</span>':'<span class="tag dr">معاينة</span>'} <span class="sub" style="margin-right:6px">سطر لكل حساب إيرادات ومصروفات بيصفّره ← والفرق على ${V.tgt==="par"?'جاري الشركاء':'«الأرباح المحتجزة» 33'}</span></div>${jeTbl(o)}</div>`;}
+function obTbl(o={}){const h=o.h||300;let tD=0,tC=0;const rows=Object.keys(G).map(g=>{const L=BS.filter(a=>a.g===g);
+  return `<tr class="grp"><td colspan="5">${G[g]}</td></tr>`+L.map(a=>{const v=after(a);tD+=v>0?v:0;tC+=v<0?-v:0;const ch=v!==a.bal;
+   return `<tr class="${ch?'sel':''}"><td dir="ltr">${a.c}</td><td class="nm">${a.n}</td><td class="n">${dr(a.bal)||cr(a.bal)}${a.bal>0?' م':' د'}</td><td class="n">${dr(v)}</td><td class="n">${cr(v)}</td></tr>`;}).join("");}).join("");
+ return `<div class="tblw" style="min-height:${h}px;max-height:${h+60}px"><table class="tbl"><tr><th>الحساب</th><th>الاسم</th><th>آخر 2026 قبل الإقفال</th><th>أول 2027 مدين</th><th>أول 2027 دائن</th></tr>${rows}
+ <tr class="tot"><td></td><td class="nm">الإجمالي</td><td></td><td class="n">${mf(tD)}</td><td class="n">${mf(tC)}</td></tr></table></div>
+ <div class="info"><span>حسابات الميزانية <b>بتكمّل لوحدها</b> في 2027 (الدفتر واحد) — <b>من غير قيد افتتاحي</b> · اللي اتغيّر بس: ${V.tgt==="par"?'جاري الشركاء':'«الأرباح المحتجزة» 33'} (متلوّن) · والإيرادات والمصروفات بتبدأ 2027 من صفر</span></div>`;}
+function histTbl(){const L=[...H];return `<div class="tblw" style="min-height:120px"><table class="tbl"><tr><th>السنة</th><th>قيد الإقفال</th><th>تاريخ القيد</th><th>صافي الربح</th><th>اتقفلت إمتى</th><th>بواسطة</th><th>الحالة</th></tr>
+ ${L.map(h=>`<tr><td>${h.y}</td><td dir="ltr">${h.no}</td><td>${fd(h.date)}</td><td class="n">${mf(h.profit)}</td><td>${h.at}</td><td>${h.by}</td><td>${h.st==="مقفولة"?'<span class="tag cl">🔒 مقفولة</span>':'<span class="tag zr">'+h.st+'</span>'}</td></tr>`).join("")}</table></div>`;}
+function confirmPop(){if(!V.pop)return '';
+ if(V.pop===2)return `<div class="pop red"><div class="ph">↩ إلغاء إقفال 2026<span data-popc="1">✕ قفل</span></div>
+  <div class="kv"><span>هيتمسح قيد الإقفال</span><b>YC-2026-00001</b></div><div class="kv"><span>السنة 2026</span><b>هترجع مفتوحة</b></div><div class="kv"><span>${V.tgt==="par"?'جاري الشركاء':'الأرباح المحتجزة 33'}</span><b>${mf(-after(ret()))} ← ${mf(-ret().bal)}</b></div>
+  <div class="cf" style="margin-top:8px">⚠ بصلاحية «إلغاء الإقفال» لوحدها · وممنوع لو السنة اللي بعدها (2027) مقفولة · وبيتسجل في سجل العمليات بالسبب</div>
+  <div class="pwrow"><div class="fl" style="flex:1"><label>السبب (إجباري)</label><input class="in" data-why="1" placeholder="مثلاً: فاتورة شراء ديسمبر اتنست"></div><div class="fl" style="width:200px"><label>كلمة سر الإجراء</label><input class="in" type="password" data-pwi="1"></div>${btn("إلغاء الإقفال","↩","r",'data-dounclose="1"')}${btn("رجوع","✕","w",'data-popc="1"')}</div></div>`;
+ return `<div class="pop"><div class="ph">🔒 تأكيد إقفال السنة 2026<span data-popc="1">✕ قفل</span></div>
+  <div class="row"><div style="flex:1"><div class="kv"><span>صافي ربح 2026</span><b>${mf(net())}</b></div><div class="kv"><span>هيتقفل على</span><b>${V.tgt==="par"?'جاري الشركاء بالنسب':'33 الأرباح المحتجزة'}</b></div>
+  <div class="kv"><span>القيد</span><b>YC-2026-00001 · ${fd(Y.end)} · ${jeLines().length} سطر</b></div><div class="kv"><span>الإجمالي</span><b>${mf(jeD())} = ${mf(jeC())}</b></div></div>
+  <div style="width:380px">${readyLine()}<div class="lock" style="margin-top:6px">بعد الإقفال: مفيش قيد ولا مستند يتسجل أو يتعدّل أو يتلغى ترحيله بتاريخ 2026 — والرجوع بس بـ «↩ إلغاء الإقفال» بصلاحية لوحدها</div></div></div>
+  <div class="pwrow"><div class="fl" style="width:240px"><label>كلمة سر الإجراء</label><input class="in" type="password" data-pwi="1" placeholder="••••••"></div>${btn("اقفل السنة نهائي","🔒","g",'data-doclose="1"',!ready())}${btn("رجوع","✕","w",'data-popc="1"')}</div></div>`;}
+const screen=(inner,o={})=>`<div class="scr">${header(o)}${msgs()}${lockBanner()}${inner}</div></div>${confirmPop()}`;
+function htabs(){const T=[["📒 قيد الإقفال"],["🏦 أرصدة أول 2027"],[`🔎 المراجعة ${blockers().length&&!isClosedView()?'<span class="badge" style="background:#DC2626">'+blockers().length+'</span>':''}`],["🕒 سجل الإقفالات"]];
+ return `<div class="htabs">${T.map((t,i)=>`<span class="${V.tab===i+1?'on':''}" data-tab="${i+1}">${t[0]}</span>`).join("")}</div>`;}
+function tabPane(){return V.tab===1?jeTbl({h:280}):V.tab===2?obTbl({h:280}):V.tab===3?ckList():histTbl();}
+function steps(){const T=["1 · المراجعة","2 · قيد الإقفال","3 · أرصدة أول 2027","4 · التأكيد والقفل"];
+ return `<div class="steps">${T.map((t,i)=>{const s=i+1;const c=V.step===s?'on':(s===1&&blockers().length?'bad':(s<V.step||V.closed)?'dn':'');return `<span class="${c}" data-step="${s}">${t}${s===1&&blockers().length&&!V.closed?' ✖':(s<V.step||V.closed)&&V.step!==s?' ✔':''}</span>`;}).join("")}</div>`;}
+
+// ===== النماذج العشرة
+const M=[
+["معالج بخطوات (4 خطوات)","الشاشة بتمشي خطوة خطوة: <b>1 المراجعة</b> (اللي بيمنع ✖ واللي تنبيه ⚠) ← <b>2 قيد الإقفال</b> (معاينة) ← <b>3 أرصدة أول 2027</b> ← <b>4 التأكيد</b> بكلمة سر الإجراء و«🔒 اقفل السنة نهائي». «التالي ←» بيقف عند الخطوة 1 لو فيها ✖.",
+ ()=>{const s=V.step;const body=s===1?`<div class="card">${ckList()}</div>`:s===2?jeCard({h:260}):s===3?`<div class="card"><div class="secT">🏦 أرصدة أول 2027</div>${obTbl({h:260})}</div>`:
+  `<div class="card"><div class="row"><div style="flex:1">${totals()}</div><div style="width:440px">${readyLine()}<div class="lock" style="margin-top:6px">بعد الإقفال مفيش قيد ولا مستند يتسجل بتاريخ 2026 — والرجوع بـ «↩ إلغاء الإقفال» بس</div>
+  <div class="pwrow"><div class="fl" style="flex:1"><label>كلمة سر الإجراء</label><input class="in" type="password" data-pwi="1"></div>${btn("اقفل السنة نهائي","🔒","g",'data-doclose="1"',!ready())}</div></div></div></div>`;
+  return screen(`${yearCard()}${steps()}${body}<div class="wnav">${btn("السابق","→","w",`data-step="${Math.max(1,s-1)}"`,s===1)}<span class="sub">الخطوة ${s} من 4</span>${btn("التالي","←","g",`data-step="${Math.min(4,s+1)}"`,s===4||(s===1&&blockers().length>0))}</div>`,{bar:`${btn("تحديث","⟳","b",'data-ref="1"')}${btn("إلغاء الإقفال","↩","b",'data-unclose="1"',!V.pu||!isClosedView()||V.y==="2025")}${btn("طباعة تقرير الإقفال","🖨","k",'')}${btn("خروج","⇥","k",'')}`});}],
+["زي باقي الشاشات: الإجماليات يمين والقيد جنبها + المراجعة تحت","السنة فوق ← <b>الإجماليات يمين</b> (الإيرادات · المصروفات · صافي الربح · المحتجزة قبل ← بعد · تاريخ القيد) و<b>قيد الإقفال جنبها</b> (معاينة لحد الإقفال) ← تحت «🔎 مراجعة قبل الإقفال» بتتحسب لوحدها. «🔒 إقفال السنة» بيفتح تأكيد بكلمة سر الإجراء.",
+ ()=>screen(`${yearCard()}<div class="row">${side()}${jeCard({h:300})}</div><div class="card"><div class="secT">🔎 مراجعة قبل الإقفال</div>${ckList()}</div>`)],
+["+ تبويبات فوق الجدول: القيد · أرصدة أول 2027 · المراجعة · السجل","زي 2، والجدول فيه 4 تبويبات: <b>📒 قيد الإقفال</b> · <b>🏦 أرصدة أول 2027</b> (حسابات الميزانية آخر 2026 = أول 2027 — والمحتجزة متلوّنة) · <b>🔎 المراجعة</b> (برقم أحمر لو فيها ✖) · <b>🕒 سجل الإقفالات</b> (كل سنة اتقفلت: القيد · الربح · إمتى · مين).",
+ ()=>screen(`${yearCard()}<div class="row">${side()}<div class="card" style="flex:1">${htabs()}<div class="hpane">${tabPane()}</div></div></div>`)],
+["كروت السنين فوق (2025 ← 2026 ← 2027)","فوق كارت لكل سنة: <b>2025 مقفولة 🔒</b> ← <b>2026 مفتوحة (جاهزة / مش جاهزة)</b> ← <b>2027 السنة الجديدة</b> — بتدوس على السنة تشوف تفاصيلها تحت (الإجماليات + القيد). بيوضّح ترتيب الإقفال: سنة ورا سنة.",
+ ()=>{const c26=V.closed?'cl':'op';return screen(`<div class="row" style="align-items:stretch">
+  <div class="yc cl ${V.y==="2025"?'sel':''}" data-yc="2025"><h3>2025 <span class="tag cl">🔒 مقفولة</span></h3><div class="kv"><span>صافي الربح</span><b>410,000.00</b></div><div class="kv"><span>القيد</span><b>YC-2025-00001</b></div><div class="kv"><span>اتقفلت</span><b>25/01/2026</b></div></div><div class="arrow">←</div>
+  <div class="yc ${c26} ${V.y==="2026"?'sel':''}" data-yc="2026"><h3>2026 ${V.closed?'<span class="tag cl">🔒 مقفولة</span>':blockers().length?'<span class="tag dr">مش جاهزة ✖ '+blockers().length+'</span>':'<span class="tag op">جاهزة للإقفال ✔</span>'}</h3><div class="kv"><span>صافي الربح</span><b>${mf(net())}</b></div><div class="kv"><span>القيد</span><b>${V.closed?'YC-2026-00001':'— لسه'}</b></div><div class="kv"><span>آخر يوم</span><b>31/12/2026</b></div></div><div class="arrow">←</div>
+  <div class="yc nx"><h3>2027 ${V.ny?'<span class="tag op">مفتوحة</span>':'<span class="tag dr">مش موجودة</span>'}</h3><div class="kv"><span>الأرصدة الافتتاحية</span><b>${V.closed?'✔ من آخر 2026':'بعد إقفال 2026'}</b></div><div class="kv"><span>الإيرادات والمصروفات</span><b>بتبدأ من صفر</b></div><div class="kv"><span>من</span><b>01/01/2027</b></div></div></div>
+  <div class="row">${side({review:1})}${jeCard({h:330})}</div>`);}],
+["كروت ملخص + المراجعة كروت بزرار «افتح»","فوق 5 كروت (الإيرادات · المصروفات · صافي الربح · المحتجزة بعد الإقفال · اللي بيمنع)، وتحتها <b>كل بند مراجعة في كارت</b> لونه بحالته وجنبه زرار يفتح الشاشة اللي تصلّحه (القيود اليومية · فروق التكلفة · السنة المالية…) ← وتحت القيد بعرض الشاشة.",
+ ()=>{const b=blockers().length;return screen(`<div class="kpis"><div class="kpi"><small>الإيرادات (بالصافي)</small><b>${mf(revT())}</b></div><div class="kpi r"><small>المصروفات والتكاليف</small><b>${mf(expT())}</b></div><div class="kpi"><small>صافي ربح 2026</small><b>${mf(net())}</b></div><div class="kpi b"><small>المحتجزة بعد الإقفال</small><b>${mf(-after(ret()))}</b></div><div class="kpi ${b?'r':''}"><small>اللي بيمنع الإقفال</small><b class="${b?'bad-l':'ok-l'}">${isClosedView()?'🔒 اتقفلت':b?b+' ✖':'0 ✔'}</b></div></div>
+  ${yearCard()}<div class="ckt">${checks().map(([k,t,l])=>`<div class="${k}"><b>${ico(k)}</b><span>${t}</span>${l?btn(l,"↗","o",`data-fix="${l}"`):''}</div>`).join("")}</div>${jeCard({h:240})}`);}],
+["شكل «قائمة الدخل» ← سهم للمحتجزة","الإيرادات في كارت والمصروفات في كارت (زي قائمة دخل مختصرة) ← في النص <b>صافي الربح ⬅ الأرباح المحتجزة</b> (قبل + الربح = بعد) — أسهل للمدير يفهم «الإقفال بيعمل إيه». القيد نفسه بزرار «📒 القيد» في شاشة منبثقة.",
+ ()=>{const L=t=>IS.filter(a=>a.t===t).map(a=>`<div><span>${a.c} · ${a.n}</span><b>${t==="rev"?(a.bal<0?mf(-a.bal):'('+mf(a.bal)+')'):mf(a.bal)}</b></div>`).join("");const R=ret();
+  return screen(`${yearCard()}<div class="row"><div class="card" style="flex:1"><div class="secT">📈 الإيرادات 2026</div><div class="isl">${L("rev")}<div class="t"><span>صافي الإيرادات</span><b>${mf(revT())}</b></div></div></div>
+  <div class="card" style="flex:1"><div class="secT">📉 المصروفات والتكاليف 2026</div><div class="isl">${L("exp")}<div class="t"><span>الإجمالي</span><b>${mf(expT())}</b></div></div></div>
+  <div class="card flow"><div class="secT">صافي الربح</div><div class="net" style="width:100%"><span>2026</span><b>${mf(net())}</b></div><div class="big">⬇</div>
+  <div class="sr" style="width:100%"><span>المحتجزة قبل</span><b>${mf(-R.bal)}</b></div><div class="sr" style="width:100%"><span>+ ربح 2026</span><b>${mf(net())}</b></div><div class="net egp" style="width:100%"><span>المحتجزة بعد</span><b>${mf(-after(R))}</b></div>${readyLine()}${btn("القيد","📒","o",'data-jp="1"')}</div></div>
+  ${V.dlg?`<div class="pop" style="inset:120px 60px auto 60px"><div class="ph">📒 قيد الإقفال YC-2026-00001<span data-jp="1">✕ قفل</span></div>${jeTbl({h:260})}</div>`:''}`);}],
+["ميزان مراجعة: قبل الإقفال ← القيد ← أول 2027","جدول واحد بكل الحسابات (الميزانية + الإيرادات والمصروفات): <b>الرصيد قبل الإقفال</b> · <b>قيد الإقفال</b> (مدين / دائن) · <b>الرصيد أول 2027</b> — الإيرادات والمصروفات بتبقى صفر، والميزانية زي ما هي إلا المحتجزة. الإجماليات متوازنة في كل عمود.",
+ ()=>{const j=jeLines();const jm={};j.forEach(x=>jm[x[0]]=x);let T=[0,0,0,0,0,0];
+  const row=(a,isIS)=>{const x=jm[a.c];const aft=isIS?0:after(a);const b=a.bal;T[0]+=b>0?b:0;T[1]+=b<0?-b:0;T[2]+=x?x[2]:0;T[3]+=x?x[3]:0;T[4]+=aft>0?aft:0;T[5]+=aft<0?-aft:0;
+   return `<tr class="${x?'sel':''}"><td dir="ltr">${a.c}</td><td class="nm">${a.n}</td><td class="n">${dr(b)}</td><td class="n">${cr(b)}</td><td class="n">${x&&x[2]?mf(x[2]):''}</td><td class="n">${x&&x[3]?mf(x[3]):''}</td><td class="n">${dr(aft)}</td><td class="n">${cr(aft)}</td></tr>`;};
+  const body=Object.keys(G).map(g=>`<tr class="grp"><td colspan="8">${G[g]}</td></tr>`+BS.filter(a=>a.g===g).map(a=>row(a,0)).join("")).join("")+`<tr class="grp"><td colspan="8">الإيرادات</td></tr>`+IS.filter(a=>a.t==="rev").map(a=>row(a,1)).join("")+`<tr class="grp"><td colspan="8">المصروفات</td></tr>`+IS.filter(a=>a.t==="exp").map(a=>row(a,1)).join("");
+  return screen(`${yearCard()}<div class="row">${side()}<div class="card" style="flex:1"><div class="secT">⚖️ الميزان قبل وبعد الإقفال</div><div class="tblw" style="min-height:420px;max-height:470px"><table class="tbl"><tr><th rowspan="2">الحساب</th><th rowspan="2">الاسم</th><th colspan="2">آخر 2026 قبل الإقفال</th><th colspan="2" class="pf">قيد الإقفال</th><th colspan="2">أول 2027</th></tr><tr><th>مدين</th><th>دائن</th><th class="pf">مدين</th><th class="pf">دائن</th><th>مدين</th><th>دائن</th></tr>${body}
+  <tr class="tot"><td></td><td class="nm">الإجمالي</td>${T.map(v=>`<td class="n">${mf(v)}</td>`).join("")}</tr></table></div></div></div>`);}],
+["اختيار «الربح يتقفل على»: المحتجزة ولا جاري الشركاء","زي 2، وفوق القيد اختيار: <b>◉ 33 الأرباح المحتجزة</b> (والتوزيع بعد كده من شاشة «الشركاء ورأس المال») <b>أو ○ جاري الشركاء بنسبهم</b> (60% / 40%) — والقيد والإجماليات والأرصدة الافتتاحية بيتغيّروا معاه. جرّب الاختيارين.",
+ ()=>screen(`${yearCard()}<div class="card"><div class="secT">🎯 صافي الربح يتقفل على</div><div class="radio"><label><input type="radio" name="tgt" data-tgt="ret" ${V.tgt==="ret"?'checked':''} ${V.closed?'disabled':''}>33 الأرباح المحتجزة (والتوزيع بعدين من «الشركاء ورأس المال»)</label><label><input type="radio" name="tgt" data-tgt="par" ${V.tgt==="par"?'checked':''} ${V.closed?'disabled':''}>جاري الشركاء بنسبهم — أ. أحمد سالم 60% · أ. محمود عادل 40%</label></div></div>
+  <div class="row">${side()}<div class="card" style="flex:1">${htabs()}<div class="hpane">${tabPane()}</div></div></div>`)],
+["من جوه شاشة «السنة المالية والفترات» + نافذة منبثقة","مفيش شاشة جديدة: في «السنة المالية والفترات» زرار <b>«🔒 إقفال السنة»</b> بدل «قفل / فتح» ← بيفتح <b>نافذة صغيرة</b> فيها المراجعة + صافي الربح + ملخص القيد + كلمة سر الإجراء. أبسط، بس مافيهوش جدول القيد كامل ولا الأرصدة الافتتاحية.",
+ ()=>{const bar=`<span class="btn g sq">🔍</span>${btn("جديد","＋","g",'')}${btn("حفظ","💾","g",'')}${btn("حذف","🗑","r",'')}${btn("إقفال السنة","🔒","g",'data-dlg="1"',!V.pc||V.closed)}${btn("إلغاء الإقفال","↩","b",'data-unclose="1"',!V.pu||!V.closed)}${btn("خروج","⇥","k",'')}`;
+  const yrs=[["2025","01/01/2025","31/12/2025",'<span class="tag cl">🔒 مقفولة</span>',"YC-2025-00001","مدير النظام · 25/01/2026"],["2026","01/01/2026","31/12/2026",V.closed?'<span class="tag cl">🔒 مقفولة</span>':'<span class="tag op">مفتوحة</span>',V.closed?"YC-2026-00001":"—",V.closed?"مدير النظام · "+fd(V.today):"—"]].concat(V.ny?[["2027","01/01/2027","31/12/2027",'<span class="tag op">مفتوحة</span>',"—","—"]]:[]);
+  const agg=[["إقفال الإيرادات (مدين)",IS.filter(a=>a.bal<0).reduce((s,a)=>s-a.bal,0)],["إقفال المصروفات والمردودات (دائن)",IS.filter(a=>a.bal>0).reduce((s,a)=>s+a.bal,0)],["صافي الربح ← 33 (دائن)",net()]];
+  return `<div class="dlgw">${screen(`<div class="card"><div class="secT">📅 السنين المالية</div><div class="tblw" style="min-height:160px"><table class="tbl"><tr><th>السنة</th><th>من</th><th>إلى</th><th>الحالة</th><th>قيد الإقفال</th><th>اتقفلت بواسطة</th></tr>${yrs.map(y=>`<tr class="${y[0]==="2026"?'sel':''}"><td>${y[0]}</td><td>${y[1]}</td><td>${y[2]}</td><td>${y[3]}</td><td dir="ltr">${y[4]}</td><td>${y[5]}</td></tr>`).join("")}</table></div></div>
+   <div class="card"><div class="secT">🗓 فترات 2026 (للتقارير بس)</div><div class="sub">يناير 2026 … ديسمبر 2026 — 12 فترة</div></div>`,{win:"السنة المالية والفترات",ic:"📅",title:"السنة المالية والفترات",sub:"السنين المالية وفتراتها — والإقفال من هنا",bar})}
+  ${V.dlg?`<div class="pop" style="inset:130px 160px auto 160px"><div class="ph">🔒 إقفال السنة 2026<span data-dlg="1">✕ قفل</span></div><div class="row"><div style="flex:1">${totals({nodate:1})}</div><div style="flex:1.3"><table class="mini"><tr><th>ملخص القيد YC-2026-00001 (${fd(Y.end)})</th><th class="n">المبلغ</th></tr>${agg.map(x=>`<tr><td>${x[0]}</td><td class="n">${mf(x[1])}</td></tr>`).join("")}</table>
+   <div style="max-height:170px;overflow:auto;margin-top:6px">${ckList()}</div></div></div><div class="pwrow"><div class="fl" style="width:220px"><label>كلمة سر الإجراء</label><input class="in" type="password" data-pwi="1"></div>${btn("اقفل السنة نهائي","🔒","g",'data-doclose="1"',!ready())}${btn("رجوع","✕","w",'data-dlg="1"')}</div></div>`:''}</div>`;}],
+["تنبيه في الواجهة الرئيسية + شاشة مختصرة","بعد ما السنة تخلص (للي عنده الصلاحية بس): شريط أصفر «السنة 2026 خلصت من 20 يوم ولسه مااتقفلتش» ورقم جنب «إقفال السنة» في القايمة ← بيفتح شاشة مختصرة: الإجماليات + اللي بيمنع + «🔒 إقفال السنة». (مكانتش موجودة في الأكسس.)",
+ ()=>{const b=blockers().length;return `<div class="mw"><div class="nav"><div class="h">🏠 الرئيسية</div><div>🧾 المبيعات</div><div>🛒 المشتريات</div><div>📦 المخازن</div><div>💰 الخزينة</div><div class="h">📒 الحسابات</div><div class="s">القيود اليومية</div><div class="s">ميزان المراجعة</div><div class="s">الشركاء ورأس المال</div><div class="s on">🔒 إقفال السنة ${!V.closed?'<span class="badge">!</span>':''}</div><div>⚙️ الإعدادات</div></div>
+  <div style="flex:1;padding:12px;display:flex;flex-direction:column;gap:10px">${V.closed?'<div class="msg ok">✔ السنة 2026 اتقفلت — YC-2026-00001 · الأرصدة كمّلت في 2027</div>':V.today>Y.end?`<div class="alert">⚠ السنة 2026 خلصت من ${Math.round((new Date(V.today)-new Date(Y.end))/864e5)} يوم ولسه مااتقفلتش — صافي الربح ${mf(net())} ${b?`· فيه ${b} حاجة بتمنع الإقفال`:'· جاهزة للإقفال ✔'} ${btn("افتح إقفال السنة","🔒","g",'data-m="1"')}</div>`:'<div class="msg inf">ℹ السنة 2026 لسه شغالة — التنبيه بيظهر بعد 31/12/2026</div>'}
+  <div class="scr">${header({bar:`${btn("تحديث","⟳","b",'data-ref="1"')}${btn("إقفال السنة","🔒","g",'data-close="1"',!V.pc||V.closed)}${btn("خروج","⇥","k",'')}`})}${msgs()}${lockBanner()}<div class="row"><div class="card side">${totals()}</div><div class="card" style="flex:1"><div class="secT">🔎 قبل الإقفال</div>${ckList()}</div></div></div></div>${confirmPop()}</div></div>`;}],
+];
+
+const NOTE=`<b>📌 الشاشة بتعمل إيه:</b> في آخر السنة المالية بتعمل <b>قيد الإقفال</b> بتاريخ آخر يوم في السنة: بيصفّر كل حسابات <b>الإيرادات والمصروفات</b> (سطر لكل حساب) والفرق = <b>صافي الربح</b> بيروح <b>«الأرباح المحتجزة» 33</b> ← وبعدها <b>بتقفل السنة نهائي</b> (مفيش قيد ولا مستند يتسجل أو يتعدّل أو يتلغى ترحيله بتاريخها). قبل الإقفال بتعمل <b>مراجعة</b>: السنة خلصت · السنة الجديدة متعرّفة · مفيش مسودات (قيود أو مستندات) · فروق التكلفة متقيّدة · الميزان متوازن.
+<ul>
+<li><b>كانت إيه في الأكسس:</b> 🆕 <b>مكانتش موجودة</b> — الأكسس مكانش فيه سنة مالية ولا قيود يومية ولا قفل، والأرباح كانت بتتحسب في التقرير وخلاص.</li>
+<li><b>القيد بالأرقام (وهمي):</b> مبيعات 4101 <b>مدين</b> 4,850,000 · إيراد الخدمات 4102 مدين 620,000 · فروق عملة دائنة 4301 مدين 18,400 / مردودات المبيعات 4103 <b>دائن</b> 96,500 · تكلفة المبيعات 5101 دائن 3,410,000 · … كل المصروفات دائن ← <b>صافي الربح 1,060,150 دائن على 33</b> ← المحتجزة 310,000 + 1,060,150 = <b>1,370,150</b>.</li>
+<li><b>الأرصدة الافتتاحية 2027:</b> الدفتر عندنا <b>واحد ومتصل</b> (مش دفتر لكل سنة)، فأرصدة الميزانية (الخزينة · البنوك · العملاء · الموردين · المخزون · رأس المال…) <b>بتكمّل لوحدها</b> في 2027 من غير قيد افتتاحي — اللي بيتغيّر بس المحتجزة، والإيرادات والمصروفات بتبدأ 2027 من صفر. (لو عملنا قيد افتتاحي كمان، الأرصدة هتتحسب مرتين — شوف السؤال 3.)</li>
+<li><b>مع الموجود:</b> «ميزان المراجعة» بيحط ربح السنين اللي ماتقفلتش على المحتجزة لوحده — بعد الإقفال الرقم ده بيبقى في القيد نفسه ومابيتكررش · «توزيع الأرباح» (الربح المتاح = المحتجزة + ربح الفترة) <b>نفس الرقم قبل وبعد</b> · «قفل / فتح السنة» الحالي في «السنة المالية والفترات» بيتشال ويبقى الإقفال من هنا بس (السؤال 8).</li>
+<li>جرّب في الشريط الأصفر: «🔒 إقفال السنة» ← التأكيد بكلمة سر (أي حروف) · 🧪 «قيود مسودة» / «فروق تكلفة» / «2027 مش موجودة» / «النهارده 15/12/2026» ← الإقفال بيقف ✖ · 🔁 «جهاز تاني رحّل فاتورة بتاريخ 30/12» ← الإقفال بيترفض لحد «⟳ تحديث» (الأرقام اتغيّرت) · بعد الإقفال «↩ إلغاء الإقفال» بالسبب.</li>
+</ul>`;
+const QS=`<b>❓ محتاج منك (وجنب كل سؤال اقتراحي — لو مارديتش هنفّذ بالاقتراح):</b>
+<ol>
+<li><b>رقم النموذج</b> (1–10) — أو خلط. اقتراحي: <b>3</b> (الإجماليات يمين + تبويبات القيد / أرصدة أول 2027 / المراجعة / السجل) <b>+ التنبيه في الواجهة الرئيسية من 10</b>.</li>
+<li><b>صافي الربح يتقفل على فين؟</b> اقتراحي: <b>33 «الأرباح المحتجزة»</b> والتوزيع بعد كده من شاشة «الشركاء ورأس المال» (موجودة) — ولا على <b>جاري الشركاء بنسبهم</b> على طول (النموذج 8)؟ · والخسارة نفس الكلام (المحتجزة مدين).</li>
+<li><b>الأرصدة الافتتاحية للسنة الجديدة:</b> اقتراحي <b>من غير قيد افتتاحي</b> — الأرصدة بتكمّل لوحدها (الدفتر واحد) وبنحفظ <b>لقطة</b> بأرصدة آخر السنة مع الإقفال للعرض والطباعة («🏦 أرصدة أول 2027»). البديل الكلاسيكي (قيد إقفال للميزانية + قيد افتتاحي جديد) هيكرر الأرصدة عندنا ومش محتاجينه.</li>
+<li><b>القيد:</b> بتاريخ <b>آخر يوم في السنة</b> · رقم <b><span dir="ltr">YC-2026-00001</span></b> · أوتوماتيك (قراية بس في «القيود اليومية») · <b>سطر لكل حساب فرعي</b> من غير مراكز تكلفة ولا مشروعات (اقتراحي) — ولا تحب سطر لكل حساب × مركز تكلفة؟</li>
+<li><b>التقارير للسنة المقفولة:</b> «قائمة الدخل» و«ميزان المراجعة» بتاع 2026 <b>بيستبعدوا قيد الإقفال افتراضياً</b> (عشان مايطلعوش أصفار) + تشيك بوكس «بعد الإقفال» (اقتراحي).</li>
+<li><b>اللي بيمنع الإقفال (✖):</b> السنة لسه ماخلصتش · السنة الجديدة مش متعرّفة (وزرار «＋ أضفها») · قيود مسودة · <b>مستندات مسودة بتاريخ السنة</b> (فواتير · مرتجعات · سندات · مصروفات · تحويلات) · فروق تكلفة مش متقيّدة · الميزان مش متوازن. <b>واللي تنبيه بس (⚠):</b> أرصدة بعملة أجنبية مااتقيّمتش · شيكات تحت التحصيل (اقتراحي) — عايز تزوّد أو تشيل حاجة؟</li>
+<li><b>«قفل نهائي» يعني إيه؟</b> اقتراحي: <b>مقفولة بس تقدر ترجع بـ «↩ إلغاء الإقفال»</b> بصلاحية لوحدها + كلمة سر الإجراء + <b>سبب إجباري</b> في سجل العمليات — بيمسح قيد الإقفال ويفتح السنة، و<b>ممنوع لو السنة اللي بعدها مقفولة</b>. ولا عايزه <b>نهائي مايترجعش</b> خالص؟</li>
+<li><b>زرار «قفل / فتح السنة» الحالي</b> في «السنة المالية والفترات»: <b>يتشال</b> والقفل يبقى من «إقفال السنة» بس (مفيش سنة تتقفل من غير قيد إقفال) (اقتراحي) — ولا يفضل كقفل مؤقت؟</li>
+<li><b>السنين بالترتيب:</b> مينفعش تقفل 2026 و2025 لسه مفتوحة (اقتراحي).</li>
+<li><b>الصلاحيات:</b> عرض · <b>إقفال السنة</b> · <b>إلغاء الإقفال</b> · طباعة — والاتنين بكلمة سر الإجراء (اقتراحي).</li>
+<li><b>الطباعة:</b> «تقرير الإقفال» = قائمة دخل مختصرة + القيد + أرصدة أول السنة الجديدة (اقتراحي).</li>
+<li><b>المكان:</b> «الحسابات» ← «🔒 إقفال السنة» (اقتراحي) ولا «الإعدادات العامة» جنب «السنة المالية والفترات»؟</li>
+</ol>`;
+
+function render(){
+  document.getElementById("note").innerHTML=NOTE;document.getElementById("qs").innerHTML=QS;
+  document.getElementById("mnav").innerHTML=`<b>النموذج:</b>${M.map((m,i)=>`<span class="${V.m===i?'on':''}" data-m="${i}" title="${m[0]}">${i+1}</span>`).join("")}<div class="go"><span data-m="${Math.max(0,V.m-1)}">→ السابق</span><span data-m="${Math.min(M.length-1,V.m+1)}">التالي ←</span></div>`;
+  const m=M[V.m];
+  document.getElementById("page").innerHTML=`<h2 class="mh"><i>${V.m+1}</i>${m[0]}</h2><p class="md">${m[1]}</p>
+   <div class="demo">🧪 للتجربة بس: <span class="chip ${V.pc?'on':''}" data-t="pc">🔑 «إقفال السنة»: ${V.pc?'عنده':'مالوش'}</span><span class="chip ${V.pu?'on':''}" data-t="pu">🔑 «إلغاء الإقفال»: ${V.pu?'عنده':'مالوش'}</span>
+   <span class="chip ${V.dje?'on':''}" data-t="dje">📝 2 قيد مسودة</span><span class="chip ${V.ddoc?'on':''}" data-t="ddoc">🧾 2 مستند مسودة</span><span class="chip ${V.cd?'on':''}" data-t="cd">⚖️ 3 فروق تكلفة</span><span class="chip ${!V.ny?'on':''}" data-t="ny">📅 2027 مش موجودة</span><span class="chip ${V.today<=Y.end?'on':''}" data-t="today">🗓 النهارده 15/12/2026</span>
+   <span class="chip bl" data-other="1">🔁 جهاز تاني رحّل فاتورة بتاريخ 30/12</span><span class="chip" data-reset="1">↺ رجّع البيانات</span></div><div style="position:relative">${m[2]()}</div>`;
+}
+function say(t,mt="ok"){V.msg=t;V.mt=mt;}
+let BASE;
+function init(){BASE=JSON.stringify({IS,BS,H,V:{...V}});}
+function doClose(){const pw=document.querySelector('[data-pwi]');
+  if(!V.pc){say("✖ مالكش صلاحية «إقفال السنة»","no");return;}
+  if(!ready()){say("✖ مينفعش تتقفل: "+blockers().map(x=>x[1]).join(" · "),"no");return;}
+  if(!pw||!pw.value){say("✖ اكتب كلمة سر الإجراء","no");return;}
+  if(V.cf){say("✖ السنة مااتقفلتش: جهاز تاني رحّل مستند بتاريخ 2026 بعد ما فتحت الشاشة والأرقام اتغيّرت — اعمل «⟳ تحديث» وراجع القيد تاني","no");V.pop=0;V.dlg=0;return;}
+  V.closed=1;V.pop=0;V.dlg=0;H.push({y:"2026",no:"YC-2026-00001",date:"2026-12-31",at:fd(V.today)+" 10:42",by:"مدير النظام",profit:net(),st:"مقفولة"});
+  say(`🔒 السنة 2026 اتقفلت — قيد الإقفال YC-2026-00001 بتاريخ 31/12/2026 (${jeLines().length} سطر · ${mf(jeD())}) · صافي الربح ${mf(net())} ${V.tgt==="par"?'اتوزّع على جاري الشركاء':'في «الأرباح المحتجزة» 33'} · الأرصدة كمّلت في 2027`);}
+function doUnclose(){const pw=document.querySelector('[data-pwi]'),w=document.querySelector('[data-why]');
+  if(!V.pu){say("✖ مالكش صلاحية «إلغاء الإقفال»","no");return;}
+  if(!w||!w.value.trim()){say("✖ اكتب سبب إلغاء الإقفال (بيتسجل في سجل العمليات)","no");return;}
+  if(!pw||!pw.value){say("✖ اكتب كلمة سر الإجراء","no");return;}
+  V.closed=0;V.pop=0;const h=H.find(x=>x.y==="2026");if(h)h.st="اتلغى — "+w.value.trim();
+  say(`↩ إقفال 2026 اتلغى — قيد YC-2026-00001 اتمسح والسنة رجعت مفتوحة (السبب: ${w.value.trim()})`,"inf");}
+document.addEventListener("keydown",e=>{const t=e.target;if(e.key==="Escape"&&(V.pop||V.dlg)){V.pop=0;V.dlg=0;render();return;}if(t.matches&&t.matches("input,select,textarea"))return;
+  if(e.key==="ArrowLeft"&&V.m<M.length-1)goM(V.m+1);if(e.key==="ArrowRight"&&V.m>0)goM(V.m-1);});
+function goM(i){V.m=i;V.msg="";V.pop=0;V.dlg=0;render();}
+document.addEventListener("change",e=>{const t=e.target;
+  if(t.dataset.y){V.y=t.value;V.msg="";render();return;}
+  if(t.dataset.tgt){V.tgt=t.dataset.tgt;render();return;}
+});
+document.addEventListener("click",e=>{
+  if(e.target.matches("input,select,option"))return;
+  const g=s=>e.target.closest(s);let x;
+  if(x=g("[data-m]")){goM(+x.dataset.m);window.scrollTo({top:document.getElementById("mnav").offsetTop-60,behavior:"smooth"});return;}
+  if(x=g("[data-t]")){const k=x.dataset.t;if(k==="pc"||k==="pu"||k==="ny")V[k]=V[k]?0:1;else if(k==="dje"||k==="ddoc")V[k]=V[k]?0:2;else if(k==="cd")V.cd=V.cd?0:3;else if(k==="today")V.today=V.today<=Y.end?"2027-01-20":"2026-12-15";V.msg="";render();return;}
+  if(g("[data-reset]")){const b=JSON.parse(BASE);IS.splice(0,IS.length,...b.IS);BS.splice(0,BS.length,...b.BS);H.splice(0,H.length,...b.H);const m=V.m;Object.assign(V,b.V);V.m=m;say("↺ البيانات رجعت زي الأول","inf");render();return;}
+  if(g("[data-other]")){if(isClosedView()){say("✖ (الجهاز التاني اترفض: السنة 2026 مقفولة — مفيش مستند يترحّل بتاريخها)","inf");render();return;}V.cf=1;say("🔁 (جهاز تاني رحّل فاتورة بيع بتاريخ 30/12/2026 بـ 5,000.00 — الشاشة عندك لسه ماتحدّثتش)","inf");render();return;}
+  if(g("[data-ref]")){if(V.cf){IS.find(a=>a.c==="4101").bal-=5000;BS.find(a=>a.c==="1103").bal+=5000;V.cf=0;}say("⟳ اتحدّث من القاعدة — الإجماليات والقيد والمراجعة بآخر أرقام","inf");render();return;}
+  if(g("[data-close]")){if(!ready()){say("✖ مينفعش تتقفل: "+blockers().map(x=>x[1]).join(" · "),"no");render();return;}V.pop=1;render();return;}
+  if(g("[data-unclose]")){V.pop=2;render();return;}
+  if(g("[data-doclose]")){doClose();render();return;}
+  if(g("[data-dounclose]")){doUnclose();render();return;}
+  if(g("[data-popc]")){V.pop=0;render();return;}
+  if(g("[data-dlg]")){V.dlg=V.dlg?0:1;render();return;}
+  if(g("[data-jp]")){V.dlg=V.dlg?0:1;render();return;}
+  if(g("[data-openje]")){say(`📒 (هيفتح القيد ${V.y==="2025"?'YC-2025-00001':'YC-2026-00001'} في «القيود اليومية» — قراية بس)`,"inf");render();return;}
+  if(g("[data-ob]")){if(V.m===2||V.m===7){V.tab=2;}else say("🏦 (هيفتح «أرصدة أول 2027» — شوف التبويب في النموذج 3)","inf");render();return;}
+  if(g("[data-ny]")){V.ny=1;say("＋ السنة 2027 اتضافت (01/01/2027 – 31/12/2027) بفتراتها الـ 12","ok");render();return;}
+  if(x=g("[data-fix]")){const l=x.dataset.fix;if(l.includes("2027")){V.ny=1;say("＋ السنة 2027 اتضافت بفتراتها","ok");}else say(`↗ (هيفتح: ${l} — في شاشة لوحدها)`,"inf");render();return;}
+  if(x=g("[data-tab]")){V.tab=+x.dataset.tab;render();return;}
+  if(x=g("[data-step]")){V.step=+x.dataset.step;render();return;}
+  if(x=g("[data-yc]")){V.y=x.dataset.yc;render();return;}
+});
+init();render();
+</script>
+</body>
+</html>

@@ -86,14 +86,4 @@ class FiscalYearRepository:
     def delete_year(self, year_id: int, ex: Executor | None = None, expected_version: int | None = None) -> int:
         cond, extra = version_clause(expected_version)
         return self._x(ex).execute("DELETE FROM core.fiscal_years WHERE id = %s" + cond, [year_id, *extra])
-
-    def set_status(self, year_id: int, closed: bool, user_id: int | None, ex: Executor | None = None,
-                   expected_version: int | None = None) -> int:
-        cond, extra = version_clause(expected_version)
-        if closed:
-            return self._x(ex).execute(
-                "UPDATE core.fiscal_years SET status = 'closed', closed_at = now(), closed_by = %s WHERE id = %s"
-                + cond, [user_id, year_id, *extra])
-        return self._x(ex).execute(
-            "UPDATE core.fiscal_years SET status = 'open', closed_at = NULL, closed_by = NULL WHERE id = %s" + cond,
-            [year_id, *extra])
+    # (القفل والفتح اتنقلوا لـ year_closing_repository — المرحلة 10: مفيش سنة تتقفل من غير قيد إقفال.)

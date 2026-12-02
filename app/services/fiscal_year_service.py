@@ -9,9 +9,9 @@
 * مفيش تداخل ولا فجوة بين السنين · المدة لحد 24 شهر و«من» قبل «إلى» · الكود مش متكرر.
 * السنة المقفولة مابتتعدّلش ولا بتتمسح — لازم تتفتح الأول.
 * المسح للسنة الأولى أو الأخيرة بس (اللي في النص = فجوة).
-* «قفل / فتح السنة» إجراء ليه صلاحية لوحده (``sys.fiscal_years.lock``) وبكلمة سر إجراء،
-  وبيتسجل في ``sec.audit_log`` (``lock`` / ``unlock``).
-* منع الترحيل في السنة المقفولة (ومنع مسح سنة عليها قيود) هيتعمل مع القيود في المرحلة 4.
+* **القفل والفتح من شاشة «إقفال السنة» بس** (المرحلة 10 — ``year_closing_service``): «قفل / فتح السنة» القديم
+  (``sys.fiscal_years.lock``) اتشال بقرار المستخدم 2026-12-02 — مفيش سنة تتقفل من غير قيد إقفال (والقاعدة بتحمي — 0058).
+* منع الترحيل في السنة المقفولة ومنع مسح سنة عليها قيود في القاعدة (0031 وما بعده).
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ from typing import Any
 from app.database.db import Database, get_db
 from app.repositories.fiscal_year_repository import FiscalYearRepository
 from app.repositories.settings_repository import SettingsRepository
-from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.company_service import MONTHS_AR
@@ -32,8 +31,6 @@ from app.services.permission_service import PermissionService
 
 MAX_MONTHS = 24
 STATUS_OPEN, STATUS_CLOSED = "open", "closed"
-LOCK_CODE = "sys.fiscal_years.lock"
-LOCK_ACTION_NAME = "قفل / فتح السنة"
 ENTITY = "core.fiscal_years"
 ENTITY_LABEL = "سنة مالية"
 
@@ -201,32 +198,3 @@ class FiscalYearService:
             self.guard.ensure(tx, deleted, expected_version, entity=ENTITY, entity_id=year_id)
             self.audit.record(tx, action="delete", entity=ENTITY, entity_id=year_id, entity_label=ENTITY_LABEL,
                               record_label=before["year_code"], before=before)
-
-    # ---- قفل / فتح ---------------------------------------------------------
-    def needs_lock_password(self) -> bool:
-        """المستخدم الحالي محتاج كلمة سر «قفل / فتح السنة»؟ (المدير لأ)."""
-        if SESSION.user is None or SESSION.is_admin:
-            return False
-        return self.permissions.verify_action_password(SESSION.user, LOCK_CODE, "") is not None
-
-    def set_closed(self, year_id: int, closed: bool, action_password: str | None = None,
-                   expected_version: int | None = None) -> None:
-        PermissionService.require(LOCK_CODE)
-        if SESSION.user is not None and not SESSION.is_admin:
-            check = self.permissions.verify_action_password(SESSION.user, LOCK_CODE, action_password or "")
-            if check is False:
-                raise BusinessError(f"كلمة سر «{LOCK_ACTION_NAME}» غلط.")
-        with self.db.atomic() as tx:
-            before = self.repository.get_year(int(year_id), ex=tx, for_update=True)
-            self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=year_id)
-            if before is None:
-                raise BusinessError("السنة المالية دي مش موجودة (ممكن تكون اتمسحت).")
-            if (before["status"] == STATUS_CLOSED) == closed:
-                raise BusinessError(f"السنة المالية {before['year_code']} "
-                                    f"{'مقفولة' if closed else 'مفتوحة'} أصلاً.")
-            changed = self.repository.set_status(int(year_id), closed, SESSION.user_id, ex=tx,
-                                                 expected_version=expected_version)
-            self.guard.ensure(tx, changed, expected_version, entity=ENTITY, entity_id=year_id)
-            self.audit.record(tx, action="lock" if closed else "unlock", entity=ENTITY, entity_id=year_id,
-                              entity_label=ENTITY_LABEL, record_label=before["year_code"], before=before,
-                              after=self.repository.get_year(int(year_id), ex=tx))

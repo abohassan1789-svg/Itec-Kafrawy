@@ -24,6 +24,7 @@ from app.services.custody_service import CustodyService
 from app.services.errors import BusinessError, ConcurrentEditError, PermissionDenied
 from app.services.permissions_sync_service import PermissionsSyncService
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D1, D2, D3 = dt.date(2026, 3, 1), dt.date(2026, 3, 10), dt.date(2026, 3, 20)
 
@@ -152,7 +153,7 @@ def test_database_rules(env):
     # السنة ماتتقفلش وفيها مسودة
     cs.save_disbursement(None, disb(db))
     with pytest.raises(psycopg.errors.RaiseException, match="سند مسودة"):
-        db.execute("UPDATE core.fiscal_years SET status = 'closed' WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
 
 
 # ---- صرف العهدة ----------------------------------------------------------------

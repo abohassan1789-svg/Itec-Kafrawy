@@ -165,6 +165,11 @@ class TrialBalanceScreen(BaseScreen):
         row.addWidget(level_label)
         row.addWidget(self.level_combo, 2)
         row.addWidget(self.zero_check)
+        # «بعد الإقفال» (المرحلة 10): قيد إقفال السنة مستبعد افتراضياً — السنة المقفولة بتطلع بإيراداتها ومصروفاتها.
+        self.closing_check = QCheckBox("بعد الإقفال")
+        self.closing_check.setToolTip("يدخّل قيد إقفال السنة: الإيرادات والمصروفات بتبقى صفر وصافي الربح في "
+                                      "«الأرباح المحتجزة» — من غيره السنة المقفولة بتظهر بأرقامها قبل الإقفال")
+        row.addWidget(self.closing_check)
         row.addStretch(1)
         layout.insertLayout(0, row)
         layout.insertLayout(1, self._build_type_tabs())
@@ -174,6 +179,7 @@ class TrialBalanceScreen(BaseScreen):
         self.period_buttons.buttonClicked.connect(self._on_period_chip)
         self.level_combo.currentIndexChanged.connect(lambda _i: self.run())
         self.zero_check.toggled.connect(lambda _on: self.run())
+        self.closing_check.toggled.connect(lambda _on: self.run())
 
     def _build_type_tabs(self) -> QHBoxLayout:
         row = QHBoxLayout()
@@ -257,7 +263,8 @@ class TrialBalanceScreen(BaseScreen):
 
     def filters(self) -> dict[str, Any]:
         return {"date_from": _pydate(self.from_edit.date()), "date_to": _pydate(self.to_edit.date()),
-                "level": self.level_combo.currentData() or "all", "show_zero": self.zero_check.isChecked()}
+                "level": self.level_combo.currentData() or "all", "show_zero": self.zero_check.isChecked(),
+                "include_closing": self.closing_check.isChecked()}
 
     def run(self) -> None:
         """«عرض ▶» = الميزان من جديد من القاعدة بالفلاتر الحالية."""

@@ -27,6 +27,7 @@ from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.purchase_invoice_service import PurchaseInvoiceService, calculate
 from app.services.stock_ledger_service import NegativeStockError, StockLedgerService, StockLine
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D1, D2, D3 = dt.date(2026, 3, 1), dt.date(2026, 3, 2), dt.date(2026, 3, 3)
 D_ = Decimal
@@ -348,7 +349,7 @@ def test_concurrent_edit_and_year_close(env):
         s.post(iid, expected_version=v)
     assert s.get_invoice(iid)["lines"][0]["qty"] == 3
     with pytest.raises(psycopg.errors.RaiseException, match="سند مسودة"):
-        db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
 
 
 def test_two_devices_post_same_item(env, base_settings):

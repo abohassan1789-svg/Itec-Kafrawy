@@ -28,6 +28,7 @@ from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.stock_count_service import StockCountService, line_state
 from app.services.stock_ledger_service import NegativeStockError, StockLedgerService, StockLine
 from app.ui.common import messages
+from tests.helpers import raw_close_year
 
 D1, D2, D3 = dt.date(2026, 3, 1), dt.date(2026, 3, 2), dt.date(2026, 3, 3)
 
@@ -475,9 +476,9 @@ def test_database_guards(env):
     with pytest.raises(BusinessError, match="سنة مالية"):
         s.save_draft(None, data(env, [], d=dt.date(2030, 1, 1)))
     with pytest.raises(psycopg.errors.RaiseException, match="مسودة"):                    # السنة ماتتقفلش وفيها مسودة
-        db.execute("UPDATE core.fiscal_years SET status = 'closed' WHERE year_code = '2026'")
+        raw_close_year(db, '2026')
     s.delete_count(draft)
-    db.execute("UPDATE core.fiscal_years SET status = 'closed', closed_at = now() WHERE year_code = '2026'")
+    raw_close_year(db, '2026')
     with pytest.raises(BusinessError, match="مقفولة"):
         s.unpost(cid)
 
