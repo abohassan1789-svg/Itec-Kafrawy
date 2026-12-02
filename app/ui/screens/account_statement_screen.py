@@ -64,7 +64,8 @@ ROW_STYLES = {
 # نوع المستند ← لون رقمه (زي شارات النموذج)
 DOC_COLORS = {"manual": "#64748B", "opening_balance": "#3730A3", "sales_invoice": "#087443",
               "sales_return": "#B91C1C", "purchase_invoice": "#1D4ED8", "purchase_return": "#B91C1C",
-              "receipt": "#92400E", "payment": "#6D28D9", "stock_adjustment": "#0F766E"}
+              "receipt": "#92400E", "payment": "#6D28D9", "stock_adjustment": "#0F766E",
+              "fake_dispatch": "#B45309", "fake_dispatch_receipt": "#92400E"}
 PERIOD_CHIPS = (("month", "الشهر ده"), ("quarter", "آخر 3 شهور"), ("year", "من أول السنة"))
 # نوع المستند ← الشاشة اللي بتفتحه (الباقي لما شاشته تتعمل)
 DOC_SCREENS = {"manual": "journal_entries", "opening_balance": "opening_balances"}

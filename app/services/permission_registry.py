@@ -172,9 +172,11 @@ SECTIONS: tuple[Section, ...] = (
             Target("sales_returns", "مرتجع المبيعات", "Sales Return", icon="↩️",
                    actions=("view", "create", "edit", "save", "delete", "export", "post", "unpost", "negative")),
             # الصرف الوهمي (2026-11-29 — «زي فاتورة المبيعات في التصميم» · «نفس الأكسس حالياً»): من المخزن الوهمي بس
-            # كمية من غير قيد · «من غير رصيد» = الصرف أكتر من رصيد الوهمي · «حوّل لفاتورة بيع» بصلاحية إضافة فاتورة البيع.
+            # كمية من غير قيد · «من غير رصيد» = الصرف أكتر من رصيد الوهمي · «حوّل لفاتورة بيع» بصلاحية إضافة فاتورة البيع ·
+            # «تجاوز حد الائتمان» (2026-12-02) = للإذن اللي متعلّم عليه «التأثير على الحسابات» وآجل.
             Target("fake_dispatches", "الصرف الوهمي", "Virtual Dispatch", icon="📤",
-                   actions=("view", "create", "edit", "save", "delete", "export", "post", "unpost", "negative")),
+                   actions=("view", "create", "edit", "save", "delete", "export", "post", "unpost", "negative",
+                            "over_credit")),
         ), icon="👥"),
         Group("أوامر التوريد", (
             Target("projects", "أوامر التوريد", "Supply Orders", icon="📋",

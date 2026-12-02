@@ -311,6 +311,7 @@ class SalesInvoicesScreen(BaseScreen):
         outer = QVBoxLayout(box)
         outer.setContentsMargins(0, 0, 0, 0)
         card, layout, head = self._card("📅 بيانات الفاتورة")
+        self.form_head = head                        # «الصرف الوهمي» بيحط خانة «التأثير على الحسابات» جنب العنوان
         outer.addWidget(card)
         self.tab_group = QButtonGroup(self)
         self.tab_group.setExclusive(True)

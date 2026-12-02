@@ -11,6 +11,12 @@
   النهارده · آجل بمدة العميل — «عميل نقدي» نقدي في أول خزنة) **في نفس الـ transaction** مع علامة «اتحوّل» على الإذن ·
   مرة واحدة بس · الإذن المتحوّل مايتلغيش ترحيله (لو مسودة الفاتورة اتمسحت العلامة بتتشال لوحدها).
 * «إلغاء الترحيل» بالصلاحية: الحركات بتتمسح (الكمية بترجع الوهمي) والإذن يرجع مسودة **برقمه**.
+* **«التأثير على الحسابات»** (خانة — طلب المستخدم 2026-12-02 — سكريبت 0059 · «تفضل من الوهمي»): من غير العلامة كل اللي
+  فوق زي ما هو. بالعلامة: الكمية **برضه من الوهمي من غير تكلفة** (تكلفتها اتحمّلت وقت التحويل للوهمي — مفيش «تكلفة
+  مبيعات» والمتوسط مابيتأثرش) + **قيد** «fake_dispatch»: مدين العميل · مدين «خصم مسموح به» · دائن المبيعات · دائن ض.ق.م
+  مخرجات · **آجل** (رصيد العميل + حد الائتمان جوه قفل صف العميل بصلاحية «تجاوز حد الائتمان» بتاعة الشاشة دي) أو **نقدي**
+  (قيد قبض «fake_dispatch_receipt» في خزنة / بنك) · «عميل نقدي» نقدي بس · **مايتحوّلش لفاتورة بيع** (هيتحسب مرتين) ·
+  إلغاء الترحيل بيمسح القيدين.
 """
 
 from __future__ import annotations
@@ -33,7 +39,8 @@ from app.services.sales_invoice_service import PAGE_SIZE, SalesInvoiceService, i
 from app.services.sales_invoice_service import PERM as SALES_PERM
 from app.services.stock_ledger_service import StockLedgerService, StockLine, fmt_qty
 
-DOC_TYPE = "fake_dispatch"               # دفتر المخزون (inv.stock_doc_types) — مالوش قيد
+DOC_TYPE = "fake_dispatch"               # دفتر المخزون (inv.stock_doc_types) + القيد لو «التأثير على الحسابات»
+RECEIPT_DOC = "fake_dispatch_receipt"    # قيد القبض النقدي (المأثّر على الحسابات بس)
 PERM = "sales.fake_dispatches"
 ZERO = Decimal("0")
 
@@ -60,9 +67,7 @@ class FakeDispatchService(SalesInvoiceService):
     def can_show_cost(cls) -> bool:
         return False                         # الوهمي كميات بس (مالوش تكلفة)
 
-    @classmethod
-    def can_over_credit(cls) -> bool:
-        return True                          # مفيش أثر على رصيد العميل
+    # «تجاوز حد الائتمان» = صلاحية الشاشة دي (``sales.fake_dispatches.over_credit``) — للإذن المأثّر على الحسابات بس.
 
     @staticmethod
     def can_convert() -> bool:
@@ -70,11 +75,17 @@ class FakeDispatchService(SalesInvoiceService):
 
     # ---- التحقق --------------------------------------------------------------------
     def _header_strict(self, data: dict[str, Any]) -> dict[str, Any]:
-        """زي فاتورة البيع من غير دفع ولا رقم إلكتروني · المخزن الافتراضي (لو اتختار) وهمي."""
-        day = data.get("invoice_date")
-        header = super()._header_strict({**data, "pay_kind": "credit", "due_date": day, "e_invoice_no": None})
-        for key in ("pay_kind", "due_date", "source_kind", "treasury_id", "bank_account_id", "e_invoice_no"):
-            header.pop(key, None)
+        """زي فاتورة البيع من غير رقم إلكتروني · المخزن الافتراضي (لو اتختار) وهمي · **الدفع** (آجل / نقدي) للإذن
+        المأثّر على الحسابات بس — من غير العلامة أعمدة الدفع فاضية."""
+        affects = bool(data.get("affects_accounts"))
+        if affects:
+            header = super()._header_strict({**data, "e_invoice_no": None})
+        else:
+            day = data.get("invoice_date")
+            header = super()._header_strict({**data, "pay_kind": "credit", "due_date": day, "e_invoice_no": None})
+            header.update(pay_kind=None, due_date=None, source_kind=None, treasury_id=None, bank_account_id=None)
+        header.pop("e_invoice_no", None)
+        header["affects_accounts"] = affects
         wh = header["warehouse_id"]
         if wh is not None:
             row = self.repository.warehouses([wh]).get(wh)
@@ -100,7 +111,7 @@ class FakeDispatchService(SalesInvoiceService):
     # ---- المراجعة قبل الترحيل -------------------------------------------------------
     def review(self, data: dict[str, Any], invoice_id: int | None = None) -> dict[str, Any]:
         """زي فاتورة البيع: ``checks`` · ``lines`` · ``stock`` (رصيد الوهمي قبل / بعد) · ``calc`` · ``ready`` —
-        ومفيش قيد ولا حد ائتمان ولا تكلفة."""
+        ومفيش تكلفة · القيد (``entry`` / ``receipt``) وحد الائتمان (``customer``) للإذن المأثّر على الحسابات بس."""
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": {}, "stock": [], "entry": None, "receipt": None,
                                "customer": None, "profit": None, "calc": None, "ready": False}
@@ -131,6 +142,9 @@ class FakeDispatchService(SalesInvoiceService):
             return out
         checks.append(("ok", f"العميل: {customer['code']} «{customer['name_ar']}»") if customer["is_active"] else
                       ("no", f"العميل «{customer['code']} {customer['name_ar']}» موقوف — اختار عميل نشط."))
+        affects = bool(header["affects_accounts"])
+        if affects and customer["is_system"] and header["pay_kind"] != "cash":
+            checks.append(("no", f"«{customer['name_ar']}» للبيع الكاش — الإذن المأثّر على الحسابات بتاعه نقدي بس."))
         try:
             self._lines(data.get("lines") or [], header)
         except BusinessError as exc:
@@ -171,7 +185,18 @@ class FakeDispatchService(SalesInvoiceService):
             checks.append(("info", f"العملة {header['currency_code']} بسعر {fmt_rate(header['fx_rate'])}"))
         if kind == "statement":
             checks.append(("info", "«بيان»: من غير ض.ق.م، والكمية بتطلع من رصيد «بيان» في الوهمي"))
-        checks.append(("info", "مستند متابعة: الكمية بس بتطلع من المخزن الوهمي — مفيش قيد ورصيد العميل مابيتأثرش"))
+        if affects:
+            checks.append(("info", "«التأثير على الحسابات»: قيد على العميل والمبيعات وض.ق.م — والكمية من المخزن الوهمي "
+                                   "من غير تكلفة مبيعات (تكلفتها اتحمّلت وقت التحويل للوهمي)"))
+            if header["pay_kind"] == "credit":
+                checks.append(("info", f"آجل — الاستحقاق {header['due_date']:%d/%m/%Y}"))
+            else:
+                checks.append(("info", "نقدي — قيد قبض لوحده في " +
+                               ("الخزنة" if header["source_kind"] == "treasury" else "البنك") + " بيترحّل مع الإذن"))
+            if calc["discount_base"]:
+                checks.append(("info", f"الخصم {fmt(calc['discount_base'])} ج على «خصم مسموح به» والمبيعات بالإجمالي"))
+        else:
+            checks.append(("info", "مستند متابعة: الكمية بس بتطلع من المخزن الوهمي — مفيش قيد ورصيد العميل مابيتأثرش"))
         if header["project_id"]:
             project = self.repository.project(header["project_id"])
             if project and project["customer_id"] and int(project["customer_id"]) != header["customer_id"]:
@@ -185,8 +210,29 @@ class FakeDispatchService(SalesInvoiceService):
             checks.append(("no", f"السنة المالية {year['year_code']} مقفولة."))
         if rec and rec.get("converted_invoice_id"):
             checks.append(("info", f"اتحوّل لفاتورة البيع {self.converted_label(rec)}"))
+        if affects:
+            # حد الائتمان (الآجل بس — والمرحّل اتحسب خلاص) + القيد المتوقع (+ القبض النقدي).
+            bal = self.repository.customer_balance(header["customer_id"])
+            effect = ZERO if posted or header["pay_kind"] == "cash" else calc["total_base"]
+            limit = Decimal(customer["credit_limit"] or 0)
+            out["customer"] = {"before": bal, "after": bal + effect, "limit": limit}
+            if effect and limit > 0 and bal + effect > limit:
+                text = f"رصيد العميل بعد الإذن {fmt(bal + effect)} أكبر من حد الائتمان {fmt(limit)}"
+                checks.append(("warn", text + " — هيعدّي بصلاحية «تجاوز حد الائتمان»") if self.can_over_credit() else
+                              ("no", text + " — محتاج صلاحية «تجاوز حد الائتمان»"))
+            if calc["lines"] and (calc["total_base"] or calc["discount_base"]):
+                try:
+                    out["entry"] = self._named(self.posting.build(
+                        self.DOC_TYPE, self._posting_lines(header, calc["lines"], []),
+                        cost_center_id=self._cost_center(header), project_id=header["project_id"]))
+                    if header["pay_kind"] == "cash" and calc["total_base"]:
+                        out["receipt"] = self._named(self.posting.build(
+                            RECEIPT_DOC, self._receipt_lines(header, calc["lines"]), project_id=header["project_id"]))
+                except BusinessError as exc:
+                    checks.append(("no", f"القيد: {exc}"))
         if not posted:
-            checks.append(("info", "وقت الترحيل الأصناف بتتقفل — جهاز تاني بيصرف نفس الصنف بيستنى ثواني"))
+            checks.append(("info", "وقت الترحيل الأصناف" + (" والعميل" if affects else "") +
+                           " بتتقفل — جهاز تاني بيصرف نفس الصنف بيستنى ثواني"))
         out["ready"] = bool(calc["lines"]) and not any(c[0] == "no" for c in checks)
         return out
 
@@ -199,7 +245,11 @@ class FakeDispatchService(SalesInvoiceService):
     # ---- الترحيل / إلغاء الترحيل ---------------------------------------------------
     def _post(self, tx: Executor, invoice_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """الحالة ← مرحّل (القاعدة بتصرف الرقم) ← حركات «خروج» على المخزن الوهمي (كمية بس) — من غير قيد."""
+        """[حد الائتمان جوه قفل صف العميل — المأثّر على الحسابات] ← الحالة ← مرحّل (القاعدة بتصرف الرقم) ← حركات
+        «خروج» على المخزن الوهمي (كمية بس) ← [القيد + قيد القبض لو نقدي — المأثّر على الحسابات] · غير كده من غير قيد."""
+        affects = bool(before.get("affects_accounts"))
+        if affects:
+            self._check_credit(tx, before)
         updated = self.repository.set_status(invoice_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
         self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
@@ -209,11 +259,24 @@ class FakeDispatchService(SalesInvoiceService):
                          lines=[StockLine(ln["item_id"], ln["warehouse_id"], -Decimal(ln["base_qty"]), v["stock_kind"])
                                 for ln in v["lines"]],
                          allow_negative=self.can_negative())
+        if affects and (Decimal(v["total_base"]) or Decimal(v["discount_base"])):
+            note = v["description"] or "إذن صرف وهمي"
+            self.posting.post_document(tx, doc_type=self.DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"],
+                                       entry_date=v["invoice_date"], description=f"{note} — {v['customer_name']}",
+                                       reference=v["customer_ref"], lines=self._posting_lines(v, v["lines"], []),
+                                       cost_center_id=v["project_cost_center_id"], project_id=v["project_id"])
+            if v["pay_kind"] == "cash" and Decimal(v["total_base"]):
+                self.posting.post_document(
+                    tx, doc_type=RECEIPT_DOC, source_id=invoice_id, source_no=v["invoice_no"],
+                    entry_date=v["invoice_date"],
+                    description=f"قبض نقدي لإذن الصرف الوهمي {v['invoice_no']} — {v['customer_name']}",
+                    reference=v["customer_ref"], lines=self._receipt_lines(v, v["lines"]), project_id=v["project_id"])
         self._record(tx, "post", invoice_id, before, v)
         return v
 
     def unpost(self, invoice_id: int, expected_version: int | None = None) -> None:
-        """إلغاء الترحيل: الحركات بتتمسح (الكمية بترجع الوهمي) والإذن مسودة برقمه — المتحوّل لفاتورة ممنوع."""
+        """إلغاء الترحيل: الحركات (والقيدين لو مأثّر على الحسابات) بيتمسحوا — الكمية بترجع الوهمي والإذن مسودة برقمه ·
+        المتحوّل لفاتورة ممنوع."""
         PermissionService.require(f"{self.PERM}.unpost")
         try:
             with self.db.atomic() as tx:
@@ -222,6 +285,8 @@ class FakeDispatchService(SalesInvoiceService):
                     raise BusinessError(f"الإذن {invoice_label(before)} اتحوّل لفاتورة البيع "
                                         f"{self.converted_label(before)} — مايتلغيش ترحيله (امسح مسودة الفاتورة "
                                         "الأول لو عايز تلغيه).")
+                self.posting.unpost_document(tx, doc_type=RECEIPT_DOC, source_id=int(invoice_id))
+                self.posting.unpost_document(tx, doc_type=self.DOC_TYPE, source_id=int(invoice_id))
                 self.ledger.remove(tx, doc_type=self.DOC_TYPE, source_id=int(invoice_id),
                                    allow_negative=self.can_negative())
                 updated = self.repository.set_status(int(invoice_id), "draft", None, ex=tx,
@@ -234,11 +299,9 @@ class FakeDispatchService(SalesInvoiceService):
     def set_e_invoice_no(self, invoice_id: int, value: Any, expected_version: int | None = None) -> None:
         raise BusinessError("الإذن الوهمي مالوش رقم إلكتروني.")
 
-    def entry_for(self, invoice_id: int) -> dict[str, Any] | None:
-        return None
-
     def receipt_entry_for(self, invoice_id: int) -> dict[str, Any] | None:
-        return None
+        """قيد القبض النقدي (للإذن المأثّر على الحسابات — غير كده ``None`` زي ``entry_for``)."""
+        return self.posting.entry_for(RECEIPT_DOC, int(invoice_id))
 
     # ---- «حوّل لفاتورة بيع» ------------------------------------------------------------
     def conversion_data(self, rec: dict[str, Any], tx: Executor | None = None,
@@ -274,6 +337,9 @@ class FakeDispatchService(SalesInvoiceService):
         try:
             with self.db.atomic() as tx:
                 before = self._lock(tx, int(dispatch_id), expected_version, posted_only=True)
+                if before.get("affects_accounts"):
+                    raise BusinessError(f"الإذن {invoice_label(before)} مأثّر على الحسابات (ليه قيد على العميل "
+                                        "والمبيعات) — مايتحوّلش لفاتورة بيع عشان مايتحسبش مرتين.")
                 if before.get("converted_invoice_id"):
                     raise BusinessError(f"الإذن {invoice_label(before)} اتحوّل قبل كده لفاتورة البيع "
                                         f"{self.converted_label(before)}.")

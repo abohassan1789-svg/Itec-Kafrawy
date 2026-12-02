@@ -7,6 +7,8 @@
 * القائمة **بفلتر فترة وصفحات** (index على ``dispatch_date``) · رقم الإذن الكامل من الـ unique index.
 * الترحيل وإلغاؤه = تغيير ``status`` بس، والقاعدة بتصرف رقم FD جوه قفل العدّاد وبتتأكد من حركات المخزن الوهمي
   (ومفيش قيد) آخر الـ transaction · «حوّل لفاتورة بيع» = ``set_converted`` على الإذن المرحّل.
+* **«التأثير على الحسابات»** (0059): ``affects_accounts`` + الدفع (``pay_kind`` · ``due_date`` · الخزنة / البنك) — من
+  غير العلامة أعمدة الدفع كلها فاضية.
 كل دالة بتاخد ``ex`` اختياري (``Tx`` من ``db.atomic()``).
 """
 
@@ -31,7 +33,9 @@ COLUMNS = {"invoice_date": "dispatch_date", "customer_id": "customer_id", "custo
            "currency_code": "currency_code", "fx_rate": "fx_rate", "discount_amount": "discount_amount",
            "gross_amount": "gross_amount", "line_discount": "line_discount", "net_amount": "net_amount",
            "vat_amount": "vat_amount", "total_amount": "total_amount", "net_base": "net_base", "vat_base": "vat_base",
-           "total_base": "total_base", "discount_base": "discount_base", "description": "description"}
+           "total_base": "total_base", "discount_base": "discount_base", "description": "description",
+           "affects_accounts": "affects_accounts", "pay_kind": "pay_kind", "due_date": "due_date",
+           "source_kind": "source_kind", "treasury_id": "treasury_id", "bank_account_id": "bank_account_id"}
 LINE_FIELDS = ("item_id", "warehouse_id", "unit_id", "factor", "qty", "unit_price", "discount_pct", "tax_code_id",
                "tax_rate", "currency_code", "fx_rate", "gross_amount", "line_discount", "header_discount",
                "net_amount", "vat_amount", "total_amount", "net_base", "vat_base", "total_base", "discount_base")
@@ -42,7 +46,9 @@ _SELECT = f"""
            c.code AS customer_code, c.name_ar AS customer_name, c.tax_reg_no AS customer_tax_no,
            c.payment_terms_days AS customer_terms, c.credit_limit AS customer_credit_limit,
            c.is_system AS customer_is_cash, c.currency_code AS customer_currency,
-           w.name_ar AS warehouse_name, p.code AS project_code, p.name AS project_name,
+           w.name_ar AS warehouse_name, t.name_ar AS treasury_name,
+           ba.code AS bank_code, b.name_ar AS bank_name, p.code AS project_code, p.name AS project_name,
+           p.cost_center_id AS project_cost_center_id,
            em.code AS employee_code, em.name_ar AS employee_name,
            si.invoice_no AS converted_invoice_no, si.draft_no AS converted_draft_no,
            si.status AS converted_status,
@@ -51,6 +57,9 @@ _SELECT = f"""
     JOIN core.fiscal_years y ON y.id = v.fiscal_year_id
     JOIN party.customers c ON c.id = v.customer_id
     LEFT JOIN inv.warehouses w ON w.id = v.warehouse_id
+    LEFT JOIN cash.treasuries t ON t.id = v.treasury_id
+    LEFT JOIN cash.bank_accounts ba ON ba.id = v.bank_account_id
+    LEFT JOIN cash.banks b ON b.id = ba.bank_id
     LEFT JOIN acc.projects p ON p.id = v.project_id
     LEFT JOIN party.employees em ON em.id = v.employee_id
     LEFT JOIN sales.sales_invoices si ON si.id = v.converted_invoice_id
@@ -61,7 +70,8 @@ _SELECT = f"""
 _LIST = f"""
     SELECT v.id, v.dispatch_no AS invoice_no, v.draft_no, v.dispatch_date AS invoice_date, v.customer_id,
            v.customer_ref, v.stock_kind, v.currency_mode, v.currency_code, v.total_amount, v.total_base, v.status,
-           v.description, v.converted_invoice_id, si.invoice_no AS converted_invoice_no,
+           v.description, v.affects_accounts, v.pay_kind, v.converted_invoice_id,
+           si.invoice_no AS converted_invoice_no,
            si.draft_no AS converted_draft_no, c.code AS customer_code, c.name_ar AS customer_name,
            (SELECT count(*) FROM {LINES} l WHERE l.dispatch_id = v.id) AS line_count
     FROM {TABLE} v
