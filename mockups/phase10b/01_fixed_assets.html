@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نماذج سجل الأصول الثابتة — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6330;--b:#2563EB;--bd:#1D4ED8;--r:#DC2626;--rd:#B91C1C;--gr:#4B5563;--grd:#374151;
+ --bo:#D7DEE7;--cb:#E5E7EB;--bg:#F5F7FA;--ro:#F4F6F9;--sel:#E7F6EE;--tot:#E8F5EC;--totb:#BFE6CF;--ft:#EAF6EF;--ftb:#D7EBDF;--tx:#111827;--pk:#BE185D}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;background:#DCE3EA;color:var(--tx);font-size:13px}
+.top{background:var(--gd);color:#fff;padding:12px 20px;position:sticky;top:0;z-index:20}
+.top h1{margin:0 0 3px;font-size:19px;font-weight:900}.top p{margin:0;font-size:13px;opacity:.92}
+.wrap{padding:16px;max-width:1560px;margin:auto}
+.note{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.75}
+.note ul,.qs ol{margin:4px 0 0;padding-right:20px}
+.qs{background:#EFF6FF;color:#1E3A8A;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}
+.qs li{margin-bottom:3px}
+.mnav{position:sticky;top:54px;z-index:15;background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px 10px;margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.mnav b{color:var(--g);font-weight:900;margin-left:4px}
+.mnav span{cursor:pointer;border:1px solid var(--bo);border-radius:8px;padding:4px 11px;font-weight:800;background:#fff;color:#334155}
+.mnav span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.mnav .go{margin-right:auto;display:flex;gap:6px}.mnav .go span{background:#F1F5F9}
+.mh{margin:0 0 4px;color:var(--g);font-size:19px;font-weight:900}.mh i{font-style:normal;display:inline-block;background:var(--g);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;margin-left:6px;font-size:14px}
+.md{color:#475569;font-size:13.5px;margin:0 0 8px}
+.demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FFFBEB;border:1px dashed #F59E0B;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12.5px;font-weight:800;color:#92400E}
+.chip{cursor:pointer;border:1px dashed #B45309;border-radius:12px;padding:2px 10px;background:#fff}
+.chip.on{background:#B45309;color:#fff;border-style:solid}
+.chip.bl{border-color:#2563EB;color:#1D4ED8}
+.scr{background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.15);position:relative}
+.wbar{height:30px;background:#fff;border-bottom:1px solid var(--cb);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px}
+.wbar .x{margin-right:auto;color:#64748B;letter-spacing:10px}
+.body{padding:6px 12px 10px;display:flex;flex-direction:column;gap:8px}
+.hdr{display:flex;align-items:flex-start;gap:12px;padding:4px 4px 0}
+.ttl{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:#1F2D3D}
+.ttl .ic{color:var(--g);font-size:22px}
+.sub{color:#6B7280;font-size:12px;font-weight:700}
+.meta{margin-right:auto;color:#6B7280;font-size:12px;font-weight:700;line-height:1.6;text-align:left;direction:rtl}
+.st{display:inline-block;border-radius:10px;padding:1px 10px;font-size:12px;font-weight:800;border:1px solid}
+.st.dr{background:#FEF3C7;color:#92400E;border-color:#FDE68A}.st.po{background:#E8F5EC;color:var(--g);border-color:#BFE6CF}
+.tbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 4px 6px;border-bottom:1px solid var(--cb)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:34px;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none}
+.btn.g{background:var(--g);color:#fff;border-color:var(--g)}.btn.g:hover{background:var(--gd)}
+.btn.b{background:var(--b);color:#fff;border-color:var(--b)}.btn.b:hover{background:var(--bd)}
+.btn.r{background:var(--r);color:#fff;border-color:var(--r)}.btn.r:hover{background:var(--rd)}
+.btn.w{background:#fff;color:#374151;border-color:var(--bo)}.btn.w:hover{background:#F3F4F6}
+.btn.k{background:var(--gr);color:#fff;border-color:var(--gr)}.btn.k:hover{background:var(--grd)}
+.btn.o{background:#fff;color:var(--g);border-color:var(--g)}.btn.o:hover{background:var(--sel)}
+.btn.off{background:#EAECEF!important;color:#AEB6C0!important;border-color:#EAECEF!important;cursor:default}
+.btn.sq{width:38px;justify-content:center;padding:0;font-size:15px}
+.ck{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:0 6px;cursor:pointer;white-space:nowrap}
+.ck input{width:16px;height:16px;accent-color:var(--g);cursor:pointer;margin:0}
+.secT{display:flex;align-items:center;gap:8px;color:var(--g);font-size:15px;font-weight:800;margin:2px 4px 6px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 20px;padding:0 4px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px}
+.fl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl>label{font-size:12px;font-weight:700;color:#111827;min-height:16px}
+.in,.sl{height:30px;border:1px solid var(--bo);border-radius:6px;background:#fff;padding:1px 8px;color:#111827;font:inherit;font-size:12px;font-weight:700;width:100%;min-width:0;outline:none}
+.in:focus,.sl:focus{border-color:var(--g)}
+.in.ro,.in:disabled,.sl:disabled{background:var(--ro);color:#374151}
+.in.bad,.sl.bad{border-color:#DC2626;background:#FEF2F2}
+.n{direction:ltr;text-align:left}
+.lkw{display:flex;gap:5px;align-items:center}.lkw .sl,.lkw .in{flex:1}
+.lkb{width:30px;height:30px;flex-shrink:0;border-radius:6px;background:var(--g);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.card{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:12px 16px 14px;box-shadow:0 2px 14px rgba(15,23,42,.09);min-width:0}
+.row{display:flex;gap:16px;align-items:stretch}
+.tblw{border:1px solid var(--cb);border-radius:8px;overflow:auto;background:#fff;min-height:210px;max-height:330px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-weight:700}
+.tbl th{background:var(--g);color:#fff;font-size:12px;font-weight:800;padding:9px 6px;text-align:center;position:sticky;top:0;z-index:1;white-space:nowrap}
+.tbl th.pf{background:var(--pk)}
+.tbl td{padding:8px 6px;border-bottom:1px solid #EEF1F4;color:#374151;text-align:center;white-space:nowrap}
+.tbl tr:nth-child(even) td{background:#FAFBFC}
+.tbl tr.sel td{background:var(--sel);color:#0B3B23}
+.tbl tr[data-row]{cursor:pointer}
+.tbl td.nm{text-align:right}
+.tbl td.pf{background:#FDF2F8!important}
+.tbl td .in,.tbl td .sl{height:26px;font-size:12.5px}
+.tbl td .in.q{width:70px}.tbl td .in.p{width:86px}.tbl td .in.d{width:54px}.tbl td .sl{width:auto}
+.av{display:inline-block;min-width:44px;border-radius:6px;padding:1px 6px;background:#ECFDF3;color:#087443}
+.av.low{background:#FEE2E2;color:#B91C1C}
+.ln-e{display:block;color:#B91C1C;font-size:11px;font-weight:800;white-space:normal;text-align:right}
+.ln-w{display:block;color:#92400E;font-size:11px;font-weight:800;white-space:normal;text-align:right}
+.ln-i{display:block;color:#1D4ED8;font-size:11px;font-weight:700;text-align:right;white-space:normal}
+.empty{color:#94A3B8;padding:40px 0!important;font-weight:700}
+.tfoot{display:flex;justify-content:space-between;align-items:center;background:var(--ft);border:1px solid var(--ftb);border-radius:8px;height:38px;padding:0 14px;margin-top:8px;color:#0B3B23;font-weight:800}
+.tfoot b{font-size:14px;direction:ltr}
+.side{width:340px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.sr{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#F9FAFB;border:1px solid #EEF1F4;border-radius:8px;min-height:44px;padding:4px 12px;font-weight:700}
+.sr b{font-size:14px;font-weight:800;direction:ltr}
+.sr .in{width:110px}
+.sr small.fc{display:block;color:#1D4ED8;font-size:11px;font-weight:700}
+.net{display:flex;align-items:center;justify-content:space-between;background:var(--tot);border:1px solid var(--totb);border-radius:10px;min-height:56px;padding:8px 14px;color:var(--g);font-weight:800;font-size:12.5px}
+.net b{font-size:17px;direction:ltr}
+.net.egp{min-height:40px;background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8}.net.egp b{font-size:14px}
+.ready{font-weight:800;font-size:13px;padding:4px 6px}.ready.ok{color:#087443}.ready.no{color:#B91C1C}
+.add{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.add .fl.it{flex:1;min-width:230px}
+.add .fl.s{width:92px}.add .fl.m{width:160px}
+.add .btn{height:36px;font-size:12.5px}
+.info{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:12px;font-weight:700;color:#475569}
+.info b{color:#1D4ED8;direction:ltr;unicode-bidi:isolate}
+.msg{border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px}
+.msg.ok{background:#ECFDF3;color:#087443;border:1px solid #B7E4C7}.msg.no{background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA}
+.msg.inf{background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE}
+.cf{background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px}
+.ckl{display:flex;flex-direction:column}
+.ckl div{display:flex;gap:6px;align-items:flex-start;font-size:12px;font-weight:700;padding:5px 2px;border-bottom:1px dashed #E2E8F0}
+.ckl b{width:16px;flex-shrink:0;text-align:center}
+.ckl .ok b{color:#087443}.ckl .no b{color:#B91C1C}.ckl .wr b{color:#B45309}.ckl .in b{color:#2563EB}
+.stabs{display:flex;gap:3px;border-bottom:2px solid var(--g)}
+.stabs span{flex:1;text-align:center;padding:6px 3px;font-weight:800;font-size:12px;background:#EEF2F6;color:#475569;border-radius:6px 6px 0 0;cursor:pointer}
+.stabs span.on{background:var(--g);color:#fff}
+.mini{width:100%;border-collapse:collapse;font-size:12px;font-weight:700}
+.mini th{background:#F1F5F9;color:#334155;padding:6px 5px;font-weight:800;text-align:right}
+.mini td{padding:6px 5px;border-bottom:1px solid #EEF1F4}
+.mini td.n,.mini th.n{text-align:left;direction:ltr}
+.ok-l{color:#087443;font-weight:800}.bad-l{color:#B91C1C;font-weight:800}
+.htabs{display:flex;gap:4px;padding:0 4px}
+.htabs span{padding:6px 16px;border-radius:8px 8px 0 0;font-weight:800;background:#EEF2F6;color:#475569;cursor:pointer;border:1px solid var(--cb);border-bottom:none}
+.htabs span.on{background:#fff;color:var(--g)}
+.hpane{background:#fff;border:1px solid var(--cb);border-radius:0 8px 8px 8px;padding:12px 12px 14px}
+.ccard{width:340px;flex-shrink:0;border-right:4px solid var(--pk)}
+.ccard .tp{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.ccard .avt{width:38px;height:38px;border-radius:50%;background:#FCE7F3;color:var(--pk);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-weight:700;font-size:12.5px;border-bottom:1px dashed #E5E7EB}
+.kv b{direction:ltr;unicode-bidi:isolate}
+.bar{height:9px;background:#F1F5F9;border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:var(--g)}.bar i.w{background:#F59E0B}.bar i.x{background:#DC2626}
+.pcard{border-right:4px solid #7C3AED}
+.pgrid{display:grid;grid-template-columns:1.6fr repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.pgrid .sr{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:54px}
+.pgrid .sr small{color:#6B7280;font-size:11.5px}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:8px}
+.strip .sr{flex-direction:column;align-items:flex-start;justify-content:center;min-height:60px;gap:2px}
+.strip .sr small{color:#6B7280;font-size:11.5px}
+.strip .sr .in{width:100%}
+.strip .net{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+.wcell{display:inline-block;min-width:54px;border-radius:6px;padding:2px 6px;background:#F1F5F9;font-weight:800}
+.wcell.up{background:#E8F5EC;color:#087443}
+.lock{background:#FDF2F8;border:1px dashed #F9A8D4;color:#9D174D;border-radius:8px;padding:8px 12px;font-weight:800;font-size:12.5px}
+/* شكل الأكسس */
+.acc{background:#ECE9D8;border:2px solid #7A96DF;border-radius:4px;font-family:Tahoma,Arial,sans-serif;font-size:12px;color:#000;flex:1}
+.acc .at{background:linear-gradient(#0A246A,#3A6EA5);color:#fff;padding:4px 8px;font-weight:bold}
+.acc .ab{padding:10px}
+.acc .ar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 14px;margin-bottom:8px}
+.acc label{display:block;font-weight:bold;color:#000080}
+.acc .ai{background:#fff;border:1px solid #7F9DB9;height:22px;padding:2px 4px;font-weight:normal;overflow:hidden;white-space:nowrap}
+.acc table{width:100%;border-collapse:collapse;background:#fff}
+.acc th{background:#D4D0C8;border:1px solid #808080;padding:3px;font-weight:bold}
+.acc td{border:1px solid #C0C0C0;padding:3px;text-align:center}
+.acc .abt{display:flex;gap:6px;margin-top:8px}.acc .abt span{background:#D4D0C8;border:2px outset #fff;padding:3px 12px}
+.chg{width:540px;flex-shrink:0}
+.chg li{margin-bottom:6px;line-height:1.6;font-weight:700;font-size:12.5px}
+</style>
+<style>
+.tag{display:inline-block;border-radius:10px;padding:1px 9px;font-size:11.5px;font-weight:800;border:1px solid}
+.tag.dr{background:#FEF3C7;color:#92400E;border-color:#FDE68A}.tag.po{background:#E8F5EC;color:var(--g);border-color:#BFE6CF}.tag.nw{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE}
+.tag.pj{background:#F5F3FF;color:#6D28D9;border-color:#DDD6FE}.tag.gn{background:#F1F5F9;color:#475569;border-color:#CBD5E1}
+.red{color:#B91C1C}.grn{color:#087443}.mut{color:#6B7280}
+.pills{display:flex;gap:6px;margin:6px 0}.pills span{cursor:pointer;border:1px solid var(--bo);border-radius:14px;padding:3px 14px;font-weight:800;font-size:12px;background:#fff;color:#475569}
+.pills span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.c3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kc{background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px 14px;border-right:4px solid var(--b);font-weight:800}
+.kc small{display:block;color:#6B7280;font-size:12px}.kc b{direction:ltr;unicode-bidi:isolate;font-size:14px}
+.kc.p{border-right-color:#7C3AED}.kc.g{border-right-color:var(--g)}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px;box-shadow:0 2px 10px rgba(15,23,42,.07);border-top:4px solid var(--g)}
+.kpi small{display:block;color:#6B7280;font-weight:800;font-size:12px}.kpi b{display:block;font-size:19px;font-weight:900;direction:ltr;text-align:right;margin-top:2px}
+.kpi.w{border-top-color:#F59E0B}.kpi.r{border-top-color:var(--r)}.kpi.b{border-top-color:var(--b)}.kpi.p{border-top-color:#7C3AED}
+.pop{position:absolute;inset:50px 120px auto 120px;z-index:30;background:#fff;border:2px solid var(--g);border-radius:12px;box-shadow:0 20px 50px rgba(15,23,42,.35);padding:12px 16px 14px}
+.pop .ph{display:flex;align-items:center;gap:8px;color:var(--g);font-weight:900;font-size:16px;margin-bottom:8px}.pop .ph span{margin-right:auto;cursor:pointer;color:#64748B}
+.dim{position:absolute;inset:0;background:rgba(15,23,42,.35);z-index:25}
+.tree div{padding:7px 10px;border-radius:8px;font-weight:800;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
+.tree div.g{background:#F1F5F9;color:#0F172A;margin-top:6px;cursor:default}.tree div.t{padding-right:24px;color:#374151}
+.tree div.t:hover{background:#F8FAFC}.tree div.on{background:var(--sel)!important;color:#0B3B23}.tree b{direction:ltr;unicode-bidi:isolate}
+.steps{display:flex;gap:6px}.steps span{flex:1;text-align:center;padding:9px 4px;border-radius:8px;font-weight:900;background:#EEF2F6;color:#64748B;cursor:pointer}
+.steps span.on{background:var(--g);color:#fff}.steps span.dn{background:var(--sel);color:var(--g)}
+.bds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.bd{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px;border-top:4px solid #7C3AED;font-weight:700}
+.bd h4{margin:0 0 2px;font-size:14px;font-weight:900;color:#4C1D95;display:flex;justify-content:space-between}.bd h4 span{cursor:pointer;color:#B91C1C}
+.bd .bar i{background:#7C3AED}.bd .in{width:130px}
+.xl td{padding:3px 4px!important}.xl .in,.xl .sl{height:28px!important;width:100%!important;border-radius:3px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.sp2{grid-column:span 2}
+.big{height:44px!important;font-size:14px!important;justify-content:center}
+</style>
+<style>
+.dlg{position:absolute;inset:44px 70px auto 70px;z-index:30;background:#fff;border:2px solid var(--g);border-radius:12px;box-shadow:0 20px 50px rgba(15,23,42,.35);padding:12px 16px 14px;max-height:calc(100% - 60px);overflow:auto}
+.dlg .ph{display:flex;align-items:center;gap:8px;color:var(--g);font-weight:900;font-size:16px;margin-bottom:8px}.dlg .ph span.cl{margin-right:auto;cursor:pointer;color:#64748B}
+.acards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ac{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px;box-shadow:0 2px 10px rgba(15,23,42,.07);cursor:pointer;border-top:4px solid var(--g)}
+.ac:hover{box-shadow:0 4px 16px rgba(15,23,42,.16)}.ac.on{outline:2px solid var(--g)}
+.ac.dr{border-top-color:#F59E0B}.ac.full{border-top-color:#94A3B8}
+.ac h4{margin:0 0 2px;font-size:13.5px;font-weight:900;color:#1F2D3D;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ac .cd{color:#6B7280;font-size:11.5px;font-weight:800;display:flex;justify-content:space-between}
+.chart{background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px}
+.cat-t div{padding:8px 10px;border-radius:8px;font-weight:800;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-bottom:3px;background:#F8FAFC}
+.cat-t div:hover{background:#EEF2F6}.cat-t div.on{background:var(--sel);color:#0B3B23}
+.cat-t small{display:block;color:#6B7280;font-size:11px;font-weight:700}
+.cat-t b{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.yr td.cur{background:#FFFBEB!important}.yr td.past{color:#64748B}
+.wz{display:flex;flex-direction:column;gap:10px;max-width:980px;margin:0 auto;width:100%}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>A-H CODE — نماذج «سجل الأصول الثابتة» (المرحلة 10ب — أول بند)</h1>
+  <p>بنفس استايل وألوان البرنامج (شاشة «المصروفات» بعد تعديلاتك). كل نموذج في صفحة لوحده (الأرقام فوق أو الأسهم ← →)، والبيانات وهمية، وكل النماذج شغالة على نفس الأصول — جرّب «أصل جديد» و«ترحيل» وغيّر «طريقة الإضافة» وشوف القيد وجدول الإهلاك، والشريط الأصفر للتجربة.</p>
+</div>
+<div class="wrap">
+  <div class="note" id="note"></div>
+  <div class="qs" id="qs"></div>
+  <div class="mnav" id="mnav"></div>
+  <div id="page"></div>
+</div>
+<script>
+// ===== البيانات (وهمية)
+const CAT=[
+ {id:1,code:"FAC-01",nm:"أجهزة وحاسبات",ac:"1201",an:"أجهزة وحاسبات",dac:"120901",dan:"مجمع إهلاك الأجهزة والحاسبات",eac:"5210",ean:"إهلاك الأصول الثابتة",life:3},
+ {id:2,code:"FAC-02",nm:"سيارات",ac:"1202",an:"سيارات",dac:"120902",dan:"مجمع إهلاك السيارات",eac:"5210",ean:"إهلاك الأصول الثابتة",life:5},
+ {id:3,code:"FAC-03",nm:"أثاث ومفروشات",ac:"1203",an:"أثاث ومفروشات",dac:"120903",dan:"مجمع إهلاك الأثاث",eac:"5210",ean:"إهلاك الأصول الثابتة",life:10,nw:1},
+ {id:4,code:"FAC-04",nm:"عدد وأجهزة قياس",ac:"1204",an:"عدد وأجهزة قياس",dac:"120904",dan:"مجمع إهلاك العدد والأجهزة",eac:"5210",ean:"إهلاك الأصول الثابتة",life:5,nw:1}];
+const SR=[{id:1,k:"💵 خزنة",code:"TRS-001",nm:"الخزينة الرئيسية",ac:"110101",bal:86400},{id:2,k:"💵 خزنة",code:"TRS-002",nm:"خزينة النثريات",ac:"110102",bal:4250},
+ {id:3,k:"🏦 بنك",code:"BNK-001-01",nm:"البنك الأهلي — جاري",ac:"110201",bal:512300}];
+const SUP=[{id:1,code:"SUB-004",nm:"شركة الحاسب المتقدم"},{id:2,code:"SUB-009",nm:"المصرية لتجارة السيارات"},{id:3,code:"SUB-012",nm:"النور للأجهزة الكهربائية"}];
+const EMP=["م. كريم سامي","أ. منى عادل","م. هشام فؤاد","أ. سارة نبيل"];
+const HOW={cash:"شراء — دفعنا من خزنة / بنك",credit:"شراء آجل — على مورد",open:"أصل قديم — قيد رصيد افتتاحي",reg:"أصل قديم — تسجيل بس (من غير قيد)"};
+const A=[
+ {id:7,code:"AST-007",nm:"لابتوب Lenovo ThinkPad — المبيعات",cat:1,st:"dr",how:"credit",pdate:"2026-12-01",sdate:"2026-12-01",cost:38000,salv:2000,life:3,vat:1,src:1,sup:1,cust:"أ. سارة نبيل",loc:"المقر — المبيعات",sn:"LN-T14-55120",inv:"INV-8841",notes:"",frz:0,jno:""},
+ {id:6,code:"AST-006",nm:"جهاز قياس عزل 5kV",cat:4,st:"po",how:"credit",pdate:"2026-09-01",sdate:"2026-09-01",cost:64000,salv:4000,life:5,vat:1,src:1,sup:3,cust:"م. هشام فؤاد",loc:"المخزن الرئيسي — العدد",sn:"MIT-525-0091",inv:"N-2217",notes:"معايرة كل سنة",frz:0,jno:"FA-2026-00006"},
+ {id:5,code:"AST-005",nm:"طابعة ليزر HP M428",cat:1,st:"po",how:"cash",pdate:"2026-03-15",sdate:"2026-03-15",cost:12500,salv:500,life:3,vat:1,src:1,sup:0,cust:"أ. منى عادل",loc:"المقر — الحسابات",sn:"HP428-33017",inv:"",notes:"",frz:0,jno:"FA-2026-00005"},
+ {id:4,code:"AST-004",nm:"سيرفر الشبكة HP ProLiant",cat:1,st:"po",how:"open",pdate:"2022-01-01",sdate:"2022-01-01",cost:90000,salv:0,life:3,vat:0,src:1,sup:1,cust:"م. كريم سامي",loc:"المقر — غرفة السيرفر",sn:"PL-DL380-1188",inv:"",notes:"لسه شغال",frz:0,jno:"FA-2026-00004"},
+ {id:3,code:"AST-003",nm:"مكاتب وكراسي المقر",cat:3,st:"po",how:"open",pdate:"2023-01-01",sdate:"2023-01-01",cost:85000,salv:5000,life:10,vat:0,src:1,sup:0,cust:"أ. منى عادل",loc:"المقر",sn:"",inv:"",notes:"12 مكتب + 20 كرسي",frz:0,jno:"FA-2026-00003"},
+ {id:2,code:"AST-002",nm:"سيارة نصف نقل هايلكس 2024",cat:2,st:"po",how:"open",pdate:"2024-06-01",sdate:"2024-06-01",cost:1450000,salv:250000,life:5,vat:0,src:1,sup:2,cust:"م. هشام فؤاد",loc:"جراج المقر",sn:"لوحة ن ص ق 4812",inv:"",notes:"ترخيص لحد 06-2027",frz:0,jno:"FA-2026-00002"},
+ {id:1,code:"AST-001",nm:"لابتوب Dell Latitude 5440",cat:1,st:"po",how:"open",pdate:"2025-01-10",sdate:"2025-01-10",cost:42000,salv:2000,life:3,vat:0,src:1,sup:1,cust:"م. كريم سامي",loc:"المقر — المكتب الفني",sn:"DL-5440-7781",inv:"",notes:"",frz:0,jno:"FA-2026-00001"}];
+let NID=8,NCODE=8,NNO=7,F,BASE;
+const V={m:0,pp:1,pu:1,cf:0,msg:"",mt:"ok",tab:1,cat:0,stf:"",q:"",pop:0,srch:0,psel:0,step:1,cats:0};
+const G=[{nm:"شاشة عرض اجتماعات 75 بوصة",cat:1,pdate:"2024-02-01",cost:48000,salv:0,life:5,how:"reg",cust:"أ. منى عادل"},
+ {nm:"تكييف 3 حصان — صالة الاجتماعات",cat:3,pdate:"2023-07-01",cost:36000,salv:2000,life:10,how:"reg",cust:""},
+ {nm:"عربية ملاكي — الإدارة",cat:2,pdate:"2022-03-01",cost:620000,salv:120000,life:5,how:"open",cust:"م. كريم سامي"},
+ {nm:"",cat:0,pdate:"",cost:"",salv:0,life:0,how:"reg",cust:""}];
+
+// ===== الحساب
+const r2=x=>Math.round((+x||0)*100)/100;
+const mf=n=>(+n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+const fd=s=>s?s.slice(8,10)+"-"+s.slice(5,7)+"-"+s.slice(0,4):"";
+const cp=o=>JSON.parse(JSON.stringify(o));
+const cat=id=>CAT.find(c=>c.id===+id),sr=id=>SR.find(s=>s.id===+id),sup=id=>SUP.find(s=>s.id===+id);
+const ym=s=>+s.slice(0,4)*12+(+s.slice(5,7))-1;
+const NOW=ym("2026-11-01"),OPEN=ym("2025-12-01");           // الإهلاك متحسب لحد 11/2026 · أول السنة 01-01-2026
+const dep=a=>r2((+a.cost||0)-(+a.salv||0)),nMon=a=>Math.round((+a.life||0)*12);
+const mon=a=>nMon(a)&&dep(a)>0?r2(dep(a)/nMon(a)):0;
+const cum=(a,c)=>{const n=nMon(a);return c<=0?0:c>=n?dep(a):r2(mon(a)*c);};
+const used=(a,upto=NOW)=>a.sdate&&nMon(a)?Math.max(0,Math.min(nMon(a),upto-ym(a.sdate)+1)):0;
+const live=a=>a.st==="po";
+const acc=a=>live(a)&&!a.frz?cum(a,used(a)):live(a)?cum(a,used(a)):0;
+const oacc=a=>cum(a,used(a,OPEN));                          // المجمع لحد 31-12-2025
+const nbv=a=>r2((+a.cost||0)-acc(a));
+const full=a=>live(a)&&nMon(a)>0&&used(a)>=nMon(a);
+const pct=a=>+a.cost>0?Math.min(100,Math.round(acc(a)/(+a.cost)*100)):0;
+const vatOf=a=>a.vat&&(a.how==="cash"||a.how==="credit")?r2((+a.cost||0)*0.14):0;
+const tot=a=>r2((+a.cost||0)+vatOf(a));
+const postedDep=a=>Math.max(0,used(a)-((a.how==="open"||a.how==="reg")?used(a,OPEN):0)); // شهور إهلاك مرحّلة جوه البرنامج
+const jdate=a=>a.how==="open"||a.how==="reg"?"2026-01-01":a.pdate;
+function blank(){return {id:0,code:"",nm:"",cat:0,st:"nw",how:"cash",pdate:"2026-12-06",sdate:"2026-12-06",cost:"",salv:0,life:0,vat:0,src:1,sup:0,cust:"",loc:"",sn:"",inv:"",notes:"",frz:0,jno:""};}
+function je(a){const c=cat(a.cat),J=[];if(!c||!(+a.cost>0)||a.how==="reg")return J;const v=vatOf(a);
+ J.push([c.ac+" "+c.an,+a.cost,0]);if(v)J.push(["110601 ض.ق.م — مدخلات",v,0]);
+ if(a.how==="open"){const o=oacc(a);if(o>0)J.push([c.dac+" "+c.dan,0,o]);J.push(["34 أرصدة افتتاحية",0,r2(a.cost-o)]);}
+ else if(a.how==="cash"){const s=sr(a.src);J.push([(s?s.ac+" "+s.nm:"؟ الخزنة / البنك"),0,tot(a)]);}
+ else{const s=sup(a.sup);J.push(["2101 الموردين — "+(s?s.code+" "+s.nm:"؟ المورد"),0,tot(a)]);}
+ return J;}
+function checks(a){const r=[],c=cat(a.cat);
+ if(!V.pp)r.push(["no","مالكش صلاحية «ترحيل» الأصول"]);
+ if(!String(a.nm).trim())r.push(["no","اكتب اسم الأصل"]);
+ r.push(c?["ok",`الفئة «${c.nm}» ← حساب ${c.ac} · المجمع ${c.dac} · المصروف ${c.eac}`]:["no","اختار الفئة"]);
+ if(!(+a.cost>0))r.push(["no","اكتب التكلفة"]);
+ else if(+a.salv<0||+a.salv>=+a.cost)r.push(["no",`قيمة الخردة (${mf(a.salv)}) لازم تبقى أقل من التكلفة (${mf(a.cost)})`]);
+ else r.push(["ok",`التكلفة ${mf(a.cost)} − الخردة ${mf(a.salv)} = يتهلك ${mf(dep(a))}`]);
+ r.push(+a.life>0?["ok",`العمر ${a.life} سنة = ${nMon(a)} شهر ← قسط شهري ${mf(mon(a))}`]:["no","اكتب العمر الإنتاجي"]);
+ if(!a.pdate||!a.sdate)r.push(["no","اكتب تاريخ الشراء وبداية الإهلاك"]);
+ else if(a.sdate<a.pdate)r.push(["no","بداية الإهلاك قبل تاريخ الشراء"]);
+ if(a.how==="cash"){const s=sr(a.src);if(!s)r.push(["no","اختار الخزنة أو البنك"]);else r.push(tot(a)>s.bal?["wr",`رصيد «${s.nm}» ${mf(s.bal)} أقل من ${mf(tot(a))} — محتاج صلاحية «من غير رصيد»`]:["ok",`الدفع من ${s.code} ${s.nm}`]);}
+ if(a.how==="credit")r.push(sup(a.sup)?["ok",`على المورد ${sup(a.sup).code} ${sup(a.sup).nm} (حساب 2101 ببُعد المورد)`]:["no","اختار المورد"]);
+ if(a.how==="cash"||a.how==="credit"){if(a.pdate&&a.pdate<"2026-11-01")r.push(["no","تاريخ الشراء في فترة مقفولة (10/2026) — الأصل القديم يتسجّل «أصل قديم»"]);}
+ else{if(a.pdate&&a.pdate>="2026-01-01")r.push(["no","«أصل قديم» لازم يكون اتشرى قبل 01-01-2026 (أول سنة في البرنامج) — غيّر طريقة الإضافة لـ «شراء»"]);
+  else if(a.pdate&&c)r.push(["in",`المجمع لحد 31-12-2025 = ${mf(oacc(a))} (${used(a,OPEN)} شهر) ← ${a.how==="open"?"بيدخل في القيد":"لازم يكون داخل في رصيد "+c.dac}`]);}
+ if(a.how==="reg"&&c)r.push(["wr",`من غير قيد — اتأكد إن التكلفة داخلة في رصيد ${c.ac} في «الأرصدة الافتتاحية»`]);
+ if(String(a.sn).trim()&&A.some(x=>x.id!==a.id&&x.sn===a.sn))r.push(["wr",`الرقم المسلسل «${a.sn}» متسجّل على أصل تاني`]);
+ if(c&&+a.life>0&&+a.life!==c.life)r.push(["in",`العمر الافتراضي للفئة ${c.life} سنين — انت كاتب ${a.life}`]);
+ return r;}
+
+// ===== أجزاء الشاشة
+const btn=(t,i,c,a="",off=false)=>`<span class="btn ${c} ${off?'off':''}" ${off?'':a}>${i} ${t}</span>`;
+const stTag=a=>a.st==="dr"?'<span class="tag dr">مسودة</span>':a.st==="nw"?'<span class="tag nw">جديد</span>':full(a)?'<span class="tag gn">مهلك بالكامل</span>':a.frz?'<span class="tag pj">الإهلاك موقوف</span>':'<span class="tag po">في الخدمة</span>';
+const msgs=()=>V.msg?`<div class="msg ${V.mt}">${V.msg}</div>`:'';
+const ADM=["cust","loc","sn","inv","notes","frz"];
+const dis=k=>F.st==="po"&&!ADM.includes(k)?"disabled":"";
+function bar(o={}){const po=F.st==="po";return `${o.srch?btn("بحث","🔍","w",'data-srch="1"'):''}${btn("أصل جديد","＋","o",'data-new="1"')}${btn(po?"حفظ البيانات الإدارية":"حفظ مسودة","💾","b",'data-save="1"')}${btn("ترحيل ✔","","g",'data-post="1"',po||!V.pp)}
+ ${btn("إلغاء الترحيل","↩","w",'data-unpost="1"',!po||!V.pu)}${btn("حذف","🗑","r",'data-del="1"',po||!F.id)}${btn("الفئات","📂","w",'data-cats="1"')}${btn("تحديث","⟳","w",'data-ref="1"')}${btn("تصدير إكسل","⇩","w")}${btn("طباعة","🖨","k")}${btn("خروج","⇥","k")}${o.more||''}`;}
+function head(o={}){return `<div class="wbar"><span>🏢 سجل الأصول الثابتة — A-H CODE</span><span class="x">— ❐ ✕</span></div>
+ <div class="body"><div class="hdr"><div><div class="ttl"><span class="ic">🏢</span>${o.title||"سجل الأصول الثابتة"}</div><div class="sub">${o.sub||"كل أصل (أجهزة، عربيات، أثاث…) بتكلفته وعمره ← مسودة ← ترحيل (قيد الإضافة) — والإهلاك الشهري بيتحسب منه"}</div></div>
+ <div class="meta">المستخدم: مدير النظام<br>التاريخ: 06-12-2026<br>الوقت: 11:08:40</div></div>
+ <div class="tbar">${o.bar===undefined?bar(o):o.bar}</div>${msgs()}`;}
+const fl=(l,inner,c="")=>`<div class="fl ${c}"><label>${l}</label>${inner}</div>`;
+const lk=inner=>`<div class="lkw">${inner}<span class="lkb" title="بحث">🔍</span></div>`;
+const catOpts=(sel,first)=>`<option value="0">${first||'— اختار الفئة —'}</option>`+CAT.map(c=>`<option value="${c.id}" ${+sel===c.id?'selected':''}>${c.code} — ${c.nm}</option>`).join("");
+const howOpts=sel=>Object.keys(HOW).map(k=>`<option value="${k}" ${sel===k?'selected':''}>${HOW[k]}</option>`).join("");
+const empOpts=sel=>`<option value="">— من غير —</option>`+EMP.map(e=>`<option ${sel===e?'selected':''}>${e}</option>`).join("");
+const X={
+ code:()=>fl("كود الأصل",`<input class="in ro" readonly value="${F.code||'بيتاخد مع الحفظ'}">`),
+ st:()=>fl("الحالة",`<div style="height:30px;display:flex;align-items:center;gap:6px">${stTag(F)}${F.jno?`<span class="mut" style="font-size:11.5px">قيد ${F.jno}</span>`:''}</div>`),
+ nm:(c="")=>fl("اسم الأصل *",`<input class="in ${String(F.nm).trim()?'':'bad'}" data-f="nm" value="${esc(F.nm)}" placeholder="مثلاً: لابتوب Dell — المكتب الفني" ${dis("nm")}>`,c),
+ cat:()=>fl("الفئة *",lk(`<select class="sl ${F.cat?'':'bad'}" data-f="cat" ${dis("cat")}>${catOpts(F.cat)}</select>`)+(cat(F.cat)?`<span class="ln-i">${cat(F.cat).ac} · المجمع ${cat(F.cat).dac} · المصروف ${cat(F.cat).eac}</span>`:'')),
+ how:()=>fl("طريقة الإضافة *",`<select class="sl" data-f="how" ${dis("how")}>${howOpts(F.how)}</select>`),
+ pay:()=>F.how==="cash"?fl("دفعنا من *",lk(`<select class="sl" data-f="src" ${dis("src")}>${SR.map(s=>`<option value="${s.id}" ${+F.src===s.id?'selected':''}>${s.k} · ${s.code} — ${s.nm}</option>`).join("")}</select>`)+(sr(F.src)?`<span class="ln-i">الرصيد ${mf(sr(F.src).bal)} ج.م</span>`:''))
+  :F.how==="credit"?fl("المورد *",lk(`<select class="sl ${F.sup?'':'bad'}" data-f="sup" ${dis("sup")}><option value="0">— اختار المورد —</option>${SUP.map(s=>`<option value="${s.id}" ${+F.sup===s.id?'selected':''}>${s.code} — ${s.nm}</option>`).join("")}</select>`))
+  :F.how==="open"?fl("القيد",`<div class="in ro" style="display:flex;align-items:center">على «34 أرصدة افتتاحية» بتاريخ 01-01-2026</div>`)
+  :fl("القيد",`<div class="in ro" style="display:flex;align-items:center;color:#92400E">من غير قيد — رصيده متسجّل قبل كده</div>`),
+ pdate:()=>fl("تاريخ الشراء *",`<input class="in" type="date" data-f="pdate" value="${F.pdate}" ${dis("pdate")}>`),
+ sdate:()=>fl("بداية الإهلاك *",`<input class="in" type="date" data-f="sdate" value="${F.sdate}" ${dis("sdate")}>`+`<span class="ln-i">من أول شهر ${F.sdate?F.sdate.slice(5,7)+"/"+F.sdate.slice(0,4):'—'} (شهر كامل)</span>`),
+ cost:()=>fl("التكلفة *",`<input class="in n ${+F.cost>0?'':'bad'}" data-f="cost" value="${F.cost}" placeholder="0.00" ${dis("cost")}>`+((F.how==="cash"||F.how==="credit")?`<label class="ck" style="padding:2px 0 0"><input type="checkbox" data-f="vat" ${F.vat?'checked':''} ${dis("vat")}>عليه ض.ق.م 14%${F.vat?` <b class="mut" style="direction:ltr">+ ${mf(vatOf(F))}</b>`:''}</label>`:'')),
+ salv:()=>fl("قيمة الخردة",`<input class="in n ${+F.salv>=0&&(!(+F.cost>0)||+F.salv<+F.cost)?'':'bad'}" data-f="salv" value="${F.salv}" ${dis("salv")}>`),
+ life:()=>fl("العمر الإنتاجي (سنين) *",`<input class="in n ${+F.life>0?'':'bad'}" data-f="life" value="${F.life||''}" ${dis("life")}>`+(+F.life>0?`<span class="ln-i">= ${r2(100/F.life)}% في السنة · ${nMon(F)} شهر</span>`:'')),
+ meth:()=>fl("طريقة الإهلاك",`<select class="sl" disabled><option>قسط ثابت — شهري</option></select>`),
+ mon:()=>fl("القسط الشهري",`<input class="in n ro" readonly value="${mf(mon(F))}">`),
+ cust:()=>fl("المسؤول عنه (العهدة)",lk(`<select class="sl" data-f="cust">${empOpts(F.cust)}</select>`)),
+ loc:()=>fl("المكان",`<input class="in" data-f="loc" value="${esc(F.loc)}" placeholder="اختياري">`),
+ sn:()=>fl("الرقم المسلسل / اللوحة",`<input class="in" data-f="sn" value="${esc(F.sn)}" placeholder="اختياري">`),
+ inv:()=>fl("رقم فاتورة الشراء",`<input class="in" data-f="inv" value="${esc(F.inv)}" placeholder="اختياري">`),
+ notes:(c="sp2")=>fl("ملاحظات",`<input class="in" data-f="notes" value="${esc(F.notes)}" placeholder="اختياري">`,c),
+ frz:()=>fl("&nbsp;",`<label class="ck" style="height:30px"><input type="checkbox" data-f="frz" ${F.frz?'checked':''}>إيقاف الإهلاك مؤقتاً</label>`)};
+const fields=(keys,g="grid4")=>`<div class="${g}">${keys.map(k=>Array.isArray(k)?X[k[0]](k[1]):X[k]()).join("")}</div>`;
+const MAINF=["code","st","cat","how","nm","pay","pdate","sdate","cost","salv","life","mon"];
+const ADMF=["cust","loc","sn","inv","notes","frz"];
+function numCards(a){const c=+a.cost||0,p=pct(a),left=live(a)?Math.max(0,nMon(a)-used(a)):nMon(a);
+ return `<div class="sr"><span>التكلفة</span><b>${mf(c)}</b></div>
+ <div class="sr"><span>القسط الشهري</span><b>${mf(mon(a))}</b></div>
+ <div class="sr"><span>مجمع الإهلاك<small class="fc">لحد 30-11-2026</small></span><b>${mf(acc(a))}</b></div>
+ <div class="net"><span>القيمة الدفترية</span><b>${mf(nbv(a))}</b></div>
+ <div class="card" style="padding:8px 12px"><div style="display:flex;justify-content:space-between;font-weight:800;font-size:12px"><span>اتهلك ${p}%</span><span class="mut">${live(a)?`فاضل ${left} شهر`:'لسه ماتضافش'}</span></div><div class="bar"><i class="${p>=100?'x':p>=70?'w':''}" style="width:${p}%"></i></div></div>`;}
+function sched(a){const n=nMon(a);if(!n||!a.sdate||!(dep(a)>0))return '<div class="mut" style="padding:24px;text-align:center;font-weight:800">اكتب التكلفة والعمر وبداية الإهلاك عشان يظهر جدول الإهلاك</div>';
+ const s=ym(a.sdate),y0=+a.sdate.slice(0,4),yN=Math.floor((s+n-1)/12);let h="";
+ for(let y=y0;y<=yN;y++){const from=Math.max(s,y*12),to=Math.min(s+n-1,y*12+11),b=from-s,k=to-from+1,d=r2(cum(a,b+k)-cum(a,b)),ac=cum(a,b+k);
+  const stt=!live(a)?'<span class="mut">متوقع</span>':to<=OPEN?'<span class="tag gn">في الأرصدة الافتتاحية</span>':to<=NOW?'<span class="tag po">اترحّل</span>':from<=NOW?`<span class="tag dr">اترحّل ${NOW-from+1} من ${k}</span>`:'<span class="mut">جاي</span>';
+  h+=`<tr><td class="${y===2026?'cur':''}">${y}</td><td class="n ${y===2026?'cur':''}">${k}</td><td class="n ${y===2026?'cur':''}">${mf(d)}</td><td class="n ${y===2026?'cur':''}">${mf(ac)}</td><td class="n ${y===2026?'cur':''}">${mf(r2(a.cost-ac))}</td><td class="${y===2026?'cur':''}">${stt}</td></tr>`;}
+ return `<table class="mini yr"><tr><th>السنة</th><th class="n">شهور</th><th class="n">إهلاك السنة</th><th class="n">المجمع آخر السنة</th><th class="n">القيمة الدفترية</th><th>الحالة</th></tr>${h}</table>
+ <div class="info">القسط الشهري <b>${mf(mon(a))}</b> · ${n} شهر · آخر شهر بياخد فرق القروش · القيد الشهري (البند الجاي «الإهلاك»): مدين ${cat(a.cat)?cat(a.cat).eac+" "+cat(a.cat).ean:'مصروف الإهلاك'} / دائن ${cat(a.cat)?cat(a.cat).dac:'المجمع'}</div>`;}
+function jeTbl(a){const J=je(a);if(a.how==="reg")return `<div class="lock">📝 «تسجيل بس» — مفيش قيد إضافة: التكلفة ${mf(a.cost)} والمجمع ${mf(oacc(a))} لازم يكونوا داخلين في «الأرصدة الافتتاحية» على ${cat(a.cat)?cat(a.cat).ac+" و"+cat(a.cat).dac:'حساب الفئة ومجمعها'}. البرنامج بيقارن مجموع أصول كل فئة برصيد حسابها وبينبّه لو فيه فرق.</div>`;
+ if(!J.length)return '<div class="mut" style="padding:24px;text-align:center;font-weight:800">اختار الفئة واكتب التكلفة عشان يظهر القيد</div>';
+ const d=J.reduce((s,x)=>s+x[1],0),c=J.reduce((s,x)=>s+x[2],0);
+ return `<table class="mini"><tr><th>الحساب</th><th class="n">مدين</th><th class="n">دائن</th></tr>${J.map(x=>`<tr><td>${x[0]}</td><td class="n">${x[1]?mf(x[1]):''}</td><td class="n">${x[2]?mf(x[2]):''}</td></tr>`).join("")}
+ <tr><th>الإجمالي</th><th class="n">${mf(d)}</th><th class="n">${mf(c)}</th></tr></table>
+ <div class="info">رقم القيد: <b>${F.jno&&a===F?F.jno:a.jno||'بيتاخد مع الترحيل (FA-2026-…)'}</b> · التاريخ: <b>${fd(jdate(a))}</b> · ${r2(d)===r2(c)?'<span class="ok-l">✔ متوازن</span>':'<span class="bad-l">✖ مش متوازن</span>'}</div>`;}
+function ckl(a){return `<div class="ckl">${checks(a).map(x=>`<div class="${x[0]}"><b>${x[0]==="ok"?'✔':x[0]==="no"?'✖':x[0]==="wr"?'⚠':'ℹ'}</b>${x[1]}</div>`).join("")}</div>`;}
+function hist(a){if(!a.id)return '<div class="mut" style="padding:20px">أصل جديد — لسه مالوش سجل</div>';
+ const h=[["مدير النظام",fd(a.pdate>"2026-01-01"?a.pdate:"2026-01-04"),"اتسجّل الأصل"]];if(a.jno)h.push(["مدير النظام",fd(jdate(a)),`اترحّل — قيد الإضافة ${a.jno}`]);
+ if(live(a)&&postedDep(a)>0)h.push(["النظام","30-11-2026",`قيود إهلاك شهرية: ${postedDep(a)} شهر (آخرها 11/2026)`]);if(a.cust)h.push(["أ. منى عادل","02-12-2026",`المسؤول عنه: ${a.cust}`]);
+ return `<table class="mini"><tr><th>مين</th><th>إمتى</th><th>إيه اللي حصل</th></tr>${h.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join("")}</table>`;}
+function tabs(list){return `<div class="stabs">${list.map((t,i)=>`<span class="${V.tab===i+1?'on':''}" data-tab="${i+1}">${t[0]}</span>`).join("")}</div><div style="padding-top:10px">${list[V.tab-1]?list[V.tab-1][1]():list[0][1]()}</div>`;}
+const TABS=()=>[["📋 بيانات إضافية",()=>fields(ADMF,"grid3")],["📉 جدول الإهلاك",()=>sched(F)],["📒 القيد",()=>jeTbl(F)],["✔ المراجعة",()=>ckl(F)],["🕘 السجل",()=>hist(F)]];
+function filt(){return A.filter(a=>(!V.cat||a.cat===V.cat)&&(!V.stf||(V.stf==="dr"?a.st==="dr":V.stf==="full"?full(a):a.st==="po"&&!full(a)))&&(!V.q||(a.code+a.nm+a.sn+a.cust+a.loc).includes(V.q)));}
+function listTbl(rows,o={}){return `<div class="tblw" style="${o.h?`max-height:${o.h}px;min-height:${o.h}px`:''}"><table class="tbl"><tr><th>الكود</th><th>اسم الأصل</th>${o.short?'':'<th>الفئة</th><th>تاريخ الشراء</th>'}<th>التكلفة</th>${o.short?'':'<th>المجمع</th>'}<th>القيمة الدفترية</th><th>الحالة</th></tr>
+ ${rows.length?rows.map(a=>`<tr data-row="1" data-${o.pick?'psel':'sel'}="${a.id}" class="${(o.pick?V.psel:F.id)===a.id?'sel':''}"><td>${a.code}</td><td class="nm">${esc(a.nm)}</td>${o.short?'':`<td>${cat(a.cat).nm}</td><td>${fd(a.pdate)}</td>`}<td class="n">${mf(a.cost)}</td>${o.short?'':`<td class="n">${mf(acc(a))}</td>`}<td class="n">${mf(nbv(a))}</td><td>${stTag(a)}</td></tr>`).join(""):'<tr><td colspan="8" class="empty">مفيش أصول بالفلتر ده</td></tr>'}</table></div>
+ <div class="tfoot"><span>${rows.length} أصل</span><span>التكلفة <b>${mf(rows.reduce((s,a)=>s+(+a.cost||0),0))}</b> · الدفترية <b>${mf(rows.reduce((s,a)=>s+nbv(a),0))}</b></span></div>`;}
+function kpis(){const L=A.filter(live);return `<div class="kpis">
+ <div class="kpi"><small>أصول في الخدمة</small><b>${L.filter(a=>!full(a)).length} <span style="font-size:12px;color:#6B7280">+ ${L.filter(full).length} مهلك بالكامل</span></b></div>
+ <div class="kpi b"><small>إجمالي التكلفة</small><b>${mf(L.reduce((s,a)=>s+ +a.cost,0))}</b></div>
+ <div class="kpi r"><small>مجمع الإهلاك (لحد 11/2026)</small><b>${mf(L.reduce((s,a)=>s+acc(a),0))}</b></div>
+ <div class="kpi"><small>صافي القيمة الدفترية</small><b>${mf(L.reduce((s,a)=>s+nbv(a),0))}</b></div>
+ <div class="kpi p"><small>الإهلاك الشهري الجاي (12/2026)</small><b>${mf(L.filter(a=>!full(a)&&!a.frz).reduce((s,a)=>s+(used(a)+1===nMon(a)?r2(dep(a)-cum(a,used(a))):mon(a)),0))}</b></div></div>`;}
+function catTree(){const t=c=>{const L=A.filter(a=>live(a)&&(!c||a.cat===c.id));return r2(L.reduce((s,a)=>s+nbv(a),0));};
+ return `<div class="cat-t"><div class="${!V.cat?'on':''}" data-cat="0"><span>📁 كل الفئات<small>${A.length} أصل</small></span><b>${mf(t(0))}</b></div>
+ ${CAT.map(c=>`<div class="${V.cat===c.id?'on':''}" data-cat="${c.id}"><span>${c.nm}<small>${c.ac} · المجمع ${c.dac} · ${A.filter(a=>a.cat===c.id).length} أصل${c.nw?' · 🆕 حساب جديد':''}</small></span><b>${mf(t(c))}</b></div>`).join("")}</div>`;}
+function catsDlg(){return V.cats?`<div class="dim" data-catsx="1"></div><div class="dlg"><div class="ph">📂 فئات الأصول <span class="cl" data-catsx="1">✕</span></div>
+ <div class="sub" style="margin-bottom:8px">كل فئة = حساب أصل فرعي تحت «12 الأصول الثابتة» (موجود أو يتعمل جديد) + مجمع إهلاكها تحت 1209 + حساب مصروف الإهلاك + العمر الافتراضي</div>
+ <table class="mini"><tr><th>الكود</th><th>الفئة</th><th>حساب الأصل</th><th>مجمع الإهلاك</th><th>مصروف الإهلاك</th><th class="n">العمر الافتراضي</th><th class="n">أصول</th></tr>
+ ${CAT.map(c=>`<tr><td>${c.code}</td><td>${c.nm}</td><td>${c.ac} ${c.an}${c.nw?' <span class="tag nw">جديد</span>':''}</td><td>${c.dac} ${c.dan} <span class="tag nw">جديد</span></td><td>${c.eac} ${c.ean}</td><td class="n">${c.life} سنين</td><td class="n">${A.filter(a=>a.cat===c.id).length}</td></tr>`).join("")}</table>
+ <div style="display:flex;gap:8px;margin-top:10px">${btn("فئة جديدة","＋","o")}${btn("حفظ","💾","b")}${btn("قفل","✕","w",'data-catsx="1"')}</div></div>`:'';}
+function srchDlg(){if(!V.srch)return '';const rows=filt();return `<div class="dim" data-srchx="1"></div><div class="dlg"><div class="ph">🔍 بحث في الأصول <span class="cl" data-srchx="1">✕</span></div>
+ <div class="grid4" style="padding:0;margin-bottom:8px">${fl("الفئة",`<select class="sl" data-fcat="1">${catOpts(V.cat,'كل الفئات')}</select>`)}${fl("الحالة",`<select class="sl" data-fst="1"><option value="">الكل</option><option value="po" ${V.stf==="po"?'selected':''}>في الخدمة</option><option value="full" ${V.stf==="full"?'selected':''}>مهلك بالكامل</option><option value="dr" ${V.stf==="dr"?'selected':''}>مسودة</option></select>`)}${fl("كلمة (كود / اسم / مسلسل / المسؤول / المكان)",`<input class="in" data-q="1" value="${esc(V.q)}" placeholder="اكتب واضغط Enter">`,"sp2")}</div>
+ ${listTbl(rows,{pick:1,h:260})}
+ <div style="display:flex;gap:8px;margin-top:10px">${btn("اختيار","✔","g",'data-pick="1"',!V.psel)}${btn("قفل","✕","w",'data-srchx="1"')}<span class="mut" style="align-self:center;font-weight:700;font-size:12px">دوس على صف وبعدين «اختيار» (أو دبل كليك)</span></div></div>`;}
+
+// ===== النماذج
+function m1(){return `<div class="scr">${head({srch:1})}
+ <div class="row"><div class="side" style="width:300px">${numCards(F)}</div>
+ <div class="card" style="flex:1">${fields(MAINF)}<div style="margin-top:12px">${tabs(TABS())}</div></div></div></div>${srchDlg()}${catsDlg()}</div>`;}
+function m2(){return `<div class="scr">${head()}${kpis()}
+ <div class="row"><div class="card" style="width:560px;flex-shrink:0">
+  <div class="grid3" style="margin-bottom:8px">${fl("الفئة",`<select class="sl" data-fcat="1">${catOpts(V.cat,'كل الفئات')}</select>`)}${fl("الحالة",`<select class="sl" data-fst="1"><option value="">الكل</option><option value="po" ${V.stf==="po"?'selected':''}>في الخدمة</option><option value="full" ${V.stf==="full"?'selected':''}>مهلك بالكامل</option><option value="dr" ${V.stf==="dr"?'selected':''}>مسودة</option></select>`)}${fl("بحث",`<input class="in" data-q="1" value="${esc(V.q)}" placeholder="كود / اسم / مسلسل">`)}</div>
+  ${listTbl(filt(),{short:1,h:300})}</div>
+ <div class="card" style="flex:1"><div class="secT">📝 بيانات الأصل</div>${fields(MAINF,"grid3")}<div style="margin-top:12px">${tabs(TABS())}</div></div></div></div>${catsDlg()}</div>`;}
+function m3(){return `<div class="scr">${head()}
+ <div class="row"><div class="card" style="width:300px;flex-shrink:0"><div class="secT">📂 الفئات (من دليل الحسابات)</div>${catTree()}</div>
+ <div style="flex:1;display:flex;flex-direction:column;gap:10px;min-width:0"><div class="card">${listTbl(filt(),{h:190})}</div>
+ <div class="card"><div class="row"><div style="flex:1;min-width:0">${fields(MAINF)}</div><div class="side" style="width:250px">${numCards(F)}</div></div><div style="margin-top:10px">${tabs(TABS())}</div></div></div></div></div>${catsDlg()}</div>`;}
+function aCard(a){const p=pct(a);return `<div class="ac ${a.st==="dr"?'dr':full(a)?'full':''} ${F.id===a.id&&V.pop?'on':''}" data-open="${a.id}"><h4>${esc(a.nm)}</h4><div class="cd"><span>${a.code} · ${cat(a.cat).nm}</span>${stTag(a)}</div>
+ <div class="kv"><span>التكلفة</span><b>${mf(a.cost)}</b></div><div class="kv"><span>القيمة الدفترية</span><b>${mf(nbv(a))}</b></div><div class="bar"><i class="${p>=100?'x':p>=70?'w':''}" style="width:${p}%"></i></div>
+ <div class="cd"><span>اتهلك ${p}%</span><span>👤 ${a.cust||'—'}</span></div></div>`;}
+function popForm(){return V.pop?`<div class="dim" data-popx="1"></div><div class="dlg"><div class="ph">🏢 ${F.id?F.code+" — "+esc(F.nm):"أصل جديد"} ${stTag(F)}<span class="cl" data-popx="1">✕</span></div>
+ <div class="tbar" style="padding:0 0 8px">${bar()}</div>${msgs()}
+ <div class="row" style="margin-top:8px"><div style="flex:1;min-width:0">${fields(MAINF)}</div><div class="side" style="width:260px">${numCards(F)}</div></div><div style="margin-top:10px">${tabs(TABS())}</div></div>`:'';}
+function m4(){return `<div class="scr" style="min-height:${V.pop?820:0}px">${head({bar:btn("أصل جديد","＋","o",'data-new="1" data-pop="1"')+btn("الفئات","📂","w",'data-cats="1"')+btn("تحديث","⟳","w",'data-ref="1"')+btn("طباعة","🖨","k")+btn("خروج","⇥","k")})}
+ <div class="pills"><span class="${!V.cat?'on':''}" data-cat="0">الكل (${A.length})</span>${CAT.map(c=>`<span class="${V.cat===c.id?'on':''}" data-cat="${c.id}">${c.nm} (${A.filter(a=>a.cat===c.id).length})</span>`).join("")}</div>
+ <div class="acards">${filt().map(aCard).join("")}</div></div>${V.pop?'':''}${popForm()}${catsDlg()}</div>`;}
+function m5(){const row=(g,i)=>{const a={...g,sdate:g.pdate,st:"po"},c=cat(g.cat);return `<tr><td>${i+1}</td>
+ <td><input class="in" data-g="${i}:nm" value="${esc(g.nm)}" style="width:210px"></td>
+ <td><select class="sl" data-g="${i}:cat">${catOpts(g.cat,'—')}</select></td>
+ <td><input class="in" type="date" data-g="${i}:pdate" value="${g.pdate}"></td>
+ <td><input class="in n p" data-g="${i}:cost" value="${g.cost}"></td><td><input class="in n d" data-g="${i}:salv" value="${g.salv}"></td><td><input class="in n d" data-g="${i}:life" value="${g.life||''}"></td>
+ <td><select class="sl" data-g="${i}:how"><option value="reg" ${g.how==="reg"?'selected':''}>تسجيل بس</option><option value="open" ${g.how==="open"?'selected':''}>قيد افتتاحي</option></select></td>
+ <td><select class="sl" data-g="${i}:cust">${empOpts(g.cust)}</select></td>
+ <td class="n">${c&&+g.cost>0&&g.pdate?mf(mon(a)):'—'}</td><td class="n">${c&&+g.cost>0&&g.pdate?mf(oacc(a)):'—'}</td><td class="n"><b>${c&&+g.cost>0&&g.pdate?mf(r2(g.cost-oacc(a))):'—'}</b></td>
+ <td>${!g.nm&&!g.cost?'<span class="mut">فاضي</span>':!c||!(+g.cost>0)||!g.pdate||!(+g.life>0)?'<span class="ln-e">ناقص</span>':g.pdate>="2026-01-01"?'<span class="ln-e">بعد 01-01-2026</span>':'<span class="ok-l">✔</span>'}</td></tr>`;};
+ const ok=G.filter(g=>cat(g.cat)&&+g.cost>0&&g.pdate&&g.pdate<"2026-01-01"&&+g.life>0);
+ return `<div class="scr">${head({title:"إدخال الأصول القديمة — زي الإكسل",sub:"للأصول اللي عندك قبل البرنامج: سطر لكل أصل، والمجمع لحد 31-12-2025 بيتحسب لوحده — «ترحيل الكل» بيعمل الأصول ويرحّلها مرة واحدة",bar:btn("سطر جديد","＋","o",'data-gadd="1"')+btn("حفظ الكل مسودات","💾","b")+btn(`ترحيل الكل (${ok.length}) ✔`,"","g",'data-gpost="1"',!ok.length||!V.pp)+btn("لصق من إكسل","📋","w")+btn("تحديث","⟳","w",'data-ref="1"')+btn("خروج","⇥","k")})}
+ <div class="card"><div class="tblw xl" style="min-height:250px"><table class="tbl"><tr><th>#</th><th>اسم الأصل</th><th>الفئة</th><th>تاريخ الشراء = بداية الإهلاك</th><th>التكلفة</th><th>الخردة</th><th>العمر</th><th>القيد</th><th>المسؤول</th><th>القسط الشهري</th><th>المجمع لحد 31-12-2025</th><th>الدفترية أول 2026</th><th></th></tr>${G.map(row).join("")}</table></div>
+ <div class="tfoot"><span>${ok.length} سطر جاهز من ${G.filter(g=>g.nm||g.cost).length}</span><span>التكلفة <b>${mf(ok.reduce((s,g)=>s+ +g.cost,0))}</b> · المجمع <b>${mf(ok.reduce((s,g)=>s+oacc({...g,sdate:g.pdate,st:"po"}),0))}</b></span></div>
+ <div class="info">«تسجيل بس» = رصيده متسجّل في «الأرصدة الافتتاحية» · «قيد افتتاحي» = مدين حساب الفئة / دائن المجمع + 34 أرصدة افتتاحية · الأصول اللي اترحّلت بتظهر في باقي النماذج</div></div></div></div>`;}
+function m6(){const T=[[0,"الكل"]].concat(CAT.map(c=>[c.id,c.nm]));const tv=c=>r2(A.filter(a=>live(a)&&(!c||a.cat===c)).reduce((s,a)=>s+nbv(a),0));
+ return `<div class="scr">${head()}
+ <div class="htabs">${T.map(t=>`<span class="${V.cat===t[0]?'on':''}" data-cat="${t[0]}">${t[1]} <small class="mut">${mf(tv(t[0]))}</small></span>`).join("")}</div>
+ <div class="hpane">${listTbl(filt(),{h:170})}</div>
+ <div class="row"><div class="card" style="flex:1">${fields(MAINF)}<div style="margin-top:10px">${tabs(TABS())}</div></div><div class="side" style="width:280px">${numCards(F)}</div></div></div>${catsDlg()}</div>`;}
+function m7(){const C=checks(F),bad=C.some(x=>x[0]==="no"),po=F.st==="po";
+ return `<div class="scr">${head({bar:btn("بحث","🔍","w",'data-srch="1"')+btn("أصل جديد","＋","o",'data-new="1"')+btn("حفظ مسودة","💾","b",'data-save="1"')+btn("إلغاء الترحيل","↩","w",'data-unpost="1"',!po||!V.pu)+btn("حذف","🗑","r",'data-del="1"',po||!F.id)+btn("الفئات","📂","w",'data-cats="1"')+btn("خروج","⇥","k")})}
+ <div class="row"><div class="card" style="flex:1">${fields(MAINF,"grid3")}<div class="secT" style="margin-top:12px">📋 بيانات إضافية</div>${fields(ADMF,"grid3")}<div class="secT" style="margin-top:12px">📉 جدول الإهلاك</div>${sched(F)}</div>
+ <div class="side" style="width:390px"><div class="card"><div class="secT">✔ المراجعة قبل الترحيل</div>${ckl(F)}</div><div class="card"><div class="secT">📒 القيد</div>${jeTbl(F)}</div>
+ ${po?`<div class="net"><span>✔ مرحّل — ${F.jno}</span><b>${mf(nbv(F))}</b></div>`:`<span class="btn g big ${bad||!V.pp?'off':''}" ${bad||!V.pp?'':'data-post="1"'}>✔ ترحيل الأصل${bad?' — صلّح الـ ✖ الأول':''}</span>`}</div></div></div>${srchDlg()}${catsDlg()}</div>`;}
+function m8(){return `<div class="scr" style="min-height:${V.pop?860:0}px">${head({bar:btn("أصل جديد","＋","o",'data-new="1" data-pop="1"')+btn("فتح","📂","b",'data-pop="1"',!F.id)+btn("الفئات","📂","w",'data-cats="1"')+btn("تحديث","⟳","w",'data-ref="1"')+btn("تصدير إكسل","⇩","w")+btn("طباعة","🖨","k")+btn("خروج","⇥","k")})}
+ <div class="card"><div class="grid4" style="padding:0;margin-bottom:8px">${fl("الفئة",`<select class="sl" data-fcat="1">${catOpts(V.cat,'كل الفئات')}</select>`)}${fl("الحالة",`<select class="sl" data-fst="1"><option value="">الكل</option><option value="po" ${V.stf==="po"?'selected':''}>في الخدمة</option><option value="full" ${V.stf==="full"?'selected':''}>مهلك بالكامل</option><option value="dr" ${V.stf==="dr"?'selected':''}>مسودة</option></select>`)}${fl("بحث",`<input class="in" data-q="1" value="${esc(V.q)}" placeholder="كود / اسم / مسلسل / المسؤول / المكان">`,"sp2")}</div>
+ ${listTbl(filt(),{h:380})}<div class="info">دبل كليك على صف (أو «فتح») ← الأصل في واجهة منبثقة</div></div></div>${popForm()}${catsDlg()}</div>`;}
+function chart(a){const n=nMon(a);if(!n||!a.sdate||!(dep(a)>0))return '<div class="mut" style="padding:30px;text-align:center;font-weight:800">الرسم بيظهر لما تكتب التكلفة والعمر</div>';
+ const s=ym(a.sdate),y0=+a.sdate.slice(0,4),yN=Math.floor((s+n-1)/12),Y=[];for(let y=y0;y<=yN;y++){const to=Math.min(s+n-1,y*12+11);Y.push([y,r2(a.cost-cum(a,to-s+1))]);}
+ const W=360,H=200,bw=Math.min(46,(W-30)/(Y.length+1)-6),mx=+a.cost;let x=20;const bars=[`<rect x="${x}" y="${20}" width="${bw}" height="${H-50}" fill="#2563EB" rx="3"/><text x="${x+bw/2}" y="${H-14}" font-size="10" text-anchor="middle" fill="#475569">الشراء</text>`];
+ Y.forEach(([y,v])=>{x+=bw+6;const h=Math.max(1,(H-50)*v/mx);bars.push(`<rect x="${x}" y="${20+(H-50)-h}" width="${bw}" height="${h}" fill="${y===2026?'#F59E0B':y<2026?'#94A3B8':'#137A38'}" rx="3"/><text x="${x+bw/2}" y="${H-14}" font-size="10" text-anchor="middle" fill="#475569">${y}</text>`);});
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="direction:ltr">${bars.join("")}<line x1="14" x2="${W-6}" y1="${H-30}" y2="${H-30}" stroke="#CBD5E1"/>${+a.salv>0?`<line x1="14" x2="${W-6}" y1="${20+(H-50)*(1-a.salv/mx)}" y2="${20+(H-50)*(1-a.salv/mx)}" stroke="#DC2626" stroke-dasharray="4 3"/><text x="${W-8}" y="${16+(H-50)*(1-a.salv/mx)}" font-size="10" text-anchor="end" fill="#DC2626">الخردة ${mf(a.salv)}</text>`:''}</svg>
+ <div class="info"><span>🟦 التكلفة</span><span>⬜ سنين فاتت</span><span>🟧 2026</span><span>🟩 جاي</span> — العمود = القيمة الدفترية آخر السنة</div>`;}
+function m9(){return `<div class="scr">${head({srch:1})}
+ <div class="row"><div class="card" style="flex:1">${fields(MAINF)}<div class="secT" style="margin-top:12px">📋 بيانات إضافية</div>${fields(ADMF)}<div style="margin-top:10px">${tabs([["📒 القيد",()=>jeTbl(F)],["✔ المراجعة",()=>ckl(F)],["🕘 السجل",()=>hist(F)]])}</div></div>
+ <div class="side" style="width:400px"><div class="card"><div class="secT">📈 عمر الأصل — القيمة الدفترية سنة بسنة</div><div class="chart">${chart(F)}</div></div>
+ <div class="c3" style="grid-template-columns:1fr 1fr"><div class="kc"><small>التكلفة</small><b>${mf(F.cost)}</b></div><div class="kc g"><small>القيمة الدفترية</small><b>${mf(nbv(F))}</b></div><div class="kc p"><small>القسط الشهري</small><b>${mf(mon(F))}</b></div><div class="kc"><small>اتهلك</small><b>${pct(F)}%</b></div></div></div></div></div>${srchDlg()}${catsDlg()}</div>`;}
+function m10(){const S=["1. الأصل","2. التكلفة والإهلاك","3. طريقة الإضافة","4. المراجعة والترحيل"],C=checks(F),bad=C.some(x=>x[0]==="no");
+ const step=V.step===1?fields(["code","st",["nm","sp2"],"cat","cust","loc","sn"],"grid4")+`<div style="margin-top:10px">${fields(["inv",["notes","sp2"],"frz"])}</div>`
+  :V.step===2?fields(["pdate","sdate","cost","salv","life","meth","mon"],"grid4")+`<div style="margin-top:12px">${sched(F)}</div>`
+  :V.step===3?fields(["how","pay"],"grid4")+`<div style="margin-top:12px">${jeTbl(F)}</div>`
+  :`<div class="row"><div style="flex:1">${ckl(F)}</div><div style="width:380px">${jeTbl(F)}</div></div>`;
+ return `<div class="scr">${head({bar:btn("بحث","🔍","w",'data-srch="1"')+btn("أصل جديد","＋","o",'data-new="1"')+btn("حفظ مسودة","💾","b",'data-save="1"')+btn("خروج","⇥","k")})}
+ <div class="wz"><div class="steps">${S.map((s,i)=>`<span class="${V.step===i+1?'on':V.step>i+1?'dn':''}" data-step="${i+1}">${V.step>i+1?'✔ ':''}${s}</span>`).join("")}</div>
+ <div class="card">${step}</div>
+ <div style="display:flex;gap:8px">${btn("السابق","→","w",`data-step="${V.step-1}"`,V.step===1)}<span style="flex:1"></span>${V.step<4?btn("التالي","←","b",`data-step="${V.step+1}"`):F.st==="po"?btn("مرحّل ✔ "+F.jno,"","w","",true):btn("ترحيل ✔","","g",'data-post="1"',bad||!V.pp)}</div></div></div>${srchDlg()}</div>`;}
+const M=[["فورم بعرض الشاشة + 🔍 بحث منبثق","زي «المصروفات» بعد تعديلاتك: الكروت (التكلفة · القسط · المجمع · الدفترية · نسبة الإهلاك) عمود يمين، والبيانات والتبويبات جنبها بعرض الشاشة، وزرار «🔍 بحث» بيفتح نافذة بكل الأصول.",m1],
+ ["كروت أرقام فوق + قايمة وفورم","زي «المخازن» و«الأصناف»: 5 كروت ملخص فوق (في الخدمة · التكلفة · المجمع · الدفترية · إهلاك الشهر الجاي)، والقايمة بفلاتر جنب الفورم.",m2],
+ ["شجرة الفئات + القايمة + الفورم","زي «أنواع المصروفات»: الفئات من دليل الحسابات على اليمين بصافي كل فئة، والأصول تحتها والفورم تحت القايمة.",m3],
+ ["كروت الأصول + الأصل منبثق","كل أصل كارت فيه شريط «اتهلك كام %» والمسؤول عنه — دوس على الكارت يفتح الأصل في واجهة منبثقة.",m4],
+ ["إدخال الأصول القديمة زي الإكسل","للبداية: سطر لكل أصل قديم والمجمع لحد 31-12-2025 بيتحسب لوحده، و«ترحيل الكل» مرة واحدة (ممكن يبقى تبويب أو زرار جوه النموذج اللي هتختاره).",m5],
+ ["تبويب لكل فئة","زي «حركات الخزائن»: تبويب لكل فئة بصافيها، القايمة فوق والفورم تحتها والكروت جنبه.",m6],
+ ["لوحة المراجعة قبل الترحيل","زي «التحويل بين المخازن»: عمود جانبي فيه الفحوص (✔ ✖ ⚠) والقيد وزرار ترحيل كبير بيتقفل لو فيه ✖، وجدول الإهلاك ظاهر على طول.",m7],
+ ["القايمة هي الأساس + الأصل منبثق","جدول بعرض الشاشة بفلاتر (الفئة · الحالة · كلمة)، والأصل (جديد أو فتح) في واجهة منبثقة فيها كل حاجة.",m8],
+ ["بطاقة الأصل + رسم عمره","الفورم وجنبه رسم القيمة الدفترية سنة بسنة لحد الخردة — أوضح حاجة تشوف الأصل فاضل فيه قد إيه.",m9],
+ ["معالج خطوة خطوة","4 خطوات (الأصل ← التكلفة والإهلاك ← طريقة الإضافة ← المراجعة والترحيل) — أبطأ بس مستحيل تنسى حاجة.",m10]];
+
+function render(){
+ document.getElementById("mnav").innerHTML=`<b>النموذج:</b>${M.map((m,i)=>`<span class="${V.m===i?'on':''}" data-m="${i}" title="${m[0]}">${i+1}</span>`).join("")}<span class="go"><span data-m="${Math.max(0,V.m-1)}">→ السابق</span><span data-m="${Math.min(M.length-1,V.m+1)}">التالي ←</span></span>`;
+ const m=M[V.m];
+ document.getElementById("page").innerHTML=`<h2 class="mh"><i>${V.m+1}</i>${m[0]}</h2><p class="md">${m[1]}</p>
+ <div class="demo">🧪 للتجربة: <span class="chip ${V.pp?'on':''}" data-pp="1">صلاحية «ترحيل»</span><span class="chip ${V.pu?'on':''}" data-pu="1">صلاحية «إلغاء الترحيل»</span>
+ <span class="chip bl" data-cf="1">🔁 جهاز تاني عدّل الأصل المفتوح</span><span class="chip bl" data-full="1">🧪 أصل مهلك بالكامل</span><span class="chip bl" data-salv="1">🧪 خردة أكبر من التكلفة</span><span class="chip bl" data-old="1">🧪 أصل قديم جديد</span><span class="chip" data-reset="1">↺ رجّع البيانات</span></div>${m[2]()}`;}
+function say(t,k="ok"){V.msg=t;V.mt=k;}
+function store(){const i=A.findIndex(a=>a.id===F.id);if(i<0)A.unshift(cp(F));else A[i]=cp(F);}
+function conflict(){if(V.cf&&V.cf===F.id){say("✖ الأصل ده اتعدّل من جهاز تاني بعد ما فتحته — دوس «تحديث» وشوف تعديله الأول (مفيش حاجة اتمسحت)","no");return true;}return false;}
+function save(){if(conflict())return;
+ if(F.st==="po"){store();say("💾 اتحفظت البيانات الإدارية (المسؤول · المكان · المسلسل · الملاحظات · إيقاف الإهلاك) — من غير ما الترحيل يتلغي");return;}
+ if(!String(F.nm).trim()||!F.cat){say("✖ اكتب اسم الأصل واختار الفئة قبل الحفظ","no");return;}
+ if(!F.id){F.id=NID++;F.code="AST-"+String(NCODE++).padStart(3,"0");}F.st="dr";store();say(`💾 اتحفظ مسودة بالكود ${F.code} — لسه من غير قيد ومش داخل في الإهلاك`);}
+function post(){if(F.st==="po")return;if(conflict())return;const no=checks(F).filter(x=>x[0]==="no");if(no.length){say("✖ "+no.map(x=>x[1]).join(" · "),"no");return;}
+ if(!F.id){F.id=NID++;F.code="AST-"+String(NCODE++).padStart(3,"0");}F.jno="FA-2026-"+String(NNO++).padStart(5,"0");F.st="po";if(F.how==="cash"){const s=sr(F.src);s.bal=r2(s.bal-tot(F));}store();
+ const J=je(F);say(F.how==="reg"?`✔ اترحّل ${F.code} «تسجيل بس» (من غير قيد) — داخل في الإهلاك من ${F.sdate.slice(5,7)}/${F.sdate.slice(0,4)}`:`✔ اترحّل ${F.code} — قيد ${F.jno}: ${J.map(x=>x[0].split(" ")[0]+(x[1]?" مدين "+mf(x[1]):" دائن "+mf(x[2]))).join(" · ")}`);}
+function unpost(){if(F.st!=="po")return;if(!V.pu){say("✖ مالكش صلاحية «إلغاء الترحيل»","no");return;}if(conflict())return;
+ if(postedDep(F)>0){say(`✖ الأصل عليه قيود إهلاك مرحّلة (${postedDep(F)} شهر لحد 11/2026) — الغي قيود الإهلاك الأول من شاشة «الإهلاك»`,"no");return;}
+ F.st="dr";if(F.how==="cash"){const s=sr(F.src);s.bal=r2(s.bal+tot(F));}store();say(`↩ اتلغى ترحيل ${F.code} — قيد ${F.jno} اتمسح والأصل بقى مسودة (بيحتفظ برقم قيده)`,"inf");}
+function del(){if(F.st==="po"){say("✖ الأصل مرحّل — الغي الترحيل الأول","no");return;}if(F.jno){say(`✖ ${F.code} خد رقم قيد ${F.jno} قبل كده — مايتمسحش (عدّله ورحّله تاني)`,"no");return;}
+ const i=A.findIndex(a=>a.id===F.id);if(i>=0)A.splice(i,1);F=blank();say("🗑 المسودة اتمسحت","inf");}
+function init(){F=cp(A[0]);BASE=JSON.stringify({A,SR,NID,NCODE,NNO,G});}
+function goM(i){V.m=i;V.msg="";V.pop=0;V.srch=0;V.cats=0;V.step=1;V.tab=1;V.cat=0;V.stf="";V.q="";render();scrollTo(0,0);}
+document.addEventListener("keydown",e=>{const t=e.target;if(e.key==="Escape"&&(V.pop||V.srch||V.cats)){V.pop=V.srch=V.cats=0;render();return;}
+ if(t.matches&&t.matches("input,select,textarea")){if(e.key==="Enter"&&t.dataset.q){V.q=t.value.trim();render();}return;}
+ if(e.key==="ArrowLeft"&&V.m<M.length-1)goM(V.m+1);if(e.key==="ArrowRight"&&V.m>0)goM(V.m-1);});
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(d.f){const k=d.f;if(k==="vat"||k==="frz")F[k]=t.checked?1:0;else if(k==="cat"){F.cat=+t.value;const c=cat(F.cat);if(c&&!(+F.life>0))F.life=c.life;}
+  else if(k==="src"||k==="sup")F[k]=+t.value;else if(k==="cost"||k==="salv"||k==="life")F[k]=t.value===""?"":r2(t.value);
+  else if(k==="how"){F.how=t.value;if((F.how==="open"||F.how==="reg")&&F.pdate>="2026-01-01"){F.pdate="2025-01-01";F.sdate="2025-01-01";}}
+  else{F[k]=t.value;if(k==="pdate"&&(!F.sdate||F.sdate<F.pdate))F.sdate=t.value;}V.msg="";render();return;}
+ if(d.g){const [i,k]=d.g.split(":");G[+i][k]=k==="cat"?+t.value:(k==="cost"||k==="salv"||k==="life")?(t.value===""?"":r2(t.value)):t.value;render();return;}
+ if(d.fcat){V.cat=+t.value;render();return;}if(d.fst!==undefined){V.stf=t.value;render();return;}
+ if(d.q){V.q=t.value.trim();render();return;}});
+document.addEventListener("dblclick",e=>{const r=e.target.closest("[data-psel],[data-sel]");if(!r)return;
+ if(r.dataset.psel){F=cp(A.find(a=>a.id===+r.dataset.psel));V.srch=0;V.psel=0;V.msg="";V.tab=1;render();}
+ else if(V.m===7){V.pop=1;render();}});
+document.addEventListener("click",e=>{const t=e.target.closest("[data-m],[data-sel],[data-psel],[data-open],[data-new],[data-save],[data-post],[data-unpost],[data-del],[data-ref],[data-tab],[data-cat],[data-pop],[data-popx],[data-srch],[data-srchx],[data-pick],[data-cats],[data-catsx],[data-step],[data-gadd],[data-gpost],[data-pp],[data-pu],[data-cf],[data-full],[data-salv],[data-old],[data-reset]");if(!t)return;const d=t.dataset;
+ if(d.m!==undefined){goM(+d.m);return;}
+ if(d.sel){F=cp(A.find(a=>a.id===+d.sel));V.msg="";render();return;}
+ if(d.psel){V.psel=+d.psel;render();return;}
+ if(d.open){F=cp(A.find(a=>a.id===+d.open));V.pop=1;V.msg="";V.tab=1;render();return;}
+ if(d.pick){F=cp(A.find(a=>a.id===V.psel));V.srch=0;V.psel=0;V.msg="";V.tab=1;render();return;}
+ if(d.new){F=blank();V.msg="";V.tab=1;V.step=1;if(d.pop)V.pop=1;render();return;}
+ if(d.pop){V.pop=1;V.tab=1;render();return;}if(d.popx){V.pop=0;render();return;}
+ if(d.srch){V.srch=1;V.psel=F.id;render();return;}if(d.srchx){V.srch=0;render();return;}
+ if(d.cats){V.cats=1;render();return;}if(d.catsx){V.cats=0;render();return;}
+ if(d.save){save();render();return;}if(d.post){post();render();return;}if(d.unpost){unpost();render();return;}if(d.del){del();render();return;}
+ if(d.ref){if(F.id&&A.find(a=>a.id===F.id))F=cp(A.find(a=>a.id===F.id));if(V.cf===F.id){V.cf=0;F.loc=F.loc+" (اتعدّل من الجهاز التاني)";store();}say("⟳ اتحدّث من القاعدة","inf");render();return;}
+ if(d.tab){V.tab=+d.tab;render();return;}if(d.cat!==undefined){V.cat=+d.cat;render();return;}
+ if(d.step!==undefined){V.step=Math.min(4,Math.max(1,+d.step));render();return;}
+ if(d.gadd){G.push({nm:"",cat:0,pdate:"",cost:"",salv:0,life:0,how:"reg",cust:""});render();return;}
+ if(d.gpost){const ok=G.filter(g=>cat(g.cat)&&+g.cost>0&&g.pdate&&g.pdate<"2026-01-01"&&+g.life>0);ok.forEach(g=>{const a={...blank(),...g,sdate:g.pdate,id:NID++,code:"AST-"+String(NCODE++).padStart(3,"0"),st:"po",jno:g.how==="open"?"FA-2026-"+String(NNO++).padStart(5,"0"):""};A.unshift(a);});
+  for(let i=G.length-1;i>=0;i--)if(ok.includes(G[i]))G.splice(i,1);if(!G.length)G.push({nm:"",cat:0,pdate:"",cost:"",salv:0,life:0,how:"reg",cust:""});
+  say(`✔ اترحّل ${ok.length} أصل قديم — ${ok.filter(g=>g.how==="open").length} بقيد افتتاحي و${ok.filter(g=>g.how==="reg").length} تسجيل بس`);render();return;}
+ if(d.pp){V.pp=1-V.pp;render();return;}if(d.pu){V.pu=1-V.pu;render();return;}
+ if(d.cf){if(!F.id){say("افتح أصل محفوظ الأول","inf");}else{V.cf=F.id;say(`🔁 جهاز تاني عدّل ${F.code} دلوقتي — جرّب «حفظ» أو «ترحيل» هتترفض لحد «تحديث»`,"inf");}render();return;}
+ if(d.full){F=cp(A.find(a=>a.code==="AST-004"));say("AST-004 اتهلك بالكامل (12/2024) — قيمته الدفترية = الخردة، والإهلاك وقف لوحده وهو لسه في الخدمة","inf");if(V.m===3||V.m===7)V.pop=1;render();return;}
+ if(d.salv){if(F.st==="po")F=blank();F.nm=F.nm||"كاميرات مراقبة المقر";F.cat=F.cat||1;F.cost=F.cost||15000;F.life=F.life||3;F.salv=r2(+F.cost+1000);V.tab=4;say("🧪 الخردة بقت أكبر من التكلفة — شوف «المراجعة»","inf");if(V.m===3||V.m===7)V.pop=1;render();return;}
+ if(d.old){F=blank();Object.assign(F,{nm:"ماكينة تصوير مستندات",cat:1,how:"open",pdate:"2024-04-01",sdate:"2024-04-01",cost:28000,salv:1000,life:3,cust:"أ. منى عادل",loc:"المقر — الإدارة"});V.tab=3;say("🧪 أصل اتشرى 04/2024: المجمع لحد 31-12-2025 بيتحسب لوحده (21 شهر) ويدخل في القيد الافتتاحي","inf");if(V.m===3||V.m===7)V.pop=1;render();return;}
+ if(d.reset){const b=JSON.parse(BASE);A.length=0;A.push(...b.A);SR.forEach((s,i)=>s.bal=b.SR[i].bal);NID=b.NID;NCODE=b.NCODE;NNO=b.NNO;G.length=0;G.push(...b.G);V.cf=0;V.pp=1;V.pu=1;init();say("↺ البيانات رجعت زي الأول","inf");render();return;}
+});
+document.getElementById("note").innerHTML=`<b>الشاشة بتعمل إيه:</b> سجل لكل أصل ثابت (أجهزة · عربيات · أثاث · عدد وأجهزة قياس) بتكلفته وتاريخ شرائه وعمره وقيمة الخردة والمسؤول عنه ومكانه — والبرنامج بيحسب منه القسط الشهري ومجمع الإهلاك والقيمة الدفترية وجدول الإهلاك لحد آخر عمره.
+<b>كانت إيه في الأكسس:</b> 🆕 مكانتش موجودة خالص (مفيش جدول أصول ولا إهلاك) — الفكرة من E3marEG (الأصل + الفئة بحساباتها التلاتة + جدول إهلاك شهري).
+<ul><li><b>الحسابات:</b> كل <b>فئة</b> = حساب أصل فرعي تحت «12 الأصول الثابتة» (1201 أجهزة · 1202 سيارات موجودين + 1203 أثاث و1204 عدد جداد) + <b>مجمع إهلاكها</b> تحت 1209 (120901…) + <b>مصروف الإهلاك</b> 5210 جديد تحت 52 + العمر الافتراضي.</li>
+<li><b>قيد الإضافة (مع الترحيل):</b> شراء نقدي = مدين حساب الفئة [+ 110601 ض.ق.م] / دائن الخزنة أو البنك · آجل = … / دائن 2101 الموردين ببُعد المورد · أصل قديم = مدين حساب الفئة / دائن المجمع (لحد 31-12-2025) + 34 أرصدة افتتاحية · «تسجيل بس» = من غير قيد (رصيده في الأرصدة الافتتاحية).</li>
+<li><b>الإهلاك:</b> قسط ثابت شهري = (التكلفة − الخردة) ÷ شهور العمر من شهر «بداية الإهلاك» — <b>القيد الشهري نفسه هو البند الجاي «الإهلاك»</b>؛ هنا في النماذج الأرقام محسوبة على إن الإهلاك اترحّل لحد 11/2026.</li>
+<li><b>جهازين:</b> حماية row_version على الأصل · الكود والقيد بيتاخدوا جوه قفل · الخزنة بقفل صف وقت الترحيل.</li></ul>`;
+document.getElementById("qs").innerHTML=`<b>أسئلة محتاج ردك عليها (جنب كل سؤال اقتراحي — لو موافق قول «بالاقتراح»):</b><ol>
+<li><b>الفئات:</b> الفئة = حساب أصل فرعي تحت 12 (موجود أو يتعمل جديد) زي «أنواع المصروفات»، وبتتعمل من زرار «📂 الفئات» جوه نفس الشاشة — ولا شاشة لوحدها؟ — اقتراحي: جوه نفس الشاشة.</li>
+<li><b>مجمع الإهلاك:</b> 1209 يتفرّع لمجمع لكل فئة (120901 أجهزة · 120902 سيارات …) ولا يفضل حساب واحد؟ — اقتراحي: لكل فئة (الميزانية تطلع صافي كل فئة).</li>
+<li><b>مصروف الإهلاك:</b> حساب جديد 5210 «إهلاك الأصول الثابتة» تحت 52 لكل الفئات (والفئة تقدر تختار غيره) — موافق؟</li>
+<li><b>طرق الإضافة الأربعة</b> (شراء نقدي · آجل على مورد · أصل قديم بقيد افتتاحي · تسجيل بس) — موافق؟ والشراء من «فاتورة الشراء» نفسها (صنف نوعه أصل) ← مش دلوقتي. — اقتراحي: الأربعة.</li>
+<li><b>الأصول القديمة:</b> لو أرصدة 1201 / 1202 / 1209 اتدخلت في «الأرصدة الافتتاحية» ← «تسجيل بس» والبرنامج يقارن مجموع أصول كل فئة برصيد حسابها وينبّه لو فيه فرق — ولو مااتدخلتش ← «قيد افتتاحي» على 34. — اقتراحي: كده.</li>
+<li><b>مجمع الأصل القديم:</b> بيتحسب لوحده من «بداية الإهلاك» لحد 31-12-2025 — ولا يتكتب يدوي لو الدفاتر القديمة فيها رقم مختلف (والباقي يتوزّع على الشهور الفاضلة)؟ — اقتراحي: محسوب ويتعدّل لو محتاج.</li>
+<li><b>أول شهر:</b> الإهلاك يبدأ من شهر «بداية الإهلاك» كامل (حتى لو اتشرى يوم 25) — ولا بالأيام — ولا من الشهر اللي بعده لو بعد يوم 15؟ — اقتراحي: الشهر كامل.</li>
+<li><b>طريقة الإهلاك:</b> قسط ثابت بس (وفرق القروش على آخر شهر) — ولا نضيف «القسط المتناقص»؟ — اقتراحي: الثابت بس دلوقتي.</li>
+<li><b>العمر:</b> بالسنين والنسبة % بتظهر جنبه، والفئة بتحط العمر الافتراضي ويتغيّر للأصل — موافق؟</li>
+<li><b>التعديل بعد الترحيل:</b> البيانات الإدارية (المسؤول · المكان · المسلسل · الملاحظات · إيقاف الإهلاك) تتعدّل على طول، والمالية (الفئة · التكلفة · التواريخ · العمر · الخردة) محتاجة «إلغاء ترحيل» — وإلغاء الترحيل ممنوع لو عليه قيود إهلاك مرحّلة. — موافق؟</li>
+<li><b>الاستبعاد والبيع:</b> زرار «🚫 استبعاد / بيع» (مدين المجمع + الخزنة أو العميل [+ خسارة] / دائن الأصل [+ مكسب] — حسابات جديدة «أرباح / خسائر بيع أصول») — يتعمل مع البند ده ولا مع «الإهلاك»؟ — اقتراحي: مع «الإهلاك» (محتاج إهلاك لحد يوم البيع).</li>
+<li><b>«المسؤول عنه»:</b> من الموظفين (اختياري) + تقرير «الأصول اللي مع كل موظف» مع التقارير في الآخر — موافق؟</li>
+<li><b>أمر التوريد / مركز التكلفة:</b> على الأصل؟ — اقتراحي: لأ (الأصول عامة والإهلاك مصروف عام).</li>
+<li><b>الترقيم:</b> كود الأصل <code>AST-001</code> (مع أول حفظ) وقيد الإضافة <code>FA-2026-00001</code> (مع الترحيل) — موافق؟</li>
+<li><b>ض.ق.م على الشراء:</b> تشيك بوكس 14% مدين 110601 زي المصروفات — موافق؟</li>
+<li><b>المكان في القايمة:</b> «الحسابات» ← قسم جديد «الأصول الثابتة» ← «🏢 سجل الأصول» (وبعدين «الإهلاك» و«إعادة التقييم» جنبه) — موافق؟</li>
+<li><b>صورة / مرفقات للأصل</b> (الفاتورة · رخصة العربية)؟ — اقتراحي: مش دلوقتي.</li></ol>`;
+init();render();
+</script>
+</body>
+</html>

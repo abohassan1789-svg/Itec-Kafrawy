@@ -1,0 +1,382 @@
+"""اختبارات «سجل الأصول الثابتة» (المرحلة 10ب — سكريبت 0060): الحسابات والفئات · الحماية في القاعدة · الترقيم."""
+
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal
+
+import psycopg
+import pytest
+
+from app.database import migrator
+
+D_ = Decimal
+
+
+@pytest.fixture()
+def db(temp_db):
+    migrator.migrate(temp_db)
+    temp_db.execute("INSERT INTO core.fiscal_years (year_code, start_date, end_date) VALUES "
+                    "('2026', '2026-01-01', '2026-12-31')")
+    return temp_db
+
+
+def _acc(db, code):
+    return db.fetch_one("SELECT id, code, name_ar, is_leaf, role_code FROM acc.accounts WHERE code = %s", [code])
+
+
+def test_accounts_and_categories_seeded(db):
+    assert _acc(db, "1203")["is_leaf"] and _acc(db, "1204")["is_leaf"] and _acc(db, "5211")["is_leaf"] and _acc(db, "5211")["name_ar"] == "إهلاك الأصول الثابتة"
+    assert not _acc(db, "1209")["is_leaf"]                       # اتفرّع
+    general = _acc(db, "120901")
+    assert general["is_leaf"] and general["role_code"] == "depr"  # «— عام» خد الدور
+    cats = db.fetch_all("SELECT c.code, c.name_ar, a.code AS asset, d.code AS accum, e.code AS exp, c.default_life_years "
+                        "FROM acc.asset_categories c JOIN acc.accounts a ON a.id = c.asset_account_id "
+                        "JOIN acc.accounts d ON d.id = c.accum_account_id JOIN acc.accounts e ON e.id = c.expense_account_id "
+                        "ORDER BY c.seq")
+    assert [(c["code"], c["asset"], c["accum"], c["exp"]) for c in cats] == [
+        ("FAC-01", "1201", "120902", "5211"), ("FAC-02", "1202", "120903", "5211"),
+        ("FAC-03", "1203", "120904", "5211"), ("FAC-04", "1204", "120905", "5211")]
+    d = db.fetch_one("SELECT a.code FROM acc.default_accounts k JOIN acc.accounts a ON a.id = k.account_id "
+                     "WHERE k.key = 'depr_exp'")
+    assert d["code"] == "5211"
+
+
+def _insert(db, **kw):
+    cat = db.fetch_one("SELECT id FROM acc.asset_categories WHERE seq = 1")["id"]
+    row = dict(seq=1, name_ar="لابتوب", category_id=cat, acquisition_kind="opening", purchase_date=dt.date(2025, 1, 10),
+               depreciation_start=dt.date(2025, 1, 10), cost=D_("42000"), salvage_value=D_("2000"), life_years=D_("3"),
+               opening_accum=D_("13333.33"), total_amount=D_("42000"))
+    row.update(kw)
+    cols = ", ".join(row)
+    return db.fetch_one(f"INSERT INTO acc.fixed_assets ({cols}) VALUES ({', '.join(['%s'] * len(row))}) "
+                        "RETURNING id, code, entry_date, fiscal_year_id", list(row.values()))
+
+
+def test_opening_asset_insert_and_rules(db):
+    r = _insert(db)
+    assert r["code"] == "AST-001" and r["entry_date"] == dt.date(2026, 1, 1)
+    with pytest.raises(psycopg.errors.RaiseException, match="لازم يكون اتشرى قبل"):
+        _insert(db, seq=2, purchase_date=dt.date(2026, 2, 1), depreciation_start=dt.date(2026, 2, 1))
+    with pytest.raises(psycopg.errors.CheckViolation):
+        _insert(db, seq=3, salvage_value=D_("42000"))           # الخردة = التكلفة
+    with pytest.raises(psycopg.errors.CheckViolation):
+        _insert(db, seq=4, method="declining")                   # المتناقص من غير نسبة
+    # مسودة من غير رقم ← تتمسح · مرحّلة «متسجّلة في الأرصدة الافتتاحية» من غير قيد ← ماتتمسحش
+    db.execute("UPDATE acc.fixed_assets SET opening_registered = true, status = 'posted' WHERE id = %s", [r["id"]])
+    row = db.fetch_one("SELECT status, entry_no FROM acc.fixed_assets WHERE id = %s", [r["id"]])
+    assert row["status"] == "posted" and row["entry_no"] == "FA-2026-00001"
+    db.execute("UPDATE acc.fixed_assets SET location = 'المقر', notes = 'شغال' WHERE id = %s", [r["id"]])
+    with pytest.raises(psycopg.errors.RaiseException, match="بياناته المالية"):
+        db.execute("UPDATE acc.fixed_assets SET cost = 50000, total_amount = 50000 WHERE id = %s", [r["id"]])
+    with pytest.raises(psycopg.errors.RaiseException, match="مرحّل"):
+        db.execute("DELETE FROM acc.fixed_assets WHERE id = %s", [r["id"]])
+
+
+def test_posted_without_entry_rejected(db):
+    r = _insert(db)
+    with pytest.raises(psycopg.errors.RaiseException, match="من غير قيد"):
+        db.execute("UPDATE acc.fixed_assets SET status = 'posted' WHERE id = %s", [r["id"]])
+
+
+# ---- الـ Service ------------------------------------------------------------------------------------
+import threading  # noqa: E402
+
+from app.database.db import Database  # noqa: E402
+from app.security.session import SESSION  # noqa: E402
+from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService  # noqa: E402
+from app.services.errors import BusinessError, ConcurrentEditError, PermissionDenied  # noqa: E402
+from app.services.fixed_asset_service import (FixedAssetService, default_declining_rate,  # noqa: E402
+                                              depreciation_schedule, yearly_schedule)
+from app.services.permissions_sync_service import PermissionsSyncService  # noqa: E402
+from app.services.voucher_service import VoucherService  # noqa: E402
+
+PERM = "acc.fixed_assets"
+ALL = ("view", "create", "edit", "save", "delete", "export", "post", "unpost", "negative", "edit_posted")
+
+
+@pytest.fixture()
+def env(temp_db):
+    migrator.migrate(temp_db)
+    db = temp_db
+    db.execute("INSERT INTO core.fiscal_years (year_code, start_date, end_date) VALUES "
+               "('2026', '2026-01-01', '2026-12-31')")
+    AuthService(db).seed_admin()
+    PermissionsSyncService(db).sync()
+    SESSION.clear()
+    assert AuthService(db).login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+    group = db.fetch_value("SELECT id FROM party.supplier_groups ORDER BY id LIMIT 1")
+    sup = db.fetch_value("INSERT INTO party.suppliers (seq, name_ar, group_id, currency_code) "
+                         "VALUES (1, 'شركة الحاسب', %s, 'EGP') RETURNING id", [group])
+    emp = db.fetch_value("INSERT INTO party.employees (seq, name_ar) VALUES (1, 'كريم سامي') RETURNING id")
+    yield {"db": db, "svc": FixedAssetService(db), "sup": sup, "emp": emp}
+    SESSION.clear()
+
+
+def cat_id(db, seq=1):
+    return db.fetch_value("SELECT id FROM acc.asset_categories WHERE seq = %s", [seq])
+
+
+def treasury(db):
+    return db.fetch_value("SELECT id FROM cash.treasuries WHERE code = 'TRS-001'")
+
+
+def fund(db, amount):
+    customer = db.fetch_value("SELECT id FROM party.customers WHERE code = '0'")
+    VoucherService("receipt", db).save_draft(None, {
+        "voucher_date": dt.date(2026, 1, 5), "party_id": customer, "source_kind": "treasury",
+        "treasury_id": treasury(db), "amount": amount, "description": "رصيد للتجربة"}, post=True)
+
+
+def data(env, kind="credit", **kw):
+    db = env["db"]
+    out = {"name_ar": "لابتوب Lenovo", "category_id": cat_id(db), "acquisition_kind": kind,
+           "purchase_date": dt.date(2026, 3, 15), "depreciation_start": dt.date(2026, 3, 15), "cost": "38000",
+           "salvage_value": "2000", "life_years": "3", "method": "straight", "supplier_id": env["sup"],
+           "source_kind": "treasury", "treasury_id": treasury(db), "custodian_employee_id": env["emp"],
+           "location": "المقر", "serial_no": "LN-1"}
+    if kind == "opening":
+        out.update(purchase_date=dt.date(2025, 1, 10), depreciation_start=dt.date(2025, 1, 10), cost="42000")
+    out.update(kw)
+    return out
+
+
+def lines(db, asset_id):
+    return [(r["code"], r["debit"], r["credit"]) for r in db.fetch_all(
+        "SELECT a.code, l.debit, l.credit FROM acc.journal_lines l JOIN acc.journal_entries e ON e.id = l.entry_id "
+        "JOIN acc.accounts a ON a.id = l.account_id WHERE e.source_type = 'fixed_asset' AND e.source_id = %s "
+        "ORDER BY l.line_no", [asset_id])]
+
+
+def clerk(db, *actions):
+    admin_id = db.fetch_value("SELECT id FROM sec.app_users WHERE username = %s", [DEFAULT_ADMIN_USERNAME])
+    SESSION.start({"id": admin_id, "username": "clerk", "is_admin": False, "full_access": False},
+                  {f"{PERM}.{a}" for a in actions})
+
+
+def test_schedule_straight_and_declining():
+    rows = depreciation_schedule(D_("38000"), D_("2000"), D_("3"), "straight", None, dt.date(2026, 12, 25))
+    assert len(rows) == 36 and rows[0]["period"] == dt.date(2026, 12, 1)          # الشهر كامل حتى لو يوم 25
+    assert rows[0]["amount"] == D_("1000.00") and rows[-1]["book_value"] == D_("2000")
+    odd = depreciation_schedule(D_("1000"), D_("0"), D_("0.25"), "straight", None, dt.date(2026, 1, 1))
+    assert [r["amount"] for r in odd] == [D_("333.33"), D_("333.33"), D_("333.34")]
+    assert default_declining_rate("5") == D_("40.00")
+    dec = depreciation_schedule(D_("100000"), D_("10000"), D_("5"), "declining", D_("40"), dt.date(2026, 1, 1))
+    years = yearly_schedule(dec)
+    assert [y["amount"] for y in years[:2]] == [D_("40000.00"), D_("24000.00")]     # 40% من 100,000 ثم من 60,000
+    assert years[-1]["book_value"] == D_("10000") and dec[-1]["book_value"] == D_("10000")
+    assert all(r["book_value"] >= D_("10000") for r in dec)
+    # القديم: المجمع لحد 12/2025 في صف واحد والباقي على الشهور الفاضلة
+    op = depreciation_schedule(D_("42000"), D_("2000"), D_("3"), "straight", None, dt.date(2025, 1, 10),
+                               opening_until=dt.date(2025, 12, 1))
+    assert op[0]["opening"] and op[0]["months"] == 12 and op[0]["accumulated"] == D_("13333.32")
+    assert len(op) == 25 and op[-1]["book_value"] == D_("2000")
+    manual = depreciation_schedule(D_("42000"), D_("2000"), D_("3"), "straight", None, dt.date(2025, 1, 10),
+                                   opening_until=dt.date(2025, 12, 1), opening_accum=D_("16000"))
+    assert manual[1]["amount"] == D_("1000.00") and manual[-1]["book_value"] == D_("2000")
+
+
+def test_flow_credit_cash_and_entries(env):
+    db, svc = env["db"], env["svc"]
+    aid = svc.save_draft(None, data(env, has_vat=True))
+    a = svc.get_asset(aid)
+    assert a["code"] == "AST-001" and a["status"] == "draft" and a["entry_no"] is None
+    assert a["vat_amount"] == D_("5320.00") and a["total_amount"] == D_("43320.00")
+    assert [(ln["account_code"], ln["debit"], ln["credit"]) for ln in svc.preview(data(env, has_vat=True))] == [
+        ("1201", D_("38000.00"), D_("0")), ("110601", D_("5320.00"), D_("0")), ("2101", D_("0"), D_("43320.00"))]
+    assert svc.post(aid, a["row_version"]) == "FA-2026-00001"
+    assert lines(db, aid) == [("1201", D_("38000.00"), D_("0.00")), ("110601", D_("5320.00"), D_("0.00")),
+                              ("2101", D_("0.00"), D_("43320.00"))]
+    # نقدي أكبر من رصيد الخزنة ← ممنوع إلا بصلاحية «من غير رصيد»
+    fund(db, "10000")
+    clerk(db, "view", "create", "edit", "save", "post")
+    with pytest.raises(BusinessError, match="من غير رصيد"):
+        svc.save_draft(None, data(env, kind="cash", cost="12500", salvage_value="500"), post=True)
+    assert svc.count_assets()["total"] == 1                     # الحفظ + الترحيل يا الاتنين يا ولا حاجة
+    cid = svc.save_draft(None, data(env, kind="cash", cost="9000", salvage_value="0", serial_no="P-2"), post=True)
+    assert lines(db, cid) == [("1201", D_("9000.00"), D_("0.00")), ("110101", D_("0.00"), D_("9000.00"))]
+    # إلغاء الترحيل بالصلاحية بس ← مسودة برقمها · مايتمسحش
+    with pytest.raises(PermissionDenied):
+        svc.unpost(cid)
+    clerk(db, *ALL)
+    svc.unpost(cid)
+    row = svc.get_asset(cid)
+    assert row["status"] == "draft" and row["entry_no"] == "FA-2026-00002" and lines(db, cid) == []
+    with pytest.raises(BusinessError, match="مايتمسحش"):
+        svc.delete_asset(cid)
+
+
+def test_opening_entry_and_registered(env):
+    db, svc = env["db"], env["svc"]
+    d = data(env, kind="opening")
+    assert svc.suggested_opening_accum(d) == D_("13333.32")
+    aid = svc.save_draft(None, d, post=True)
+    a = svc.get_asset(aid)
+    assert a["entry_date"] == dt.date(2026, 1, 1) and a["opening_accum"] == D_("13333.32")
+    assert lines(db, aid) == [("1201", D_("42000.00"), D_("0.00")), ("120902", D_("0.00"), D_("13333.32")),
+                              ("34", D_("0.00"), D_("28666.68"))]
+    # «متسجّل في الأرصدة الافتتاحية» ← من غير قيد + تنبيه المقارنة برصيد الحساب
+    d2 = data(env, kind="opening", opening_registered=True, name_ar="سيرفر", serial_no="S-1", opening_accum="5000")
+    assert svc.preview(d2) == []
+    warn = svc.warnings(d2)
+    assert any("الأرصدة الافتتاحية" in w and "فرق" in w for w in warn)
+    rid = svc.save_draft(None, d2, post=True)
+    assert svc.get_asset(rid)["status"] == "posted" and lines(db, rid) == []
+    with pytest.raises(BusinessError, match="اتشرى قبل"):
+        svc.save_draft(None, data(env, kind="opening", purchase_date=dt.date(2026, 2, 1),
+                                  depreciation_start=dt.date(2026, 2, 1)))
+
+
+def test_admin_edit_after_posting(env):
+    db, svc = env["db"], env["svc"]
+    aid = svc.save_draft(None, data(env), post=True)
+    a = svc.get_asset(aid)
+    with pytest.raises(BusinessError, match="الغي ترحيله"):
+        svc.save_draft(aid, data(env, cost="40000"), a["row_version"])
+    clerk(db, "view", "edit", "save")
+    with pytest.raises(PermissionDenied):
+        svc.save_admin(aid, {**svc.record_data(a), "location": "المخزن"}, a["row_version"])
+    clerk(db, *ALL)
+    svc.save_admin(aid, {**svc.record_data(a), "location": "المخزن", "depreciation_frozen": True}, a["row_version"])
+    b = svc.get_asset(aid)
+    assert b["location"] == "المخزن" and b["depreciation_frozen"] and b["cost"] == D_("38000")
+    assert svc.warnings(data(env, serial_no="LN-1")) and "LN-1" in svc.warnings(data(env, serial_no="LN-1"))[0]
+
+
+def test_declining_method_saved(env):
+    svc = env["svc"]
+    with pytest.raises(BusinessError, match="نسبة القسط المتناقص"):
+        svc.save_draft(None, data(env, method="declining"))
+    aid = svc.save_draft(None, data(env, method="declining", declining_rate="66.67"))
+    a = svc.get_asset(aid)
+    assert a["method"] == "declining" and a["declining_rate"] == D_("66.6700")
+    info = svc.side_info(svc.record_data(a))
+    assert info["monthly"] == D_("2111.22")                         # 38,000 × 66.67% ÷ 12
+
+
+def test_two_devices(env):
+    db = env["db"]
+    s1, s2 = FixedAssetService(db), FixedAssetService(Database(db.settings))
+    try:
+        aid = s1.save_draft(None, data(env))
+        seen1, seen2 = s1.get_asset(aid), s2.get_asset(aid)
+        s2.save_draft(aid, data(env, name_ar="لابتوب — معدّل"), seen2["row_version"])
+        with pytest.raises(ConcurrentEditError):
+            s1.save_draft(aid, data(env, name_ar="تعديل قديم"), seen1["row_version"])
+        with pytest.raises(ConcurrentEditError):
+            s1.post(aid, seen1["row_version"])
+        fresh = s1.get_asset(aid)
+        s2.post(aid, fresh["row_version"])
+        with pytest.raises(ConcurrentEditError):
+            s1.post(aid, fresh["row_version"])
+        # جهازين بيضيفوا في نفس اللحظة ← كودين مختلفين ورقمين قيد مختلفين
+        done: dict[str, object] = {}
+
+        def saver(name, service):
+            try:
+                done[name] = service.get_asset(service.save_draft(None, data(env, name_ar=name), post=True))
+            except Exception as exc:  # noqa: BLE001
+                done[name] = exc
+
+        threads = [threading.Thread(target=saver, args=(n, s)) for n, s in (("x", s1), ("y", s2))]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(15)
+        assert all(isinstance(v, dict) for v in done.values()), done
+        assert {v["code"] for v in done.values()} == {"AST-002", "AST-003"}
+        assert {v["entry_no"] for v in done.values()} == {"FA-2026-00002", "FA-2026-00003"}
+    finally:
+        s2.db.close()
+
+
+def test_registry():
+    from app.services import permission_registry as reg
+
+    t = reg.find_target("acc", "fixed_assets")
+    assert t.name_ar == "سجل الأصول الثابتة" and t.actions == ALL
+
+
+# ---- الشاشة ------------------------------------------------------------------------------------------
+import os  # noqa: E402
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+@pytest.fixture()
+def ui(env, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+
+    from app.ui.common import messages
+
+    app = QApplication.instance() or QApplication([])
+    shown: list[str] = []
+    monkeypatch.setattr(messages, "ask_save", lambda _p: True)
+    monkeypatch.setattr(messages, "ask_yes_no", lambda _p, _t, text: True)
+    monkeypatch.setattr(messages, "show_saved", lambda _p: shown.append("saved"))
+    monkeypatch.setattr(messages, "show_error", lambda _p, _t, exc: shown.append(messages.error_text(exc)))
+    monkeypatch.setattr(messages, "warn", lambda _p, _t, text: shown.append(text))
+    monkeypatch.setattr(messages, "info", lambda _p, _t, text: shown.append(text))
+    env.update(app=app, shown=shown)
+    return env
+
+
+def make_screen(db):
+    from app.ui.screens.fixed_assets_screen import FixedAssetsScreen
+
+    return FixedAssetsScreen(FixedAssetService(db))
+
+
+def test_screen_flow(ui):
+    db, shown = ui["db"], ui["shown"]
+    screen = make_screen(db)
+    assert screen.current_id is None
+    screen.new_record()
+    assert screen.mode == "new" and screen.code_edit.text().startswith("AST-001")
+    screen.name_edit.setText("لابتوب Lenovo")
+    screen.category_edit.set_value(cat_id(db))
+    assert screen.life_edit.text() == "3"                                  # العمر الافتراضي للفئة
+    screen.kind_combo.setCurrentIndex(1)                                    # آجل على مورد
+    screen.supplier_edit.set_value(ui["sup"])
+    screen.cost_edit.setText("38000")
+    screen.salvage_edit.setText("2000")
+    screen._refresh_side()
+    assert screen.kpi_values["monthly"].text().replace("⁦", "").replace("⁩", "") == "1,000.00"
+    assert screen.entry_table.rowCount() == 2 and "متوازن" in screen.entry_label.text()
+    assert screen.sched_table.rowCount() >= 3
+    screen.save()
+    assert shown[-1] == "saved" and screen.current_record["status"] == "draft"
+    screen.post_asset()
+    rec = screen.current_record
+    assert rec["status"] == "posted" and rec["entry_no"] == "FA-2026-00001"
+    assert not screen.delete_button.isEnabled() and screen.unpost_button.isEnabled()
+    # تعديل أصل مرحّل ← البيانات الإدارية بس
+    screen.edit_record()
+    assert screen.mode == "edit" and screen._admin_edit
+    assert not screen.cost_edit.isEnabled() and screen.location_edit.isEnabled()
+    assert screen.save_button.text() == "حفظ البيانات الإدارية"
+    screen.location_edit.setText("المخزن الرئيسي")
+    screen.save()
+    assert screen.current_record["location"] == "المخزن الرئيسي" and screen.current_record["status"] == "posted"
+    assert not screen._admin_edit and not screen.cost_edit.isEnabled()
+    # أصل قديم: المجمع المقترح بيتحسب لوحده
+    screen.new_record()
+    screen.name_edit.setText("سيرفر")
+    screen.category_edit.set_value(cat_id(db))
+    screen.kind_combo.setCurrentIndex(2)
+    assert screen.purchase_date.date().year() == 2025
+    screen.cost_edit.setText("42000")
+    screen.salvage_edit.setText("2000")
+    screen._refresh_side()
+    assert screen.accum_edit.text() == "13,333.32" and screen.entry_table.rowCount() == 3
+    screen.registered_check.setChecked(True)
+    screen._refresh_side()
+    assert screen.entry_table.rowCount() == 0 and "الأرصدة الافتتاحية" in screen.entry_label.text()
+    screen.cancel()
+    screen.deleteLater()
+
+
+def test_screen_registry():
+    from app.ui.screen_registry import SCREEN_FACTORIES
+
+    assert "fixed_assets" in SCREEN_FACTORIES

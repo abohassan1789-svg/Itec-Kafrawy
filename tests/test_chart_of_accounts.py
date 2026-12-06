@@ -67,7 +67,7 @@ def row(db, code):
 # ---- الدليل الجاهز ----------------------------------------------------------
 def test_seeded_chart_shape(env):
     db, ids = env["db"], env["ids"]
-    assert len(ids) == 64                       # 51 من 0009 + 5 من 0012 (الحسابات الافتراضية) + 5 من 0025 (المصروفات) + 1108 (0038) + 3299 (0042) + 5210 (0046)
+    assert len(ids) == 72                       # 51 من 0009 + 5 من 0012 (الحسابات الافتراضية) + 5 من 0025 (المصروفات) + 1108 (0038) + 3299 (0042) + 5210 (0046) + 8 من 0060 (1203 · 1204 · 5211 · 120901–120905)
     roots = db.fetch_all("SELECT code, account_type, statement FROM acc.accounts WHERE parent_id IS NULL ORDER BY code")
     assert [(r["code"], r["account_type"], r["statement"]) for r in roots] == [
         ("1", "asset", "bs"), ("2", "liability", "bs"), ("3", "equity", "bs"),
@@ -142,15 +142,15 @@ def test_database_rules(env):
     with pytest.raises(raise_, match="موقوف"):
         db.execute("UPDATE acc.accounts SET is_active = true WHERE id = %s", [l5])
     # النوع والقائمة بيتورثوا (حتى لو اتكتب غلط)، والتصنيف لازم يناسب النوع
-    child = ins(db, "5211", ids["52"], account_type="asset", classification="operating_exp")
+    child = ins(db, "5212", ids["52"], account_type="asset", classification="operating_exp")
     assert db.fetch_one("SELECT account_type, statement, level FROM acc.accounts WHERE id = %s", [child]) == {
         "account_type": "expense", "statement": "is", "level": 3}
     with pytest.raises(psycopg.errors.CheckViolation):
-        ins(db, "5211", ids["52"], classification="current")
+        ins(db, "5212", ids["52"], classification="current")
     with pytest.raises(psycopg.errors.UniqueViolation):
-        ins(db, "5211", ids["52"], classification="operating_exp")
+        ins(db, "5212", ids["52"], classification="operating_exp")
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
-        ins(db, "5212", ids["52"], classification="operating_exp", currency_code="XXX")
+        ins(db, "5213", ids["52"], classification="operating_exp", currency_code="XXX")
     # row_version: تعديل = +1 · من غير تغيير = زي ما هو
     db.execute("UPDATE acc.accounts SET name_ar = 'الإيجار والمرافق' WHERE code = '5202'")
     db.execute("UPDATE acc.accounts SET name_ar = 'الإيجار والمرافق' WHERE code = '5202'")
@@ -238,7 +238,7 @@ def test_service_defaults_save_and_rules(env):
     assert logs[0]["record_label"] == "110203 بنك القاهرة — جاري"
     assert set(logs[1]["details"]["changed"]) >= {"name_ar", "nature"}
     totals = service.summary(service.list_accounts())
-    assert totals["asset"] == {"total": 21, "leaf": 15, "main": 6, "inactive": 0}
+    assert totals["asset"] == {"total": 28, "leaf": 21, "main": 7, "inactive": 0}   # + 0060 (1203 · 1204 · 1209 اتفرّع ← 120901–120905)
     assert totals["expense"]["inactive"] == 1
 
 
@@ -276,7 +276,7 @@ def test_two_devices(env):
             dev1.save_account(ids["5203"], {**fresh, "name_ar": "مياه"}, fresh["row_version"])
         # اتنين بيضيفوا تحت نفس الأب بنفس الكود المقترح: واحد بس يتسجل
         d1, d2 = dev1.new_defaults(ids["52"]), dev2.new_defaults(ids["52"])
-        assert d1["code"] == d2["code"] == "5211"                  # 5205 / 5206 من 0012 · 5207–5209 من 0025 · 5210 من 0046
+        assert d1["code"] == d2["code"] == "5212"                  # 5205 / 5206 من 0012 · 5207–5209 من 0025 · 5210 من 0046 · 5211 من 0060
         dev1.save_account(None, {**d1, "name_ar": "تليفونات"})
         with pytest.raises(BusinessError, match="متسجل قبل كده"):
             dev2.save_account(None, {**d2, "name_ar": "إنترنت"})
@@ -291,12 +291,12 @@ def tab_counts(screen) -> list[str]:
 
 def test_screen_tabs_tree_and_expand_collapse(env):
     screen = make_screen(env["db"])
-    assert tab_counts(screen) == ["1 الأصول (20)", "2 الخصوم (7)", "3 حقوق الملكية (6)",
-                                  "4 الإيرادات (8)", "5 المصروفات (23)"]
+    assert tab_counts(screen) == ["1 الأصول (27)", "2 الخصوم (7)", "3 حقوق الملكية (6)",
+                                  "4 الإيرادات (8)", "5 المصروفات (24)"]
     assert screen.current_type == "asset" and screen.type_tabs["asset"].isChecked()
     assert screen.code_edit.text() == "1" and screen.type_edit.text().startswith("أصول")
     assert screen.statement_edit.text().startswith("الميزانية") and screen.system_label.isVisibleTo(screen)
-    assert screen.tree.topLevelItemCount() == 1 and len(screen.items) == 20
+    assert screen.tree.topLevelItemCount() == 1 and len(screen.items) == 27
     ids = env["ids"]
     item = screen.items[ids["1103"]]
     assert "1103" in item.text(0) and "العملاء" in item.text(0) and "📄" in item.text(0)
@@ -311,10 +311,10 @@ def test_screen_tabs_tree_and_expand_collapse(env):
     assert not screen.delete_button.isEnabled()                                     # الجذر نظامي
     # تبويب تاني ← شجرته بس، وبيفتح الجذر بتاعه
     screen.type_tabs["expense"].click()
-    assert screen.current_type == "expense" and len(screen.items) == 23 and screen.code_edit.text() == "5"
+    assert screen.current_type == "expense" and len(screen.items) == 24 and screen.code_edit.text() == "5"
     assert screen.class_combo.currentData() == "operating_exp"
     assert "موقوف" in screen.items[ids["5302"]].text(2)
-    assert screen.count_label.text().replace("⁦", "").replace("⁩", "") == "23 حساب · 19 فرعي (بيقبل قيود) · 4 رئيسي · موقوف 1"
+    assert screen.count_label.text().replace("⁦", "").replace("⁩", "") == "24 حساب · 20 فرعي (بيقبل قيود) · 4 رئيسي · موقوف 1"
     # الرجوع للأصول بيفتح آخر حساب كان مفتوح فيها + الطي بيفضل
     screen.type_tabs["asset"].click()
     assert screen.code_edit.text() == "1" and not screen.items[ids["11"]].isExpanded()
@@ -334,7 +334,7 @@ def test_screen_new_under_selected_save_and_delete(env):
     new_id = screen.current_id
     assert service.get_account(new_id)["code"] == "110203" and new_id in screen.items
     assert screen.tree.currentItem() is screen.items[new_id] and screen.items[ids["1102"]].isExpanded()
-    assert tab_counts(screen)[0] == "1 الأصول (21)"
+    assert tab_counts(screen)[0] == "1 الأصول (28)"
     # فرعي محدد ← الجديد جنبه (تحت أبوه)
     screen.new_record()
     assert screen.parent_combo.currentData() == ids["1102"] and screen.code_edit.text() == "110204"
@@ -386,7 +386,7 @@ def test_screen_f1_and_search(env, monkeypatch):
 
     class FakeLookup:
         def __init__(self, _title, _columns, rows, _fmt, _parent):
-            assert len(rows) == 64                               # الدليل كله
+            assert len(rows) == 72                               # الدليل كله
             self.selected_id = ids["2103"]
 
         def exec(self):
@@ -405,7 +405,7 @@ def test_screen_f1_and_search(env, monkeypatch):
     assert "نتايج البحث" in screen.count_label.text()
     # F1 لحساب مش ظاهر في البحث ← البحث بيتمسح
     screen.load(ids["1103"])
-    assert screen.search.text() == "" and ids["1103"] in screen.items and len(screen.items) == 20
+    assert screen.search.text() == "" and ids["1103"] in screen.items and len(screen.items) == 27
 
 
 def test_menu_and_registry():

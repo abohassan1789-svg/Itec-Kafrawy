@@ -18,7 +18,7 @@ from typing import Any
 
 from app.database.db import Database, Executor, get_db
 
-# المستندات اللي ليها مسودات بتاريخ السنة (نفس قايمة core.fiscal_years_voucher_guard — 0057) + اسمها في الرسالة.
+# المستندات اللي ليها مسودات بتاريخ السنة (نفس قايمة core.fiscal_years_voucher_guard — 0057 / 0060) + اسمها في الرسالة.
 DRAFT_DOCS: tuple[tuple[str, str], ...] = (
     ("cash.customer_receipts", "سند قبض"), ("cash.supplier_payments", "سند صرف"),
     ("cash.customer_payments", "سند صرف عملاء (قديم)"), ("cash.cash_transfers", "تحويل خزائن وبنوك"),
@@ -27,6 +27,7 @@ DRAFT_DOCS: tuple[tuple[str, str], ...] = (
     ("inv.stock_transfers", "تحويل مخازن"), ("inv.stock_counts", "جرد"), ("purch.purchase_invoices", "فاتورة شراء"),
     ("purch.purchase_returns", "مرتجع مشتريات"), ("sales.sales_invoices", "فاتورة بيع"),
     ("sales.sales_returns", "مرتجع مبيعات"), ("sales.fake_dispatches", "صرف وهمي"), ("exp.expenses", "مصروف"),
+    ("acc.fixed_assets", "أصل ثابت"),
 )
 CHEQUE_OPEN = {"portfolio": "في الحافظة", "under_collection": "تحت التحصيل", "endorsed": "مظهّر",
                "issued": "صادر لسه ماتصرفش"}
