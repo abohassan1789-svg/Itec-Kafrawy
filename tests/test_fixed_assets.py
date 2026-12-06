@@ -380,3 +380,229 @@ def test_screen_registry():
     from app.ui.screen_registry import SCREEN_FACTORIES
 
     assert "fixed_assets" in SCREEN_FACTORIES
+
+
+# ---- نافذة «📂 الفئات» (المرحلة 10ب «د» — سكريبت 0061) ---------------------------------------------------
+from app.services.asset_category_service import AssetCategoryService  # noqa: E402
+
+
+def _cat(db, cid):
+    return db.fetch_one("SELECT c.*, a.code AS asset_code, a.name_ar AS asset_name, d.code AS accum_code, "
+                        "d.name_ar AS accum_name, e.code AS exp_code FROM acc.asset_categories c "
+                        "JOIN acc.accounts a ON a.id = c.asset_account_id JOIN acc.accounts d ON d.id = c.accum_account_id "
+                        "JOIN acc.accounts e ON e.id = c.expense_account_id WHERE c.id = %s", [cid])
+
+
+def cat_data(db, name="معدات مطبخ", **kw):
+    out = {"name_ar": name, "default_life_years": "4", "default_method": "straight",
+           "expense_account_id": _acc(db, "5211")["id"], "is_active": True,
+           "asset_mode": "auto", "asset_parent_id": _acc(db, "12")["id"],
+           "accum_mode": "auto", "accum_parent_id": _acc(db, "1209")["id"]}
+    out.update(kw)
+    return out
+
+
+def test_categories_db_guard(db):
+    one = db.fetch_one("SELECT id, asset_account_id, accum_account_id FROM acc.asset_categories WHERE seq = 1")
+    # الحسابات بتتغيّر لو مفيش أصول بس
+    db.execute("UPDATE acc.asset_categories SET accum_account_id = %s WHERE id = %s", [_acc(db, "120901")["id"], one["id"]])
+    db.execute("UPDATE acc.asset_categories SET accum_account_id = %s WHERE id = %s", [one["accum_account_id"], one["id"]])
+    _insert(db)
+    with pytest.raises(psycopg.errors.RaiseException, match="ثابتين"):
+        db.execute("UPDATE acc.asset_categories SET asset_account_id = %s WHERE id = %s", [_acc(db, "1202")["id"], one["id"]])
+    with pytest.raises(psycopg.errors.RaiseException, match="وقت الإضافة"):
+        db.execute("UPDATE acc.asset_categories SET owns_asset_account = true WHERE id = %s", [one["id"]])
+    with pytest.raises(psycopg.errors.UniqueViolation):                 # نفس الاسم بمسافات زيادة
+        db.execute("INSERT INTO acc.asset_categories (seq, name_ar, asset_account_id, accum_account_id, "
+                   "expense_account_id, default_life_years) VALUES (9, ' سيارات ', %s, %s, %s, 5)",
+                   [one["asset_account_id"], one["accum_account_id"], _acc(db, "5211")["id"]])
+    # مصروف الإهلاك بيتغيّر عادي حتى لو عليها أصول
+    db.execute("UPDATE acc.asset_categories SET expense_account_id = %s, default_life_years = 4 WHERE id = %s",
+               [_acc(db, "5211")["id"], one["id"]])
+
+
+def test_category_service_auto_accounts(env):
+    db = env["db"]
+    svc = AssetCategoryService(db)
+    d = svc.new_defaults()
+    assert d["code"] == "FAC-05" and d["expense_account_id"] == _acc(db, "5211")["id"]
+    assert d["asset_parent_id"] == _acc(db, "12")["id"] and d["accum_parent_id"] == _acc(db, "1209")["id"]
+    assert svc.suggested_account(d["asset_parent_id"])["code"] == "1210"
+    assert svc.suggested_account(d["accum_parent_id"])["code"] == "120906"
+    cid = svc.save_category(None, cat_data(db, "  معدات   مطبخ "))
+    c = _cat(db, cid)
+    assert (c["code"], c["name_ar"], c["asset_code"], c["accum_code"], c["exp_code"]) == (
+        "FAC-05", "معدات مطبخ", "1210", "120906", "5211")
+    assert c["asset_name"] == "معدات مطبخ" and c["accum_name"] == "مجمع إهلاك معدات مطبخ"
+    assert c["owns_asset_account"] and c["owns_accum_account"] and c["default_life_years"] == D_("4")
+    # الحسابات الجديدة بتظهر في الدليل بطبيعتها الصح
+    acc = db.fetch_one("SELECT nature, classification, is_leaf FROM acc.accounts WHERE code = '1210'")
+    assert acc["nature"] == "dr" and acc["classification"] == "noncurrent" and acc["is_leaf"]
+    assert db.fetch_value("SELECT nature FROM acc.accounts WHERE code = '120906'") == "cr"
+    # تغيير الاسم ← الحسابات اللي اتعملت معاها بتتغيّر معاها
+    svc.save_category(cid, cat_data(db, "معدات المطبخ", default_method="declining"), c["row_version"])
+    c = _cat(db, cid)
+    assert c["asset_name"] == "معدات المطبخ" and c["accum_name"] == "مجمع إهلاك معدات المطبخ"
+    assert c["default_method"] == "declining" and c["asset_code"] == "1210"     # الحساب ثابت
+    with pytest.raises(BusinessError, match="بنفس الاسم"):
+        svc.save_category(None, cat_data(db, "سيارات"))
+    with pytest.raises(BusinessError, match="العمر"):
+        svc.save_category(None, cat_data(db, "تجربة", default_life_years="0"))
+    # التسجيل في السجل (الفئة + الحسابين)
+    assert db.fetch_value("SELECT count(*) FROM sec.audit_log WHERE entity = 'acc.asset_categories'") == 2
+    assert db.fetch_value("SELECT count(*) FROM sec.audit_log WHERE entity = 'acc.accounts' "
+                          "AND record_label LIKE '%%مطبخ%%'") >= 4
+    # فئة جديدة بتظهر في اختيارات شاشة الأصول
+    assert any(x["id"] == cid for x in FixedAssetService(db).choices()["categories"])
+
+
+def test_category_service_pick_accounts_and_delete(env):
+    db = env["db"]
+    svc = AssetCategoryService(db)
+    cid = svc.save_category(None, cat_data(db, "لابتوبات", asset_mode="pick", asset_account_id=_acc(db, "1201")["id"],
+                                           accum_mode="pick", accum_account_id=_acc(db, "120901")["id"]))
+    c = _cat(db, cid)
+    assert (c["asset_code"], c["accum_code"]) == ("1201", "120901")
+    assert not c["owns_asset_account"] and not c["owns_accum_account"]
+    with pytest.raises(BusinessError, match="الأصول غير المتداولة"):          # حساب مجمع مكان حساب الأصل
+        svc.save_category(None, cat_data(db, "غلط", asset_mode="pick", asset_account_id=_acc(db, "120902")["id"]))
+    with pytest.raises(BusinessError, match="مجمع"):
+        svc.save_category(None, cat_data(db, "غلط", accum_mode="pick", accum_account_id=_acc(db, "1201")["id"]))
+    with pytest.raises(BusinessError, match="رئيسي"):
+        svc.save_category(None, cat_data(db, "غلط", accum_mode="pick", accum_account_id=_acc(db, "1209")["id"]))
+    with pytest.raises(BusinessError, match="المصروفات"):
+        svc.save_category(None, cat_data(db, "غلط", expense_account_id=_acc(db, "1201")["id"]))
+    assert db.fetch_value("SELECT count(*) FROM acc.accounts WHERE code IN ('1210', '120906')") == 0   # اتلغى كله
+    # المسح: من غير أصول ← الفئة تتمسح (والحسابات الموجودة تفضل)
+    svc.delete_category(cid, _cat(db, cid)["row_version"])
+    assert _cat(db, cid) is None and _acc(db, "1201") is not None
+    # فئة بحسابات جديدة ← المسح بيمسح الحسابات معاها
+    cid = svc.save_category(None, cat_data(db, "مولدات"))
+    svc.delete_category(cid, _cat(db, cid)["row_version"])
+    assert db.fetch_value("SELECT count(*) FROM acc.accounts WHERE name_ar LIKE '%%مولدات%%'") == 0
+    # الفئة اللي عليها أصول ماتتمسحش — توقف بس
+    one = cat_id(db)
+    env["svc"].save_draft(None, data(env))
+    with pytest.raises(BusinessError, match="عليها 1 أصل"):
+        svc.delete_category(one, _cat(db, one)["row_version"])
+    svc.set_active(one, False, _cat(db, one)["row_version"])
+    assert not _cat(db, one)["is_active"]
+    assert all(x["id"] != one for x in svc.list_categories("active"))
+    svc.set_active(one, True, _cat(db, one)["row_version"])
+    # الصلاحيات: من غير create ← ممنوع
+    clerk(db, "view", "edit", "save")
+    with pytest.raises(PermissionDenied):
+        svc.save_category(None, cat_data(db, "ممنوع"))
+    with pytest.raises(PermissionDenied):
+        svc.delete_category(one)
+
+
+def test_categories_shared_account_registered_check(env):
+    """كذا فئة على نفس الحساب ← مقارنة «المتسجّل في الأرصدة الافتتاحية» بتجمعهم كلهم."""
+    db = env["db"]
+    svc = AssetCategoryService(db)
+    cid = svc.save_category(None, cat_data(db, "طابعات", asset_mode="pick", asset_account_id=_acc(db, "1201")["id"],
+                                           accum_mode="pick", accum_account_id=_acc(db, "120902")["id"]))
+    fa = env["svc"]
+    for cat in (cat_id(db), cid):
+        aid = fa.save_draft(None, data(env, "opening", category_id=cat, opening_registered=True))
+        fa.post(aid, fa.get_asset(aid)["row_version"])
+    totals = fa.repository.registered_totals(cat_id(db))
+    assert totals["cost"] == D_("84000") and totals["n"] == 2
+
+
+def test_categories_two_devices(env):
+    db = env["db"]
+    s1, s2 = AssetCategoryService(db), AssetCategoryService(Database(db.settings))
+    try:
+        cid = s1.save_category(None, cat_data(db, "مكيفات"))
+        seen1, seen2 = s1.get_category(cid), s2.get_category(cid)
+        s2.save_category(cid, cat_data(db, "مكيفات الفرع"), seen2["row_version"])
+        with pytest.raises(ConcurrentEditError):
+            s1.save_category(cid, cat_data(db, "مكيفات قديم"), seen1["row_version"])
+        with pytest.raises(ConcurrentEditError):
+            s1.set_active(cid, False, seen1["row_version"])
+        with pytest.raises(ConcurrentEditError):
+            s1.delete_category(cid, seen1["row_version"])
+        # جهازين بيضيفوا فئة في نفس اللحظة ← كودين مختلفين وحسابات مختلفة
+        done: dict[str, object] = {}
+
+        def saver(name, service):
+            try:
+                done[name] = _cat(service.db, service.save_category(None, cat_data(db, name)))
+            except Exception as exc:  # noqa: BLE001
+                done[name] = exc
+
+        threads = [threading.Thread(target=saver, args=(n, s)) for n, s in (("شاشات", s1), ("كاميرات", s2))]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(15)
+        assert all(isinstance(v, dict) for v in done.values()), done
+        assert {v["code"] for v in done.values()} == {"FAC-06", "FAC-07"}
+        assert {v["asset_code"] for v in done.values()} == {"1211", "1212"}
+        assert {v["accum_code"] for v in done.values()} == {"120907", "120908"}
+        # نفس الاسم من جهازين في نفس اللحظة ← واحد بس يعدّي
+        done.clear()
+        threads = [threading.Thread(target=saver, args=("خزن حديد", s)) for s in (s1, s2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(15)
+        assert db.fetch_value("SELECT count(*) FROM acc.asset_categories WHERE name_ar = 'خزن حديد'") == 1
+    finally:
+        s2.db.close()
+
+
+def test_categories_dialog(ui):
+    from app.ui.screens.asset_categories_dialog import AssetCategoriesDialog
+
+    db, shown = ui["db"], ui["shown"]
+    screen = make_screen(db)
+    assert screen.categories_button.text() == "📂 الفئات"
+    screen.new_record()
+    dialog = AssetCategoriesDialog(AssetCategoryService(db), parent=screen)
+    dialog.changed.connect(screen._categories_changed)
+    assert dialog.table.rowCount() == 4 and dialog.current["code"] == "FAC-01"
+    assert not dialog.name_edit.isEnabled() and dialog.asset_chooser.page() == 1
+    dialog.new_category()
+    assert dialog.mode == "new" and dialog.code_edit.text() == "FAC-05"
+    assert dialog.asset_chooser.auto.isChecked() and dialog.asset_chooser.page() == 0
+    dialog.name_edit.setText("معدات مطبخ")
+    assert "1210" in dialog.asset_chooser.suggest.text() and "120906" in dialog.accum_chooser.suggest.text()
+    assert dialog.expense_edit.currentData() == _acc(db, "5211")["id"]
+    dialog.save()
+    assert shown[-1] == "saved" and dialog.mode == "view" and dialog.current["code"] == "FAC-05"
+    assert dialog.table.rowCount() == 5
+    # الشاشة اتحدّثت: الفئة الجديدة في الاختيار
+    assert any(c["code"] == "FAC-05" for c in screen._choices["categories"])
+    screen.category_edit.set_value(dialog.current["id"])
+    assert screen.category_note.text().startswith("الحساب: 1210")
+    # فئة بحساب موجود
+    dialog.new_category()
+    dialog.name_edit.setText("لابتوبات")
+    dialog.asset_chooser.pick.setChecked(True)
+    dialog.asset_chooser.account_edit.set_value(_acc(db, "1201")["id"])
+    dialog.accum_chooser.pick.setChecked(True)
+    dialog.accum_chooser.account_edit.set_value(_acc(db, "120902")["id"])
+    dialog.life_edit.setText("3")
+    dialog.save()
+    assert dialog.current["asset_account_code"] == "1201" and dialog.current["accum_account_code"] == "120902"
+    # تعديل ← الحسابات للعرض بس · إيقاف · مسح
+    dialog.edit_category()
+    assert dialog.mode == "edit" and dialog.asset_chooser.page() == 1
+    dialog.life_edit.setText("4")
+    dialog.save()
+    assert dialog.current["default_life_years"] == D_("4")
+    dialog.toggle_active()
+    assert not dialog.current["is_active"] and dialog.toggle_button.text() == "▶ تفعيل"
+    assert all(c[0] != dialog.current["id"] for c in screen._category_rows())
+    dialog.delete_category()
+    assert dialog.table.rowCount() == 5
+    # الفئة اللي عليها أصول: زرار الحذف مقفول
+    ui["svc"].save_draft(None, data(ui))
+    dialog.reload(cat_id(db))
+    assert dialog.current["asset_count"] == 1 and not dialog.delete_button.isEnabled()
+    dialog.deleteLater()
+    screen.cancel()
+    screen.deleteLater()

@@ -488,6 +488,10 @@ class FixedAssetsScreen(BaseScreen):
         self.find_button = self._button("🔍 بحث", "new", self.open_lookup)
         self.find_button.setToolTip("كل الأصول في نافذة — اختار صف ودوس «اختيار» عشان ينزل في الشاشة (F1)")
         layout.insertWidget(0, self.find_button)
+        self.categories_button = self._button("📂 الفئات", "rate", self.open_categories)
+        self.categories_button.setToolTip("فئات الأصول: إضافة / تعديل / إيقاف — كل فئة بحساب أصل ومجمع إهلاك "
+                                          "(موجودين أو يتعملوا جداد) ومصروف إهلاك")
+        layout.insertWidget(1, self.categories_button)
         self.post_button = self._button("ترحيل ✔", "primary", self.post_asset)
         self.post_button.setToolTip("بيعمل قيد الإضافة ويرحّله وبياخد رقمه — وانت بتعدّل = حفظ + ترحيل")
         self.unpost_button = self._button("إلغاء الترحيل", "lock", self.unpost_asset)
@@ -512,6 +516,30 @@ class FixedAssetsScreen(BaseScreen):
         vat = self._choices.get("vat")
         if hasattr(self, "vat_check"):
             self.vat_check.setText(f"عليه ض.ق.م {rate_text(vat['rate'])}%" if vat else "عليه ض.ق.م")
+
+    def open_categories(self) -> None:
+        """«📂 الفئات»: النافذة بتاخد نفس اتصال الشاشة · بعد أي حفظ قايمة الفئات في الشاشة بتتحدّث."""
+        from app.services.asset_category_service import AssetCategoryService
+        from app.ui.screens.asset_categories_dialog import AssetCategoriesDialog
+
+        dialog = AssetCategoriesDialog(AssetCategoryService(self.service.db), parent=self)
+        dialog.changed.connect(self._categories_changed)
+        self._categories_dialog = dialog                             # للاختبارات
+        dialog.exec()
+
+    def _categories_changed(self) -> None:
+        """الفئات اتغيّرت: القايمة تتحدّث والفئة المختارة تفضل زي ما هي."""
+        current = self.category_edit.currentData()
+        old = self._category()
+        self._load_choices()
+        new = self._category()
+        text = (new or old or {}).get("name_ar")
+        self._filling = True
+        try:
+            self.category_edit.set_items(self._category_rows(), current, text)
+        finally:
+            self._filling = False
+        self._show_category_note()
 
     def _category(self) -> dict[str, Any] | None:
         cid = self.category_edit.currentData() if hasattr(self, "category_edit") else None

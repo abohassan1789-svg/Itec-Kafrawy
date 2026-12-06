@@ -225,11 +225,17 @@ class FixedAssetRepository:
 
     # ---- مقارنة «متسجّل في الأرصدة الافتتاحية» برصيد الحساب ------------------------------
     def registered_totals(self, category_id: int, ex: Executor | None = None) -> dict:
-        """مجموع تكلفة ومجمع الأصول القديمة المرحّلة «متسجّلة في الأرصدة الافتتاحية» في الفئة."""
+        """مجموع تكلفة ومجمع الأصول القديمة المرحّلة «متسجّلة في الأرصدة الافتتاحية» على حساب الفئة ومجمعها —
+        بيجمع كل الفئات اللي على نفس الحساب (نافذة «📂 الفئات» بتسمح بكذا فئة على نفس الحساب — 0061)."""
         return self._x(ex).fetch_one(
-            "SELECT coalesce(sum(cost), 0) AS cost, coalesce(sum(opening_accum), 0) AS accum, count(*) AS n "
-            "FROM acc.fixed_assets WHERE category_id = %s AND status = 'posted' AND opening_registered",
-            [category_id])
+            "SELECT coalesce(sum(f.cost) FILTER (WHERE c.asset_account_id = x.asset_account_id), 0) AS cost, "
+            "coalesce(sum(f.opening_accum) FILTER (WHERE c.accum_account_id = x.accum_account_id), 0) AS accum, "
+            "count(*) FILTER (WHERE c.asset_account_id = x.asset_account_id) AS n "
+            "FROM acc.asset_categories x "
+            "JOIN acc.asset_categories c ON c.asset_account_id = x.asset_account_id "
+            "OR c.accum_account_id = x.accum_account_id "
+            "JOIN acc.fixed_assets f ON f.category_id = c.id AND f.status = 'posted' AND f.opening_registered "
+            "WHERE x.id = %s", [category_id])
 
     def opening_balance(self, account_id: int, ex: Executor | None = None) -> Decimal:
         """رصيد الحساب (مدين − دائن) في قيد «الأرصدة الافتتاحية» المرحّل."""
