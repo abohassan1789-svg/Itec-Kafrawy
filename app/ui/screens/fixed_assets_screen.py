@@ -9,7 +9,7 @@
 │ │ تاريخ الشراء * · بداية الإهلاك *│ التكلفة * ☐ عليه ض.ق.م                                        │ │
 │ │ الخردة · العمر (سنين) *         │ طريقة الإهلاك [ثابت/متناقص] · النسبة %                         │ │
 │ └──────────────────────────────────────────────────────────────────────────────────┘ │
-│ [التكلفة]             │ [📋 بيانات إضافية][📉 جدول الإهلاك][📒 القيد]                                   │
+│ [التكلفة]             │ [📋 بيانات إضافية][📉 جدول الإهلاك][📒 القيد][📎 المرفقات (n)]                   │
 │ [القسط الشهري]        │                                                                            │
 │ [مجمع الإهلاك]        │                                                                            │
 │ [القيمة الدفترية]     │                                                                            │
@@ -18,6 +18,8 @@
 * **تعديل أصل مرحّل** (رد المستخدم: «بصلاحية»): «تعديل» بيفتح **البيانات الإدارية بس** (المسؤول · المكان ·
   المسلسل · الفاتورة · الملاحظات · إيقاف الإهلاك) لصاحب صلاحية «تعديل بعد الترحيل» — المالية بإلغاء الترحيل.
 * الأصل القديم: «مجمع الإهلاك أول المدة» بيتحسب لوحده من الجدول (لحد آخر شهر قبل أول سنة) ويتعدّل.
+* «📎 المرفقات» (المرحلة «هـ» — النموذج 7): ``fixed_asset_attachments_panel`` — الملف جوه القاعدة، متجمّعة حسب
+  التصنيف، وبتتضاف حتى للأصل المرحّل بصلاحية «تعديل».
 """
 
 from __future__ import annotations
@@ -56,6 +58,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.errors import BusinessError, ConcurrentEditError
+from app.services.fixed_asset_attachment_service import FixedAssetAttachmentService
 from app.services.fixed_asset_service import (
     KIND_NAMES,
     METHOD_NAMES,
@@ -69,6 +72,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable, default_format
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.screens.fixed_asset_attachments_panel import TAB_TEXT, AssetAttachmentsPanel
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
 from app.ui.screens.vouchers_screen import (
     BAD,
@@ -464,6 +468,10 @@ class FixedAssetsScreen(BaseScreen):
         self.tabs.addTab(self._build_admin(), "📋 بيانات إضافية")
         self.tabs.addTab(self._build_schedule(), "📉 جدول الإهلاك")
         self.tabs.addTab(self._build_entry(), "📒 القيد")
+        # «📎 المرفقات» (المرحلة 10ب «هـ» — النموذج 7): الملف جوه القاعدة · مجمّعة حسب التصنيف.
+        self.attachments = AssetAttachmentsPanel(FixedAssetAttachmentService(self.service.db), self)
+        self.attachments.count_changed.connect(self._on_attachments_count)
+        self.attachments_index = self.tabs.addTab(self.attachments, TAB_TEXT)
         bottom = QWidget()
         lower = QHBoxLayout(bottom)
         lower.setContentsMargins(0, 0, 0, 0)
@@ -483,6 +491,9 @@ class FixedAssetsScreen(BaseScreen):
         self.form_scroll = scroll
         content.addWidget(scroll, 1)
         self._load_choices()
+
+    def _on_attachments_count(self, count: int) -> None:
+        self.tabs.setTabText(self.attachments_index, f"{TAB_TEXT} ({count})" if count else TAB_TEXT)
 
     def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
         self.find_button = self._button("🔍 بحث", "new", self.open_lookup)
@@ -1217,6 +1228,8 @@ class FixedAssetsScreen(BaseScreen):
         self._on_life()
         self._show_category_note()
         self._changed()
+        if hasattr(self, "attachments"):
+            self.attachments.set_asset(record)
 
     def clear_form(self) -> None:
         self._filling = True
@@ -1239,6 +1252,8 @@ class FixedAssetsScreen(BaseScreen):
         self._show_category_note()
         if hasattr(self, "entry_table"):
             self._clear_side()
+        if hasattr(self, "attachments"):
+            self.attachments.set_asset(None)
 
     def collect(self) -> dict:
         return self._data()

@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نماذج مرفقات الأصل — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6330;--b:#2563EB;--bd:#1D4ED8;--r:#DC2626;--rd:#B91C1C;--gr:#4B5563;--grd:#374151;
+ --bo:#D7DEE7;--cb:#E5E7EB;--bg:#F5F7FA;--ro:#F4F6F9;--sel:#E7F6EE;--tot:#E8F5EC;--totb:#BFE6CF;--ft:#EAF6EF;--ftb:#D7EBDF;--tx:#111827;--pk:#BE185D}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;background:#DCE3EA;color:var(--tx);font-size:13px}
+.top{background:var(--gd);color:#fff;padding:12px 20px;position:sticky;top:0;z-index:20}
+.top h1{margin:0 0 3px;font-size:19px;font-weight:900}.top p{margin:0;font-size:13px;opacity:.92}
+.wrap{padding:16px;max-width:1560px;margin:auto}
+.note{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.75}
+.note ul,.qs ol{margin:4px 0 0;padding-right:20px}
+.qs{background:#EFF6FF;color:#1E3A8A;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}
+.qs li{margin-bottom:3px}
+.mnav{position:sticky;top:54px;z-index:15;background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px 10px;margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.mnav b{color:var(--g);font-weight:900;margin-left:4px}
+.mnav span{cursor:pointer;border:1px solid var(--bo);border-radius:8px;padding:4px 11px;font-weight:800;background:#fff;color:#334155}
+.mnav span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.mnav .go{margin-right:auto;display:flex;gap:6px}.mnav .go span{background:#F1F5F9}
+.mh{margin:0 0 4px;color:var(--g);font-size:19px;font-weight:900}.mh i{font-style:normal;display:inline-block;background:var(--g);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;margin-left:6px;font-size:14px}
+.md{color:#475569;font-size:13.5px;margin:0 0 8px}
+.demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FFFBEB;border:1px dashed #F59E0B;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12.5px;font-weight:800;color:#92400E}
+.chip{cursor:pointer;border:1px dashed #B45309;border-radius:12px;padding:2px 10px;background:#fff}
+.chip.on{background:#B45309;color:#fff;border-style:solid}
+.chip.bl{border-color:#2563EB;color:#1D4ED8}
+.scr{background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.15);position:relative}
+.wbar{height:30px;background:#fff;border-bottom:1px solid var(--cb);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px}
+.wbar .x{margin-right:auto;color:#64748B;letter-spacing:10px}
+.body{padding:6px 12px 10px;display:flex;flex-direction:column;gap:8px}
+.hdr{display:flex;align-items:flex-start;gap:12px;padding:4px 4px 0}
+.ttl{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:#1F2D3D}
+.ttl .ic{color:var(--g);font-size:22px}
+.sub{color:#6B7280;font-size:12px;font-weight:700}
+.meta{margin-right:auto;color:#6B7280;font-size:12px;font-weight:700;line-height:1.6;text-align:left;direction:rtl}
+.st{display:inline-block;border-radius:10px;padding:1px 10px;font-size:12px;font-weight:800;border:1px solid}
+.st.dr{background:#FEF3C7;color:#92400E;border-color:#FDE68A}.st.po{background:#E8F5EC;color:var(--g);border-color:#BFE6CF}
+.tbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 4px 6px;border-bottom:1px solid var(--cb)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:34px;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none}
+.btn.g{background:var(--g);color:#fff;border-color:var(--g)}.btn.g:hover{background:var(--gd)}
+.btn.b{background:var(--b);color:#fff;border-color:var(--b)}.btn.b:hover{background:var(--bd)}
+.btn.r{background:var(--r);color:#fff;border-color:var(--r)}.btn.r:hover{background:var(--rd)}
+.btn.w{background:#fff;color:#374151;border-color:var(--bo)}.btn.w:hover{background:#F3F4F6}
+.btn.k{background:var(--gr);color:#fff;border-color:var(--gr)}.btn.k:hover{background:var(--grd)}
+.btn.o{background:#fff;color:var(--g);border-color:var(--g)}.btn.o:hover{background:var(--sel)}
+.btn.off{background:#EAECEF!important;color:#AEB6C0!important;border-color:#EAECEF!important;cursor:default}
+.btn.sq{width:38px;justify-content:center;padding:0;font-size:15px}
+.ck{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:0 6px;cursor:pointer;white-space:nowrap}
+.ck input{width:16px;height:16px;accent-color:var(--g);cursor:pointer;margin:0}
+.secT{display:flex;align-items:center;gap:8px;color:var(--g);font-size:15px;font-weight:800;margin:2px 4px 6px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 20px;padding:0 4px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px}
+.fl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl>label{font-size:12px;font-weight:700;color:#111827;min-height:16px}
+.in,.sl{height:30px;border:1px solid var(--bo);border-radius:6px;background:#fff;padding:1px 8px;color:#111827;font:inherit;font-size:12px;font-weight:700;width:100%;min-width:0;outline:none}
+.in:focus,.sl:focus{border-color:var(--g)}
+.in.ro,.in:disabled,.sl:disabled{background:var(--ro);color:#374151}
+.in.bad,.sl.bad{border-color:#DC2626;background:#FEF2F2}
+.n{direction:ltr;text-align:left}
+.lkw{display:flex;gap:5px;align-items:center}.lkw .sl,.lkw .in{flex:1}
+.lkb{width:30px;height:30px;flex-shrink:0;border-radius:6px;background:var(--g);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.card{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:12px 16px 14px;box-shadow:0 2px 14px rgba(15,23,42,.09);min-width:0}
+.row{display:flex;gap:16px;align-items:stretch}
+.tblw{border:1px solid var(--cb);border-radius:8px;overflow:auto;background:#fff;min-height:210px;max-height:330px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-weight:700}
+.tbl th{background:var(--g);color:#fff;font-size:12px;font-weight:800;padding:9px 6px;text-align:center;position:sticky;top:0;z-index:1;white-space:nowrap}
+.tbl th.pf{background:var(--pk)}
+.tbl td{padding:8px 6px;border-bottom:1px solid #EEF1F4;color:#374151;text-align:center;white-space:nowrap}
+.tbl tr:nth-child(even) td{background:#FAFBFC}
+.tbl tr.sel td{background:var(--sel);color:#0B3B23}
+.tbl tr[data-row]{cursor:pointer}
+.tbl td.nm{text-align:right}
+.tbl td.pf{background:#FDF2F8!important}
+.tbl td .in,.tbl td .sl{height:26px;font-size:12.5px}
+.tbl td .in.q{width:70px}.tbl td .in.p{width:86px}.tbl td .in.d{width:54px}.tbl td .sl{width:auto}
+.av{display:inline-block;min-width:44px;border-radius:6px;padding:1px 6px;background:#ECFDF3;color:#087443}
+.av.low{background:#FEE2E2;color:#B91C1C}
+.ln-e{display:block;color:#B91C1C;font-size:11px;font-weight:800;white-space:normal;text-align:right}
+.ln-w{display:block;color:#92400E;font-size:11px;font-weight:800;white-space:normal;text-align:right}
+.ln-i{display:block;color:#1D4ED8;font-size:11px;font-weight:700;text-align:right;white-space:normal}
+.empty{color:#94A3B8;padding:40px 0!important;font-weight:700}
+.tfoot{display:flex;justify-content:space-between;align-items:center;background:var(--ft);border:1px solid var(--ftb);border-radius:8px;height:38px;padding:0 14px;margin-top:8px;color:#0B3B23;font-weight:800}
+.tfoot b{font-size:14px;direction:ltr}
+.side{width:340px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.sr{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#F9FAFB;border:1px solid #EEF1F4;border-radius:8px;min-height:44px;padding:4px 12px;font-weight:700}
+.sr b{font-size:14px;font-weight:800;direction:ltr}
+.sr .in{width:110px}
+.sr small.fc{display:block;color:#1D4ED8;font-size:11px;font-weight:700}
+.net{display:flex;align-items:center;justify-content:space-between;background:var(--tot);border:1px solid var(--totb);border-radius:10px;min-height:56px;padding:8px 14px;color:var(--g);font-weight:800;font-size:12.5px}
+.net b{font-size:17px;direction:ltr}
+.net.egp{min-height:40px;background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8}.net.egp b{font-size:14px}
+.ready{font-weight:800;font-size:13px;padding:4px 6px}.ready.ok{color:#087443}.ready.no{color:#B91C1C}
+.add{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.add .fl.it{flex:1;min-width:230px}
+.add .fl.s{width:92px}.add .fl.m{width:160px}
+.add .btn{height:36px;font-size:12.5px}
+.info{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:12px;font-weight:700;color:#475569}
+.info b{color:#1D4ED8;direction:ltr;unicode-bidi:isolate}
+.msg{border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px}
+.msg.ok{background:#ECFDF3;color:#087443;border:1px solid #B7E4C7}.msg.no{background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA}
+.msg.inf{background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE}
+.cf{background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px}
+.ckl{display:flex;flex-direction:column}
+.ckl div{display:flex;gap:6px;align-items:flex-start;font-size:12px;font-weight:700;padding:5px 2px;border-bottom:1px dashed #E2E8F0}
+.ckl b{width:16px;flex-shrink:0;text-align:center}
+.ckl .ok b{color:#087443}.ckl .no b{color:#B91C1C}.ckl .wr b{color:#B45309}.ckl .in b{color:#2563EB}
+.stabs{display:flex;gap:3px;border-bottom:2px solid var(--g)}
+.stabs span{flex:1;text-align:center;padding:6px 3px;font-weight:800;font-size:12px;background:#EEF2F6;color:#475569;border-radius:6px 6px 0 0;cursor:pointer}
+.stabs span.on{background:var(--g);color:#fff}
+.mini{width:100%;border-collapse:collapse;font-size:12px;font-weight:700}
+.mini th{background:#F1F5F9;color:#334155;padding:6px 5px;font-weight:800;text-align:right}
+.mini td{padding:6px 5px;border-bottom:1px solid #EEF1F4}
+.mini td.n,.mini th.n{text-align:left;direction:ltr}
+.ok-l{color:#087443;font-weight:800}.bad-l{color:#B91C1C;font-weight:800}
+.htabs{display:flex;gap:4px;padding:0 4px}
+.htabs span{padding:6px 16px;border-radius:8px 8px 0 0;font-weight:800;background:#EEF2F6;color:#475569;cursor:pointer;border:1px solid var(--cb);border-bottom:none}
+.htabs span.on{background:#fff;color:var(--g)}
+.hpane{background:#fff;border:1px solid var(--cb);border-radius:0 8px 8px 8px;padding:12px 12px 14px}
+.ccard{width:340px;flex-shrink:0;border-right:4px solid var(--pk)}
+.ccard .tp{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.ccard .avt{width:38px;height:38px;border-radius:50%;background:#FCE7F3;color:var(--pk);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-weight:700;font-size:12.5px;border-bottom:1px dashed #E5E7EB}
+.kv b{direction:ltr;unicode-bidi:isolate}
+.bar{height:9px;background:#F1F5F9;border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:var(--g)}.bar i.w{background:#F59E0B}.bar i.x{background:#DC2626}
+.pcard{border-right:4px solid #7C3AED}
+.pgrid{display:grid;grid-template-columns:1.6fr repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.pgrid .sr{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:54px}
+.pgrid .sr small{color:#6B7280;font-size:11.5px}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:8px}
+.strip .sr{flex-direction:column;align-items:flex-start;justify-content:center;min-height:60px;gap:2px}
+.strip .sr small{color:#6B7280;font-size:11.5px}
+.strip .sr .in{width:100%}
+.strip .net{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+.wcell{display:inline-block;min-width:54px;border-radius:6px;padding:2px 6px;background:#F1F5F9;font-weight:800}
+.wcell.up{background:#E8F5EC;color:#087443}
+.lock{background:#FDF2F8;border:1px dashed #F9A8D4;color:#9D174D;border-radius:8px;padding:8px 12px;font-weight:800;font-size:12.5px}
+/* شكل الأكسس */
+.acc{background:#ECE9D8;border:2px solid #7A96DF;border-radius:4px;font-family:Tahoma,Arial,sans-serif;font-size:12px;color:#000;flex:1}
+.acc .at{background:linear-gradient(#0A246A,#3A6EA5);color:#fff;padding:4px 8px;font-weight:bold}
+.acc .ab{padding:10px}
+.acc .ar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 14px;margin-bottom:8px}
+.acc label{display:block;font-weight:bold;color:#000080}
+.acc .ai{background:#fff;border:1px solid #7F9DB9;height:22px;padding:2px 4px;font-weight:normal;overflow:hidden;white-space:nowrap}
+.acc table{width:100%;border-collapse:collapse;background:#fff}
+.acc th{background:#D4D0C8;border:1px solid #808080;padding:3px;font-weight:bold}
+.acc td{border:1px solid #C0C0C0;padding:3px;text-align:center}
+.acc .abt{display:flex;gap:6px;margin-top:8px}.acc .abt span{background:#D4D0C8;border:2px outset #fff;padding:3px 12px}
+.chg{width:540px;flex-shrink:0}
+.chg li{margin-bottom:6px;line-height:1.6;font-weight:700;font-size:12.5px}
+</style>
+</head>
+<style>
+/* ===== إضافات نماذج المرفقات */
+.fcard{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 16px 12px;box-shadow:0 2px 14px rgba(15,23,42,.09);border-top:3px solid #0F766E}
+.fcard h4{margin:0 0 8px;color:#0F766E;font-size:14px;font-weight:900}
+.frow{display:grid;grid-template-columns:110px 1fr 90px 1fr 90px 1fr;gap:8px 10px;align-items:center;font-size:12.5px;font-weight:700}
+.frow label{text-align:right}
+.low{display:flex;gap:14px;align-items:stretch}
+.low .main{flex:1;min-width:0}
+.kp{width:230px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.kp div{background:#fff;border:1px solid var(--cb);border-left:4px solid #2563EB;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12.5px;color:#475569}
+.kp div b{display:block;color:#111827;font-size:15px;direction:ltr;text-align:right}
+.kp div:nth-child(2){border-left-color:#7C3AED}.kp div:nth-child(3){border-left-color:#DC2626}.kp div:nth-child(4){border-left-color:#137A38}
+.tabs{display:flex;gap:3px;padding:0 2px}
+.tabs span{padding:6px 14px;border-radius:8px 8px 0 0;font-weight:800;background:#EEF2F6;color:#475569;border:1px solid var(--cb);border-bottom:none;cursor:pointer}
+.tabs span.on{background:#fff;color:var(--g)}
+.tabs span .cnt{display:inline-block;background:var(--g);color:#fff;border-radius:9px;padding:0 7px;font-size:11px;margin-right:4px}
+.pane{background:#fff;border:1px solid var(--cb);border-radius:0 8px 8px 8px;padding:10px;min-height:250px}
+.abar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.abar .hint{margin-right:auto;color:#64748B;font-size:11.5px;font-weight:700}
+.drop{border:2px dashed #94A3B8;border-radius:10px;background:#F8FAFC;padding:14px;text-align:center;color:#475569;font-weight:800;cursor:pointer;margin-bottom:8px}
+.drop:hover,.drop.hov{border-color:var(--g);background:var(--sel);color:var(--g)}
+.drop small{display:block;font-weight:700;color:#64748B;margin-top:3px}
+.fi{display:inline-flex;width:28px;height:28px;border-radius:6px;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#fff}
+.fi.pdf{background:#DC2626}.fi.img{background:#F59E0B}.fi.doc{background:#2563EB}.fi.xls{background:#16A34A}.fi.txt{background:#64748B}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.th{border:1px solid var(--cb);border-radius:10px;overflow:hidden;cursor:pointer;background:#fff}
+.th.sel{outline:3px solid var(--g)}
+.th .pic{height:92px;display:flex;align-items:center;justify-content:center;font-size:34px;background:#F1F5F9}
+.th .pic.img{background:linear-gradient(135deg,#FDE68A,#FCA5A5)}
+.th .cap{padding:6px 8px;font-size:11.5px;font-weight:800;line-height:1.5}
+.th .cap small{display:block;color:#64748B;font-weight:700}
+.th.add{display:flex;align-items:center;justify-content:center;flex-direction:column;border-style:dashed;color:var(--g);font-weight:900;min-height:140px}
+.split{display:flex;gap:10px}
+.split .lst{width:46%}
+.prev{flex:1;border:1px solid var(--cb);border-radius:8px;background:#F8FAFC;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:230px;color:#475569;font-weight:800;gap:6px;padding:10px;text-align:center}
+.prev .big{font-size:56px}
+.prev .img{width:90%;height:150px;border-radius:8px;background:linear-gradient(135deg,#FDE68A,#FCA5A5);display:flex;align-items:center;justify-content:center;font-size:40px}
+.dlg{position:absolute;inset:0;background:rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;z-index:5}
+.dlg .box{background:var(--bg);border-radius:10px;width:82%;box-shadow:0 10px 30px rgba(0,0,0,.3);overflow:hidden}
+.dlg .bh{background:#fff;padding:8px 12px;font-weight:900;color:var(--g);border-bottom:1px solid var(--cb);display:flex}
+.dlg .bh span{margin-right:auto;cursor:pointer;color:#64748B}
+.dlg .bb{padding:10px}
+.side-att{background:#fff;border:1px solid var(--cb);border-left:4px solid #0F766E;border-radius:10px;padding:8px 10px}
+.side-att h5{margin:0 0 6px;font-size:13px;color:#0F766E;font-weight:900;display:flex;align-items:center}
+.side-att h5 .btn{margin-right:auto;height:26px;font-size:11px}
+.side-att .it{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px dashed #E2E8F0;font-size:11.5px;font-weight:800;cursor:pointer}
+.side-att .it small{color:#64748B;margin-right:auto;font-weight:700}
+.grp{margin-bottom:6px;border:1px solid var(--cb);border-radius:8px;overflow:hidden}
+.grp .gh{background:#F1F5F9;padding:6px 10px;font-weight:900;color:#334155;display:flex;gap:8px;align-items:center;cursor:pointer}
+.grp .gh small{margin-right:auto;color:#64748B}
+.req{display:flex;gap:10px;align-items:center;border:1px solid var(--cb);border-radius:8px;padding:7px 10px;margin-bottom:6px;font-weight:800;font-size:12.5px}
+.req .ic{font-size:18px;width:24px;text-align:center}
+.req.ok{background:#F0FDF4;border-color:#BBF7D0}.req.no{background:#FFFBEB;border-color:#FDE68A}
+.req .fn{color:#475569;font-weight:700;font-size:11.5px}
+.req .sp{margin-right:auto;display:flex;gap:5px}
+.req .btn{height:28px;font-size:11.5px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--cb)}
+.chips b{color:#0F766E;font-size:12.5px}
+.fchip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--bo);border-radius:16px;padding:2px 4px 2px 10px;background:#F8FAFC;font-size:11.5px;font-weight:800;cursor:pointer}
+.fchip.sel{border-color:var(--g);background:var(--sel)}
+.fchip .x{color:#B91C1C;cursor:pointer;padding:0 4px}
+.fchip.add{border-style:dashed;color:var(--g);padding:2px 10px}
+.mform{display:grid;grid-template-columns:90px 1fr;gap:7px 8px;align-items:center;font-size:12px;font-weight:700}
+.mform textarea{height:54px;border:1px solid var(--bo);border-radius:6px;font:inherit;font-size:12px;padding:4px 8px;resize:none}
+.foot{display:flex;justify-content:space-between;align-items:center;background:var(--ft);border:1px solid var(--ftb);border-radius:8px;height:32px;padding:0 12px;margin-top:8px;color:#0B3B23;font-weight:800;font-size:12px}
+</style>
+<body>
+<div class="top">
+  <h1>A-H CODE — نماذج «مرفقات الأصل» (المرحلة 10ب — المرحلة الصغيرة هـ)</h1>
+  <p>جوه شاشة «سجل الأصول الثابتة» اللي اتنفّذت (النموذج 1). كل نموذج في صفحة لوحده (الأرقام فوق أو الأسهم ← →)، والبيانات وهمية، وكل النماذج شغالة: جرّب «➕ إضافة مرفق» و«فتح» و«حفظ نسخة» و«مسح»، والشريط الأصفر للتجربة (أصل مرحّل / مسودة / جديد لسه مااتحفظش · الصلاحيات · جهاز تاني).</p>
+</div>
+<div class="wrap">
+  <div class="note"><b>اللي اتاخد من Hr GAD (شاشة «المرفقات»):</b>
+   <ul>
+    <li>الملف نفسه بيتخزّن <b>جوه القاعدة</b> (bytea) — مش مسار على الجهاز — فأي جهاز على الشبكة يفتحه، والنسخة الاحتياطية بتاخده معاها. القايمة مابتحمّلش الملف، بيتقري بس لما تفتح / تحفظ نسخة.</li>
+    <li>حد أقصى <b>20 ميجا</b> للملف، والأنواع: <b>pdf · jpg · jpeg · png · doc · docx · xls · xlsx · txt</b>.</li>
+    <li>لكل مرفق: <b>عنوان + تصنيف + ملاحظات</b> واسم الملف الأصلي والحجم، و«بصمة» المحتوى (SHA-256) عشان نفس الملف مايتكررش على نفس الأصل.</li>
+    <li>منطقة «اسحب الملف هنا أو دوس للاختيار»، والصور بتتعاين جوه البرنامج والباقي بيتفتح بالبرنامج بتاعه (Acrobat / Word / Excel).</li>
+    <li>مين رفع وإمتى بيتسجّلوا، والمسح بتأكيد · <b>جهازين</b>: لو جهاز تاني مسح المرفق أو غيّر بياناته قبلك ← رسالة «اتغيّر من جهاز تاني — دوس تحديث».</li>
+   </ul>
+  </div>
+  <div class="qs"><b>أسئلة محتاج ردك عليها (مع اختيار النموذج):</b>
+   <ol>
+    <li><b>التخزين:</b> جوه القاعدة زي Hr GAD (المقترح) — ولا فولدر مشترك على الشبكة (القاعدة أخف بس لازم الفولدر يبقى متشارك ومتاخد له نسخة لوحده)؟</li>
+    <li><b>الحجم والأنواع:</b> 20 ميجا والأنواع التسعة زي Hr GAD — تمام؟</li>
+    <li><b>التصنيفات:</b> فاتورة الشراء · ضمان · رخصة / ترخيص · عقد / صيانة · صورة · كتالوج · أخرى — تزوّد / تشيل؟</li>
+    <li><b>الصلاحيات:</b> المقترح من غير صلاحية جديدة: «عرض» = فتح وحفظ نسخة · «تعديل» = إضافة مرفق وتعديل بياناته · «حذف» = مسح مرفق. ولا صلاحية «مرفقات» لوحدها زي Hr GAD؟</li>
+    <li><b>الأصل المرحّل:</b> المرفقات بيانات إدارية مالهاش قيد — المقترح تتضاف وتتمسح عادي بالصلاحيات اللي فوق حتى بعد الترحيل. ولا تحتاج «تعديل بعد الترحيل»؟</li>
+    <li><b>أصل جديد لسه مااتحفظش:</b> المرفقات بتتفتح بعد أول «حفظ مسودة» (الأصل لازم يبقى له كود) — تمام؟</li>
+    <li><b>نفس الملف مرتين على نفس الأصل:</b> المقترح يمنع ويقول «الملف ده متضاف قبل كده باسم …» — ولا تحذير بس؟</li>
+   </ol>
+  </div>
+  <div class="mnav" id="mnav"></div>
+  <div id="page"></div>
+</div>
+<script>
+const CATS=["فاتورة الشراء","ضمان","رخصة / ترخيص","عقد / صيانة","صورة","كتالوج","أخرى"];
+const EXT={pdf:["pdf","PDF"],jpg:["img","JPG"],jpeg:["img","JPG"],png:["img","PNG"],doc:["doc","DOC"],docx:["doc","DOC"],xls:["xls","XLS"],xlsx:["xls","XLS"],txt:["txt","TXT"]};
+const ASSETS=[
+ {id:2,code:"AST-002",nm:"سيارة نصف نقل هايلكس 2024",cat:"سيارات",st:"po",cost:"1,450,000.00",att:[
+  {id:1,t:"فاتورة الشراء",c:"فاتورة الشراء",f:"فاتورة_هايلكس_INV-5521.pdf",x:"pdf",sz:412000,by:"user",at:"2026-12-06 10:14",n:"الفاتورة الأصلية من المصرية لتجارة السيارات"},
+  {id:2,t:"رخصة السيارة 2026",c:"رخصة / ترخيص",f:"رخصة_4812.jpg",x:"jpg",sz:1850000,by:"منى",at:"2026-12-06 10:20",n:"سارية لحد 06-2027"},
+  {id:3,t:"وثيقة التأمين",c:"عقد / صيانة",f:"تأمين_شامل_2026.pdf",x:"pdf",sz:690000,by:"منى",at:"2026-12-06 10:22",n:""},
+  {id:4,t:"صورة السيارة",c:"صورة",f:"hilux_front.png",x:"png",sz:2400000,by:"user",at:"2026-12-06 10:31",n:""}]},
+ {id:7,code:"AST-007",nm:"لابتوب Lenovo ThinkPad — المبيعات",cat:"أجهزة وحاسبات",st:"dr",cost:"38,000.00",att:[
+  {id:5,t:"عرض السعر",c:"أخرى",f:"عرض_سعر_الحاسب_المتقدم.xlsx",x:"xlsx",sz:48000,by:"user",at:"2026-12-05 15:02",n:""}]},
+ {id:0,code:"",nm:"",cat:"",st:"nw",cost:"",att:[]}];
+const NEWF=[["كتالوج المصنّع","كتالوج","catalog_hilux_2024.pdf","pdf",3100000],["شهادة الضمان","ضمان","ضمان_3_سنين.jpg","jpg",950000],["محضر الاستلام","أخرى","محضر_استلام.docx","docx",61000],["كشف الصيانة","عقد / صيانة","صيانة_10000كم.xls","xls",72000],["صورة الشاسيه","صورة","chassis.jpeg","jpeg",1600000]];
+const V={m:0,a:0,sel:0,tab:3,can:{view:1,edit:1,del:1},cf:0,msg:"",mt:"ok",dlg:0,nf:0,big:0,dup:0,bad:0,grp:{}};
+let NID=10;
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+const A=()=>ASSETS[V.a];
+const fs=b=>b<1024?b+" B":b<1048576?(b/1024).toFixed(0)+" KB":(b/1048576).toFixed(2)+" MB";
+const fi=x=>`<span class="fi ${EXT[x][0]}">${EXT[x][1]}</span>`;
+const cur=()=>A().att.find(f=>f.id===V.sel);
+const saved=()=>A().st!=="nw";
+const canAdd=()=>saved()&&V.can.edit, canDel=()=>saved()&&V.can.del&&!!cur(), canOpen=()=>V.can.view&&!!cur();
+function say(t,k="ok"){V.msg=t;V.mt=k;}
+function addFile(cat){
+ if(!saved()){say("✖ احفظ الأصل الأول («حفظ مسودة») — المرفقات بتتربط بكود الأصل","no");return;}
+ if(!V.can.edit){say("✖ مالكش صلاحية «تعديل» على سجل الأصول — مش هتقدر تضيف مرفق","no");return;}
+ if(V.big){say("✖ حجم الملف «فيديو_التسليم.mp4» 64.20 MB — الحد الأقصى 20 ميجا","no");return;}
+ if(V.bad){say("✖ نوع الملف «setup.exe» مش مسموح — المسموح: pdf · jpg · jpeg · png · doc · docx · xls · xlsx · txt","no");return;}
+ if(V.dup&&A().att.length){const o=A().att[0];say(`✖ الملف ده متضاف قبل كده على نفس الأصل باسم «${o.t}» (نفس المحتوى)`,"no");return;}
+ const n=NEWF[V.nf++%NEWF.length];const f={id:NID++,t:n[0],c:cat||n[1],f:n[2],x:n[3],sz:n[4],by:"user",at:"2026-12-06 12:"+(10+V.nf),n:""};
+ A().att.push(f);V.sel=f.id;say(`✔ اتضاف «${f.t}» (${fs(f.sz)}) — اتخزّن جوه القاعدة وكل الأجهزة تشوفه`);}
+function openF(save){const f=cur();if(!f){say("✖ اختار مرفق الأول","no");return;}
+ if(!V.can.view){say("✖ مالكش صلاحية «عرض»","no");return;}
+ if(V.cf===f.id){say("✖ المرفق ده اتمسح من جهاز تاني — دوس «تحديث»","no");return;}
+ say(save?`✔ اتحفظت نسخة من «${f.f}» في المكان اللي اخترته`:`✔ اتفتح «${f.f}» بالبرنامج بتاعه (${EXT[f.x][1]}) — نسخة مؤقتة على الجهاز`);}
+function delF(){const f=cur();if(!f){say("✖ اختار مرفق الأول","no");return;}
+ if(!V.can.del){say("✖ مالكش صلاحية «حذف» — مش هتقدر تمسح مرفق","no");return;}
+ if(V.cf===f.id){say("✖ المرفق ده اتغيّر / اتمسح من جهاز تاني بعد ما فتحت — دوس «تحديث» وشوفه تاني","no");return;}
+ if(!confirm(`تمسح المرفق «${f.t}»؟ المسح نهائي من القاعدة.`))return;
+ A().att=A().att.filter(x=>x.id!==f.id);V.sel=A().att[0]?.id||0;say(`✔ اتمسح «${f.t}»`);}
+// ===== الأجزاء المشتركة
+function chrome(inner,opt={}){const a=A();const st=a.st==="po"?'<span class="st po">في الخدمة ✔ مرحّل</span>':a.st==="dr"?'<span class="st dr">مسودة</span>':'<span class="st dr">جديد — لسه مااتحفظش</span>';
+ return `<div class="scr"><div class="wbar">🏢 سجل الأصول الثابتة<span class="x">— ▢ ✕</span></div><div class="body">
+ <div class="tbar"><span class="btn g">🔍 بحث</span><span class="btn g">أصل جديد</span><span class="btn k">تعديل</span><span class="btn w off">حفظ مسودة</span><span class="btn w off">ترحيل ✔</span><span class="btn" style="background:#C2410C;color:#fff;border-color:#C2410C">إلغاء الترحيل</span><span class="btn w off">حذف</span><span class="btn w">📂 الفئات</span>${opt.tb||""}<span class="btn w">تحديث</span><span class="btn b" style="background:#0E7490;border-color:#0E7490">تصدير إكسل</span><span class="btn k" style="background:#1F2937;border-color:#1F2937">خروج</span></div>
+ <div class="fcard"><h4>الأصل</h4><div class="frow"><label>كود الأصل</label><input class="in ro" value="${a.code}" readonly><label>الحالة</label><div>${st}</div><label>الفئة</label><input class="in ro" value="${esc(a.cat)}" readonly>
+ <label>اسم الأصل</label><input class="in ro" style="grid-column:span 3" value="${esc(a.nm)}" readonly><label>التكلفة</label><input class="in ro n" value="${a.cost}" readonly></div>${opt.under||""}</div>
+ ${V.msg?`<div class="msg ${V.mt}">${V.msg}</div>`:""}
+ ${opt.full?inner:`<div class="low"><div class="main">${inner}</div><div class="kp">${opt.kp||""}<div>التكلفة<b>${a.cost||"0.00"}</b></div><div>القسط الشهري<b>${a.id===2?"20,000.00":a.id===7?"1,000.00":"0.00"}</b></div><div>مجمع الإهلاك<b>${a.id===2?"240,000.00":"0.00"}</b></div><div>القيمة الدفترية<b>${a.id===2?"1,210,000.00":a.cost||"0.00"}</b></div></div></div>`}
+ </div>${opt.dlg||""}</div>`;}
+function tabs(on,extra=""){const n=A().att.length;const T=[[0,"📋 بيانات إضافية"],[1,"📉 جدول الإهلاك"],[2,"📒 القيد"]];if(on!==-1)T.push([3,`📎 المرفقات${n?` <span class="cnt">${n}</span>`:""}`]);
+ return `<div class="tabs">${T.map(t=>`<span class="${V.tab===t[0]?'on':''}" data-tab="${t[0]}">${t[1]}</span>`).join("")}</div>`;}
+function otherTab(){return V.tab===1?`<div style="color:#64748B;font-weight:800;padding:30px;text-align:center">📉 جدول الإهلاك (زي ما هو)</div>`:V.tab===2?`<div style="color:#64748B;font-weight:800;padding:30px;text-align:center">📒 القيد (زي ما هو)</div>`:`<div style="color:#64748B;font-weight:800;padding:30px;text-align:center">📋 بيانات إضافية (المسؤول · المكان · المسلسل · رقم الفاتورة · ملاحظات)</div>`;}
+function btns(o={}){return `<span class="btn g ${canAdd()?'':'off'}" data-add="1">➕ إضافة مرفق</span><span class="btn b ${canOpen()?'':'off'}" data-open="1">👁 فتح</span><span class="btn w ${canOpen()?'':'off'}" data-save="1">💾 حفظ نسخة</span><span class="btn r ${canDel()?'':'off'}" data-del="1">🗑 مسح</span>${o.hint===0?"":`<span class="hint">${!saved()?"احفظ الأصل الأول عشان تضيف مرفقات":"pdf · صور · Word · Excel · txt — لحد 20 ميجا"}</span>`}`;}
+function table(cols="full"){const L=A().att;if(!L.length)return `<div class="tblw" style="min-height:150px"><table class="tbl"><tr><td class="empty">${saved()?"مفيش مرفقات للأصل ده — دوس «➕ إضافة مرفق» أو اسحب الملف هنا":"احفظ الأصل الأول («حفظ مسودة») وبعدين ضيف المرفقات"}</td></tr></table></div>`;
+ const full=cols==="full";
+ return `<div class="tblw" style="min-height:150px;max-height:260px"><table class="tbl"><tr><th>النوع</th><th>العنوان</th><th>التصنيف</th>${full?"<th>اسم الملف</th>":""}<th>الحجم</th>${full?"<th>رفعه</th><th>إمتى</th>":""}</tr>
+ ${L.map(f=>`<tr data-row="${f.id}" class="${V.sel===f.id?'sel':''}"><td>${fi(f.x)}</td><td class="nm">${esc(f.t)}</td><td>${f.c}</td>${full?`<td class="nm" style="direction:ltr;text-align:right">${esc(f.f)}</td>`:""}<td class="n">${fs(f.sz)}</td>${full?`<td>${f.by}</td><td class="n">${f.at}</td>`:""}</tr>`).join("")}</table></div>`;}
+function foot(){const L=A().att;const s=L.reduce((t,f)=>t+f.sz,0);return `<div class="foot"><span>${L.length} مرفق</span><span>الإجمالي: <b style="direction:ltr">${fs(s)}</b></span></div>`;}
+function drop(small){return `<div class="drop" data-add="1">📥 اسحب الملف هنا أو دوس للاختيار${small?"":`<small>pdf · jpg · png · Word · Excel · txt — لحد 20 ميجا — والملف بيتخزّن جوه القاعدة</small>`}</div>`;}
+function preview(){const f=cur();if(!f)return `<div class="prev"><div class="big">📎</div>اختار مرفق من القايمة عشان تشوفه</div>`;
+ const img=EXT[f.x][0]==="img";
+ return `<div class="prev">${img?`<div class="img">🖼</div>`:`<div class="big">${f.x==="pdf"?"📄":f.x.startsWith("xls")?"📊":"📝"}</div>`}<div>${esc(f.t)}</div><div style="font-size:11.5px;color:#64748B;direction:ltr">${esc(f.f)} — ${fs(f.sz)}</div><div style="font-size:11.5px;color:#64748B">رفعه ${f.by} — ${f.at}</div>${f.n?`<div style="font-size:11.5px;color:#1D4ED8">${esc(f.n)}</div>`:""}
+ <div style="display:flex;gap:6px;margin-top:4px"><span class="btn b ${canOpen()?'':'off'}" data-open="1">${img?"🔍 تكبير":"👁 فتح بالبرنامج"}</span><span class="btn w ${canOpen()?'':'off'}" data-save="1">💾 حفظ نسخة</span></div></div>`;}
+// ===== النماذج
+const M=[
+["تبويب «📎 المرفقات» — جدول + أزرار فوقه","تبويب رابع جنب التلاتة اللي موجودين وعليه عدد المرفقات. فوقه: إضافة · فتح · حفظ نسخة · مسح. الجدول: النوع · العنوان · التصنيف · اسم الملف · الحجم · رفعه · إمتى. دبل كليك = فتح.",
+ ()=>chrome(tabs()+`<div class="pane">${V.tab===3?`<div class="abar">${btns()}</div>${table()}${foot()}`:otherTab()}</div>`)],
+["تبويب «📎 المرفقات» — منطقة سحب وإفلات + الجدول (زي Hr GAD)","نفس التبويب، وفوق الجدول مستطيل «اسحب الملف هنا أو دوس للاختيار» زي شاشة Hr GAD. بعد الإسقاط بيسألك العنوان والتصنيف (افتراضي اسم الملف).",
+ ()=>chrome(tabs()+`<div class="pane">${V.tab===3?(saved()?drop():"")+`<div class="abar">${btns()}</div>${table()}`:otherTab()}</div>`)],
+["تبويب «📎 المرفقات» — كروت مصغّرة","كل مرفق كارت: الصورة بتبان مصغّرة، والـ PDF / Word / Excel أيقونة بلونه. آخر كارت «➕ إضافة». الكارت المختار عليه برواز أخضر والأزرار فوق.",
+ ()=>chrome(tabs()+`<div class="pane">${V.tab===3?`<div class="abar">${btns()}</div><div class="thumbs">${A().att.map(f=>`<div class="th ${V.sel===f.id?'sel':''}" data-row="${f.id}"><div class="pic ${EXT[f.x][0]==='img'?'img':''}">${EXT[f.x][0]==='img'?'🖼':f.x==='pdf'?'📄':f.x.startsWith('xls')?'📊':'📝'}</div><div class="cap">${esc(f.t)}<small>${f.c} · ${fs(f.sz)}</small></div></div>`).join("")}${saved()?`<div class="th add" data-add="1"><span style="font-size:30px">➕</span>إضافة مرفق</div>`:`<div style="color:#94A3B8;font-weight:800;padding:30px">احفظ الأصل الأول</div>`}</div>`:otherTab()}</div>`)],
+["تبويب «📎 المرفقات» — قايمة يمين ومعاينة شمال","القايمة المختصرة يمين، وشمال معاينة المرفق المختار: الصورة بتبان على طول، والـ PDF وغيره بياناته وزرار «فتح بالبرنامج».",
+ ()=>chrome(tabs()+`<div class="pane">${V.tab===3?`<div class="abar">${btns({hint:0})}</div><div class="split"><div class="lst">${table("short")}</div>${preview()}</div>`:otherTab()}</div>`)],
+["زرار «📎 المرفقات (4)» في شريط الشاشة ← نافذة لوحدها","من غير تبويب: زرار في الشريط جنب «📂 الفئات» عليه العدد، بيفتح نافذة المرفقات (زي زرار «المرفقات» في شاشة العملاء في Hr GAD). التبويبات التلاتة زي ما هي.",
+ ()=>{const n=A().att.length;return chrome(tabs(-1)+`<div class="pane">${V.tab===3?otherTab():otherTab()}</div>`,{tb:`<span class="btn o ${saved()?'':'off'}" data-dlg="1">📎 المرفقات${n?" ("+n+")":""}</span>`,
+ dlg:V.dlg?`<div class="dlg"><div class="box"><div class="bh">📎 مرفقات الأصل ${A().code} — ${esc(A().nm)}<span data-dlg="0">✕</span></div><div class="bb">${drop(1)}<div class="abar">${btns()}</div>${table()}${foot()}</div></div></div>`:""});}],
+["كارت «📎 المرفقات» جنب كروت الأرقام","المرفقات قايمة صغيرة في كارت على الجنب تحت «القيمة الدفترية» — باينة على طول مهما كان التبويب المفتوح. كليك = اختيار، ودبل كليك = فتح، وزرار «➕» في عنوان الكارت.",
+ ()=>chrome(tabs(-1)+`<div class="pane">${otherTab()}</div>`,{kp:`<div class="side-att" style="border-left-color:#0F766E"><h5>📎 المرفقات (${A().att.length})<span class="btn g ${canAdd()?'':'off'}" data-add="1">➕</span></h5>${A().att.map(f=>`<div class="it" data-row="${f.id}" style="${V.sel===f.id?'background:var(--sel)':''}">${fi(f.x)} ${esc(f.t)}<small>${fs(f.sz)}</small></div>`).join("")||`<div style="color:#94A3B8;font-size:11.5px;padding:6px 0">${saved()?"مفيش مرفقات":"احفظ الأصل الأول"}</div>`}
+ <div style="display:flex;gap:4px;margin-top:6px"><span class="btn b ${canOpen()?'':'off'}" data-open="1" style="height:26px;font-size:11px">👁 فتح</span><span class="btn w ${canOpen()?'':'off'}" data-save="1" style="height:26px;font-size:11px">💾 نسخة</span><span class="btn r ${canDel()?'':'off'}" data-del="1" style="height:26px;font-size:11px">🗑</span></div></div>`})],
+["تبويب «📎 المرفقات» — متجمّعة حسب التصنيف","المرفقات متقسّمة مجموعات بالتصنيف (فاتورة الشراء · رخصة · عقد / صيانة · صورة …) وكل مجموعة بتتقفل وتتفتح وعليها عددها.",
+ ()=>chrome(tabs()+`<div class="pane">${V.tab===3?`<div class="abar">${btns()}</div>${A().att.length?CATS.filter(c=>A().att.some(f=>f.c===c)).map(c=>{const L=A().att.filter(f=>f.c===c);const op=V.grp[c]!==0;return `<div class="grp"><div class="gh" data-grp="${c}">${op?"▾":"▸"} ${c}<small>${L.length} مرفق · ${fs(L.reduce((t,f)=>t+f.sz,0))}</small></div>${op?`<table class="tbl">${L.map(f=>`<tr data-row="${f.id}" class="${V.sel===f.id?'sel':''}"><td style="width:40px">${fi(f.x)}</td><td class="nm">${esc(f.t)}</td><td class="nm" style="direction:ltr;text-align:right">${esc(f.f)}</td><td class="n">${fs(f.sz)}</td><td>${f.by} — ${f.at}</td></tr>`).join("")}</table>`:""}</div>`;}).join(""):table()}`:otherTab()}</div>`)],
+["تبويب «📎 المرفقات» — جدول + فورم بيانات المرفق (زي Hr GAD)","الجدول يمين وشمال فورم المرفق المختار: العنوان · التصنيف · الملاحظات (تتعدّل وتتحفظ) + اسم الملف والحجم ومين رفعه — زي فورم Hr GAD. «➕ إضافة» بتفضّي الفورم وتختار ملف.",
+ ()=>{const f=cur();return chrome(tabs()+`<div class="pane">${V.tab===3?`<div class="abar">${btns({hint:0})}</div><div class="split"><div class="lst" style="width:52%">${table("short")}</div><div class="prev" style="align-items:stretch;justify-content:flex-start;text-align:right">${f?`<div class="mform"><label>العنوان *</label><input class="in" value="${esc(f.t)}"><label>التصنيف</label><select class="sl">${CATS.map(c=>`<option ${c===f.c?'selected':''}>${c}</option>`).join("")}</select><label>ملاحظات</label><textarea>${esc(f.n)}</textarea><label>الملف</label><div style="direction:ltr;text-align:right">${fi(f.x)} ${esc(f.f)} — ${fs(f.sz)}</div><label>رفعه</label><div>${f.by} — ${f.at}</div></div><div style="display:flex;gap:6px;margin-top:8px"><span class="btn g ${V.can.edit?'':'off'}" data-meta="1">💾 حفظ البيانات</span><span class="btn w ${V.can.edit?'':'off'}" data-add="1">🔁 تغيير الملف</span></div>`:`<div style="text-align:center;color:#64748B;padding-top:60px">اختار مرفق</div>`}</div></div>`:otherTab()}</div>`);}],
+["تبويب «📎 المرفقات» — قايمة المستندات المطلوبة","التبويب بيعرض المستندات المتعارف عليها للأصل (فاتورة الشراء · ضمان · رخصة · عقد / صيانة · صورة) وقصاد كل واحد ✔ أو «ناقص» وزرار رفع، وتحتهم «مرفقات تانية». بيبيّن الناقص من أول نظرة.",
+ ()=>chrome(tabs()+`<div class="pane">${V.tab===3?CATS.slice(0,5).map(c=>{const f=A().att.find(x=>x.c===c);return `<div class="req ${f?'ok':'no'}"><span class="ic">${f?"✔":"⚠"}</span>${c}${f?`<span class="fn">— ${fi(f.x)} ${esc(f.f)} (${fs(f.sz)})</span>`:`<span class="fn">— ناقص</span>`}<span class="sp">${f?`<span class="btn b ${V.can.view?'':'off'}" data-pick="${f.id}" data-open="1">👁 فتح</span><span class="btn r ${V.can.del&&saved()?'':'off'}" data-pick="${f.id}" data-del="1">🗑</span>`:`<span class="btn g ${canAdd()?'':'off'}" data-add="1" data-cat="${c}">⬆ رفع</span>`}</span></div>`}).join("")+`<div class="secT" style="font-size:13px;margin-top:8px">مرفقات تانية</div>`+A().att.filter(f=>!CATS.slice(0,5).includes(f.c)).map(f=>`<div class="req ok"><span class="ic">📎</span>${esc(f.t)}<span class="fn">— ${esc(f.f)}</span><span class="sp"><span class="btn b" data-pick="${f.id}" data-open="1">👁</span></span></div>`).join("")+`<span class="btn o ${canAdd()?'':'off'}" data-add="1" data-cat="أخرى">➕ مرفق تاني</span>`:otherTab()}</div>`)],
+["شريط مرفقات تحت فورم الأصل (من غير تبويب)","المرفقات «شرايح» صغيرة في آخر كارت «الأصل» نفسه: أيقونة + اسم + ✕ للمسح، و«➕ إضافة». كليك = اختيار ودبل كليك = فتح. أخف حاجة ومن غير تبويب جديد.",
+ ()=>chrome(tabs(-1)+`<div class="pane">${otherTab()}</div>`,{under:`<div class="chips"><b>📎 المرفقات:</b>${A().att.map(f=>`<span class="fchip ${V.sel===f.id?'sel':''}" data-row="${f.id}" title="${esc(f.f)} — ${fs(f.sz)}">${fi(f.x).replace('fi ','fi ').replace('28px','20px')} ${esc(f.t)}${V.can.del&&saved()?`<span class="x" data-pick="${f.id}" data-del="1">✕</span>`:""}</span>`).join("")}${saved()?`<span class="fchip add ${canAdd()?'':'off'}" data-add="1">➕ إضافة</span>`:`<span style="color:#94A3B8;font-size:12px;font-weight:700">احفظ الأصل الأول</span>`}${A().att.length?`<span class="btn b ${canOpen()?'':'off'}" data-open="1" style="height:26px;font-size:11px">👁 فتح</span><span class="btn w ${canOpen()?'':'off'}" data-save="1" style="height:26px;font-size:11px">💾 نسخة</span>`:""}</div>`})]];
+function render(){
+ document.getElementById("mnav").innerHTML=`<b>النموذج:</b>${M.map((m,i)=>`<span class="${V.m===i?'on':''}" data-m="${i}" title="${m[0]}">${i+1}</span>`).join("")}<span class="go"><span data-m="${Math.max(0,V.m-1)}">→ السابق</span><span data-m="${Math.min(M.length-1,V.m+1)}">التالي ←</span></span>`;
+ const m=M[V.m];
+ const ch=(k,t,on)=>`<span class="chip ${on?'on':''}" data-${k}="1">${t}</span>`;
+ document.getElementById("page").innerHTML=`<h2 class="mh"><i>${V.m+1}</i>${m[0]}</h2><p class="md">${m[1]}</p>
+ <div class="demo">🧪 للتجربة — الأصل: ${ch("a0","AST-002 مرحّل (4 مرفقات)",V.a===0)}${ch("a1","AST-007 مسودة",V.a===1)}${ch("a2","أصل جديد لسه مااتحفظش",V.a===2)}
+ · صلاحيات: ${ch("pv","عرض",V.can.view)}${ch("pe","تعديل",V.can.edit)}${ch("pd","حذف",V.can.del)}
+ · <span class="chip bl" data-cf="1">🔁 جهاز تاني مسح المرفق المختار</span>${ch("big","🧪 ملف 64 ميجا",V.big)}${ch("bad","🧪 ملف exe",V.bad)}${ch("dup","🧪 نفس الملف مرتين",V.dup)}</div>${m[2]()}`;}
+document.addEventListener("click",e=>{const t=e.target.closest("[data-m],[data-a0],[data-a1],[data-a2],[data-pv],[data-pe],[data-pd],[data-cf],[data-big],[data-bad],[data-dup],[data-tab],[data-row],[data-add],[data-open],[data-save],[data-del],[data-dlg],[data-grp],[data-meta]");if(!t)return;const d=t.dataset;
+ if(d.pick)V.sel=+d.pick;
+ if(d.m!==undefined){V.m=+d.m;V.msg="";V.dlg=0;V.tab=[4,5,9].includes(V.m)?0:3;}
+ else if(d.a0||d.a1||d.a2){V.a=d.a0?0:d.a1?1:2;V.sel=A().att[0]?.id||0;V.msg="";V.cf=0;}
+ else if(d.pv)V.can.view^=1;else if(d.pe)V.can.edit^=1;else if(d.pd)V.can.del^=1;
+ else if(d.big)V.big^=1;else if(d.bad)V.bad^=1;else if(d.dup)V.dup^=1;
+ else if(d.cf){if(cur()){V.cf=cur().id;say("🔁 (تجربة) جهاز تاني مسح «"+cur().t+"» — جرّب «فتح» أو «مسح» دلوقتي","inf");}}
+ else if(d.tab!==undefined)V.tab=+d.tab;
+ else if(d.dlg!==undefined)V.dlg=+d.dlg&&saved()?1:0;
+ else if(d.grp){V.grp[d.grp]=V.grp[d.grp]===0?1:0;}
+ else if(d.meta){say(V.can.edit?"✔ اتحفظت بيانات المرفق (العنوان / التصنيف / الملاحظات)":"✖ مالكش صلاحية «تعديل»",V.can.edit?"ok":"no");}
+ else if(d.add!==undefined){if(!t.classList.contains("off")||!saved()||!V.can.edit)addFile(d.cat);}
+ else if(d.open!==undefined)openF(0);else if(d.save!==undefined)openF(1);else if(d.del!==undefined){e.stopPropagation();delF();}
+ else if(d.row){V.sel=+d.row;}
+ render();});
+document.addEventListener("dblclick",e=>{const t=e.target.closest("[data-row]");if(t){V.sel=+t.dataset.row;openF(0);render();}});
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;if(e.key==="ArrowLeft"){V.m=Math.min(M.length-1,V.m+1);}else if(e.key==="ArrowRight"){V.m=Math.max(0,V.m-1);}else return;V.msg="";V.dlg=0;V.tab=[4,5,9].includes(V.m)?0:3;render();});
+V.sel=A().att[0].id;render();
+</script>
+</body>
+</html>

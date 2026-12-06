@@ -606,3 +606,214 @@ def test_categories_dialog(ui):
     dialog.deleteLater()
     screen.cancel()
     screen.deleteLater()
+
+
+# ---- «مرفقات الأصل» (المرحلة 10ب «هـ» — سكريبت 0062) ----------------------------------------------------
+import hashlib  # noqa: E402
+
+from app.services.fixed_asset_attachment_service import (MAX_FILE_SIZE,  # noqa: E402
+                                                         FixedAssetAttachmentService)
+
+PDF = b"%PDF-1.4 invoice " + b"x" * 500
+PNG = b"\x89PNG\r\n\x1a\n" + b"p" * 300
+
+
+def _file(tmp_path, name, content):
+    path = tmp_path / name
+    path.write_bytes(content)
+    return path
+
+
+def _att_row(db, asset_id, content, **kw):
+    out = {"asset_id": asset_id, "title": "فاتورة", "category": "invoice", "file_name": "a.pdf", "file_ext": "pdf",
+           "file_size": len(content), "file_hash": hashlib.sha256(content).hexdigest(), "file_data": content}
+    out.update(kw)
+    cols = ", ".join(out)
+    return db.fetch_value(f"INSERT INTO acc.fixed_asset_attachments ({cols}) VALUES "
+                          f"({', '.join(['%s'] * len(out))}) RETURNING id", list(out.values()))
+
+
+def test_attachments_db_guard(db):
+    asset = _insert(db)["id"]
+    att = _att_row(db, asset, PDF)
+    with pytest.raises(psycopg.errors.UniqueViolation):                     # نفس الملف على نفس الأصل
+        _att_row(db, asset, PDF, title="تاني")
+    for bad in ({"file_ext": "exe", "file_name": "a.exe"}, {"category": "zzz"}, {"title": "  "},
+                {"file_size": 5}, {"file_hash": "abc"}):
+        with pytest.raises(psycopg.errors.CheckViolation):
+            _att_row(db, asset, PNG, **bad)
+    big = b"0" * (20 * 1024 * 1024 + 1)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        _att_row(db, asset, big)
+    with pytest.raises(psycopg.errors.RaiseException, match="الملف نفسه"):
+        db.execute("UPDATE acc.fixed_asset_attachments SET file_name = 'b.pdf' WHERE id = %s", [att])
+    db.execute("UPDATE acc.fixed_asset_attachments SET title = 'فاتورة الشراء' WHERE id = %s", [att])
+    assert db.fetch_value("SELECT row_version FROM acc.fixed_asset_attachments WHERE id = %s", [att]) == 2
+    # مسح الأصل (مسودة) بيمسح مرفقاته
+    db.execute("DELETE FROM acc.fixed_assets WHERE id = %s", [asset])
+    assert db.fetch_value("SELECT count(*) FROM acc.fixed_asset_attachments") == 0
+    idx = {r["indexdef"] for r in db.fetch_all(
+        "SELECT indexdef FROM pg_indexes WHERE tablename = 'fixed_asset_attachments'")}
+    assert any("(asset_id, file_hash)" in i for i in idx) and any("(created_by)" in i for i in idx)
+
+
+def test_attachments_service(env, tmp_path):
+    db, svc = env["db"], env["svc"]
+    att = FixedAssetAttachmentService(db)
+    aid = svc.save_draft(None, data(env), post=True)                       # أصل مرحّل — المرفقات عادي
+    pdf = _file(tmp_path, "فاتورة INV-1.pdf", PDF)
+    a1 = att.add(aid, pdf, category="invoice")
+    a2 = att.add(aid, _file(tmp_path, "car.PNG", PNG), title="صورة السيارة")
+    rows = att.list_for_asset(aid)
+    assert [r["title"] for r in rows] == ["فاتورة INV-1", "صورة السيارة"]
+    assert rows[0]["category_name"] == "فاتورة الشراء" and rows[1]["category"] == "photo"    # الصور ← «صورة»
+    assert rows[1]["file_ext"] == "png" and rows[0]["created_by_name"] == DEFAULT_ADMIN_USERNAME
+    assert "file_data" not in rows[0]                                       # القايمة من غير الملف نفسه
+    # نفس الملف تاني (حتى باسم تاني) ← ممنوع برسالة فيها اسم القديم
+    with pytest.raises(BusinessError, match="فاتورة INV-1"):
+        att.add(aid, _file(tmp_path, "copy.pdf", PDF))
+    # نوع / حجم ممنوع
+    with pytest.raises(BusinessError, match="مش مسموح"):
+        att.add(aid, _file(tmp_path, "setup.exe", b"MZ"))
+    with pytest.raises(BusinessError, match="20 ميجا"):
+        att.add(aid, _file(tmp_path, "big.pdf", b"0" * (MAX_FILE_SIZE + 1)))
+    with pytest.raises(BusinessError, match="العنوان"):
+        att.add(aid, _file(tmp_path, "x.txt", b"hello"), title="   ")
+    # حفظ نسخة وفتح (نسخة مؤقتة) من القاعدة
+    assert att.save_copy(a1, tmp_path / "out.pdf").read_bytes() == PDF
+    temp = att.temp_copy(a2)
+    assert temp.name == "car.PNG" and temp.read_bytes() == PNG
+    # تعديل البيانات ومسح
+    seen = att.repository.get(a1)
+    att.update_meta(a1, "فاتورة الشراء", "invoice", "الأصلية", expected_version=seen["row_version"])
+    assert att.repository.get(a1)["notes"] == "الأصلية"
+    att.delete(a2, expected_version=att.repository.get(a2)["row_version"])
+    assert [r["id"] for r in att.list_for_asset(aid)] == [a1]
+    with pytest.raises(BusinessError, match="اتمسح"):
+        att.payload(a2)
+    assert db.fetch_value("SELECT count(*) FROM sec.audit_log WHERE entity = 'acc.fixed_asset_attachments'") == 4
+    # الصلاحيات: عرض بس ← مايضيفش ولا يمسح · تعديل = إضافة · حذف = مسح
+    clerk(db, "view")
+    assert att.list_for_asset(aid) and att.payload(a1)["file_data"] == PDF
+    with pytest.raises(PermissionDenied):
+        att.add(aid, _file(tmp_path, "y.txt", b"y"))
+    with pytest.raises(PermissionDenied):
+        att.delete(a1)
+    clerk(db, "edit")
+    with pytest.raises(PermissionDenied):
+        att.list_for_asset(aid)
+    att.add(aid, _file(tmp_path, "y.txt", b"y"))
+    clerk(db, "view", "delete")
+    att.delete(a1)
+    # أصل مش موجود
+    clerk(db, *ALL)
+    with pytest.raises(BusinessError, match="مش موجود"):
+        att.add(999999, _file(tmp_path, "z.txt", b"z"))
+
+
+def test_attachments_two_devices(env, tmp_path):
+    db = env["db"]
+    aid = env["svc"].save_draft(None, data(env))
+    s1, s2 = FixedAssetAttachmentService(db), FixedAssetAttachmentService(Database(db.settings))
+    try:
+        a1 = s1.add(aid, _file(tmp_path, "a.pdf", PDF))
+        seen1, seen2 = s1.repository.get(a1), s2.repository.get(a1)
+        s2.update_meta(a1, "فاتورة — معدّلة", "invoice", None, expected_version=seen2["row_version"])
+        with pytest.raises(ConcurrentEditError):                             # جهاز تاني عدّل قبلك
+            s1.delete(a1, expected_version=seen1["row_version"])
+        fresh = s1.repository.get(a1)
+        s2.delete(a1, expected_version=fresh["row_version"])
+        with pytest.raises(ConcurrentEditError, match="اتمسح"):              # جهاز تاني مسحه قبلك
+            s1.delete(a1, expected_version=fresh["row_version"])
+        with pytest.raises(BusinessError, match="اتمسح"):
+            s1.temp_copy(a1)
+        # جهازين بيضيفوا نفس الملف في نفس اللحظة ← واحد بس يعدّي
+        info = s1.read_file(_file(tmp_path, "same.png", PNG))
+        done: dict[str, object] = {}
+
+        def adder(name, service):
+            try:
+                done[name] = service.add(aid, dict(info))
+            except Exception as exc:  # noqa: BLE001
+                done[name] = exc
+
+        threads = [threading.Thread(target=adder, args=(n, s)) for n, s in (("x", s1), ("y", s2))]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(15)
+        assert sorted(type(v).__name__ for v in done.values()) == ["BusinessError", "int"], done
+        assert db.fetch_value("SELECT count(*) FROM acc.fixed_asset_attachments WHERE asset_id = %s", [aid]) == 1
+    finally:
+        s2.db.close()
+
+
+def test_attachments_tab(ui, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    from app.ui.screens import fixed_asset_attachments_panel as panel_mod
+
+    db, shown = ui["db"], ui["shown"]
+    opened: list = []
+    asked: list = []
+    monkeypatch.setattr(panel_mod, "open_path", lambda p: opened.append(p) or True)
+
+    def fake_ask(_parent, file_name, size, title, category, notes="", editing=False):
+        asked.append((file_name, title, category, editing))
+        return {"title": title + (" — معدّل" if editing else ""), "category": category, "notes": notes}
+
+    monkeypatch.setattr(panel_mod.AttachmentDetailsDialog, "ask", staticmethod(fake_ask))
+    screen = make_screen(db)
+    panel = screen.attachments
+    assert screen.tabs.tabText(screen.attachments_index) == "📎 المرفقات"
+    screen.new_record()
+    assert panel.asset_id is None and not panel.add_button.isEnabled() and "احفظ الأصل الأول" in panel.empty_label.text()
+    screen.name_edit.setText("سيارة")
+    screen.category_edit.set_value(cat_id(db, 2))
+    screen.kind_combo.setCurrentIndex(1)
+    screen.supplier_edit.set_value(ui["sup"])
+    screen.cost_edit.setText("100000")
+    screen.save()
+    screen.post_asset()
+    assert screen.current_record["status"] == "posted"
+    assert panel.asset_id == screen.current_id and panel.add_button.isEnabled()      # المرحّل: إضافة عادي
+    files = [str(_file(tmp_path, "فاتورة.pdf", PDF)), str(_file(tmp_path, "رخصة.jpg", PNG)),
+             str(_file(tmp_path, "setup.exe", b"MZ"))]
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", staticmethod(lambda *a, **k: (files, "")))
+    assert panel.add_files() == 2 and "مش مسموح" in shown[-1]                         # الـ exe اترفض
+    assert [a[2] for a in asked] == ["other", "photo"]                                 # الصورة ← «صورة»
+    assert screen.tabs.tabText(screen.attachments_index) == "📎 المرفقات (2)"
+    assert panel.tree.topLevelItemCount() == 2                                         # مجموعتين: صورة · أخرى
+    assert panel.tree.topLevelItem(0).text(0).startswith("صورة")
+    assert panel.selected()["title"] == "رخصة" and panel.footer.text().startswith("2 مرفق")
+    # فتح · حفظ نسخة · تعديل البيانات
+    panel.open_selected()
+    assert opened and opened[-1].read_bytes() == PNG
+    target = tmp_path / "copy.jpg"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(target), "")))
+    panel.save_copy()
+    assert target.read_bytes() == PNG
+    panel.edit_meta()
+    assert panel.selected()["title"] == "رخصة — معدّل"
+    # نفس الملف تاني ← رسالة
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", staticmethod(lambda *a, **k: ([files[0]], "")))
+    assert panel.add_files() == 0 and "متضاف قبل كده" in shown[-1]
+    # جهاز تاني مسح المرفق المختار ← «مسح» بيقول وبيحدّث القايمة
+    other = FixedAssetAttachmentService(Database(db.settings))
+    try:
+        sel = panel.selected()
+        other.delete(sel["id"], expected_version=other.repository.get(sel["id"])["row_version"])
+    finally:
+        other.db.close()
+    panel.delete_selected()
+    assert "جهاز تاني" in shown[-1] and len(panel.rows) == 1
+    panel.delete_selected()
+    assert panel.rows == [] and panel.empty_label.isVisibleTo(panel)
+    assert screen.tabs.tabText(screen.attachments_index) == "📎 المرفقات"
+    # صلاحية «عرض» بس ← أزرار الإضافة والمسح مستخبية
+    panel.add_files([files[0]])
+    clerk(db, "view")
+    panel.reload()
+    assert not panel.add_button.isVisibleTo(panel) and not panel.delete_button.isVisibleTo(panel)
+    assert panel.open_button.isEnabled()
+    screen.deleteLater()
