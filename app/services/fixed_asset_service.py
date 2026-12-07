@@ -26,6 +26,7 @@ from typing import Any
 import psycopg
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.depreciation_repository import DepreciationRepository
 from app.repositories.fixed_asset_repository import ADMIN_FIELDS, FIELDS, STATUSES, FixedAssetRepository
 from app.repositories.voucher_repository import VoucherRepository
 from app.security.session import SESSION
@@ -47,6 +48,8 @@ METHODS = ("straight", "declining")
 METHOD_NAMES = {"straight": "قسط ثابت", "declining": "قسط متناقص"}
 SOURCE_KINDS = ("treasury", "bank")
 MAX_LIFE = Decimal("100")
+_MONTHS = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر",
+           "ديسمبر")
 
 
 def fmt(amount: Decimal) -> str:
@@ -205,6 +208,7 @@ class FixedAssetService:
         self.audit = audit or AuditService(self.db)
         self.posting = posting or PostingService(self.db)
         self.guard = ConcurrencyGuard(self.db)
+        self.depreciation = DepreciationRepository(self.db)   # قيود الإهلاك المرحّلة (0063)
 
     @classmethod
     def can_overdraw(cls) -> bool:
@@ -410,9 +414,9 @@ class FixedAssetService:
         return depreciation_schedule(cost, salvage, life, method, rate, start, opening_until=opening_until,
                                      opening_accum=accum)
 
-    def side_info(self, data: dict[str, Any], posted: bool = False) -> dict[str, Any]:
-        """أرقام الكروت (للعرض بس): التكلفة · الضريبة · القسط الشهري · مجمع الإهلاك (المرحّل) · القيمة الدفترية ·
-        نسبة الإهلاك · الشهور الفاضلة."""
+    def side_info(self, data: dict[str, Any], posted: bool = False, asset_id: int | None = None) -> dict[str, Any]:
+        """أرقام الكروت (للعرض بس): التكلفة · الضريبة · القسط الشهري · مجمع الإهلاك (المرحّل: مجمع أول المدة + قيود
+        «الإهلاك» المرحّلة) · القيمة الدفترية · نسبة الإهلاك · الشهور الفاضلة."""
         try:
             cost = max(parse_money(data.get("cost"), "التكلفة"), ZERO)
         except BusinessError:
@@ -425,12 +429,52 @@ class FixedAssetService:
         first_month = next((r["amount"] for r in rows if not r["opening"]), ZERO)
         accum = ZERO
         if posted and data.get("acquisition_kind") == "opening":
-            accum = Decimal(data.get("opening_accum") or 0)           # + قيود الإهلاك المرحّلة (البند الجاي)
+            accum = Decimal(data.get("opening_accum") or 0)
         months = months_of(data.get("life_years")) if rows else 0
         used = sum(r["months"] for r in rows if r["opening"]) if posted else 0
+        if posted and asset_id is not None:
+            done = self.depreciation.posted_summary(int(asset_id))     # قيود «الإهلاك» المرحّلة (0063)
+            accum += Decimal(done["total"])
+            used += int(done["months"])
         return {"cost": cost, "vat": vat, "total": cost + vat, "monthly": first_month, "accumulated": accum,
                 "book_value": cost - accum, "percent": int((accum / cost * 100) if cost else 0),
                 "months": months, "months_left": max(0, months - used), "rows": rows}
+
+    def depreciation_progress(self, asset_id: int, rows: list[dict[str, Any]],
+                              frozen: bool = False) -> list[dict[str, Any]]:
+        """جدول الإهلاك **الشهري** لأصل مرحّل مع حالة كل شهر (تبويب «📉 جدول الإهلاك»): ``state`` =
+        opening (مجمع أول المدة) · posted (✔ رقم القيد) · draft (مسودة) · frozen (⏸ اتخطّى) · due (⏳ مستحق) · future.
+        الشهر = الشهر اللي الصف اتهلك فيه فعلاً (المتأخر والموقوف بيزحّلوا الجدول) — والباقي متوقّع بعده."""
+        history = self.depreciation.asset_history(int(asset_id))
+        by_row = {int(h["row_no"]): h for h in history if h["kind"] == "depr"}
+        skipped = {h["period"]: h for h in history if h["kind"] == "frozen"}
+        due = self.depreciation.next_due_period()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            if r["opening"]:
+                out.append({"period": r["period"], "no": r["months"], "amount": r["amount"],
+                            "accumulated": r["accumulated"], "book_value": r["book_value"], "state": "opening",
+                            "doc_no": None})
+        events: list[dict[str, Any]] = [
+            {"period": p, "no": None, "amount": ZERO, "accumulated": None, "book_value": None, "state": "frozen",
+             "doc_no": h["doc_no"]} for p, h in skipped.items()]
+        last = None
+        for i, r in enumerate(x for x in rows if not x["opening"]):
+            h = by_row.get(i)
+            if h is not None:
+                period, state, doc_no = h["period"], ("posted" if h["status"] == "posted" else "draft"), h["doc_no"]
+            else:
+                period = r["period"] if last is None else add_months(last, 1)
+                while period in skipped or (last is None and period in {x["period"] for x in history}):
+                    period = add_months(period, 1)
+                state = "frozen" if frozen and due is not None and period <= due else (
+                    "due" if due is not None and period <= due else "future")
+                doc_no = None
+            last = period
+            events.append({"period": period, "no": i + 1, "amount": r["amount"], "accumulated": r["accumulated"],
+                           "book_value": r["book_value"], "state": state, "doc_no": doc_no})
+        events.sort(key=lambda e: (e["period"], e["no"] or 0))
+        return out + events
 
     def _posting_lines(self, v: dict[str, Any]) -> list[PostingLine]:
         """مدين حساب الفئة [+ ض.ق.م] / دائن الخزنة أو البنك أو المورد · القديم: دائن المجمع + أرصدة افتتاحية."""
@@ -643,13 +687,18 @@ class FixedAssetService:
 
     def unpost(self, asset_id: int, expected_version: int | None = None) -> None:
         """إلغاء الترحيل (بالصلاحية بس): القيد بيتمسح والأصل بيرجع مسودة برقم قيده.
-        (البند الجاي «الإهلاك»: ممنوع لو عليه قيود إهلاك مرحّلة.)"""
+        **ممنوع لو عليه إهلاك مرحّل** (البند «الإهلاك» — والقاعدة بتمنع كمان: 0063)."""
         PermissionService.require(f"{self.PERM}.unpost")
         try:
             with self.db.atomic() as tx:
                 before = self._lock(tx, int(asset_id), expected_version, posted_only=True)
                 if before["year_status"] == "closed":
                     raise BusinessError(f"السنة المالية {before['year_code']} مقفولة — ترحيل الأصل مايتلغيش.")
+                last = self.depreciation.last_posted_period(int(asset_id), ex=tx)
+                if last is not None:
+                    raise BusinessError(f"الأصل {before['code']} عليه إهلاك مرحّل لحد "
+                                        f"{_MONTHS[last.month - 1]} {last.year} — ترحيله مايتلغيش. الغي ترحيل شهور "
+                                        "الإهلاك الأول من شاشة «📉 الإهلاك» (من الآخر للأول).")
                 self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(asset_id))
                 updated = self.repository.set_status(int(asset_id), "draft", None, ex=tx,
                                                      expected_version=expected_version)

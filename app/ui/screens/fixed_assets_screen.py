@@ -100,6 +100,11 @@ BLOCK_STYLE = ("color:#B91C1C; background:#FEE2E2; border:1px solid #FECACA; bor
                "font-weight:900;")
 (E_ACCOUNT, E_DEBIT, E_CREDIT) = range(3)
 SCHED_HEADERS = ["السنة", "الشهور", "إهلاك السنة", "المجمع آخر السنة", "القيمة الدفترية"]
+# الأصل المرحّل: الجدول بالشهر وقصاد كل شهر حالته في «📉 الإهلاك» (0063).
+MONTH_HEADERS = ["الشهر", "#", "الإهلاك", "المجمع", "القيمة الدفترية", "الترحيل"]
+PROGRESS = {"opening": ("مجمع أول المدة", MUTED, "#F8FAFC"), "posted": ("✔ {doc}", "#087443", "#ECFDF3"),
+            "draft": ("📝 مسودة {doc}", "#92400E", "#FFFBEB"), "frozen": ("⏸ موقوف — اتخطّى", "#1D4ED8", "#EFF6FF"),
+            "due": ("⏳ مستحق", "#B45309", ""), "future": ("لسه", MUTED, "")}
 
 
 def _num(text: str) -> Decimal | None:
@@ -805,7 +810,7 @@ class FixedAssetsScreen(BaseScreen):
         elif not editing and data["acquisition_kind"] == "opening":
             data["opening_accum"] = rec.get("opening_accum")
         try:
-            info = self.service.side_info(data, posted=posted)
+            info = self.service.side_info(data, posted=posted, asset_id=self.current_id if posted else None)
         except Exception:  # noqa: BLE001 - الكروت للعرض بس
             info = None
         if info is None:
@@ -818,15 +823,56 @@ class FixedAssetsScreen(BaseScreen):
             method = METHOD_NAMES.get(data.get("method") or "straight", "")
             self._kpi_note("monthly", f"{method} · {info['months']} شهر" if info["months"] else "")
             self.kpi_values["accum"].setText(ltr(money(info["accumulated"])))
-            self._kpi_note("accum", "قيود الإهلاك الشهرية مع البند الجاي «الإهلاك»" if posted else
+            self._kpi_note("accum", "مجمع أول المدة + قيود «📉 الإهلاك» المرحّلة" if posted else
                            "لسه ماتضافش — بيبدأ بعد الترحيل")
             self.kpi_values["book"].setText(ltr(money(info["book_value"])) if info["cost"] else "—")
             self._kpi_note("book", f"اتهلك {info['percent']}% · فاضل {info['months_left']} شهر" if info["cost"] else "")
-            self._fill_schedule(info["rows"], data)
+            self._fill_schedule(info["rows"], data, posted)
         self._refresh_alerts(data, editing)
         self._refresh_entry(data, posted)
 
-    def _fill_schedule(self, rows: list[dict[str, Any]], data: dict[str, Any]) -> None:
+    def _fill_months(self, rows: list[dict[str, Any]], data: dict[str, Any]) -> bool:
+        """الأصل المرحّل: صف لكل شهر + حالته في «📉 الإهلاك» (✔ رقم القيد · 📝 مسودة · ⏸ اتخطّى · ⏳ مستحق)."""
+        try:
+            months = self.service.depreciation_progress(int(self.current_id), rows,
+                                                        frozen=bool(data.get("depreciation_frozen")))
+        except Exception:  # noqa: BLE001 - للعرض بس ← الجدول بالسنة
+            return False
+        self.sched_table.setColumnCount(len(MONTH_HEADERS))
+        self.sched_table.setHorizontalHeaderLabels(MONTH_HEADERS)
+        self.sched_table.setRowCount(len(months))
+        current = None
+        for r, m in enumerate(months):
+            text, color, bg = PROGRESS[m["state"]]
+            label = f"لحد {m['period']:%m/%Y}" if m["state"] == "opening" else f"{m['period']:%m/%Y}"
+            cells = [label, str(m["no"] or "—"), money(m["amount"]) if m["amount"] else "—",
+                     money(m["accumulated"]) if m["accumulated"] is not None else "—",
+                     money(m["book_value"]) if m["book_value"] is not None else "—",
+                     text.format(doc=m["doc_no"] or "")]
+            for c, value in enumerate(cells):
+                item = QTableWidgetItem(value)
+                if 1 <= c <= 4:
+                    item.setTextAlignment(Qt.AlignLeft | Qt.AlignAbsolute | Qt.AlignVCenter)
+                if c == 5:
+                    item.setForeground(QColor(color))
+                if bg:
+                    item.setBackground(QColor(bg))
+                self.sched_table.setItem(r, c, item)
+            if current is None and m["state"] in ("due", "future"):
+                current = r
+        if current is not None:
+            self.sched_table.scrollToItem(self.sched_table.item(max(0, current - 2), 0))
+        done = sum(1 for m in months if m["state"] == "posted")
+        self.sched_label.setText(f"✔ اترحّل {done} شهر من «📉 الإهلاك» · الشهر = الشهر اللي اتهلك فيه فعلاً "
+                                 "(المتأخر والموقوف بيزحّلوا الجدول ومفيش شهر بيضيع)")
+        return True
+
+    def _fill_schedule(self, rows: list[dict[str, Any]], data: dict[str, Any], posted: bool = False) -> None:
+        if posted and rows and self.current_id and self._fill_months(rows, data):
+            return
+        if self.sched_table.columnCount() != len(SCHED_HEADERS):
+            self.sched_table.setColumnCount(len(SCHED_HEADERS))
+            self.sched_table.setHorizontalHeaderLabels(SCHED_HEADERS)
         years = yearly_schedule(rows)
         self.sched_table.setRowCount(len(years))
         this_year = dt.date.today().year
@@ -851,7 +897,7 @@ class FixedAssetsScreen(BaseScreen):
                  f"{cat['accum_account_code']}") if cat else "مدين مصروف الإهلاك / دائن المجمع"
         self.sched_label.setText(
             (f"أول قسط {first['period']:%m/%Y}: {ltr(money(first['amount']))} · " if first else "") +
-            f"آخر شهر بياخد فرق القروش ويوصل للخردة · القيد الشهري (البند الجاي «الإهلاك»): {where}")
+            f"آخر شهر بياخد فرق القروش ويوصل للخردة · القيد الشهري (شاشة «📉 الإهلاك» بعد الترحيل): {where}")
 
     def _refresh_alerts(self, data: dict[str, Any], editing: bool) -> None:
         """تنبيهات وانت بتعدّل: الرصيد مش مكفي (النقدي) · مسلسل متكرر · مقارنة «المتسجّل» برصيد الحساب."""

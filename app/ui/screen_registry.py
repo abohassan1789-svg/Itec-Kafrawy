@@ -127,6 +127,12 @@ def _fixed_assets() -> QWidget:
     return FixedAssetsScreen()
 
 
+def _depreciation() -> QWidget:
+    from app.ui.screens.depreciation_screen import DepreciationScreen
+
+    return DepreciationScreen()
+
+
 def _expense_types() -> QWidget:
     from app.ui.screens.expense_types_screen import ExpenseTypesScreen
 
@@ -334,6 +340,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "expenses": _expenses,
     "expense_types": _expense_types,
     "fixed_assets": _fixed_assets,
+    "depreciation": _depreciation,
     "year_closing": _year_closing,
     "warehouses": _warehouses,
     "units_brands": _units_brands,
