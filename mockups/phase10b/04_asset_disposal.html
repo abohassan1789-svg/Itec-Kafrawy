@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نماذج بيع / استبعاد الأصول — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6330;--b:#2563EB;--bd:#1D4ED8;--r:#DC2626;--rd:#B91C1C;--gr:#4B5563;--grd:#374151;
+ --bo:#D7DEE7;--cb:#E5E7EB;--bg:#F5F7FA;--ro:#F4F6F9;--sel:#E7F6EE;--tot:#E8F5EC;--totb:#BFE6CF;--ft:#EAF6EF;--ftb:#D7EBDF;--tx:#111827;--pk:#BE185D}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;background:#DCE3EA;color:var(--tx);font-size:13px}
+.top{background:var(--gd);color:#fff;padding:12px 20px;position:sticky;top:0;z-index:20}
+.top h1{margin:0 0 3px;font-size:19px;font-weight:900}.top p{margin:0;font-size:13px;opacity:.92}
+.wrap{padding:16px;max-width:1560px;margin:auto}
+.note{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.75}
+.note ul,.qs ol{margin:4px 0 0;padding-right:20px}
+.qs{background:#EFF6FF;color:#1E3A8A;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}
+.qs li{margin-bottom:3px}
+.mnav{position:sticky;top:54px;z-index:15;background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px 10px;margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.mnav b{color:var(--g);font-weight:900;margin-left:4px}
+.mnav span{cursor:pointer;border:1px solid var(--bo);border-radius:8px;padding:4px 11px;font-weight:800;background:#fff;color:#334155}
+.mnav span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.mnav .go{margin-right:auto;display:flex;gap:6px}.mnav .go span{background:#F1F5F9}
+.mh{margin:0 0 4px;color:var(--g);font-size:19px;font-weight:900}.mh i{font-style:normal;display:inline-block;background:var(--g);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;margin-left:6px;font-size:14px}
+.md{color:#475569;font-size:13.5px;margin:0 0 8px}
+.demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FFFBEB;border:1px dashed #F59E0B;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12.5px;font-weight:800;color:#92400E}
+.chip{cursor:pointer;border:1px dashed #B45309;border-radius:12px;padding:2px 10px;background:#fff}
+.chip.on{background:#B45309;color:#fff;border-style:solid}
+.chip.bl{border-color:#2563EB;color:#1D4ED8}
+.scr{background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.15);position:relative}
+.wbar{height:30px;background:#fff;border-bottom:1px solid var(--cb);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px}
+.wbar .x{margin-right:auto;color:#64748B;letter-spacing:10px}
+.body{padding:6px 12px 10px;display:flex;flex-direction:column;gap:8px}
+.hdr{display:flex;align-items:flex-start;gap:12px;padding:4px 4px 0}
+.ttl{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:#1F2D3D}
+.ttl .ic{color:var(--g);font-size:22px}
+.sub{color:#6B7280;font-size:12px;font-weight:700}
+.meta{margin-right:auto;color:#6B7280;font-size:12px;font-weight:700;line-height:1.6;text-align:left;direction:rtl}
+.st{display:inline-block;border-radius:10px;padding:1px 10px;font-size:12px;font-weight:800;border:1px solid}
+.st.dr{background:#FEF3C7;color:#92400E;border-color:#FDE68A}.st.po{background:#E8F5EC;color:var(--g);border-color:#BFE6CF}
+.tbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 4px 6px;border-bottom:1px solid var(--cb)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:34px;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none}
+.btn.g{background:var(--g);color:#fff;border-color:var(--g)}.btn.g:hover{background:var(--gd)}
+.btn.b{background:var(--b);color:#fff;border-color:var(--b)}.btn.b:hover{background:var(--bd)}
+.btn.r{background:var(--r);color:#fff;border-color:var(--r)}.btn.r:hover{background:var(--rd)}
+.btn.w{background:#fff;color:#374151;border-color:var(--bo)}.btn.w:hover{background:#F3F4F6}
+.btn.k{background:var(--gr);color:#fff;border-color:var(--gr)}.btn.k:hover{background:var(--grd)}
+.btn.o{background:#fff;color:var(--g);border-color:var(--g)}.btn.o:hover{background:var(--sel)}
+.btn.off{background:#EAECEF!important;color:#AEB6C0!important;border-color:#EAECEF!important;cursor:default}
+.btn.sq{width:38px;justify-content:center;padding:0;font-size:15px}
+.ck{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:0 6px;cursor:pointer;white-space:nowrap}
+.ck input{width:16px;height:16px;accent-color:var(--g);cursor:pointer;margin:0}
+.secT{display:flex;align-items:center;gap:8px;color:var(--g);font-size:15px;font-weight:800;margin:2px 4px 6px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 20px;padding:0 4px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px}
+.fl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl>label{font-size:12px;font-weight:700;color:#111827;min-height:16px}
+.in,.sl{height:30px;border:1px solid var(--bo);border-radius:6px;background:#fff;padding:1px 8px;color:#111827;font:inherit;font-size:12px;font-weight:700;width:100%;min-width:0;outline:none}
+.in:focus,.sl:focus{border-color:var(--g)}
+.in.ro,.in:disabled,.sl:disabled{background:var(--ro);color:#374151}
+.in.bad,.sl.bad{border-color:#DC2626;background:#FEF2F2}
+.n{direction:ltr;text-align:left}
+.lkw{display:flex;gap:5px;align-items:center}.lkw .sl,.lkw .in{flex:1}
+.lkb{width:30px;height:30px;flex-shrink:0;border-radius:6px;background:var(--g);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.card{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:12px 16px 14px;box-shadow:0 2px 14px rgba(15,23,42,.09);min-width:0}
+.row{display:flex;gap:16px;align-items:stretch}
+.tblw{border:1px solid var(--cb);border-radius:8px;overflow:auto;background:#fff;min-height:210px;max-height:330px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-weight:700}
+.tbl th{background:var(--g);color:#fff;font-size:12px;font-weight:800;padding:9px 6px;text-align:center;position:sticky;top:0;z-index:1;white-space:nowrap}
+.tbl th.pf{background:var(--pk)}
+.tbl td{padding:8px 6px;border-bottom:1px solid #EEF1F4;color:#374151;text-align:center;white-space:nowrap}
+.tbl tr:nth-child(even) td{background:#FAFBFC}
+.tbl tr.sel td{background:var(--sel);color:#0B3B23}
+.tbl tr[data-row]{cursor:pointer}
+.tbl td.nm{text-align:right}
+.tbl td.pf{background:#FDF2F8!important}
+.tbl td .in,.tbl td .sl{height:26px;font-size:12.5px}
+.tbl td .in.q{width:70px}.tbl td .in.p{width:86px}.tbl td .in.d{width:54px}.tbl td .sl{width:auto}
+.av{display:inline-block;min-width:44px;border-radius:6px;padding:1px 6px;background:#ECFDF3;color:#087443}
+.av.low{background:#FEE2E2;color:#B91C1C}
+.ln-e{display:block;color:#B91C1C;font-size:11px;font-weight:800;white-space:normal;text-align:right}
+.ln-w{display:block;color:#92400E;font-size:11px;font-weight:800;white-space:normal;text-align:right}
+.ln-i{display:block;color:#1D4ED8;font-size:11px;font-weight:700;text-align:right;white-space:normal}
+.empty{color:#94A3B8;padding:40px 0!important;font-weight:700}
+.tfoot{display:flex;justify-content:space-between;align-items:center;background:var(--ft);border:1px solid var(--ftb);border-radius:8px;height:38px;padding:0 14px;margin-top:8px;color:#0B3B23;font-weight:800}
+.tfoot b{font-size:14px;direction:ltr}
+.side{width:340px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.sr{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#F9FAFB;border:1px solid #EEF1F4;border-radius:8px;min-height:44px;padding:4px 12px;font-weight:700}
+.sr b{font-size:14px;font-weight:800;direction:ltr}
+.sr .in{width:110px}
+.sr small.fc{display:block;color:#1D4ED8;font-size:11px;font-weight:700}
+.net{display:flex;align-items:center;justify-content:space-between;background:var(--tot);border:1px solid var(--totb);border-radius:10px;min-height:56px;padding:8px 14px;color:var(--g);font-weight:800;font-size:12.5px}
+.net b{font-size:17px;direction:ltr}
+.net.egp{min-height:40px;background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8}.net.egp b{font-size:14px}
+.ready{font-weight:800;font-size:13px;padding:4px 6px}.ready.ok{color:#087443}.ready.no{color:#B91C1C}
+.add{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.add .fl.it{flex:1;min-width:230px}
+.add .fl.s{width:92px}.add .fl.m{width:160px}
+.add .btn{height:36px;font-size:12.5px}
+.info{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:12px;font-weight:700;color:#475569}
+.info b{color:#1D4ED8;direction:ltr;unicode-bidi:isolate}
+.msg{border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px}
+.msg.ok{background:#ECFDF3;color:#087443;border:1px solid #B7E4C7}.msg.no{background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA}
+.msg.inf{background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE}
+.cf{background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px}
+.ckl{display:flex;flex-direction:column}
+.ckl div{display:flex;gap:6px;align-items:flex-start;font-size:12px;font-weight:700;padding:5px 2px;border-bottom:1px dashed #E2E8F0}
+.ckl b{width:16px;flex-shrink:0;text-align:center}
+.ckl .ok b{color:#087443}.ckl .no b{color:#B91C1C}.ckl .wr b{color:#B45309}.ckl .in b{color:#2563EB}
+.stabs{display:flex;gap:3px;border-bottom:2px solid var(--g)}
+.stabs span{flex:1;text-align:center;padding:6px 3px;font-weight:800;font-size:12px;background:#EEF2F6;color:#475569;border-radius:6px 6px 0 0;cursor:pointer}
+.stabs span.on{background:var(--g);color:#fff}
+.mini{width:100%;border-collapse:collapse;font-size:12px;font-weight:700}
+.mini th{background:#F1F5F9;color:#334155;padding:6px 5px;font-weight:800;text-align:right}
+.mini td{padding:6px 5px;border-bottom:1px solid #EEF1F4}
+.mini td.n,.mini th.n{text-align:left;direction:ltr}
+.ok-l{color:#087443;font-weight:800}.bad-l{color:#B91C1C;font-weight:800}
+.htabs{display:flex;gap:4px;padding:0 4px}
+.htabs span{padding:6px 16px;border-radius:8px 8px 0 0;font-weight:800;background:#EEF2F6;color:#475569;cursor:pointer;border:1px solid var(--cb);border-bottom:none}
+.htabs span.on{background:#fff;color:var(--g)}
+.hpane{background:#fff;border:1px solid var(--cb);border-radius:0 8px 8px 8px;padding:12px 12px 14px}
+.ccard{width:340px;flex-shrink:0;border-right:4px solid var(--pk)}
+.ccard .tp{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.ccard .avt{width:38px;height:38px;border-radius:50%;background:#FCE7F3;color:var(--pk);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-weight:700;font-size:12.5px;border-bottom:1px dashed #E5E7EB}
+.kv b{direction:ltr;unicode-bidi:isolate}
+.bar{height:9px;background:#F1F5F9;border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:var(--g)}.bar i.w{background:#F59E0B}.bar i.x{background:#DC2626}
+.pcard{border-right:4px solid #7C3AED}
+.pgrid{display:grid;grid-template-columns:1.6fr repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.pgrid .sr{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:54px}
+.pgrid .sr small{color:#6B7280;font-size:11.5px}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:8px}
+.strip .sr{flex-direction:column;align-items:flex-start;justify-content:center;min-height:60px;gap:2px}
+.strip .sr small{color:#6B7280;font-size:11.5px}
+.strip .sr .in{width:100%}
+.strip .net{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+.wcell{display:inline-block;min-width:54px;border-radius:6px;padding:2px 6px;background:#F1F5F9;font-weight:800}
+.wcell.up{background:#E8F5EC;color:#087443}
+.lock{background:#FDF2F8;border:1px dashed #F9A8D4;color:#9D174D;border-radius:8px;padding:8px 12px;font-weight:800;font-size:12.5px}
+/* شكل الأكسس */
+.acc{background:#ECE9D8;border:2px solid #7A96DF;border-radius:4px;font-family:Tahoma,Arial,sans-serif;font-size:12px;color:#000;flex:1}
+.acc .at{background:linear-gradient(#0A246A,#3A6EA5);color:#fff;padding:4px 8px;font-weight:bold}
+.acc .ab{padding:10px}
+.acc .ar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 14px;margin-bottom:8px}
+.acc label{display:block;font-weight:bold;color:#000080}
+.acc .ai{background:#fff;border:1px solid #7F9DB9;height:22px;padding:2px 4px;font-weight:normal;overflow:hidden;white-space:nowrap}
+.acc table{width:100%;border-collapse:collapse;background:#fff}
+.acc th{background:#D4D0C8;border:1px solid #808080;padding:3px;font-weight:bold}
+.acc td{border:1px solid #C0C0C0;padding:3px;text-align:center}
+.acc .abt{display:flex;gap:6px;margin-top:8px}.acc .abt span{background:#D4D0C8;border:2px outset #fff;padding:3px 12px}
+.chg{width:540px;flex-shrink:0}
+.chg li{margin-bottom:6px;line-height:1.6;font-weight:700;font-size:12.5px}
+</style>
+</head>
+<style>
+/* ===== إضافات نماذج المرفقات */
+.fcard{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 16px 12px;box-shadow:0 2px 14px rgba(15,23,42,.09);border-top:3px solid #0F766E}
+.fcard h4{margin:0 0 8px;color:#0F766E;font-size:14px;font-weight:900}
+.frow{display:grid;grid-template-columns:110px 1fr 90px 1fr 90px 1fr;gap:8px 10px;align-items:center;font-size:12.5px;font-weight:700}
+.frow label{text-align:right}
+.low{display:flex;gap:14px;align-items:stretch}
+.low .main{flex:1;min-width:0}
+.kp{width:230px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.kp div{background:#fff;border:1px solid var(--cb);border-left:4px solid #2563EB;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12.5px;color:#475569}
+.kp div b{display:block;color:#111827;font-size:15px;direction:ltr;text-align:right}
+.kp div:nth-child(2){border-left-color:#7C3AED}.kp div:nth-child(3){border-left-color:#DC2626}.kp div:nth-child(4){border-left-color:#137A38}
+.tabs{display:flex;gap:3px;padding:0 2px}
+.tabs span{padding:6px 14px;border-radius:8px 8px 0 0;font-weight:800;background:#EEF2F6;color:#475569;border:1px solid var(--cb);border-bottom:none;cursor:pointer}
+.tabs span.on{background:#fff;color:var(--g)}
+.tabs span .cnt{display:inline-block;background:var(--g);color:#fff;border-radius:9px;padding:0 7px;font-size:11px;margin-right:4px}
+.pane{background:#fff;border:1px solid var(--cb);border-radius:0 8px 8px 8px;padding:10px;min-height:250px}
+.abar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.abar .hint{margin-right:auto;color:#64748B;font-size:11.5px;font-weight:700}
+.drop{border:2px dashed #94A3B8;border-radius:10px;background:#F8FAFC;padding:14px;text-align:center;color:#475569;font-weight:800;cursor:pointer;margin-bottom:8px}
+.drop:hover,.drop.hov{border-color:var(--g);background:var(--sel);color:var(--g)}
+.drop small{display:block;font-weight:700;color:#64748B;margin-top:3px}
+.fi{display:inline-flex;width:28px;height:28px;border-radius:6px;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#fff}
+.fi.pdf{background:#DC2626}.fi.img{background:#F59E0B}.fi.doc{background:#2563EB}.fi.xls{background:#16A34A}.fi.txt{background:#64748B}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.th{border:1px solid var(--cb);border-radius:10px;overflow:hidden;cursor:pointer;background:#fff}
+.th.sel{outline:3px solid var(--g)}
+.th .pic{height:92px;display:flex;align-items:center;justify-content:center;font-size:34px;background:#F1F5F9}
+.th .pic.img{background:linear-gradient(135deg,#FDE68A,#FCA5A5)}
+.th .cap{padding:6px 8px;font-size:11.5px;font-weight:800;line-height:1.5}
+.th .cap small{display:block;color:#64748B;font-weight:700}
+.th.add{display:flex;align-items:center;justify-content:center;flex-direction:column;border-style:dashed;color:var(--g);font-weight:900;min-height:140px}
+.split{display:flex;gap:10px}
+.split .lst{width:46%}
+.prev{flex:1;border:1px solid var(--cb);border-radius:8px;background:#F8FAFC;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:230px;color:#475569;font-weight:800;gap:6px;padding:10px;text-align:center}
+.prev .big{font-size:56px}
+.prev .img{width:90%;height:150px;border-radius:8px;background:linear-gradient(135deg,#FDE68A,#FCA5A5);display:flex;align-items:center;justify-content:center;font-size:40px}
+.dlg{position:absolute;inset:0;background:rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;z-index:5}
+.dlg .box{background:var(--bg);border-radius:10px;width:82%;box-shadow:0 10px 30px rgba(0,0,0,.3);overflow:hidden}
+.dlg .bh{background:#fff;padding:8px 12px;font-weight:900;color:var(--g);border-bottom:1px solid var(--cb);display:flex}
+.dlg .bh span{margin-right:auto;cursor:pointer;color:#64748B}
+.dlg .bb{padding:10px}
+.side-att{background:#fff;border:1px solid var(--cb);border-left:4px solid #0F766E;border-radius:10px;padding:8px 10px}
+.side-att h5{margin:0 0 6px;font-size:13px;color:#0F766E;font-weight:900;display:flex;align-items:center}
+.side-att h5 .btn{margin-right:auto;height:26px;font-size:11px}
+.side-att .it{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px dashed #E2E8F0;font-size:11.5px;font-weight:800;cursor:pointer}
+.side-att .it small{color:#64748B;margin-right:auto;font-weight:700}
+.grp{margin-bottom:6px;border:1px solid var(--cb);border-radius:8px;overflow:hidden}
+.grp .gh{background:#F1F5F9;padding:6px 10px;font-weight:900;color:#334155;display:flex;gap:8px;align-items:center;cursor:pointer}
+.grp .gh small{margin-right:auto;color:#64748B}
+.req{display:flex;gap:10px;align-items:center;border:1px solid var(--cb);border-radius:8px;padding:7px 10px;margin-bottom:6px;font-weight:800;font-size:12.5px}
+.req .ic{font-size:18px;width:24px;text-align:center}
+.req.ok{background:#F0FDF4;border-color:#BBF7D0}.req.no{background:#FFFBEB;border-color:#FDE68A}
+.req .fn{color:#475569;font-weight:700;font-size:11.5px}
+.req .sp{margin-right:auto;display:flex;gap:5px}
+.req .btn{height:28px;font-size:11.5px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--cb)}
+.chips b{color:#0F766E;font-size:12.5px}
+.fchip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--bo);border-radius:16px;padding:2px 4px 2px 10px;background:#F8FAFC;font-size:11.5px;font-weight:800;cursor:pointer}
+.fchip.sel{border-color:var(--g);background:var(--sel)}
+.fchip .x{color:#B91C1C;cursor:pointer;padding:0 4px}
+.fchip.add{border-style:dashed;color:var(--g);padding:2px 10px}
+.mform{display:grid;grid-template-columns:90px 1fr;gap:7px 8px;align-items:center;font-size:12px;font-weight:700}
+.mform textarea{height:54px;border:1px solid var(--bo);border-radius:6px;font:inherit;font-size:12px;padding:4px 8px;resize:none}
+.foot{display:flex;justify-content:space-between;align-items:center;background:var(--ft);border:1px solid var(--ftb);border-radius:8px;height:32px;padding:0 12px;margin-top:8px;color:#0B3B23;font-weight:800;font-size:12px}
+</style>
+<style>
+/* ===== إضافات نماذج الإهلاك */
+.mpick{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:12.5px}
+.mpick .sl{width:150px;height:34px;font-size:13px}
+.ckc{width:16px;height:16px;accent-color:var(--g);cursor:pointer;margin:0;vertical-align:middle}
+.tag{display:inline-block;border-radius:9px;padding:1px 8px;font-size:11px;font-weight:800;border:1px solid}
+.tag.ok{background:#E8F5EC;color:var(--g);border-color:#BFE6CF}.tag.due{background:#FEF3C7;color:#92400E;border-color:#FDE68A}
+.tag.late{background:#FEE2E2;color:#B91C1C;border-color:#FECACA}.tag.off{background:#F1F5F9;color:#64748B;border-color:#E2E8F0}
+.tag.fz{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE}
+.tbl td.mn{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.tbl tr.skip td{color:#94A3B8;background:#F8FAFC!important}
+.tbl tr.grp td{background:#EEF2F6!important;color:#0F172A;font-weight:900;cursor:pointer}
+.tbl tr.tot td{background:var(--tot)!important;color:var(--g);font-weight:900}
+.cal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.cal .mc{border:1px solid var(--cb);border-radius:10px;background:#fff;padding:8px 10px;cursor:pointer;min-height:84px;display:flex;flex-direction:column;gap:3px;font-weight:800}
+.cal .mc small{color:#64748B;font-weight:700;font-size:11px}
+.cal .mc b{direction:ltr;text-align:right;font-size:14px}
+.cal .mc.po{border-right:5px solid var(--g)}.cal .mc.due{border-right:5px solid #F59E0B;background:#FFFBEB}
+.cal .mc.fu{border-right:5px solid #CBD5E1;color:#94A3B8}.cal .mc.sel{outline:3px solid var(--g)}
+.steps{display:flex;gap:6px;margin-bottom:8px}
+.steps span{flex:1;text-align:center;padding:8px;border-radius:8px;font-weight:900;background:#EEF2F6;color:#64748B;border:1px solid var(--cb)}
+.steps span.on{background:var(--g);color:#fff;border-color:var(--g)}.steps span.dn{background:var(--sel);color:var(--g)}
+.wiz{background:#fff;border:1px solid var(--cb);border-radius:10px;padding:14px;min-height:300px}
+.wnav{display:flex;gap:8px;justify-content:flex-start;margin-top:10px}
+.big-m{font-size:30px;font-weight:900;color:var(--g);margin:10px 0}
+.pv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.lgd{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;font-weight:800;color:#475569;margin:6px 2px}
+.formrow{display:grid;grid-template-columns:90px 1fr 90px 1fr 90px 1fr;gap:8px 10px;align-items:center;font-size:12.5px;font-weight:700}
+</style>
+<style>
+/* ===== إضافات نماذج بيع / استبعاد الأصول */
+.kind{display:inline-flex;border:1px solid var(--bo);border-radius:8px;overflow:hidden}
+.kind span{padding:5px 12px;font-weight:800;font-size:12.5px;cursor:pointer;background:#fff;color:#475569;border-left:1px solid var(--bo)}
+.kind span:last-child{border-left:none}
+.kind span.on{background:var(--g);color:#fff}
+.kind.dis span{cursor:default;opacity:.75}
+.gl-p{color:#087443;font-weight:900}.gl-n{color:#B91C1C;font-weight:900}
+.net.loss{background:#FEF2F2;border-color:#FECACA;color:#B91C1C}
+.net.gain{background:#ECFDF3;border-color:#B7E4C7;color:#087443}
+.banner{border-radius:8px;padding:8px 12px;font-weight:900;font-size:13px;display:flex;gap:10px;align-items:center}
+.banner.sold{background:#FDF2F8;border:1px solid #F9A8D4;color:#9D174D}
+.banner.scr{background:#F1F5F9;border:1px solid #CBD5E1;color:#334155}
+.banner .btn{margin-right:auto;height:28px;font-size:11.5px}
+.tl{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;margin:6px 0}
+.tl div{border:1px solid var(--cb);border-radius:8px;padding:6px 4px;text-align:center;font-weight:800;font-size:11.5px;background:#fff;min-height:58px;display:flex;flex-direction:column;gap:2px;justify-content:center}
+.tl div small{font-weight:700;color:#64748B;font-size:10.5px}
+.tl .po{border-top:4px solid var(--g)}.tl .late{border-top:4px solid #F59E0B;background:#FFFBEB}
+.tl .sale{border-top:4px solid var(--pk);background:#FDF2F8;outline:2px solid var(--pk)}.tl .aft{border-top:4px solid #CBD5E1;color:#94A3B8;background:#F8FAFC}
+.cmp{width:100%;border-collapse:collapse;font-size:12.5px;font-weight:700;margin-top:6px}
+.cmp th{background:#F1F5F9;padding:7px;border:1px solid var(--cb)}.cmp td{padding:7px;border:1px solid var(--cb);text-align:center}
+.cmp tr.on td{background:var(--sel)}
+.cmp td.n{direction:ltr}
+.tbl td .in.pr{width:110px;direction:ltr;text-align:left}
+.tbl tr.sec td{background:#F1F5F9!important;color:#334155;font-weight:900;text-align:right}
+.addrow{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;background:#F8FAFC;border:1px dashed var(--bo);border-radius:8px;padding:8px 10px;margin-top:8px}
+.addrow .fl.it{flex:1;min-width:260px}.addrow .fl.s{width:140px}
+.addrow .btn{height:32px}
+.qs li small{display:block;color:#047857;font-weight:800}
+</style>
+<body>
+<div class="top">
+  <h1>A-H CODE — نماذج «بيع / استبعاد الأصول» (المرحلة 10ب — البند التالت)</h1>
+  <p>5 نماذج — كل نموذج في صفحة لوحده (الأرقام فوق أو الأسهم ← →) وكلهم شغالين على نفس الأصول الوهمية بتاعة «سجل الأصول» و«الإهلاك» (آخر شهر اترحّل إهلاكه: نوفمبر 2026 · النهارده 09/12/2026). جرّب «حفظ مسودة» و«ترحيل» و«إلغاء الترحيل» وغيّر النوع والتاريخ والسعر، والشريط الأصفر للتجربة.</p>
+</div>
+<div class="wrap">
+  <div class="note"><b>الفكرة — من الأكسس: 🆕 مكانتش موجودة · من E3marEG (قراية بس: <code>asset_sale_service.py</code> و<code>asset_sale_posting_service.py</code>) · واللي اتعمل عندنا في «سجل الأصول» و«📉 الإهلاك»:</b>
+   <ul>
+    <li><b>الإهلاك لحد البيع:</b> قبل قيد البيع لازم المجمع يبقى «لحد يوم / شهر البيع». الشهور اللي لسه مااترحّلتش للأصل (المتأخر — زي لو نوفمبر لسه مسودة) <b>+ شهر البيع</b> بتتحسب جوه مستند البيع نفسه، وبتتسجّل في سطور الإهلاك للأصل ده (<code>unique (الأصل، الشهر)</code> بتاع 0063) ← فشاشة «📉 الإهلاك» <b>مابتحسبهاش تاني</b>، و<b>الأصل المباع بيبطّل يدخل الإهلاك من الشهر اللي بعد البيع</b>. ولو فيه مسودة إهلاك للشهر فيها الأصل ← ترحيلها هيقول «الأرقام اتغيّرت» ← «🔄 إعادة حساب».</li>
+    <li><b>قيد البيع</b> (زي E3marEG): مدين <b>النقدية</b> (خزنة / بنك) أو <b>العميل</b> (1103 ببُعد العميل) بالسعر + الضريبة · مدين <b>مجمع إهلاك الفئة</b> بالمجمع كله عند البيع · مدين <b>خسائر بيع أصول</b> (لو خسارة) / دائن <b>حساب الأصل</b> بالتكلفة · دائن <b>ض.ق.م مخرجات 2103</b> · دائن <b>أرباح بيع أصول</b> (لو مكسب). كده حساب الأصل ومجمّعه بيتقفلوا على صفر للأصل ده.</li>
+    <li><b>الاستبعاد / التكهين</b> (تالف · مفقود · تقادم): من غير فلوس ← مدين المجمع + مدين الخسارة بالقيمة الدفترية كلها / دائن الأصل. (لو الخردة اتباعت بفلوس = «بيع» عادي.)</li>
+    <li><b>في كل النماذج:</b> المسودة (مااترحّلتش) مابتتباعش — بتتمسح من السجل · الأصل مايتحطش في مستندين مفتوحين · جهازين بيبيعوا نفس الأصل في نفس اللحظة ← واحد بس بيعدّي (الأصل بيتقفل <code>FOR UPDATE</code>) · السنة المقفولة ممنوع · <b>إلغاء ترحيل البيع</b> بيرجّع الأصل «في الخدمة» ويمسح قيده وسطور إهلاكه.</li>
+   </ul>
+  </div>
+  <div class="qs"><b>أسئلة محتاج ردك عليها (مع اختيار النموذج) — وجنب كل سؤال اقتراحي ✍:</b>
+   <ol>
+    <li><b>المكان:</b> شاشة لوحدها ولا زرار جوه «سجل الأصول»؟<small>✍ المقترح: شاشة لوحدها «🏷️ بيع / استبعاد الأصول» في «الحسابات» ← «الأصول الثابتة» تحت «📉 الإهلاك» (النموذج 1) — وفي السجل تبويب «🏷️ البيع / الاستبعاد» + زرار بيفتح الشاشة على الأصل ده (زي النموذج 3).</small></li>
+    <li><b>كام أصل في المستند؟</b><small>✍ المقترح: كذا أصل (سطور) لنفس المشتري — كل أصل بسعره ومكسبه / خسارته لوحده (بيغطي الأصل الواحد كمان). ولا أصل واحد بس (النموذج 2)؟</small></li>
+    <li><b>البيع الجزئي</b> (جزء من الأصل)؟<small>✍ المقترح: مش دلوقتي — الأصل بيتباع كله. اللي عايز يبيع جزء يقسّم الأصل الأول في السجل (بند بعدين لو احتجناه).</small></li>
+    <li><b>الإهلاك في شهر البيع:</b> شهر كامل ولا بالأيام لحد يوم البيع ولا من غير شهر البيع؟<small>✍ المقترح: <b>شهر البيع كامل</b> — زي ما قررت إن شهر بداية الإهلاك بيتحسب كامل (2026-12-06)، وكده الإهلاك يفضل بالشهر في كل البرنامج. (E3marEG بيحسبه بالأيام — النموذج 4 خطوة 2 بيقارن التلاتة.)</small></li>
+    <li><b>الشهور المتأخرة اللي لسه مااترحّلتش للأصل</b> (مثلاً إهلاك نوفمبر لسه مسودة)؟<small>✍ المقترح: بتتحسب مع البيع في نفس المستند (زي المتأخر في «📉 الإهلاك») من غير ما تستنى ترحيل الشهر — جرّب الشريط الأصفر «📉 إهلاك نوفمبر لسه مااترحّلش».</small></li>
+    <li><b>بيع بتاريخ قبل آخر شهر اترحّل إهلاكه للأصل</b> (مثلاً 15/10 وأكتوبر ونوفمبر اترحّلوا)؟<small>✍ المقترح: ممنوع برسالة «الغي ترحيل إهلاك نوفمبر الأول» — أبسط وأأمن من إن القيد يرد الإهلاك الزيادة لوحده.</small></li>
+    <li><b>القيد:</b> قيد واحد ولا قيدين؟<small>✍ المقترح: <b>قيد واحد للمستند</b> فيه جزء الإهلاك لحد البيع (مدين 5211 / دائن المجمع) + جزء البيع. ولا قيدين (إهلاك لوحده + بيع لوحده) زي E3marEG؟</small></li>
+    <li><b>حسابات المكسب والخسارة:</b><small>✍ المقترح: حسابين جداد — <b>4303 «أرباح بيع أصول ثابتة»</b> تحت 43 «إيرادات أخرى» و<b>5501 «خسائر بيع واستبعاد أصول»</b> تحت <b>55 جديد «مصروفات وخسائر أخرى»</b> — ومفتاحين في «الحسابات الافتراضية» (<code>asset_gain</code> · <code>asset_loss</code>) يتغيّروا من هناك. ولا حساب واحد بالصافي؟</small></li>
+    <li><b>ض.ق.م على البيع:</b><small>✍ المقترح: ☑ «عليه ض.ق.م 14%» على سعر البيع (دائن 2103 مخرجات) — بيتعلّم لوحده لو الأصل اتشرى بضريبة ويتشال. الاستبعاد مالوش ضريبة. (الفاتورة الإلكترونية مش دلوقتي.)</small></li>
+    <li><b>البيع الآجل:</b><small>✍ المقترح: على حساب العميل (1103 ببُعد العميل) ويظهر في كشف حسابه، والتحصيل بسند قبض عادي · حد الائتمان زي الفواتير (بصلاحية «تجاوز حد الائتمان»).</small></li>
+    <li><b>مسودة ← ترحيل؟</b><small>✍ المقترح: زي «📉 الإهلاك»: «💾 حفظ مسودة» (الأرقام بتتحسب) ← «✔ ترحيل» (لو حاجة اتغيّرت ← «الأرقام اتغيّرت» و«🔄 إعادة حساب») · المسودة بتتمسح ورقمها بيرجع · المسودة بتمنع إقفال السنة.</small></li>
+    <li><b>إلغاء ترحيل البيع:</b><small>✍ المقترح: بالصلاحية لأي مستند في سنة مفتوحة · الأصل يرجع «في الخدمة» والقيد وسطور إهلاك البيع بيتمسحوا · الشهور اللي فاتته بعد كده بتدخل مع أول شهر إهلاك (زي المتأخر).</small></li>
+    <li><b>البيع بخسارة:</b><small>✍ المقترح: عادي من غير صلاحية خاصة — بس رسالة تأكيد فيها مبلغ الخسارة. ولا صلاحية «بيع بأقل من القيمة الدفترية»؟</small></li>
+    <li><b>الترقيم والصلاحيات:</b><small>✍ المقترح: <code>DSP-2026-00001</code> للبيع والاستبعاد · شاشة جديدة في الصلاحيات «🏷️ بيع / استبعاد الأصول»: عرض · إضافة · حفظ · حذف · ترحيل · إلغاء الترحيل · تصدير (زي «الإهلاك»).</small></li>
+    <li><b>الطباعة:</b><small>✍ المقترح: «فاتورة بيع أصل» و«محضر استبعاد / تكهين» مع قسم «التقارير» (المرحلة 12) زي باقي الطباعة.</small></li>
+    <li><b>التنفيذ على مراحل صغيرة:</b><small>✍ المقترح: (أ) القاعدة والحسابات (0064) ← (ب) Service + اختبار جهازين ← (ج) الشاشة ← (د) تبويب السجل وربطه بـ«📉 الإهلاك».</small></li>
+   </ol>
+  </div>
+  <div class="mnav" id="mnav"></div>
+  <div id="page"></div>
+</div>
+<script>
+const MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const Y=2026*12, mn=m=>MN[m%12]+" "+Math.floor(m/12);
+const dim=m=>new Date(Math.floor(m/12),m%12+1,0).getDate();
+const r2=n=>Math.round(n*100)/100;
+const f=n=>(r2(n)).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fg=n=>n>=0?`<span class="gl-p">${f(n)}</span>`:`<span class="gl-n">(${f(-n)})</span>`;
+const CAT={"أجهزة وحاسبات":["1201","120902","مجمع إهلاك الأجهزة والحاسبات"],"سيارات":["1202","120903","مجمع إهلاك السيارات"],"أثاث ومفروشات":["1203","120904","مجمع إهلاك الأثاث"],"عدد وأجهزة قياس":["1204","120905","مجمع إهلاك العدد والأجهزة"]};
+const AS=[
+ {c:"AST-001",nm:"سيارة نصف نقل هايلكس 2024",cat:"سيارات",cost:1450000,sv:250000,mo:20000,acc:120000,last:Y+10,vat:1,s:"po",st0:Y+5},
+ {c:"AST-002",nm:"لابتوب Lenovo ThinkPad — المبيعات",cat:"أجهزة وحاسبات",cost:38000,sv:2000,mo:1000,acc:3000,last:Y+10,vat:1,s:"po",st0:Y+8},
+ {c:"AST-003",nm:"مكاتب وكراسي الإدارة (قديم)",cat:"أثاث ومفروشات",cost:120000,sv:0,mo:1000,acc:47000,last:Y+10,vat:0,s:"po",st0:Y,old:1},
+ {c:"AST-004",nm:"جهاز قياس ليزر Leica",cat:"عدد وأجهزة قياس",cost:85000,sv:5000,mo:2833.33,acc:25499.97,last:Y+10,vat:1,s:"po",st0:Y+2},
+ {c:"AST-005",nm:"تكييف سبليت 3 حصان — الصالة",cat:"أثاث ومفروشات",cost:42000,sv:2000,mo:666.67,acc:6666.70,last:Y+3,vat:1,s:"po",fz:1,st0:Y},
+ {c:"AST-006",nm:"طابعة HP LaserJet (قديمة)",cat:"أجهزة وحاسبات",cost:9000,sv:600,mo:233.33,acc:8400,last:Y+3,vat:0,s:"po",done:1,st0:Y},
+ {c:"AST-007",nm:"سيارة ملاكي كورولا — المدير",cat:"سيارات",cost:900000,sv:150000,mo:12500,acc:50000,last:Y+10,vat:1,s:"po",st0:Y+7},
+ {c:"AST-008",nm:"شاشة عرض Samsung 75 — الاجتماعات",cat:"أجهزة وحاسبات",cost:55000,sv:5000,mo:1388.89,acc:0,last:null,vat:1,s:"dr",st0:Y+10},
+ {c:"AST-009",nm:"ماكينة تصوير Canon iR 2520",cat:"أجهزة وحاسبات",cost:60000,sv:3000,mo:1583.33,acc:14249.97,last:Y+8,vat:1,s:"sold",doc:"DSP-2026-00001",st0:Y}];
+const byC=c=>AS.find(a=>a.c===c);
+const CUS=[{c:"CUS-0012",nm:"شركة النور للمقاولات",bal:85000,lim:250000},{c:"CUS-0031",nm:"م. خالد عبد الرحمن",bal:0,lim:50000},{c:"CUS-0044",nm:"مؤسسة الأمل للتجارة",bal:190000,lim:200000}];
+const PAY={trs:["110101","الخزينة الرئيسية — TRS-001"],bnk:["110201","البنك الأهلي — جاري BNK-001-01"]};
+const DATES=[{d:"15/10/2026",m:Y+9,day:15},{d:"30/11/2026",m:Y+10,day:30},{d:"09/12/2026",m:Y+11,day:9},{d:"15/12/2026",m:Y+11,day:15},{d:"31/12/2026",m:Y+11,day:31}];
+const KIND={cash:"💵 بيع نقدي",credit:"🧾 بيع آجل",scrap:"🗑 استبعاد / تكهين"};
+const REASON=["تالف — مايتصلحش","مفقود / سرقة","تقادم — مابقاش بيتستخدم","أخرى"];
+// المستندات المرحّلة قبل كده (وهمية)
+const DOCS=[{no:"DSP-2026-00001",date:"20/09/2026",kind:"cash",pay:"trs",cust:null,reason:0,by:"منى",at:"20/09/2026 12:40",
+ lines:[{c:"AST-009",nm:"ماكينة تصوير Canon iR 2520",cat:"أجهزة وحاسبات",cost:60000,acc0:12666.64,dep:1583.33,accT:14249.97,book:45750.03,price:30000,vat:4200,gl:-15750.03,mths:"سبتمبر"}],st:"posted"}];
+const V={m:0,can:{post:1,unpost:1},closed:0,nov:0,cf:0,dec:0,msg:"",mt:"ok",tab:0,step:0,aSel:"AST-002",k:"cash",sel:"DSP-2026-00001",cmpMode:"full",dlg:0,rt:4,
+ doc:null};
+function freshDoc(lines){return {no:null,st:"new",kind:"cash",pay:"trs",cust:0,reason:0,di:3,vat:1,note:"",lines:lines||[],snap:null};}
+V.doc=freshDoc([{c:"AST-002",price:36000}]);
+const lastPostedM=()=>V.dec?Y+11:V.nov?Y+9:Y+10;
+function say(t,k="ok"){V.msg=t;V.mt=k;}
+const D=()=>DATES[V.doc.di];
+// ===== الحساب
+function dep(a,dt,mode){mode=mode||"full";
+ if(a.fz)return {rows:[],amt:0,note:"⏸ الإهلاك موقوف مؤقتاً — مفيش إهلاك لحد البيع"};
+ if(a.done||a.acc>=a.cost-a.sv)return {rows:[],amt:0,note:"اتهلك بالكامل — القيمة الدفترية = الخردة"};
+ if(a.last!=null&&dt.m<a.last)return {rows:[],amt:0,err:`اترحّل له إهلاك لحد ${mn(a.last)} — بعد تاريخ البيع ${dt.d}. الغي ترحيل إهلاك ${MN[a.last%12]} الأول`};
+ if(a.last!=null&&dt.m===a.last)return {rows:[],amt:0,note:`إهلاك ${mn(dt.m)} (شهر البيع) اترحّل كامل قبل كده`};
+ const rows=[];let room=a.cost-a.sv-a.acc;const from=a.last==null?a.st0:a.last+1;
+ for(let m=from;m<=dt.m;m++){let v=a.mo,k="late";if(m===dt.m){k="sale";v=mode==="days"?r2(a.mo*dt.day/dim(m)):mode==="none"?0:a.mo;}v=Math.min(v,room);room-=v;if(v>0||k==="sale")rows.push({m,v:r2(v),k});}
+ return {rows,amt:r2(rows.reduce((t,r)=>t+r.v,0))};}
+function calc(l,doc,mode){doc=doc||V.doc;const a=byC(l.c);const dp=dep(a,DATES[doc.di],mode);const accT=r2(a.acc+dp.amt);const book=r2(a.cost-accT);
+ const price=doc.kind==="scrap"?0:(+l.price||0);const vat=doc.kind!=="scrap"&&doc.vat?r2(price*0.14):0;return {a,dp,accT,book,price,vat,gl:r2(price-book)};}
+function totals(doc){doc=doc||V.doc;const cs=doc.lines.map(l=>calc(l,doc));const s=k=>r2(cs.reduce((t,x)=>t+(typeof k==="function"?k(x):x[k]),0));
+ return {cs,n:cs.length,cost:s(x=>x.a.cost),acc0:s(x=>x.a.acc),dep:s(x=>x.dp.amt),accT:s("accT"),book:s("book"),price:s("price"),vat:s("vat"),gain:s(x=>x.gl>0?x.gl:0),loss:s(x=>x.gl<0?-x.gl:0)};}
+function entry(doc){doc=doc||V.doc;const t=totals(doc);const L=[];const add=(sec,code,nm,d,c)=>{if(r2(d)||r2(c))L.push({sec,code,nm,d:r2(d),c:r2(c)});};
+ if(t.dep){add("إهلاك لحد البيع","5211","إهلاك الأصول الثابتة",t.dep,0);const g={};t.cs.forEach(x=>{if(!x.dp.amt)return;const k=CAT[x.a.cat];g[k[1]]=g[k[1]]||[k[2],0];g[k[1]][1]+=x.dp.amt;});Object.entries(g).forEach(([c,[n,v]])=>add("إهلاك لحد البيع",c,n,0,v));}
+ const sec=doc.kind==="scrap"?"الاستبعاد":"البيع";
+ if(doc.kind!=="scrap"){const tot=t.price+t.vat;if(doc.kind==="credit"){const cu=CUS[doc.cust];add(sec,"1103","العملاء — "+cu.nm+" ("+cu.c+")",tot,0);}else add(sec,PAY[doc.pay][0],PAY[doc.pay][1],tot,0);}
+ const ga={},gc={};t.cs.forEach(x=>{const k=CAT[x.a.cat];ga[k[1]]=ga[k[1]]||[k[2],0];ga[k[1]][1]+=x.accT;gc[k[0]]=gc[k[0]]||[x.a.cat,0];gc[k[0]][1]+=x.a.cost;});
+ Object.entries(ga).forEach(([c,[n,v]])=>add(sec,c,n,v,0));
+ if(t.loss)add(sec,"5501","خسائر بيع واستبعاد أصول (جديد)",t.loss,0);
+ Object.entries(gc).forEach(([c,[n,v]])=>add(sec,c,n,0,v));
+ if(t.vat)add(sec,"2103","ض.ق.م — مخرجات",0,t.vat);
+ if(t.gain)add(sec,"4303","أرباح بيع أصول ثابتة (جديد)",0,t.gain);
+ return L;}
+// ===== التحقق
+function checks(doc){doc=doc||V.doc;const out=[];const t=totals(doc);
+ if(!doc.lines.length)out.push(["no","ضيف أصل واحد على الأقل"]);
+ t.cs.forEach(x=>{if(x.dp.err)out.push(["no",x.a.c+": "+x.dp.err]);if(doc.kind!=="scrap"&&x.price<=0)out.push(["no",x.a.c+": اكتب سعر البيع"]);});
+ if(doc.kind==="credit"){const cu=CUS[doc.cust];const tot=t.price+t.vat;if(cu.bal+tot>cu.lim)out.push(["wr",`حد ائتمان ${cu.nm} ${f(cu.lim)} — الرصيد بعد البيع ${f(cu.bal+tot)} (محتاج صلاحية «تجاوز حد الائتمان»)`]);}
+ if(t.loss)out.push(["wr",`فيه خسارة ${f(t.loss)} — هتظهر في رسالة تأكيد`]);
+ if(t.cs.some(x=>x.dp.rows.some(r=>r.k==="late")))out.push(["in","فيه شهور متأخرة مااترحّلتش — بتتحسب مع البيع"]);
+ if(V.closed)out.push(["no","السنة المالية 2026 مقفولة"]);
+ if(!out.some(o=>o[0]==="no"))out.unshift(["ok","جاهز للترحيل"]);
+ return out;}
+// ===== العمليات
+function nextNo(){return "DSP-2026-"+String(DOCS.length+1).padStart(5,"0");}
+function saveDraft(){const d=V.doc;if(d.st==="posted"){say("✖ المستند مترحّل","no");return;}if(V.closed){say("✖ السنة المالية 2026 مقفولة","no");return;}if(!d.lines.length){say("✖ ضيف أصل الأول","no");return;}
+ if(!d.no)d.no=nextNo();d.st="draft";d.snap=JSON.stringify(totals(d).cs.map(x=>[x.a.c,x.dp.amt,x.book]));say(`✔ اتحفظت المسودة ${d.no} — الأرقام اتحسبت. راجعها ودوس «✔ ترحيل»`);}
+function recalc(){const d=V.doc;if(d.st!=="draft"){say("مفيش مسودة","inf");return;}d.snap=JSON.stringify(totals(d).cs.map(x=>[x.a.c,x.dp.amt,x.book]));say("🔄 اتعملت إعادة حساب — الأرقام دلوقتي من القاعدة","inf");}
+function post(){const d=V.doc;
+ if(!V.can.post){say("✖ مالكش صلاحية «ترحيل» على شاشة بيع / استبعاد الأصول","no");return;}
+ if(d.st==="posted"){say("✖ المستند مترحّل قبل كده","no");return;}
+ if(d.st!=="draft"){say("✖ احفظ المسودة الأول («💾 حفظ مسودة») وبعدين رحّل","no");return;}
+ if(V.closed){say("✖ السنة المالية 2026 مقفولة — مينفعش يترحّل فيها بيع","no");return;}
+ if(V.cf){V.cf=0;const a=byC(d.lines[0].c);a.s="sold";a.doc="DSP-2026-0000"+(DOCS.length+2);a.by="منى";say(`✖ ${a.c} اتباع من جهاز تاني (منى) في ${a.doc} قبلك بثواني — مفيش حاجة اترحّلت. شيل الأصل من المستند أو امسح المسودة`,"no");return;}
+ const bad=checks(d).filter(c=>c[0]==="no");if(bad.length){say("✖ "+bad[0][1],"no");return;}
+ const t=totals(d);const sn=JSON.stringify(t.cs.map(x=>[x.a.c,x.dp.amt,x.book]));
+ if(sn!==d.snap){say("✖ الأرقام اتغيّرت من ساعة ما اتحفظت المسودة (إهلاك اترحّل من جهاز تاني) — دوس «🔄 إعادة حساب» وراجع وبعدين رحّل","no");return;}
+ const sold=t.cs.filter(x=>x.a.s!=="po");if(sold.length){say(`✖ ${sold[0].a.c} ${sold[0].a.s==="dr"?"مسودة في السجل — امسحه بدل ما تستبعده":"اتباع قبل كده في "+sold[0].a.doc}`,"no");return;}
+ if(!confirm(`ترحيل ${KIND[d.kind]} ${d.no}؟\n${t.n} أصل — القيمة الدفترية ${f(t.book)}${d.kind!=="scrap"?"\nسعر البيع "+f(t.price)+" + ض.ق.م "+f(t.vat):""}\n${t.loss?"⚠ خسارة "+f(t.loss):""}${t.gain?" مكسب "+f(t.gain):""}`))return;
+ const lines=t.cs.map(x=>({c:x.a.c,nm:x.a.nm,cat:x.a.cat,cost:x.a.cost,acc0:x.a.acc,dep:x.dp.amt,accT:x.accT,book:x.book,price:x.price,vat:x.vat,gl:x.gl,mths:x.dp.rows.map(r=>MN[r.m%12]).join(" · ")||"—"}));
+ t.cs.forEach(x=>{const a=x.a;a.prev={acc:a.acc,last:a.last};a.acc=x.accT;if(x.dp.rows.length)a.last=DATES[d.di].m;a.s=d.kind==="scrap"?"scr":"sold";a.doc=d.no;});
+ d.st="posted";d.entryL=entry(d);
+ const i=DOCS.findIndex(x=>x.no===d.no);const rec={no:d.no,date:DATES[d.di].d,kind:d.kind,pay:d.pay,cust:d.cust,reason:d.reason,by:"user",at:"09/12/2026 10:"+(15+DOCS.length),lines,st:"posted",ref:d};if(i>=0)DOCS[i]=rec;else DOCS.push(rec);
+ V.sel=d.no;say(`✔ اترحّل ${d.no} — ${t.n} أصل اتشالوا من الخدمة ومن «📉 الإهلاك»${t.gain?" · مكسب "+f(t.gain):""}${t.loss?" · خسارة "+f(t.loss):""}`);}
+function unpost(no){no=no||V.doc.no;const r=DOCS.find(x=>x.no===no);
+ if(!r||r.st!=="posted"){say("✖ المستند مش مترحّل","no");return;}
+ if(!V.can.unpost){say("✖ مالكش صلاحية «إلغاء الترحيل»","no");return;}
+ if(V.closed){say("✖ السنة المالية 2026 مقفولة — ترحيل البيع مايتلغيش","no");return;}
+ if(!confirm(`إلغاء ترحيل ${no}؟\nالقيد وسطور إهلاك البيع هيتمسحوا، والأصول ترجع «في الخدمة» وتدخل «📉 الإهلاك» تاني.`))return;
+ r.lines.forEach(l=>{const a=byC(l.c);if(a.prev){a.acc=a.prev.acc;a.last=a.prev.last;}else{a.acc=r2(l.acc0);a.last=Y+7;}a.s="po";a.doc=null;});
+ r.st="draft";if(r.ref){r.ref.st="draft";}else{V.doc={...freshDoc(r.lines.map(l=>({c:l.c,price:l.price}))),no:r.no,st:"draft",kind:r.kind,pay:r.pay,di:3};V.doc.snap=JSON.stringify(totals().cs.map(x=>[x.a.c,x.dp.amt,x.book]));r.ref=V.doc;}
+ say(`✔ اتلغى ترحيل ${no} — رجع مسودة والأصول رجعت «في الخدمة» (الشهور اللي فاتتها بتدخل مع أول شهر إهلاك)`);}
+function delDraft(){const d=V.doc;if(d.st!=="draft"){say("مفيش مسودة تتمسح","inf");return;}if(!confirm(`مسح المسودة ${d.no}؟`))return;const i=DOCS.findIndex(x=>x.no===d.no);if(i>=0)DOCS.splice(i,1);say(`✔ اتمسحت المسودة ${d.no} — ورقمها هيرجع للمستند الجاي`);V.doc=freshDoc();}
+function newDoc(lines){V.doc=freshDoc(lines);V.tab=0;say("مستند جديد — اختار النوع والتاريخ وضيف الأصول","inf");}
+function addLine(c,p){const d=V.doc;if(d.st==="posted")return;if(!c){say("✖ اختار الأصل","no");return;}if(d.lines.some(l=>l.c===c)){say("✖ الأصل موجود في المستند","no");return;}const a=byC(c);
+ if(a.s==="dr"){say(`✖ ${c} مسودة في السجل (مااترحّلش) — امسحه من السجل بدل ما تبيعه`,"no");return;}if(a.s!=="po"){say(`✖ ${c} اتباع / اتستبعد قبل كده في ${a.doc}`,"no");return;}
+ d.lines.push({c,price:+p||0});if(d.st==="draft")say("اتغيّر المستند — دوس «💾 حفظ مسودة» تاني","inf");else V.msg="";}
+// ===== أجزاء مشتركة
+const B=(cls,t,a,off)=>`<span class="btn ${cls} ${off?"off":""}" ${a||""}>${t}</span>`;
+const OR='style="background:#C2410C;color:#fff;border-color:#C2410C"';
+function win(title,inner,tb){return `<div class="scr"><div class="wbar">${title}<span class="x">— ▢ ✕</span></div><div class="body">${tb?`<div class="tbar">${tb}</div>`:""}${V.msg?`<div class="msg ${V.mt}">${V.msg}</div>`:""}${inner}</div></div>`;}
+function stdBar(){const d=V.doc,p=d.st==="posted";return B("g","🔍 بحث","")+B("g","جديد",'data-new="1"')+B("w","💾 حفظ مسودة",'data-draft="1"',p)+B("w","🔄 إعادة حساب",'data-recalc="1"',d.st!=="draft")+B("g","✔ ترحيل",'data-post="1"',p||!V.can.post)+B("","↩ إلغاء الترحيل",'data-unpost="1" '+OR,!p||!V.can.unpost)+B("w","🗑 حذف المسودة",'data-del="1"',d.st!=="draft")+B("b","⇩ تصدير",'style="background:#0E7490;border-color:#0E7490"')+B("k","خروج",'style="background:#1F2937;border-color:#1F2937"');}
+function stTag(d){return d.st==="posted"?`<span class="st po">مرحّل ✔</span>`:d.st==="draft"?`<span class="st dr">مسودة</span>`:`<span class="st dr">جديد — لسه مااتحفظش</span>`;}
+function kindSel(){const p=V.doc.st==="posted";return `<span class="kind ${p?"dis":""}">${Object.entries(KIND).map(([k,t])=>`<span class="${V.doc.kind===k?"on":""}" data-kind="${k}">${t}</span>`).join("")}</span>`;}
+function payField(){const d=V.doc,p=d.st==="posted"?"disabled":"";
+ if(d.kind==="cash")return `<label>الدفع *</label><div class="lkw"><select class="sl" data-pay="1" ${p}><option value="trs" ${d.pay==="trs"?"selected":""}>${PAY.trs[1]}</option><option value="bnk" ${d.pay==="bnk"?"selected":""}>${PAY.bnk[1]}</option></select><span class="lkb">🔍</span></div>`;
+ if(d.kind==="credit"){const cu=CUS[d.cust];return `<label>العميل *</label><div><div class="lkw"><select class="sl" data-cust="1" ${p}>${CUS.map((c,i)=>`<option value="${i}" ${d.cust===i?"selected":""}>${c.c} — ${c.nm}</option>`).join("")}</select><span class="lkb">🔍</span></div><small style="color:#1D4ED8;font-weight:700">الرصيد ${f(cu.bal)} · حد الائتمان ${f(cu.lim)}</small></div>`;}
+ return `<label>السبب *</label><select class="sl" data-reason="1" ${p}>${REASON.map((r,i)=>`<option value="${i}" ${d.reason===i?"selected":""}>${r}</option>`).join("")}</select>`;}
+function dateSel(){const p=V.doc.st==="posted"?"disabled":"";return `<select class="sl n" data-date="1" ${p}>${DATES.map((x,i)=>`<option value="${i}" ${V.doc.di===i?"selected":""}>${x.d}</option>`).join("")}</select>`;}
+function docForm(){const d=V.doc,p=d.st==="posted";
+ return `<div class="fcard"><h4 style="display:flex;gap:10px;align-items:center">بيانات المستند ${kindSel()}</h4><div class="formrow"><label>رقم المستند</label><input class="in ro" value="${d.no||"(بيتصرف مع الحفظ)"}" readonly><label>الحالة</label><div>${stTag(d)}</div><label>التاريخ *</label>${dateSel()}
+ ${payField()}<label>ض.ق.م</label><label class="ck" style="${d.kind==="scrap"?"opacity:.45":""}"><input type="checkbox" data-vat="1" ${d.vat&&d.kind!=="scrap"?"checked":""} ${p||d.kind==="scrap"?"disabled":""}> عليه ض.ق.م 14% على سعر البيع</label><label>البيان</label><input class="in" value="${d.note||(d.kind==="scrap"?"استبعاد أصول — "+REASON[d.reason]:"بيع أصول ثابتة")}" ${p?"disabled":""}></div></div>`;}
+function linesTable(o={}){const d=V.doc,p=d.st==="posted";const t=totals();
+ const body=t.cs.map((x,i)=>`<tr><td>${i+1}</td><td>${x.a.c}</td><td class="nm">${x.a.nm}${x.dp.err?`<span class="ln-e">✖ ${x.dp.err}</span>`:x.dp.note?`<span class="ln-i">${x.dp.note}</span>`:x.dp.rows.some(r=>r.k==="late")?`<span class="ln-w">⚠ ${x.dp.rows.length} شهور إهلاك لسه مااترحّلتش — بتتحسب مع البيع</span>`:""}</td><td>${x.a.cat}</td><td class="mn">${f(x.a.cost)}</td><td class="mn">${f(x.a.acc)}</td><td class="mn">${f(x.dp.amt)}</td><td class="mn">${f(x.accT)}</td><td class="mn"><b>${f(x.book)}</b></td>
+  <td>${d.kind==="scrap"?"—":`<input class="in pr" data-price="${x.a.c}" value="${x.price}" ${p?"disabled":""}>`}</td><td class="mn">${x.vat?f(x.vat):"—"}</td><td class="mn">${fg(x.gl)}</td>${p?"":`<td><span style="cursor:pointer;color:#B91C1C" data-rm="${x.a.c}">🗑</span></td>`}</tr>`).join("");
+ const opts=AS.filter(a=>!d.lines.some(l=>l.c===a.c)).map(a=>`<option value="${a.c}">${a.c} — ${a.nm}${a.s==="po"?"":a.s==="dr"?" (مسودة)":" (اتباع)"}</option>`).join("");
+ return `<div class="tblw" style="min-height:${o.h||150}px;max-height:260px"><table class="tbl"><thead><tr><th>#</th><th>الكود</th><th>الأصل</th><th>الفئة</th><th>التكلفة</th><th>المجمع لحد آخر ترحيل</th><th>إهلاك لحد البيع</th><th>المجمع عند البيع</th><th>القيمة الدفترية</th><th>سعر البيع</th><th>ض.ق.م</th><th>مكسب / (خسارة)</th>${p?"":"<th></th>"}</tr></thead><tbody>${body||`<tr><td class="empty" colspan="13">مفيش أصول — ضيف من تحت</td></tr>`}</tbody></table></div>
+ ${p||o.noadd?"":`<div class="addrow"><div class="fl it"><label>إضافة أصل (في الخدمة بس)</label><div class="lkw"><select class="sl" id="addSel"><option value="">— اختار الأصل —</option>${opts}</select><span class="lkb">🔍</span></div></div>${d.kind==="scrap"?"":`<div class="fl s"><label>سعر البيع</label><input class="in n" id="addPrice" placeholder="0.00"></div>`}${B("g","➕ إضافة أصل",'data-add="1"')}</div>`}`;}
+function depTable(o={}){const t=totals();const rows=[];t.cs.forEach(x=>{if(x.dp.err||x.dp.note){rows.push(`<tr><td>${x.a.c}</td><td class="nm">${x.a.nm}</td><td colspan="3" class="nm">${x.dp.err?`<span class="ln-e">✖ ${x.dp.err}</span>`:`<span class="ln-i">${x.dp.note}</span>`}</td></tr>`);return;}
+  x.dp.rows.forEach(r=>rows.push(`<tr><td>${x.a.c}</td><td class="nm">${x.a.nm}</td><td>${mn(r.m)}</td><td>${r.k==="late"?'<span class="tag late">متأخر — مااترحّلش</span>':'<span class="tag due" style="background:#FDF2F8;color:#9D174D;border-color:#F9A8D4">شهر البيع</span>'}</td><td class="mn">${f(r.v)}</td></tr>`));});
+ return `<div class="tblw" style="min-height:${o.h||150}px"><table class="tbl"><thead><tr><th>الكود</th><th>الأصل</th><th>الشهر</th><th>النوع</th><th>الإهلاك</th></tr></thead><tbody>${rows.join("")||`<tr><td class="empty" colspan="5">مفيش</td></tr>`}<tr class="tot"><td colspan="4">إجمالي الإهلاك لحد البيع (مدين 5211 / دائن المجمع)</td><td class="mn">${f(t.dep)}</td></tr></tbody></table></div><div class="info">آخر شهر اترحّل في «📉 الإهلاك»: <b>${mn(lastPostedM())}</b> · الشهور دي بتتسجّل للأصل في سطور الإهلاك فـ«📉 الإهلاك» <b>مابيحسبهاش تاني</b> · الأصل بيخرج من الإهلاك من <b>${mn(D().m+1)}</b></div>`;}
+function entryTable(L,no,dt){L=L||entry();const d=L.reduce((s,l)=>s+l.d,0),c=L.reduce((s,l)=>s+l.c,0);let sec="";
+ const rows=L.map(l=>{let h="";if(l.sec!==sec){sec=l.sec;h=`<tr class="sec"><td colspan="4">— ${sec} —</td></tr>`;}return h+`<tr><td>${l.code}</td><td class="nm">${l.nm}</td><td class="mn">${l.d?f(l.d):""}</td><td class="mn">${l.c?f(l.c):""}</td></tr>`;}).join("");
+ return `<div class="info" style="margin:0 0 6px">رقم القيد: <b>${no||"(بيتصرف مع الترحيل)"}</b> · التاريخ: <b>${dt||D().d}</b> · قيد واحد للمستند</div><div class="tblw" style="min-height:140px"><table class="tbl"><thead><tr><th>الحساب</th><th>الاسم</th><th>مدين</th><th>دائن</th></tr></thead><tbody>${rows||`<tr><td class="empty" colspan="4">مفيش</td></tr>`}<tr class="tot"><td colspan="2">الإجمالي ${r2(d)===r2(c)?"(متوازن ✔)":"✖ مش متوازن"}</td><td class="mn">${f(d)}</td><td class="mn">${f(c)}</td></tr></tbody></table></div>`;}
+function side(o={}){const d=V.doc,t=totals();const gl=r2(t.gain-t.loss);const ck=checks();
+ return `<div class="side" style="width:${o.w||320}px"><div class="sr">النوع<b style="font-size:12.5px">${KIND[d.kind]}</b></div><div class="sr">عدد الأصول<b>${t.n}</b></div><div class="sr">التكلفة<b>${f(t.cost)}</b></div><div class="sr">المجمع عند البيع<b>${f(t.accT)}</b><small class="fc" style="width:100%;text-align:left">منه إهلاك لحد البيع ${f(t.dep)}</small></div><div class="sr">القيمة الدفترية<b>${f(t.book)}</b></div>
+ ${d.kind==="scrap"?"":`<div class="sr">سعر البيع<b>${f(t.price)}</b></div><div class="sr">ض.ق.م 14%<b>${f(t.vat)}</b></div><div class="net egp">${d.kind==="credit"?"على العميل":"داخل "+(d.pay==="trs"?"الخزنة":"البنك")}<b>${f(t.price+t.vat)}</b></div>`}
+ <div class="net ${gl<0?"loss":"gain"}">${d.kind==="scrap"?"خسارة الاستبعاد":gl<0?"خسارة البيع":"مكسب البيع"}<b>${f(Math.abs(gl))}</b></div>
+ ${o.nock?"":`<div class="ckl">${ck.map(([k,t])=>`<div class="${k==="ok"?"ok":k==="no"?"no":k==="wr"?"wr":"in"}"><b>${k==="ok"?"✔":k==="no"?"✖":k==="wr"?"⚠":"ℹ"}</b>${t}</div>`).join("")}</div>`}</div>`;}
+// سجل الأصول — تبويب البيع
+function regTab(a){const r=a.doc?DOCS.find(x=>x.no===a.doc):null;const l=r?r.lines.find(x=>x.c===a.c):null;
+ if(a.s==="dr")return `<div class="msg inf">الأصل مسودة (مااترحّلش) — مابيتباعش. لو مش هيتستخدم امسحه من السجل.</div>`;
+ if(!l)return `<div style="text-align:center;padding:22px;color:#475569;font-weight:800">✔ الأصل في الخدمة — مااتباعش ولا اتستبعد<br><br>${B("g","🏷️ بيع / استبعاد الأصل ده",'data-sellthis="'+a.c+'"')}</div>`;
+ return `<div class="row"><div style="flex:1"><div class="kv">رقم المستند<b>${r.no}</b></div><div class="kv">النوع<b>${KIND[r.kind]}</b></div><div class="kv">التاريخ<b>${r.date}</b></div><div class="kv">${r.kind==="credit"?"العميل":r.kind==="scrap"?"السبب":"الدفع"}<b>${r.kind==="credit"?CUS[r.cust].nm:r.kind==="scrap"?REASON[r.reason]:PAY[r.pay][1]}</b></div><div class="kv">اترحّل بواسطة<b>${r.by} — ${r.at}</b></div><div class="kv">شهور الإهلاك مع البيع<b>${l.mths}</b></div></div>
+ <div style="flex:1"><table class="mini"><tr><td>التكلفة</td><td class="n">${f(l.cost)}</td></tr><tr><td>المجمع قبل البيع</td><td class="n">${f(l.acc0)}</td></tr><tr><td>إهلاك لحد البيع</td><td class="n">${f(l.dep)}</td></tr><tr><td>المجمع عند البيع</td><td class="n">${f(l.accT)}</td></tr><tr><td><b>القيمة الدفترية</b></td><td class="n"><b>${f(l.book)}</b></td></tr><tr><td>سعر البيع</td><td class="n">${f(l.price)}</td></tr><tr><td>ض.ق.م</td><td class="n">${f(l.vat)}</td></tr><tr><td><b>مكسب / (خسارة)</b></td><td class="n">${fg(l.gl)}</td></tr></table></div></div>
+ <div class="abar" style="margin-top:8px">${B("o","↗ فتح المستند",'data-open="'+r.no+'"')}${B("","↩ إلغاء ترحيل البيع",'data-unpostno="'+r.no+'" '+OR,!V.can.unpost)}<span class="hint">إلغاء الترحيل من هنا = نفس «↩ إلغاء الترحيل» في شاشة البيع</span></div>`;}
+function regSched(a){const rows=[];for(let m=Math.max(a.st0,Y+6);m<=Y+11;m++){const sold=a.s!=="po"&&a.s!=="dr";const lastM=a.last;let tag;
+  if(a.s==="dr")tag='<span class="tag off">لسه</span>';else if(sold&&m>lastM)tag='<span class="tag off">✖ بعد البيع — مابيتهلكش</span>';else if(lastM!=null&&m<=lastM)tag=sold&&m===lastM&&a.doc!=="DSP-2026-00001"?`<span class="tag ok">✔ ${a.doc}</span>`:`<span class="tag ok">✔ DEP-2026-${String(m-Y+1).padStart(5,"0")}</span>`;else if(a.fz)tag='<span class="tag fz">⏸ موقوف</span>';else tag=m<=lastPostedM()+1?'<span class="tag due">⏳ مستحق</span>':'<span class="tag off">لسه</span>';
+  rows.push(`<tr><td>${String(m%12+1).padStart(2,"0")}/2026</td><td class="mn">${f(a.mo)}</td><td>${tag}</td></tr>`);}
+ return `<div class="tblw" style="max-height:200px;min-height:120px"><table class="tbl"><thead><tr><th>الشهر</th><th>الإهلاك</th><th>الترحيل</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;}
+function stLabel(a){return a.s==="po"?'<span class="st po">في الخدمة ✔ مرحّل</span>':a.s==="dr"?'<span class="st dr">مسودة</span>':a.s==="scr"?'<span class="st" style="background:#F1F5F9;color:#334155;border-color:#CBD5E1">🗑 اتستبعد — '+a.doc+'</span>':'<span class="st" style="background:#FDF2F8;color:#9D174D;border-color:#F9A8D4">🏷️ مباع — '+a.doc+'</span>';}
+function regWin(a,tab,extraTb){const sold=a.s==="sold"||a.s==="scr";
+ const tb=B("g","🔍 بحث","")+B("g","أصل جديد","")+B("k","تعديل","",sold)+B("w","حفظ مسودة","","1")+B("w","ترحيل ✔","","1")+B("","إلغاء الترحيل",OR,sold||a.s==="dr")+B("w","📂 الفئات","")+(extraTb||"")+B("w","تحديث","")+B("k","خروج",'style="background:#1F2937;border-color:#1F2937"');
+ const tabs=["📋 بيانات إضافية","📉 جدول الإهلاك","📒 القيد","📎 المرفقات","🏷️ البيع / الاستبعاد"];
+ return `<div class="scr"><div class="wbar">🏢 سجل الأصول الثابتة<span class="x">— ▢ ✕</span></div><div class="body"><div class="tbar">${tb}</div>${V.msg?`<div class="msg ${V.mt}">${V.msg}</div>`:""}
+ ${sold?`<div class="banner ${a.s==="scr"?"scr":"sold"}">${a.s==="scr"?"🗑 الأصل ده اتستبعد":"🏷️ الأصل ده اتباع"} في ${a.doc} — مقفول: مايتعدّلش ولا يدخل «📉 الإهلاك» ولا يتلغي ترحيله ${B("o","↗ فتح مستند البيع",'data-open="'+a.doc+'"')}</div>`:""}
+ <div class="fcard"><h4>الأصل</h4><div class="frow"><label>كود الأصل</label><input class="in ro" value="${a.c}" readonly><label>الحالة</label><div>${stLabel(a)}</div><label>الفئة</label><input class="in ro" value="${a.cat}" readonly><label>اسم الأصل</label><input class="in ro" style="grid-column:span 3" value="${a.nm}" readonly><label>التكلفة</label><input class="in ro n" value="${f(a.cost)}" readonly></div></div>
+ <div class="low"><div class="kp"><div>التكلفة<b>${f(a.cost)}</b></div><div>القسط الشهري<b>${f(a.mo)}</b></div><div>مجمع الإهلاك<b>${f(a.acc)}</b></div><div>${sold?"الدفترية وقت البيع":"القيمة الدفترية"}<b>${f(a.cost-a.acc)}</b></div></div><div class="main"><div class="tabs">${tabs.map((t,i)=>`<span class="${tab===i?"on":""}" data-rtab="${i}">${t}</span>`).join("")}</div><div class="pane" style="min-height:190px">${tab===4?regTab(a):tab===1?regSched(a):`<div class="empty" style="text-align:center">(زي ما هو في «سجل الأصول»)</div>`}</div></div></div></div></div>`;}
+function assetChips(){return `<div class="demo" style="background:#F0FDF4;border-color:#16A34A;color:#166534">الأصل: ${AS.map(a=>`<span class="chip ${V.aSel===a.c?"on":""}" data-asel="${a.c}" title="${a.nm}">${a.c}${a.s==="sold"?" 🏷️":a.s==="scr"?" 🗑":a.s==="dr"?" 📝":""}</span>`).join("")}</div>`;}
+function oneAsset(c){const d=V.doc;if(d.st==="posted"||d.lines.length===1&&d.lines[0].c===c)return;const a=byC(c);d.lines=[{c,price:d.lines[0]?.price||Math.round((a.cost-a.acc)/1000)*1000}];if(d.st==="draft")say("اتغيّر الأصل — دوس «💾 حفظ مسودة» تاني","inf");}
+const TITLE="🏷️ بيع / استبعاد الأصول الثابتة";
+// ===== النماذج الخمسة
+const M=[
+["شاشة لوحدها بشكل الفاتورة: البيانات فوق + الأصول (كذا أصل) + «إضافة أصل» تحت + الإجماليات يمين","زي «الفاتورة السعودية»: النوع (💵 نقدي · 🧾 آجل · 🗑 استبعاد) والتاريخ والدفع فوق ← الأصول سطور (كل أصل بإهلاكه لحد البيع وقيمته الدفترية وسعره ومكسبه / خسارته) ← الإجماليات و«جاهز؟» يمين. تبويبات «📉 الإهلاك لحد البيع» و«📒 القيد». مسودة ← ترحيل.",
+ ()=>{const t=totals();const tabs=[`📋 الأصول <span class="cnt">${t.n}</span>`,"📉 الإهلاك لحد البيع","📒 القيد"];
+  return win(TITLE,`${docForm()}<div class="row">${side()}<div style="flex:1;min-width:0"><div class="tabs">${tabs.map((x,i)=>`<span class="${V.tab===i?"on":""}" data-tab="${i}">${x}</span>`).join("")}</div><div class="pane">${V.tab===0?linesTable():V.tab===1?depTable():entryTable(V.doc.st==="posted"?V.doc.entryL:null,V.doc.st==="posted"?V.doc.no:null)}</div></div></div>`,stdBar());}],
+["أصل واحد في المستند: فورم بعرض الشاشة + 🔍 + كروت الأرقام","زي «سجل الأصول» النموذج 1: تختار الأصل بـ🔍 ← كروت فوق (التكلفة · المجمع · إهلاك لحد البيع · الدفترية · السعر · المكسب / الخسارة) بتتحسب وانت بتكتب. تحت: الإهلاك لحد البيع والقيد جنب بعض. كل أصل مستند لوحده.",
+ ()=>{const d=V.doc;if(!d.lines.length&&d.st!=="posted")d.lines=[{c:"AST-002",price:36000}];if(d.lines.length>1&&d.st!=="posted")d.lines=[d.lines[0]];const x=totals().cs[0];const p=d.st==="posted";
+  const opts=AS.map(a=>`<option value="${a.c}" ${x&&x.a.c===a.c?"selected":""}>${a.c} — ${a.nm}${a.s==="po"?"":a.s==="dr"?" (مسودة)":" (اتباع)"}</option>`).join("");
+  const kp=(t,v,c)=>`<div class="sr" style="flex-direction:column;align-items:flex-start;min-height:58px;${c||""}"><small style="color:#6B7280">${t}</small><b>${v}</b></div>`;
+  return win(TITLE+" — أصل واحد",`<div class="fcard"><h4 style="display:flex;gap:10px;align-items:center">بيع / استبعاد أصل ${kindSel()}</h4><div class="formrow"><label>الأصل *</label><div class="lkw" style="grid-column:span 3"><select class="sl" data-one="1" ${p?"disabled":""}>${opts}</select><span class="lkb">🔍</span></div><label>رقم المستند</label><input class="in ro" value="${d.no||"(بيتصرف مع الحفظ)"}" readonly>
+  <label>التاريخ *</label>${dateSel()}${payField()}<label>الحالة</label><div>${stTag(d)}</div>
+  <label>سعر البيع${d.kind==="scrap"?"":" *"}</label><input class="in n" data-price="${x?x.a.c:""}" value="${d.kind==="scrap"?"0":x?x.price:0}" ${p||d.kind==="scrap"?"disabled":""}><label>ض.ق.م</label><label class="ck"><input type="checkbox" data-vat="1" ${d.vat&&d.kind!=="scrap"?"checked":""} ${p||d.kind==="scrap"?"disabled":""}> 14% = ${f(x?x.vat:0)}</label></div></div>
+  ${x?`<div class="pgrid" style="grid-template-columns:repeat(7,minmax(0,1fr))">${kp("التكلفة",f(x.a.cost))}${kp("المجمع لحد "+(x.a.last!=null?MN[x.a.last%12]:"—"),f(x.a.acc))}${kp("إهلاك لحد البيع",f(x.dp.amt))}${kp("المجمع عند البيع",f(x.accT))}${kp("القيمة الدفترية",f(x.book),"background:#EFF6FF;border-color:#BFDBFE")}${kp(d.kind==="scrap"?"—":"سعر البيع + ض.ق.م",d.kind==="scrap"?"—":f(x.price+x.vat))}${kp(x.gl<0?"خسارة":"مكسب",f(Math.abs(x.gl)),x.gl<0?"background:#FEF2F2;border-color:#FECACA;color:#B91C1C":"background:#ECFDF3;border-color:#B7E4C7;color:#087443")}</div>
+  ${x.dp.err?`<div class="cf">✖ ${x.dp.err}</div>`:""}`:""}
+  <div class="row"><div style="flex:1;min-width:0"><div class="secT">📉 الإهلاك لحد البيع</div>${depTable({h:110})}</div><div style="flex:1.2;min-width:0"><div class="secT">📒 القيد</div>${entryTable(p?d.entryL:null,p?d.no:null)}</div></div>`,stdBar());}],
+["من غير شاشة جديدة: زرار «🏷️ بيع / استبعاد» جوه «سجل الأصول» ← نافذة منبثقة + تبويب «🏷️ البيع / الاستبعاد»","في شريط السجل زرار «🏷️ بيع / استبعاد» بيفتح نافذة للأصل المفتوح (النوع · التاريخ · السعر · الإهلاك لحد البيع · القيد · ترحيل). بعد الترحيل: الأصل عليه شريط «مباع» ومقفول، وتبويب «🏷️ البيع / الاستبعاد» بيبيّن المستند والأرقام و«↩ إلغاء ترحيل البيع». (جرّب AST-009 — اتباع في سبتمبر.)",
+ ()=>{const a=byC(V.aSel);const ok=a.s==="po";
+  const dlg=V.dlg&&ok?(()=>{oneAsset(a.c);const d=V.doc;const x=totals().cs[0];return `<div class="dlg"><div class="box" style="width:88%"><div class="bh">🏷️ بيع / استبعاد — ${a.c} ${a.nm}<span data-dlg="0">✕</span></div><div class="bb">${V.msg?`<div class="msg ${V.mt}" style="margin-bottom:6px">${V.msg}</div>`:""}<div class="tbar" style="border:none">${kindSel()}${B("w","💾 حفظ مسودة",'data-draft="1"',d.st==="posted")}${B("g","✔ ترحيل",'data-post="1"',d.st==="posted"||!V.can.post)}${B("w","🗑 حذف المسودة",'data-del="1"',d.st!=="draft")}</div>
+  <div class="formrow" style="margin-bottom:8px"><label>التاريخ *</label>${dateSel()}${payField()}<label>سعر البيع</label><input class="in n" data-price="${a.c}" value="${d.kind==="scrap"?0:x.price}" ${d.kind==="scrap"||d.st==="posted"?"disabled":""}></div>
+  <div class="row">${side({w:270,nock:0})}<div style="flex:1;min-width:0">${depTable({h:80})}${entryTable(d.st==="posted"?d.entryL:null,d.st==="posted"?d.no:null)}</div></div></div></div></div>`;})():"";
+  return assetChips()+`<div style="position:relative">${regWin(a,V.rt,B("g","🏷️ بيع / استبعاد",'data-dlg="1" style="background:#9D174D;border-color:#9D174D"',!ok))}${dlg}</div>`;}],
+["معالج 4 خطوات: الأصل ← الإهلاك لحد البيع ← السعر والدفع ← القيد والترحيل","للمستخدم اللي مش محاسب. الخطوة 2 بتبيّن خط زمني للأصل (المرحّل ✔ · المتأخر ⏳ · شهر البيع 🏷️ · بعد البيع ✖) و<b>بتقارن التلات طرق لشهر البيع</b> (كامل · بالأيام · من غير) عشان تختار.",
+ ()=>{const d=V.doc;if(!d.lines.length&&d.st!=="posted")d.lines=[{c:"AST-002",price:36000}];if(d.lines.length>1&&d.st!=="posted")d.lines=[d.lines[0]];const s=V.step;const x=totals().cs[0];const a=x.a;const p=d.st==="posted";
+  const st=["١ الأصل والنوع","٢ الإهلاك لحد البيع","٣ السعر والدفع","٤ القيد والترحيل"].map((t,i)=>`<span class="${i===s?"on":i<s?"dn":""}" data-step="${i}">${t}</span>`).join("");
+  let pane="";
+  if(s===0)pane=`<div class="secT">اختار الأصل</div><div style="display:flex;gap:6px;flex-wrap:wrap">${AS.map(z=>`<span class="chip ${z.c===a.c?"on":""}" data-one2="${z.c}" style="${z.s!=="po"?"opacity:.5":""}">${z.c} ${z.nm}${z.s==="po"?"":z.s==="dr"?" (مسودة)":" (اتباع)"}</span>`).join("")}</div><div class="secT" style="margin-top:14px">النوع والتاريخ</div><div style="display:flex;gap:16px;align-items:center">${kindSel()}<span class="mpick">التاريخ ${dateSel()}</span></div><div class="pv">${[["التكلفة",a.cost],["المجمع لحد "+(a.last!=null?MN[a.last%12]:"—"),a.acc],["القيمة الدفترية دلوقتي",a.cost-a.acc],["القسط الشهري",a.mo]].map(([t,v])=>`<div class="sr" style="flex-direction:column;align-items:flex-start">${t}<b>${f(v)}</b></div>`).join("")}</div>`;
+  else if(s===1){const dt=D();const cells=[];for(let m=Y;m<=Y+11;m++){let cls="aft",t="";if(m<a.st0){cls="aft";t="قبل البداية";}else if(a.last!=null&&m<=a.last){cls="po";t="✔ مرحّل";}else if(a.fz){cls="aft";t="⏸ موقوف";}else if(m<dt.m){cls="late";t="⏳ متأخر";}else if(m===dt.m){cls="sale";t="🏷️ البيع";}else t="✖ بعد البيع";cells.push(`<div class="${cls}">${MN[m%12]}<small>${t}</small></div>`);}
+   const modes=[["full","شهر البيع كامل (المقترح)"],["days",`بالأيام لحد يوم البيع (${dt.day} من ${dim(dt.m)}) — زي E3marEG`],["none","من غير شهر البيع"]];
+   const cmp=modes.map(([k,t])=>{const y=calc(d.lines[0],d,k);return `<tr class="${V.cmpMode===k?"on":""}" data-cmp="${k}" style="cursor:pointer"><td style="text-align:right">${V.cmpMode===k?"◉":"○"} ${t}</td><td class="n">${f(y.dp.amt)}</td><td class="n">${f(y.book)}</td><td class="n">${d.kind==="scrap"?"—":fg(y.gl)}</td></tr>`;}).join("");
+   pane=`<div class="secT">${a.c} — ${a.nm} · تاريخ البيع ${dt.d}</div><div class="tl">${cells.join("")}</div><div class="lgd"><span>🟩 مرحّل في «📉 الإهلاك»</span><span>🟨 متأخر — بيتحسب مع البيع</span><span>🟪 شهر البيع</span><span>⬜ بعد البيع — الأصل مابيدخلش الإهلاك</span></div>${x.dp.err?`<div class="cf">✖ ${x.dp.err}</div>`:""}${x.dp.note?`<div class="msg inf">${x.dp.note}</div>`:""}
+   <div class="secT" style="margin-top:8px">⚖ شهر البيع يتحسب إزاي؟ (للمقارنة — المختار في البرنامج هيبقى واحد بس)</div><table class="cmp"><thead><tr><th>الطريقة</th><th>إهلاك لحد البيع</th><th>القيمة الدفترية</th><th>مكسب / (خسارة)</th></tr></thead><tbody>${cmp}</tbody></table>`;}
+  else if(s===2)pane=`<div class="formrow">${payField()}<label>سعر البيع</label><input class="in n" data-price="${a.c}" value="${d.kind==="scrap"?0:x.price}" ${d.kind==="scrap"||p?"disabled":""}><label>ض.ق.م</label><label class="ck"><input type="checkbox" data-vat="1" ${d.vat&&d.kind!=="scrap"?"checked":""} ${d.kind==="scrap"||p?"disabled":""}> 14%</label></div><div class="row" style="margin-top:12px">${side({w:330,nock:1})}<div style="flex:1;font-weight:800;color:#475569;line-height:2">القيمة الدفترية عند البيع <b style="color:#1D4ED8">${f(x.book)}</b><br>${d.kind==="scrap"?"الاستبعاد = القيمة الدفترية كلها خسارة":`أقل سعر من غير خسارة = <b style="color:#087443">${f(x.book)}</b> ${B("o","حط السعر = الدفترية",'data-bookprice="'+a.c+'"',p)}`}</div></div>`;
+  else pane=`<div class="row">${side({w:300})}<div style="flex:1;min-width:0">${entryTable(p?d.entryL:null,p?d.no:null)}</div></div>`;
+  return win(TITLE+" — معالج",`<div class="steps">${st}</div><div class="wiz">${pane}</div><div class="wnav">${s>0?B("w","→ السابق",'data-step="'+(s-1)+'"'):""}${s<3?B("g","التالي ←",'data-step="'+(s+1)+'"'):(d.st==="new"?B("w","💾 حفظ مسودة",'data-draft="1"'):"")+B("g","✔ ترحيل",'data-post="1"',p||!V.can.post)}${B("","↩ إلغاء الترحيل",'data-unpost="1" '+OR+' ',!p||!V.can.unpost)}</div>`,"");}],
+["تبويب لكل نوع + سجل المستندات (بفلتر فترة) + تفاصيل المختار","فوق تبويبات: 💵 بيع نقدي · 🧾 بيع آجل · 🗑 استبعاد · 📝 المسودات — كل تبويب فيه مستنداته (فلتر من / لحد + صفحات). كليك على مستند ← أصوله وقيده تحت، و«↩ إلغاء الترحيل» من هنا. «➕ جديد» بيفتح المستند بالنوع ده (النموذج 1).",
+ ()=>{const k=V.k;const ks=[["cash","💵 بيع نقدي"],["credit","🧾 بيع آجل"],["scrap","🗑 استبعاد / تكهين"],["draft","📝 المسودات"]];
+  const list=DOCS.filter(r=>k==="draft"?r.st==="draft":r.kind===k&&r.st==="posted");const cnt=kk=>DOCS.filter(r=>kk==="draft"?r.st==="draft":r.kind===kk&&r.st==="posted").length;
+  const sel=list.find(r=>r.no===V.sel)||list[0];
+  const body=list.map(r=>{const s=x=>r2(r.lines.reduce((t,l)=>t+l[x],0));const gl=s("gl");return `<tr data-dsel="${r.no}" class="${sel&&sel.no===r.no?"sel":""}"><td>${r.no}</td><td>${r.date}</td><td>${r.kind==="credit"?CUS[r.cust].nm:r.kind==="scrap"?REASON[r.reason]:PAY[r.pay][1]}</td><td>${r.lines.length}</td><td class="mn">${f(s("book"))}</td><td class="mn">${r.kind==="scrap"?"—":f(s("price")+s("vat"))}</td><td class="mn">${fg(gl)}</td><td>${r.st==="posted"?'<span class="tag ok">مرحّل ✔</span>':'<span class="tag due">مسودة</span>'}</td></tr>`;}).join("");
+  const det=sel?`<div class="secT" style="margin-top:6px">تفاصيل ${sel.no}</div><div class="row"><div style="flex:1.3;min-width:0"><div class="tblw" style="min-height:110px;max-height:170px"><table class="tbl"><thead><tr><th>الكود</th><th>الأصل</th><th>إهلاك لحد البيع</th><th>الدفترية</th><th>السعر</th><th>مكسب / (خسارة)</th></tr></thead><tbody>${sel.lines.map(l=>`<tr><td>${l.c}</td><td class="nm">${l.nm}</td><td class="mn">${f(l.dep)}</td><td class="mn">${f(l.book)}</td><td class="mn">${f(l.price)}</td><td class="mn">${fg(l.gl)}</td></tr>`).join("")}</tbody></table></div></div><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><div class="kv">اترحّل بواسطة<b>${sel.by} — ${sel.at}</b></div><div class="abar">${B("o","↗ فتح المستند",'data-open="'+sel.no+'"')}${sel.st==="posted"?B("","↩ إلغاء الترحيل",'data-unpostno="'+sel.no+'" '+OR,!V.can.unpost):""}</div><div class="info" style="margin:0">القيد في المستند نفسه (تبويب «📒 القيد»)</div></div></div>`:`<div class="empty" style="text-align:center">مفيش مستندات هنا — جرّب ترحّل واحد من النموذج 1</div>`;
+  const tb=B("g","➕ جديد "+(k==="draft"?"":ks.find(z=>z[0]===k)[1]),'data-newk="'+(k==="draft"?"cash":k)+'"')+`<span class="mpick">من <input class="in n" style="width:100px" value="01/01/2026"> لحد <input class="in n" style="width:100px" value="31/12/2026"></span>`+B("w","تحديث",'data-ref="1"')+B("b","⇩ تصدير",'style="background:#0E7490;border-color:#0E7490"')+B("k","خروج",'style="background:#1F2937;border-color:#1F2937"');
+  return win(TITLE,`<div class="tabs">${ks.map(([kk,t])=>`<span class="${k===kk?"on":""}" data-k="${kk}">${t} <span class="cnt">${cnt(kk)}</span></span>`).join("")}</div><div class="pane" style="min-height:120px"><div class="tblw" style="min-height:100px;max-height:170px"><table class="tbl"><thead><tr><th>الرقم</th><th>التاريخ</th><th>${k==="credit"?"العميل":k==="scrap"?"السبب":"الدفع / العميل"}</th><th>الأصول</th><th>الدفترية</th><th>${k==="scrap"?"—":"الإجمالي بالضريبة"}</th><th>مكسب / (خسارة)</th><th>الحالة</th></tr></thead><tbody>${body||`<tr><td class="empty" colspan="8">مفيش</td></tr>`}</tbody></table></div><div class="info">صفحة 1 من 1 · ${list.length} مستند</div>${det}</div>`,tb);}]];
+function render(){
+ document.getElementById("mnav").innerHTML=`<b>النموذج:</b>${M.map((m,i)=>`<span class="${V.m===i?'on':''}" data-m="${i}" title="${m[0]}">${i+1}</span>`).join("")}<span class="go"><span data-m="${Math.max(0,V.m-1)}">→ السابق</span><span data-m="${Math.min(M.length-1,V.m+1)}">التالي ←</span></span>`;
+ const m=M[V.m];const ch=(k,t,on)=>`<span class="chip ${on?'on':''}" data-${k}="1">${t}</span>`;
+ document.getElementById("page").innerHTML=`<h2 class="mh"><i>${V.m+1}</i>${m[0]}</h2><p class="md">${m[1]}</p>
+ <div class="demo">🧪 للتجربة — صلاحيات: ${ch("pp","ترحيل",V.can.post)}${ch("pu","إلغاء الترحيل",V.can.unpost)} · ${ch("nov","📉 إهلاك نوفمبر لسه مااترحّلش",V.nov)}${ch("cl","🔒 سنة 2026 مقفولة",V.closed)} · <span class="chip bl" data-cf="1">🔁 جهاز تاني هيبيع نفس الأصل قبلك</span><span class="chip bl" data-dec="1">🔁 جهاز تاني رحّل إهلاك ديسمبر</span>${V.cf?" ← دوس «ترحيل» دلوقتي":""}</div>${m[2]()}`;}
+function toggleNov(){V.nov^=1;AS.forEach(a=>{if(a.s!=="po"||a.fz||a.done||a.last==null)return;if(V.nov&&a.last===Y+10){a.acc=r2(a.acc-a.mo);a.last=Y+9;}else if(!V.nov&&a.last===Y+9){a.acc=r2(a.acc+a.mo);a.last=Y+10;}});
+ say(V.nov?"🧪 إهلاك نوفمبر بقى مسودة (مااترحّلش) ← البيع في ديسمبر هيحسب نوفمبر + ديسمبر مع بعض":"🧪 إهلاك نوفمبر رجع مرحّل","inf");}
+function decRun(){if(V.dec){say("إهلاك ديسمبر مترحّل بالفعل","inf");return;}if(V.nov)toggleNov();V.dec=1;AS.forEach(a=>{if(a.s!=="po"||a.fz||a.done||a.last==null)return;a.acc=r2(a.acc+a.mo);a.last=Y+11;});
+ say("🔁 (تجربة) منى رحّلت إهلاك ديسمبر DEP-2026-00012 من جهاز تاني والأصول اللي في مسودتك جواه"+(V.doc.st==="draft"?" ← دوس «✔ ترحيل» هتلاقيه بيقول «الأرقام اتغيّرت»":""),"inf");}
+document.addEventListener("click",e=>{const t=e.target.closest("[data-m],[data-pp],[data-pu],[data-nov],[data-cl],[data-cf],[data-dec],[data-tab],[data-kind],[data-new],[data-draft],[data-recalc],[data-post],[data-unpost],[data-del],[data-add],[data-rm],[data-asel],[data-rtab],[data-dlg],[data-open],[data-unpostno],[data-sellthis],[data-step],[data-one2],[data-cmp],[data-bookprice],[data-k],[data-dsel],[data-newk],[data-ref]");if(!t)return;const d=t.dataset;
+ if(t.classList.contains("off"))return;
+ if(d.m!==undefined){V.m=+d.m;V.msg="";V.tab=0;V.step=0;V.dlg=0;}
+ else if(d.pp)V.can.post^=1;else if(d.pu)V.can.unpost^=1;else if(d.nov)toggleNov();else if(d.cl)V.closed^=1;
+ else if(d.cf){V.cf=1;say("🔁 (تجربة) منى فاتحة نفس الأصل من جهاز تاني وهتدوس «ترحيل» قبلك — احفظ مسودة ورحّل دلوقتي","inf");}
+ else if(d.dec)decRun();
+ else if(d.tab!==undefined)V.tab=+d.tab;
+ else if(d.kind){if(V.doc.st==="posted")return;V.doc.kind=d.kind;if(d.kind!=="scrap"){V.doc.vat=V.doc.lines.every(l=>byC(l.c).vat)?1:0;}if(V.doc.st==="draft")say("اتغيّر النوع — دوس «💾 حفظ مسودة» تاني","inf");}
+ else if(d.new)newDoc();
+ else if(d.draft)saveDraft();else if(d.recalc)recalc();else if(d.post)post();else if(d.unpost)unpost();else if(d.del)delDraft();
+ else if(d.add){const s=document.getElementById("addSel"),p=document.getElementById("addPrice");addLine(s.value,p?p.value:0);}
+ else if(d.rm){V.doc.lines=V.doc.lines.filter(l=>l.c!==d.rm);}
+ else if(d.asel){V.aSel=d.asel;V.dlg=0;V.msg="";if(V.doc.st==="posted")V.doc=freshDoc();}
+ else if(d.rtab!==undefined)V.rt=+d.rtab;
+ else if(d.dlg!==undefined){V.dlg=+d.dlg;if(V.dlg){if(V.doc.st==="posted"||!(V.doc.lines.length===1&&V.doc.lines[0].c===V.aSel))V.doc=freshDoc();oneAsset(V.aSel);V.msg="";}}
+ else if(d.open){const r=DOCS.find(x=>x.no===d.open);if(r&&r.ref){V.doc=r.ref;}else if(r){V.doc={...freshDoc(r.lines.map(l=>({c:l.c,price:l.price}))),no:r.no,st:"posted",kind:r.kind,pay:r.pay,cust:r.cust,di:3,vat:1};V.doc.entryL=[{sec:"البيع",code:"110101",nm:"الخزينة الرئيسية — TRS-001",d:34200,c:0},{sec:"البيع",code:"120902",nm:"مجمع إهلاك الأجهزة والحاسبات",d:14249.97,c:0},{sec:"البيع",code:"5501",nm:"خسائر بيع واستبعاد أصول (جديد)",d:15750.03,c:0},{sec:"البيع",code:"1201",nm:"أجهزة وحاسبات",d:0,c:60000},{sec:"البيع",code:"2103",nm:"ض.ق.م — مخرجات",d:0,c:4200}];r.ref=V.doc;}V.m=0;V.tab=0;say("↗ اتفتح "+d.open,"inf");}
+ else if(d.unpostno){const r=DOCS.find(x=>x.no===d.unpostno);if(r&&!r.ref&&r.no==="DSP-2026-00001"){r.lines[0].acc0=12666.64;}unpost(d.unpostno);if(r&&r.ref)V.doc=r.ref;}
+ else if(d.sellthis){V.doc=freshDoc();oneAsset(d.sellthis);V.dlg=1;say("","ok");V.msg="";}
+ else if(d.step!==undefined)V.step=+d.step;
+ else if(d.one2){if(V.doc.st==="posted")V.doc=freshDoc();oneAsset(d.one2);}
+ else if(d.cmp)V.cmpMode=d.cmp;
+ else if(d.bookprice){const x=calc(V.doc.lines[0]);V.doc.lines[0].price=x.book;}
+ else if(d.k){V.k=d.k;V.sel=null;}
+ else if(d.dsel)V.sel=d.dsel;
+ else if(d.newk){newDoc();V.doc.kind=d.newk;V.m=0;}
+ else if(d.ref){V.msg="";say("↻ اتحدّثت من القاعدة","inf");}
+ render();});
+document.addEventListener("change",e=>{const d=e.target.dataset;const doc=V.doc;if(doc.st==="posted"&&!d.one)return;
+ if(d.price){const l=doc.lines.find(x=>x.c===d.price);if(l)l.price=+String(e.target.value).replace(/,/g,"")||0;}
+ else if(d.date)doc.di=+e.target.value;else if(d.pay)doc.pay=e.target.value;else if(d.cust)doc.cust=+e.target.value;else if(d.reason)doc.reason=+e.target.value;
+ else if(d.vat)doc.vat=e.target.checked?1:0;
+ else if(d.one){if(doc.st==="posted")V.doc=freshDoc();oneAsset(e.target.value);}
+ else return;
+ if(V.doc.st==="draft"&&!d.one)say("اتغيّر المستند — دوس «💾 حفظ مسودة» تاني","inf");render();});
+document.addEventListener("keydown",e=>{if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName))return;if(e.key==="ArrowLeft")V.m=Math.min(M.length-1,V.m+1);else if(e.key==="ArrowRight")V.m=Math.max(0,V.m-1);else return;V.msg="";V.tab=0;V.step=0;V.dlg=0;render();});
+render();
+</script>
+</body>
+</html>
