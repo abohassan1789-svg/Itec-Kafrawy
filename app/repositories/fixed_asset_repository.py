@@ -50,7 +50,8 @@ _SELECT = """
            c.expense_account_id, e.code AS expense_account_code, e.name_ar AS expense_account_name,
            t.code AS treasury_code, t.name_ar AS treasury_name, ba.code AS bank_code, b.name_ar AS bank_name,
            s.code AS supplier_code, s.name_ar AS supplier_name, em.name_ar AS custodian_name,
-           cu.username AS created_by_name, pu.username AS posted_by_name
+           cu.username AS created_by_name, pu.username AS posted_by_name,
+           ds.doc_no AS disposal_no, ds.status AS disposal_status, ds.kind AS disposal_kind
     FROM acc.fixed_assets f
     JOIN core.fiscal_years y ON y.id = f.fiscal_year_id
     JOIN acc.asset_categories c ON c.id = f.category_id
@@ -64,6 +65,8 @@ _SELECT = """
     LEFT JOIN party.employees em ON em.id = f.custodian_employee_id
     LEFT JOIN sec.app_users cu ON cu.id = f.created_by
     LEFT JOIN sec.app_users pu ON pu.id = f.posted_by
+    LEFT JOIN acc.asset_disposal_lines dl ON dl.asset_id = f.id          -- بيع / استبعاد (0064 — مستند واحد للأصل)
+    LEFT JOIN acc.asset_disposals ds ON ds.id = dl.disposal_id
 """
 
 _LIST = """
@@ -243,3 +246,9 @@ class FixedAssetRepository:
             "SELECT coalesce(sum(l.debit - l.credit), 0) FROM acc.journal_lines l "
             "JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted' "
             "AND e.source_type = 'opening_balance' WHERE l.account_id = %s", [account_id]))
+
+    def disposal_doc(self, asset_id: int, ex: Executor | None = None) -> dict | None:
+        """مستند البيع / الاستبعاد اللي الأصل فيه (مسودة أو مرحّل — 0064) أو ``None``."""
+        return self._x(ex).fetch_one(
+            "SELECT d.id, d.doc_no, d.status, d.kind, d.disposal_date FROM acc.asset_disposal_lines l "
+            "JOIN acc.asset_disposals d ON d.id = l.disposal_id WHERE l.asset_id = %s", [asset_id])

@@ -104,7 +104,15 @@ SCHED_HEADERS = ["السنة", "الشهور", "إهلاك السنة", "الم�
 MONTH_HEADERS = ["الشهر", "#", "الإهلاك", "المجمع", "القيمة الدفترية", "الترحيل"]
 PROGRESS = {"opening": ("مجمع أول المدة", MUTED, "#F8FAFC"), "posted": ("✔ {doc}", "#087443", "#ECFDF3"),
             "draft": ("📝 مسودة {doc}", "#92400E", "#FFFBEB"), "frozen": ("⏸ موقوف — اتخطّى", "#1D4ED8", "#EFF6FF"),
-            "due": ("⏳ مستحق", "#B45309", ""), "future": ("لسه", MUTED, "")}
+            "due": ("⏳ مستحق", "#B45309", ""), "future": ("لسه", MUTED, ""),
+            # بيع / استبعاد الأصول (0064): الإهلاك لحد البيع اتسجّل مع المستند · بعده الأصل خرج من الخدمة.
+            "disposal": ("🏷️ لحد البيع {doc}", "#9D174D", "#FDF2F8"), "sold": ("✖ بعد البيع — خرج من الخدمة", MUTED, "#F8FAFC")}
+SOLD_STYLE = ("color:#9D174D; background:#FDF2F8; border:1px solid #F9A8D4; border-radius:8px; padding:6px 12px; "
+              "font-weight:900;")
+SCRAP_STYLE = ("color:#334155; background:#F1F5F9; border:1px solid #CBD5E1; border-radius:8px; padding:6px 12px; "
+               "font-weight:900;")
+DISPOSAL_TAB = "🏷️ البيع / الاستبعاد"
+DISPOSAL_KINDS = {"cash": "💵 بيع نقدي", "credit": "🧾 بيع آجل", "scrap": "🗑 استبعاد / تكهين"}
 
 
 def _num(text: str) -> Decimal | None:
@@ -419,6 +427,93 @@ class FixedAssetsScreen(BaseScreen):
         col.addWidget(self.entry_label)
         return self.entry_box
 
+    def _build_disposal(self) -> QGroupBox:
+        """تبويب «🏷️ البيع / الاستبعاد»: مستند الأصل (لو فيه) + أرقامه — الإهلاك لحد البيع والدفترية والسعر والنتيجة."""
+        box = QGroupBox("بيع / استبعاد الأصل")
+        col = QVBoxLayout(box)
+        col.setContentsMargins(10, 18, 10, 8)
+        col.setSpacing(6)
+        self.disposal_table = QTableWidget(0, 2)
+        self.disposal_table.setHorizontalHeaderLabels(["البيان", "القيمة"])
+        self.disposal_table.verticalHeader().setVisible(False)
+        self.disposal_table.verticalHeader().setDefaultSectionSize(24)
+        self.disposal_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.disposal_table.setSelectionMode(QAbstractItemView.NoSelection)
+        header = self.disposal_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.Stretch)
+        self.disposal_table.setMinimumHeight(100)
+        col.addWidget(self.disposal_table, 1)
+        self.disposal_label = QLabel("")
+        self.disposal_label.setWordWrap(True)
+        self.disposal_label.setStyleSheet(f"color:{MUTED}; font-weight:700;")
+        col.addWidget(self.disposal_label)
+        return box
+
+    def _refresh_disposal(self) -> None:
+        """شريط «مباع» + تبويب «🏷️ البيع / الاستبعاد» للأصل المفتوح."""
+        rec = self.current_record or {}
+        info = None
+        if self.mode not in EDITING and self.current_id is not None and rec.get("status") == "posted":
+            try:
+                info = self.service.disposal_info(int(self.current_id))
+            except Exception:  # noqa: BLE001 - للعرض بس
+                info = None
+        self.tabs.setTabText(self.disposal_index, DISPOSAL_TAB + (" ✔" if info and info["status"] == "posted"
+                                                                  else " 📝" if info else ""))
+        if info is None:
+            self.sold_label.hide()
+            self.disposal_table.setRowCount(0)
+            self.disposal_label.setText("الأصل في الخدمة — لسه مااتباعش ولا اتستبعد. البيع / الاستبعاد من شاشة "
+                                        "«🏷️ بيع / استبعاد الأصول» (تحت «📉 الإهلاك»)." if rec.get("status") == "posted"
+                                        else "البيع / الاستبعاد للأصل المرحّل بس.")
+            return
+        scrap = info["kind"] == "scrap"
+        posted = info["status"] == "posted"
+        word = "اتستبعد" if scrap else "مباع"
+        if posted:
+            self.sold_label.setText(f"{'🗑' if scrap else '🏷️'} {word} — {info['doc_no']} بتاريخ "
+                                    f"{info['disposal_date']:%d/%m/%Y} · الأصل خرج من الخدمة ومن «📉 الإهلاك»")
+            self.sold_label.setStyleSheet(SCRAP_STYLE if scrap else SOLD_STYLE)
+        else:
+            self.sold_label.setText(f"📝 الأصل في مسودة {'استبعاد' if scrap else 'بيع'} {info['doc_no']} بتاريخ "
+                                    f"{info['disposal_date']:%d/%m/%Y} — لسه مااترحّلتش")
+            self.sold_label.setStyleSheet(WARN_STYLE)
+        self.sold_label.show()
+        party = (info.get("customer_name") or info.get("treasury_name")
+                 or (f"{info.get('bank_name')} — {info.get('bank_code')}" if info.get("bank_name") else "")
+                 or info.get("reason") or "")
+        months = ""
+        if info["depr_months"]:
+            months = (f" ({info['depr_months']} شهر: {info['depr_from']:%m/%Y}"
+                      + (f" ← {info['depr_to']:%m/%Y}" if info["depr_to"] != info["depr_from"] else "") + ")")
+        gl = Decimal(info["gain_loss"] or 0)
+        rows = [("المستند", f"{info['doc_no']} — {'مرحّل ✔' if posted else 'مسودة'}"),
+                ("النوع", DISPOSAL_KINDS.get(info["kind"], "")), ("التاريخ", f"{info['disposal_date']:%d/%m/%Y}"),
+                ("السبب" if scrap else ("العميل" if info["kind"] == "credit" else "الخزنة / البنك"), party),
+                ("التكلفة", money(info["cost"])), ("المجمع لحد آخر ترحيل", money(info["accum_before"])),
+                ("إهلاك لحد البيع", money(info["depr_amount"]) + months),
+                ("المجمع عند البيع", money(info["accum_total"])), ("القيمة الدفترية", money(info["book_value"]))]
+        if not scrap:
+            rows += [("سعر البيع", money(info["price"])), ("ض.ق.م", money(info["vat_amount"]))]
+        rows.append(("مكسب" if gl > 0 else "خسارة" if gl < 0 else "مكسب / خسارة", money(abs(gl))))
+        if posted and info.get("posted_by_name"):
+            rows.append(("اترحّل بواسطة", f"{info['posted_by_name']} — {info['posted_at'].astimezone():%d/%m/%Y %H:%M}"))
+        self.disposal_table.setRowCount(len(rows))
+        for r, (key, value) in enumerate(rows):
+            k = QTableWidgetItem(key)
+            k.setForeground(QColor(MUTED))
+            v = QTableWidgetItem(value)
+            if key in ("خسارة",):
+                v.setForeground(QColor(BAD))
+            elif key == "مكسب":
+                v.setForeground(QColor(OK_COLOR))
+            self.disposal_table.setItem(r, 0, k)
+            self.disposal_table.setItem(r, 1, v)
+        self.disposal_label.setText("إلغاء ترحيل البيع (من شاشة «🏷️ بيع / استبعاد الأصول») بيرجّع الأصل «في الخدمة» "
+                                    "ويمسح قيده وسطور إهلاك البيع." if posted
+                                    else "رحّل المستند من شاشة «🏷️ بيع / استبعاد الأصول».")
+
     def _build_kpis(self) -> QWidget:
         """الكروت الأربعة فوق بعض في عمود يمين التبويبات."""
         bar = QWidget()
@@ -464,6 +559,11 @@ class FixedAssetsScreen(BaseScreen):
         right.setContentsMargins(0, 0, 4, 0)
         right.setSpacing(10)
         right.addWidget(form_box)
+        # شريط «مباع / اتستبعد» (0064): الأصل في مستند بيع / استبعاد.
+        self.sold_label = QLabel("")
+        self.sold_label.setWordWrap(True)
+        self.sold_label.hide()
+        right.addWidget(self.sold_label)
         self.alert_label = QLabel("")
         self.alert_label.setWordWrap(True)
         self.alert_label.setStyleSheet(WARN_STYLE)
@@ -477,6 +577,7 @@ class FixedAssetsScreen(BaseScreen):
         self.attachments = AssetAttachmentsPanel(FixedAssetAttachmentService(self.service.db), self)
         self.attachments.count_changed.connect(self._on_attachments_count)
         self.attachments_index = self.tabs.addTab(self.attachments, TAB_TEXT)
+        self.disposal_index = self.tabs.addTab(self._build_disposal(), DISPOSAL_TAB)
         bottom = QWidget()
         lower = QHBoxLayout(bottom)
         lower.setContentsMargins(0, 0, 0, 0)
@@ -790,6 +891,7 @@ class FixedAssetsScreen(BaseScreen):
         self._timer.stop()
         rec = self.current_record or {}
         editing = self.mode in EDITING
+        self._refresh_disposal()
         if not editing and not rec:
             self._clear_side()
             return
@@ -1228,7 +1330,11 @@ class FixedAssetsScreen(BaseScreen):
             self.year_note.setText("")
             return
         text, bg, fg, bd = STATUS_BADGES[record["status"]]
-        if record["status"] == "posted":
+        if record["status"] == "posted" and record.get("disposal_status") == "posted":
+            scrap = record.get("disposal_kind") == "scrap"
+            text = ("🗑 اتستبعد" if scrap else "🏷️ مباع") + f" — {record['disposal_no']}"
+            bg, fg, bd = ("#F1F5F9", "#334155", "#CBD5E1") if scrap else ("#FDF2F8", "#9D174D", "#F9A8D4")
+        elif record["status"] == "posted":
             text = "في الخدمة" + (" — الإهلاك موقوف" if record.get("depreciation_frozen") else "")
         self.status_label.setText(text)
         self.status_label.setStyleSheet(BADGE.format(bg=bg, fg=fg, bd=bd))

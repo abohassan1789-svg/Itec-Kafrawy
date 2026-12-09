@@ -67,7 +67,7 @@ def row(db, code):
 # ---- الدليل الجاهز ----------------------------------------------------------
 def test_seeded_chart_shape(env):
     db, ids = env["db"], env["ids"]
-    assert len(ids) == 72                       # 51 من 0009 + 5 من 0012 (الحسابات الافتراضية) + 5 من 0025 (المصروفات) + 1108 (0038) + 3299 (0042) + 5210 (0046) + 8 من 0060 (1203 · 1204 · 5211 · 120901–120905)
+    assert len(ids) == 75                       # 51 من 0009 + 5 من 0012 (الحسابات الافتراضية) + 5 من 0025 (المصروفات) + 1108 (0038) + 3299 (0042) + 5210 (0046) + 8 من 0060 (1203 · 1204 · 5211 · 120901–120905) + 3 من 0064 (4303 · 55 · 5501)
     roots = db.fetch_all("SELECT code, account_type, statement FROM acc.accounts WHERE parent_id IS NULL ORDER BY code")
     assert [(r["code"], r["account_type"], r["statement"]) for r in roots] == [
         ("1", "asset", "bs"), ("2", "liability", "bs"), ("3", "equity", "bs"),
@@ -292,7 +292,7 @@ def tab_counts(screen) -> list[str]:
 def test_screen_tabs_tree_and_expand_collapse(env):
     screen = make_screen(env["db"])
     assert tab_counts(screen) == ["1 الأصول (27)", "2 الخصوم (7)", "3 حقوق الملكية (6)",
-                                  "4 الإيرادات (8)", "5 المصروفات (24)"]
+                                  "4 الإيرادات (9)", "5 المصروفات (26)"]   # + 4303 · 55 · 5501 (0064)
     assert screen.current_type == "asset" and screen.type_tabs["asset"].isChecked()
     assert screen.code_edit.text() == "1" and screen.type_edit.text().startswith("أصول")
     assert screen.statement_edit.text().startswith("الميزانية") and screen.system_label.isVisibleTo(screen)
@@ -311,10 +311,10 @@ def test_screen_tabs_tree_and_expand_collapse(env):
     assert not screen.delete_button.isEnabled()                                     # الجذر نظامي
     # تبويب تاني ← شجرته بس، وبيفتح الجذر بتاعه
     screen.type_tabs["expense"].click()
-    assert screen.current_type == "expense" and len(screen.items) == 24 and screen.code_edit.text() == "5"
+    assert screen.current_type == "expense" and len(screen.items) == 26 and screen.code_edit.text() == "5"
     assert screen.class_combo.currentData() == "operating_exp"
     assert "موقوف" in screen.items[ids["5302"]].text(2)
-    assert screen.count_label.text().replace("⁦", "").replace("⁩", "") == "24 حساب · 20 فرعي (بيقبل قيود) · 4 رئيسي · موقوف 1"
+    assert screen.count_label.text().replace("⁦", "").replace("⁩", "") == "26 حساب · 21 فرعي (بيقبل قيود) · 5 رئيسي · موقوف 1"   # + 55 · 5501 (0064)
     # الرجوع للأصول بيفتح آخر حساب كان مفتوح فيها + الطي بيفضل
     screen.type_tabs["asset"].click()
     assert screen.code_edit.text() == "1" and not screen.items[ids["11"]].isExpanded()
@@ -386,7 +386,7 @@ def test_screen_f1_and_search(env, monkeypatch):
 
     class FakeLookup:
         def __init__(self, _title, _columns, rows, _fmt, _parent):
-            assert len(rows) == 72                               # الدليل كله
+            assert len(rows) == 75                               # الدليل كله
             self.selected_id = ids["2103"]
 
         def exec(self):

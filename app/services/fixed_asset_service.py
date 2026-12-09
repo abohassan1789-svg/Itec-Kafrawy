@@ -26,6 +26,7 @@ from typing import Any
 import psycopg
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.asset_disposal_repository import AssetDisposalRepository
 from app.repositories.depreciation_repository import DepreciationRepository
 from app.repositories.fixed_asset_repository import ADMIN_FIELDS, FIELDS, STATUSES, FixedAssetRepository
 from app.repositories.voucher_repository import VoucherRepository
@@ -209,6 +210,7 @@ class FixedAssetService:
         self.posting = posting or PostingService(self.db)
         self.guard = ConcurrencyGuard(self.db)
         self.depreciation = DepreciationRepository(self.db)   # قيود الإهلاك المرحّلة (0063)
+        self.disposals = AssetDisposalRepository(self.db)     # بيع / استبعاد الأصول (0064)
 
     @classmethod
     def can_overdraw(cls) -> bool:
@@ -446,6 +448,8 @@ class FixedAssetService:
         opening (مجمع أول المدة) · posted (✔ رقم القيد) · draft (مسودة) · frozen (⏸ اتخطّى) · due (⏳ مستحق) · future.
         الشهر = الشهر اللي الصف اتهلك فيه فعلاً (المتأخر والموقوف بيزحّلوا الجدول) — والباقي متوقّع بعده."""
         history = self.depreciation.asset_history(int(asset_id))
+        sold = self.disposals.asset_disposal(int(asset_id))
+        sold = sold if sold is not None and sold["status"] == "posted" else None
         by_row = {int(h["row_no"]): h for h in history if h["kind"] == "depr"}
         skipped = {h["period"]: h for h in history if h["kind"] == "frozen"}
         due = self.depreciation.next_due_period()
@@ -462,19 +466,25 @@ class FixedAssetService:
         for i, r in enumerate(x for x in rows if not x["opening"]):
             h = by_row.get(i)
             if h is not None:
-                period, state, doc_no = h["period"], ("posted" if h["status"] == "posted" else "draft"), h["doc_no"]
+                period, doc_no = h["period"], h["doc_no"]
+                state = ("disposal" if h.get("disposal") else "posted" if h["status"] == "posted" else "draft")
             else:
                 period = r["period"] if last is None else add_months(last, 1)
                 while period in skipped or (last is None and period in {x["period"] for x in history}):
                     period = add_months(period, 1)
-                state = "frozen" if frozen and due is not None and period <= due else (
-                    "due" if due is not None and period <= due else "future")
+                state = "sold" if sold is not None else (
+                    "frozen" if frozen and due is not None and period <= due else (
+                        "due" if due is not None and period <= due else "future"))
                 doc_no = None
             last = period
             events.append({"period": period, "no": i + 1, "amount": r["amount"], "accumulated": r["accumulated"],
                            "book_value": r["book_value"], "state": state, "doc_no": doc_no})
         events.sort(key=lambda e: (e["period"], e["no"] or 0))
         return out + events
+
+    def disposal_info(self, asset_id: int) -> dict[str, Any] | None:
+        """مستند البيع / الاستبعاد بتاع الأصل (مسودة أو مرحّل) بأرقام سطره — لتبويب «🏷️ البيع / الاستبعاد»."""
+        return self.disposals.asset_disposal(int(asset_id))
 
     def _posting_lines(self, v: dict[str, Any]) -> list[PostingLine]:
         """مدين حساب الفئة [+ ض.ق.م] / دائن الخزنة أو البنك أو المورد · القديم: دائن المجمع + أرصدة افتتاحية."""
@@ -694,6 +704,13 @@ class FixedAssetService:
                 before = self._lock(tx, int(asset_id), expected_version, posted_only=True)
                 if before["year_status"] == "closed":
                     raise BusinessError(f"السنة المالية {before['year_code']} مقفولة — ترحيل الأصل مايتلغيش.")
+                sold = self.repository.disposal_doc(int(asset_id), ex=tx)        # بيع / استبعاد (0064)
+                if sold is not None:
+                    word = "استبعاد" if sold["kind"] == "scrap" else "بيع"
+                    raise BusinessError(f"الأصل {before['code']} في مستند {word} {sold['doc_no']} "
+                                        f"({'مرحّل' if sold['status'] == 'posted' else 'مسودة'}) — ترحيله مايتلغيش. "
+                                        + ("الغي ترحيل البيع الأول." if sold["status"] == "posted"
+                                           else "شيله من المستند الأول."))
                 last = self.depreciation.last_posted_period(int(asset_id), ex=tx)
                 if last is not None:
                     raise BusinessError(f"الأصل {before['code']} عليه إهلاك مرحّل لحد "

@@ -153,7 +153,7 @@ def test_service_auto_pick_tree_and_delete(env):
     p52 = acc(db, "52")["id"]
     assert (d["code"], d["account_mode"], d["account_parent_id"]) == ("EXT-011", "auto", p52)
     assert service.suggested_account(p52)["code"] == "5212"          # 5210 «بضاعة المخزن الوهمي» (0046) · 5211 «إهلاك الأصول الثابتة» (0060)
-    assert [p["code"] for p in service.account_parents()] == ["52", "53", "54"]
+    assert [p["code"] for p in service.account_parents()] == ["52", "53", "54", "55"]          # 55 «مصروفات وخسائر أخرى» (0064)
     usable = [a["code"] for a in service.usable_accounts()]
     assert "5203" in usable and "5401" not in usable and "51" not in usable and "5303" not in usable
     # يتعمل حساب جديد تحت 52

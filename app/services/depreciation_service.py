@@ -245,7 +245,9 @@ class DepreciationService:
             if run["status"] == "draft":
                 live = self.compute(period, exclude_run_id=int(run["id"]))
                 state["skipped"] = live["skipped"]
-                if sorted(map(_key, live["lines"])) != sorted(map(_key, stored)):
+                if run.get("stale_note"):                     # أصل في المسودة اتباع / اتستبعد (0064)
+                    state["message"] = STALE.format(why=run["stale_note"])
+                elif sorted(map(_key, live["lines"])) != sorted(map(_key, stored)):
                     state["message"] = STALE.format(why="فيه أصل اتضاف أو اتوقف أو اتغيّر من ساعة الحفظ")
             else:
                 frozen = sorted({int(ln["asset_id"]) for ln in stored if ln["kind"] == "frozen"})
@@ -356,6 +358,10 @@ class DepreciationService:
         try:
             with self.db.atomic() as tx:
                 self.repository.lock_runs(tx)
+                # أصل في المسودة اتباع (0064) — قبل فحص الإصدار عشان الرسالة تبقى «الأرقام اتغيّرت» مش «اتعدّل».
+                peek = self.repository.get_run(int(run_id), ex=tx, for_update=True)
+                if peek is not None and peek["status"] == "draft" and peek.get("stale_note"):
+                    raise BusinessError(STALE.format(why=peek["stale_note"]))
                 before = self._lock(tx, int(run_id), expected_version, draft_only=True)
                 stored = self.repository.run_lines(int(run_id), ex=tx)
                 live = self.compute(before["period"], ex=tx, exclude_run_id=int(run_id), lock=True)

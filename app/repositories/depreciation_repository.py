@@ -19,7 +19,7 @@ from app.repositories.versioning import version_clause
 
 _RUN = """
     SELECT r.id, r.period, r.entry_date, r.fiscal_year_id, r.doc_no, r.status, r.asset_count, r.total_amount,
-           r.created_by, r.posted_at, r.posted_by, r.created_at, r.updated_at, r.row_version,
+           r.created_by, r.posted_at, r.posted_by, r.created_at, r.updated_at, r.row_version, r.stale_note,
            y.year_code, y.status AS year_status, cu.username AS created_by_name, pu.username AS posted_by_name,
            (SELECT e.entry_no FROM acc.journal_entries e WHERE e.source_type = 'depreciation' AND e.source_id = r.id)
                AS entry_no
@@ -78,8 +78,9 @@ class DepreciationRepository:
     def update_totals(self, run_id: int, asset_count: int, total: Decimal, ex: Executor,
                       expected_version: int | None = None) -> int:
         clause, extra = version_clause(expected_version)
-        # row_version بيزيد حتى لو الإجماليات زي ما هي (السطور نفسها اتحسبت من جديد — طلب صريح زي 0008).
-        return ex.execute("UPDATE acc.depreciation_runs SET asset_count = %s, total_amount = %s, "
+        # row_version بيزيد حتى لو الإجماليات زي ما هي (السطور نفسها اتحسبت من جديد — طلب صريح زي 0008) ·
+        # «الأرقام اتغيّرت» (أصل اتباع — 0064) بتتشال مع إعادة الحساب.
+        return ex.execute("UPDATE acc.depreciation_runs SET asset_count = %s, total_amount = %s, stale_note = NULL, "
                           "row_version = row_version + 1 WHERE id = %s AND status = 'draft'" + clause,
                           [asset_count, total, run_id, *extra])
 
@@ -125,9 +126,12 @@ class DepreciationRepository:
 
     # ---- الأصول -----------------------------------------------------------------
     def depreciable_assets(self, ex: Executor | None = None, lock: bool = False) -> list[dict]:
-        """الأصول المرحّلة (مقفولة ``FOR UPDATE`` بترتيب الـ id لو ``lock``)."""
-        return self._x(ex).fetch_all(_ASSETS + " WHERE f.status = 'posted' ORDER BY f.id"
-                                     + (" FOR UPDATE OF f" if lock else ""))
+        """الأصول المرحّلة اللي لسه في الخدمة (المباع / المستبعد بمستند مرحّل بيخرج — 0064) — مقفولة ``FOR UPDATE``
+        بترتيب الـ id لو ``lock``."""
+        return self._x(ex).fetch_all(_ASSETS + " WHERE f.status = 'posted' AND NOT EXISTS ("
+                                     "SELECT 1 FROM acc.asset_disposal_lines dl JOIN acc.asset_disposals d "
+                                     "ON d.id = dl.disposal_id AND d.status = 'posted' WHERE dl.asset_id = f.id) "
+                                     "ORDER BY f.id" + (" FOR UPDATE OF f" if lock else ""))
 
     def draft_assets(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all(_ASSETS + " WHERE f.status = 'draft' ORDER BY f.seq")
@@ -145,20 +149,23 @@ class DepreciationRepository:
 
     # ---- سجل الأصول ---------------------------------------------------------------
     def asset_history(self, asset_id: int, ex: Executor | None = None) -> list[dict]:
-        """إهلاك الأصل: كل شهر اتغطّى (المرحّل والمسودة) برقم المستند وقيده."""
+        """إهلاك الأصل: كل شهر اتغطّى (المرحّل والمسودة) برقم المستند وقيده — و«إهلاك لحد البيع» (``disposal``)."""
         return self._x(ex).fetch_all(
-            "SELECT l.period, l.kind, l.row_no, l.amount, r.id AS run_id, r.period AS run_period, r.doc_no, r.status, "
+            "SELECT l.period, l.kind, l.row_no, l.amount, r.id AS run_id, r.period AS run_period, "
+            "coalesce(r.doc_no, d.doc_no) AS doc_no, coalesce(r.status, d.status) AS status, "
+            "l.disposal_id IS NOT NULL AS disposal, "
             "(SELECT e.entry_no FROM acc.journal_entries e WHERE e.source_type = 'depreciation' AND e.source_id = r.id)"
-            " AS entry_no FROM acc.depreciation_lines l JOIN acc.depreciation_runs r ON r.id = l.run_id "
+            " AS entry_no FROM acc.depreciation_lines l LEFT JOIN acc.depreciation_runs r ON r.id = l.run_id "
+            "LEFT JOIN acc.asset_disposals d ON d.id = l.disposal_id "
             "WHERE l.asset_id = %s ORDER BY l.period", [asset_id])
 
     def posted_summary(self, asset_id: int, ex: Executor | None = None) -> dict:
-        """الإهلاك المرحّل للأصل: ``total`` (المبلغ) · ``months`` (عدد شهور الإهلاك)."""
+        """الإهلاك المرحّل للأصل (+ «إهلاك لحد البيع» المرحّل — 0064): ``total`` (المبلغ) · ``months`` (عدد الشهور)."""
         return self._x(ex).fetch_one(
             "SELECT coalesce(sum(l.amount), 0) AS total, count(*) FILTER (WHERE l.kind = 'depr') AS months "
-            "FROM acc.depreciation_lines l "
-            "JOIN acc.depreciation_runs r ON r.id = l.run_id AND r.status = 'posted' WHERE l.asset_id = %s",
-            [asset_id])
+            "FROM acc.depreciation_lines l LEFT JOIN acc.depreciation_runs r ON r.id = l.run_id "
+            "LEFT JOIN acc.asset_disposals d ON d.id = l.disposal_id "
+            "WHERE l.asset_id = %s AND coalesce(r.status, d.status) = 'posted'", [asset_id])
 
     def next_due_period(self, ex: Executor | None = None) -> dt.date | None:
         """الشهر اللي عليه الدور: المسودة لو فيه · وإلا بعد آخر شهر مرحّل · ``None`` لو مفيش مستندات."""
