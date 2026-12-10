@@ -76,7 +76,8 @@ def test_menu_tree_admin_sees_everything():
     assert not cash["coming_soon"] and cash["count"] == 7               # «الخزينة» ← الخزائن + البنوك + حركات الخزائن والبنوك + سند قبض + سند صرف + شيكات العملاء + شيكات الموردين
     inv = tree[4]
     assert not inv["coming_soon"] and inv["count"] == 8                 # «المخازن» ← المخازن + الوحدات والماركات + أنواع الأصناف + الأصناف + بضاعة أول المدة + التحويل بين المخازن + الجرد والتسويات + فروق التكلفة
-    assert tree[6]["coming_soon"]                                       # التقارير لسه
+    rep = tree[6]
+    assert not rep["coming_soon"] and rep["count"] == 1                 # «التقارير» ← كشف حساب خزينة (المرحلة 12)
 
 
 def test_menu_tree_hides_what_user_cannot_view():

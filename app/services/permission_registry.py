@@ -297,7 +297,14 @@ SECTIONS: tuple[Section, ...] = (
                    actions=("view", "create", "edit", "save", "delete", "export", "post", "unpost")),
         ), icon="🎫"),
     )),
-    Section("rep", "التقارير", "Reports", "📈"),
+    # التقارير (المرحلة 12 — 2026-12-10): كل تقرير شاشة لوحده وصلاحية لوحده (عرض · تصدير) — الطباعة في الآخر.
+    Section("rep", "التقارير", "Reports", "📈", groups=(
+        Group("كشوف الحسابات", (
+            # كشف حساب خزينة (النموذج 2 من غير الرسم): خزنة أو كل الخزائن · فلتر العملة · المسودات بتشيك بوكس.
+            Target("treasury_statement", "كشف حساب خزينة", "Treasury Statement", kind="report", icon="💵",
+                   actions=("view", "export")),
+        ), icon="📑"),
+    )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
         Group("الإعدادات العامة", (
             Target("company", "بيانات الشركة", "Company Info", icon="🏢",
