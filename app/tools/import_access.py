@@ -1,0 +1,86 @@
+"""نقل بيانات الأكسس للبرنامج — المرحلة 11 (بمراحل صغيرة).
+
+التشغيل (من فولدر المشروع):
+    py -3.11 -m app.tools.import_access master "Review1/ITEC6 (25.06.2026).accdb"
+    py -3.11 -m app.tools.import_access docs "Review1/ITEC6 (25.06.2026).accdb" [--db itec_dryrun]
+    py -3.11 -m app.tools.import_access cash "Review1/ITEC6 (25.06.2026).accdb" [--db itec_dryrun]
+
+المراحل:
+    master   العملاء · الموردين · الموظفين · الخزينة · البنوك · أوامر التوريد
+    docs     المشتريات · المبيعات · ومرتجعاتهم (بالترتيب الزمني — كل مستند بقيده وحركة مخزونه)
+    cash     سندات العملاء والموردين الكاش + الشيكات والتحويلات المدفوعة
+
+``--db`` = قاعدة تانية بنفس بيانات الاتصال (تجربة على نسخة قبل DBITEC).
+
+* بيتأكد إن سكريبتات القاعدة اتنفذت (زي فتح البرنامج) وبعدين كل مرحلة في transaction واحد (يا كله يا مفيش).
+* لو اتشغّل تاني: اللي اتنقل قبل كده بيتعدّى (``access_id``).
+* الشغل بيتسجّل في سجل التعديلات باسم أول مدير نظام نشط (الأداة دي بتشتغل من جهاز السيرفر بصلاحية القاعدة
+  نفسها، فمفيش شاشة دخول).
+"""
+
+from __future__ import annotations
+
+import sys
+from dataclasses import replace
+
+from app.database import migrator
+from app.database.db import Database, get_db
+from app.security.session import SESSION
+from app.services.access_import_cash import AccessCashImport, read_access_cash
+from app.services.access_import_docs import AccessDocsImport, read_access_docs
+from app.services.access_import_service import AccessImportService, read_access_master
+from app.services.permission_service import PermissionService
+
+STAGES = ("master", "docs", "cash")
+
+
+def start_admin_session(db: Database) -> None:
+    """SESSION باسم أول مدير نظام نشط (للصلاحيات وسجل التعديلات)."""
+    user = db.fetch_one("SELECT * FROM sec.app_users WHERE is_admin AND is_active ORDER BY id LIMIT 1")
+    if user is None:
+        raise RuntimeError("مفيش مدير نظام نشط في القاعدة.")
+    SESSION.start(user, PermissionService(db).effective_codes(user))
+
+
+def main(argv: list[str]) -> int:
+    db_name = None
+    if "--db" in argv:
+        i = argv.index("--db")
+        db_name = argv[i + 1] if i + 1 < len(argv) else None
+        argv = argv[:i] + argv[i + 2:]
+        if not db_name:
+            print(__doc__)
+            return 2
+    if len(argv) != 2 or argv[0] not in STAGES:
+        print(__doc__)
+        return 2
+    stage, path = argv
+    db = get_db() if db_name is None else Database(replace(get_db().settings, db_name=db_name))
+    print("القاعدة:", db.settings.db_name)
+    applied = migrator.migrate(db)
+    if applied:
+        print("سكريبتات القاعدة اللي اتنفذت:", ", ".join(getattr(m, "name", str(m)) for m in applied))
+    start_admin_session(db)
+    try:
+        if stage == "master":
+            data = read_access_master(path)
+            print(f"في الأكسس: {len(data['customers'])} عميل · {len(data['suppliers'])} مورد · "
+                  f"{len(data['employees'])} موظف · {len(data['banks'])} بنك · {len(data['projects'])} أمر توريد")
+            report = AccessImportService(db).import_master(data)
+        elif stage == "docs":
+            data = read_access_docs(path)
+            print("في الأكسس: " + " · ".join(f"{k} {len(v)}" for k, v in data.items()))
+            report = AccessDocsImport(db, progress=lambda m: print("  …", m, flush=True)).run(data)
+        elif stage == "cash":
+            data = read_access_cash(path)
+            print("في الأكسس: " + " · ".join(f"{k} {len(v)}" for k, v in data.items()))
+            report = AccessCashImport(db, progress=lambda m: print("  …", m, flush=True)).run(data)
+        for line in report.lines():
+            print("•", line)
+    finally:
+        SESSION.clear()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

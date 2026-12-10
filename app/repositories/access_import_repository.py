@@ -56,3 +56,113 @@ class AccessImportRepository:
         return int(ex.fetch_value(
             f"INSERT INTO inv.items ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))}) RETURNING id",
             [row[c] for c in cols]))
+
+    # ================================================================ البيانات الأساسية (0066)
+    @staticmethod
+    def lock_master(ex: Executor) -> None:
+        """نفس أقفال الترقيم بتاعة شاشات العملاء والموردين والموظفين."""
+        for key in ("party.customers.code", "party.suppliers.code", "party.employees.code"):
+            ex.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [key])
+
+    @staticmethod
+    def access_ids(ex: Executor, table: str) -> set[int]:
+        assert table in ("party.customers", "party.suppliers", "party.employees", "cash.bank_accounts",
+                         "acc.projects")
+        return {int(r["access_id"]) for r in ex.fetch_all(
+            f"SELECT access_id FROM {table} WHERE access_id IS NOT NULL")}
+
+    @staticmethod
+    def access_map(ex: Executor, table: str) -> dict[int, int]:
+        """رقم الأكسس ← رقم السجل في البرنامج."""
+        assert table in ("party.customers", "party.suppliers", "party.employees", "cash.bank_accounts",
+                         "acc.projects")
+        return {int(r["access_id"]): int(r["id"]) for r in ex.fetch_all(
+            f"SELECT id, access_id FROM {table} WHERE access_id IS NOT NULL")}
+
+    @staticmethod
+    def names(ex: Executor, table: str) -> set[str]:
+        assert table in ("party.customers", "party.suppliers", "party.employees")
+        return {r["n"] for r in ex.fetch_all(f"SELECT lower(btrim(name_ar)) AS n FROM {table}")}
+
+    @staticmethod
+    def tax_numbers(ex: Executor, table: str) -> set[str]:
+        assert table in ("party.customers", "party.suppliers")
+        return {r["n"] for r in ex.fetch_all(
+            f"SELECT party.normalize_tax_no(tax_reg_no) AS n FROM {table} WHERE tax_reg_no IS NOT NULL")}
+
+    @staticmethod
+    def system_group(ex: Executor, table: str) -> dict:
+        assert table in ("party.customer_groups", "party.supplier_groups")
+        return ex.fetch_one(f"SELECT * FROM {table} WHERE is_system ORDER BY id LIMIT 1")
+
+    @staticmethod
+    def next_customer_code(ex: Executor) -> int:
+        return int(ex.fetch_value("SELECT coalesce(max(code::bigint), 0) + 1 FROM party.customers"))
+
+    @staticmethod
+    def next_seq(ex: Executor, table: str) -> int:
+        assert table in ("party.suppliers", "party.employees")
+        return int(ex.fetch_value(f"SELECT coalesce(max(seq), 0) + 1 FROM {table}"))
+
+    @staticmethod
+    def _insert(ex: Executor, table: str, row: dict[str, Any]) -> int:
+        cols = list(row)
+        return int(ex.fetch_value(
+            f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))}) RETURNING id",
+            [row[c] for c in cols]))
+
+    def insert_customer(self, ex: Executor, row: dict[str, Any]) -> int:
+        return self._insert(ex, "party.customers", row)
+
+    def insert_supplier(self, ex: Executor, row: dict[str, Any]) -> int:
+        return self._insert(ex, "party.suppliers", row)
+
+    def insert_employee(self, ex: Executor, row: dict[str, Any]) -> int:
+        return self._insert(ex, "party.employees", row)
+
+    def insert_project(self, ex: Executor, row: dict[str, Any]) -> int:
+        return self._insert(ex, "acc.projects", row)
+
+    @staticmethod
+    def project_codes(ex: Executor) -> set[str]:
+        return {r["c"] for r in ex.fetch_all("SELECT lower(code) AS c FROM acc.projects")}
+
+    @staticmethod
+    def cost_center_id(ex: Executor, code: str) -> int | None:
+        value = ex.fetch_value("SELECT id FROM acc.cost_centers WHERE code = %s", [code])
+        return int(value) if value is not None else None
+
+    @staticmethod
+    def treasury_by_name(ex: Executor, name: str) -> dict | None:
+        return ex.fetch_one("SELECT id FROM cash.treasuries WHERE lower(btrim(name_ar)) = lower(%s)", [name])
+
+    @staticmethod
+    def account_id_by_code(ex: Executor, code: str) -> int | None:
+        value = ex.fetch_value("SELECT id FROM acc.accounts WHERE code = %s", [code])
+        return int(value) if value is not None else None
+
+    @staticmethod
+    def bank_by_name(ex: Executor, name: str) -> dict | None:
+        return ex.fetch_one("SELECT id FROM cash.banks WHERE lower(btrim(name_ar)) = lower(%s)", [name])
+
+    @staticmethod
+    def set_bank_account_access_id(ex: Executor, bank_account_id: int, access_id: int) -> None:
+        ex.execute("UPDATE cash.bank_accounts SET access_id = %s WHERE id = %s", [access_id, bank_account_id])
+
+    @staticmethod
+    def bank_account_gl(ex: Executor, bank_account_id: int) -> int:
+        return int(ex.fetch_value("SELECT account_id FROM cash.bank_accounts WHERE id = %s", [bank_account_id]))
+
+    @staticmethod
+    def default_account(ex: Executor, key: str) -> int | None:
+        value = ex.fetch_value("SELECT account_id FROM acc.default_accounts WHERE key = %s", [key])
+        return int(value) if value is not None else None
+
+    @staticmethod
+    def is_bank_account_gl(ex: Executor, account_id: int | None) -> bool:
+        return account_id is not None and bool(ex.fetch_value(
+            "SELECT EXISTS (SELECT 1 FROM cash.bank_accounts WHERE account_id = %s AND is_active)", [account_id]))
+
+    @staticmethod
+    def set_default_account(ex: Executor, key: str, account_id: int) -> None:
+        ex.execute("UPDATE acc.default_accounts SET account_id = %s WHERE key = %s", [account_id, key])
