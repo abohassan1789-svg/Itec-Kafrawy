@@ -38,19 +38,21 @@ HOLDERS = {
 }
 
 
-def _moves(net_transfers: bool) -> str:
-    """CTE ``mv``: سطور الحسابات في الفترة (+ الرصيد الجاري ورقم السطر) — من غير فلاتر العرض."""
+def _moves(net_transfers: bool, scope: str = "l.account_id = ANY(%(acc)s)") -> str:
+    """CTE ``mv``: سطور النطاق في الفترة (+ الرصيد الجاري ورقم السطر) — من غير فلاتر العرض.
+
+    ``scope`` = شرط السطور (حسابات الخزائن / البنوك — أو العميل وفلاتره في كشف العميل)."""
     net = ("WHERE NOT (b.entry_cnt > 1 AND b.entry_net = 0)" if net_transfers else "")
     return (
         "WITH b AS ("
-        "  SELECT l.id AS line_id, l.entry_id, l.account_id, l.debit, l.credit, "
+        "  SELECT l.id AS line_id, l.entry_id, l.account_id, l.project_id, l.debit, l.credit, "
         "         coalesce(nullif(btrim(l.description), ''), e.description) AS description, "
         "         l.currency_code, l.fx_rate, l.amount_fc, e.entry_date, e.entry_no, e.draft_no, e.source_type, "
         "         e.source_no, e.status, "
         "         sum(l.debit - l.credit) OVER (PARTITION BY l.entry_id) AS entry_net, "
         "         count(*) OVER (PARTITION BY l.entry_id) AS entry_cnt "
         "  FROM acc.journal_lines l JOIN acc.journal_entries e ON e.id = l.entry_id "
-        "  WHERE l.account_id = ANY(%(acc)s) AND e.status = ANY(%(st)s) "
+        f"  WHERE {scope} AND e.status = ANY(%(st)s) "
         "    AND e.entry_date BETWEEN %(f)s AND %(t)s"
         "), mv AS ("
         f"  SELECT b.*, sum(b.debit - b.credit) OVER w AS run, row_number() OVER w AS rn FROM b {net} "
