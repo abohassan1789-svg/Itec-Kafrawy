@@ -2,7 +2,7 @@
 غير الرسم البياني — اختيار المستخدم وردوده 2026-12-10، والبنك «زي تصميم كشف حساب خزينة»).
 
 ```
-┌ [عرض ▶] [تصدير إكسل] [تحديث] [خروج]                                                        ┐
+┌ [عرض ▶] [تصدير إكسل] [⚙ الأعمدة] [تحديث] [خروج]                                                     ┐
 │ الخزنة [TRS-001 — … / 🧮 كل الخزائن] 🔍   العملة [الكل ▾]   من [..]   إلى [..]                 │
 │ (الشهر ده) (آخر 3 شهور) (من أول السنة) (السنة كلها)  نوع المستند [الكل ▾]  بحث [….]  ☐ المسودات │
 │ ┌ رصيد أول المدة ┐ ┌ المقبوضات ┐ ┌ المدفوعات ┐ ┌ رصيد آخر المدة ┐                               │
@@ -13,6 +13,8 @@
 * شاشة لوحدها في «📈 التقارير» · صلاحيتين: عرض · تصدير (مش مربوطة بشاشة «كشف الحساب» في «الحسابات»).
 * «كل الخزائن» بيظهر عمود «الخزنة» · العملة بتفلتر الخزائن (في «كل الخزائن») · المسودات بتشيك بوكس.
 * مفيش رسم بياني ولا تجميع باليوم (ردود المستخدم) · الطباعة PDF في آخر المرحلة 12.
+* «⚙ الأعمدة» (:mod:`app.ui.common.column_chooser`): المستخدم بيختار الأعمدة واختياره بيتحفظ له لكل تقرير ·
+  الافتراضي كل الأعمدة · «البيان» ثابت · عمود الخزنة / الحساب / الطرف بيفضل في «الكل» بس · الإكسل بالظاهر بس.
 * البنك: «الحساب» بدل «الخزنة» · فلتر «البنك» جنب العملة · إيداعات / سحوبات بدل مقبوضات / مدفوعات.
 
 الكلاسات اللي بتورث (``TreasuryStatementScreen`` · ``BankStatementScreen``) بتحدد الكلام والأيقونات
@@ -49,8 +51,10 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.cash_statement_service import PAGE_SIZE, CashStatementService
+from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
+from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import (
@@ -78,7 +82,7 @@ CARDS = (("prev", "رصيد أول المدة", "#2563EB", "#111827", "#FFFFFF")
          ("credit", "المدفوعات", "#DC2626", OUT_COLOR, "#FFFFFF"),
          ("end", "رصيد آخر المدة", GREEN, GREEN, "#E8F5EC"))
 HOLDER_COL = 1
-LABEL_SPAN = 6                                 # صفوف الرصيد والإجمالي: الكلام ممدود على أول 6 أعمدة
+MONEY_START = 6                                # أول عمود فلوس — كلام صفوف الرصيد ممدود من أول عمود ظاهر لحد قبله
 
 
 def money(value: Any) -> str:
@@ -94,7 +98,7 @@ def amount(value: Any) -> str:
     return "0.00" if abs(v) < Decimal("0.005") else f"{v:,.2f}"
 
 
-class CashStatementScreen(BaseScreen):
+class CashStatementScreen(ColumnChooserMixin, BaseScreen):
     """الأساس المشترك — الكلاس اللي بيورث بيحدد كل اللي تحت ده (والـ ``COLUMNS`` بتتبني من ``columns()``)."""
 
     MODULE = "rep"
@@ -113,10 +117,10 @@ class CashStatementScreen(BaseScreen):
     GROUP_KEY = None                # bank_id (فلتر «البنك»)
     GROUP_LABEL = ""
     GROUP_ALL = ""
-    # شكل الجدول (كشف العميل بيغيّرهم): عمود الحساب (None = مفيش) · الكلام في صفوف الرصيد ممدود على كام عمود ·
+    # شكل الجدول (كشف العميل بيغيّرهم): عمود الحساب (None = مفيش) · أول عمود فلوس (كلام صفوف الرصيد قبله) ·
     # ألوان أعمدة الفلوس · الأعمدة اللي كلامها يمين · الكروت · عناوين «ملخص بنوع الحركة» وألوانها.
     HOLDER_COL: int | None = HOLDER_COL
-    LABEL_SPAN = LABEL_SPAN
+    MONEY_START = MONEY_START
     MONEY_COLORS = {"debit": IN_COLOR, "credit": OUT_COLOR}
     RIGHT_KEYS = ("description", "party")
     CARDS = CARDS
@@ -130,7 +134,7 @@ class CashStatementScreen(BaseScreen):
         raise NotImplementedError
 
     def __init__(self, service: CashStatementService | None = None, opener: Opener | None = None,
-                 parent: QWidget | None = None) -> None:
+                 parent: QWidget | None = None, prefs: UserPrefsService | None = None) -> None:
         self.service = service or self.make_service()
         self.opener = opener or _main_window_opener
         self.page = 1
@@ -138,6 +142,7 @@ class CashStatementScreen(BaseScreen):
         self._ready = False
         self._holders: list[dict] = []
         self._from, self._to = self.service.default_period()
+        self._init_columns(prefs, self.service.db)          # «⚙ الأعمدة» — مفتاح الحفظ <TARGET>.columns
         super().__init__(parent)
         self.search.hide()                                   # البحث بتاعنا في صف الفلاتر
         self._order_toolbar()
@@ -163,11 +168,12 @@ class CashStatementScreen(BaseScreen):
         self.run_button = self._button("عرض ▶", "primary", self.run)
         self.run_button.setToolTip("يعرض الكشف بالفلاتر اللي فوق")
         layout.addWidget(self.run_button)
+        layout.addWidget(self.make_columns_button())
 
     def _order_toolbar(self) -> None:
-        """عرض ▶ · تصدير إكسل · تحديث · خروج."""
+        """عرض ▶ · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
         layout = self.run_button.parentWidget().layout()
-        buttons = (self.run_button, self.export_button, self.refresh_button, self.exit_button)
+        buttons = (self.run_button, self.export_button, self.columns_button, self.refresh_button, self.exit_button)
         for button in buttons:
             layout.removeWidget(button)
         for i, button in enumerate(buttons):
@@ -547,7 +553,7 @@ class CashStatementScreen(BaseScreen):
     def format_cell(self, key: str, value: Any, row: dict) -> str:
         kind = row.get("kind")
         if kind != "line":
-            if key == "entry_date":
+            if key == self._anchor:                       # أول عمود ظاهر (التاريخ لو ظاهر)
                 return row.get("label", "")
             if key in ("debit", "credit") and kind == "total":
                 return f"{Decimal(row[key]):,.2f}"
@@ -562,13 +568,30 @@ class CashStatementScreen(BaseScreen):
             return amount(value)
         return "" if value is None else str(value)
 
+    # ---- ⚙ الأعمدة ----------------------------------------------------------------
+    def _holder_key(self) -> str | None:
+        return self.COLUMNS[self.HOLDER_COL][0] if self.HOLDER_COL is not None else None
+
+    def _is_all(self) -> bool:
+        edit = getattr(self, "holder_edit", None)
+        return edit is None or edit.currentData() in (None, ALL_ID)
+
+    def auto_hidden_columns(self) -> set[str]:
+        """عمود الخزنة / الحساب / الطرف بيظهر في «الكل» بس (لو المستخدم سايبه ظاهر)."""
+        key = self._holder_key()
+        return {key} if key and not self._is_all() else set()
+
+    def column_note(self, key: str) -> str:
+        if key == self._holder_key():
+            return "  (في «الكل» بس)"
+        return super().column_note(key)
+
     def refresh_list(self) -> None:
         self.table.clearSpans()
+        self._apply_columns()                     # قبل ملي الجدول: format_cell بيكتب الكلام في المرساة
         super().refresh_list()
         if not self._ready:                       # وقت البناء (قبل الكروت والملخص)
             return
-        if self.HOLDER_COL is not None:
-            self.table.setColumnHidden(self.HOLDER_COL, not (self.result and self.result["is_all"]))
         self._paint_rows()
         self._update_header()
         self._update_cards()
@@ -587,10 +610,10 @@ class CashStatementScreen(BaseScreen):
         title_metrics = QFontMetrics(black)
         desc = next(c for c, (k, _t) in enumerate(self.COLUMNS) if k == "description")
         for c, (key, _title) in enumerate(self.COLUMNS):
-            if key == "description":
+            if key == "description" or self.table.isColumnHidden(c):
                 continue
             texts = [self.table.item(r, c).text() for r, row in enumerate(self.table.rows)
-                     if self.table.item(r, c) is not None and (row["kind"] == "line" or c >= self.LABEL_SPAN)]
+                     if self.table.item(r, c) is not None and (row["kind"] == "line" or c >= self.MONEY_START)]
             title = self.table.horizontalHeaderItem(c).text()            # (ممكن يبقى على سطرين)
             head = max(title_metrics.horizontalAdvance(part) for part in title.split("\n")) + 40
             width = max([metrics.horizontalAdvance(t) + 28 for t in texts] + [head, header.sectionSizeHint(c) + 6])
@@ -605,6 +628,7 @@ class CashStatementScreen(BaseScreen):
         cols = len(self.COLUMNS)
         bal = cols - 1
         col_of = {key: c for c, (key, _t) in enumerate(self.COLUMNS)}
+        anchor, span = self.anchor_col(), self.label_span()
         for r, row in enumerate(self.table.rows):
             kind = row["kind"]
             if kind == "line":
@@ -635,8 +659,8 @@ class CashStatementScreen(BaseScreen):
                         item = self.table.item(r, c)
                         if item is not None:
                             item.setBackground(QBrush(QColor(DRAFT_BG)))
-                elif self.table.item(r, 0) is not None:
-                    self.table.item(r, 0).setBackground(QColor(FIRST_COLUMN))
+                elif self.table.item(r, anchor) is not None:              # أول عمود ظاهر
+                    self.table.item(r, anchor).setBackground(QColor(FIRST_COLUMN))
                 continue
             bg, fg = ROW_STYLES[kind]
             for c in range(cols):
@@ -649,8 +673,9 @@ class CashStatementScreen(BaseScreen):
             balance = self.table.item(r, bal)
             if balance is not None and kind != "total" and Decimal(row["balance"]) < 0:
                 balance.setText("‎" + balance.text())          # علامة السالب على الشمال (RTL)
-            self.table.setSpan(r, 0, 1, self.LABEL_SPAN)
-            label = self.table.item(r, 0)
+            if span > 1:
+                self.table.setSpan(r, anchor, 1, span)
+            label = self.table.item(r, anchor)
             if label is not None:
                 label.setTextAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
 
@@ -776,7 +801,7 @@ class CashStatementScreen(BaseScreen):
                 if not window.table.select_id(row["entry_id"]):
                     window.table.clearSelection()
 
-    # ---- تصدير إكسل (الكشف كله — مش الصفحة بس) --------------------------------------
+    # ---- تصدير إكسل (الكشف كله — مش الصفحة بس — بالأعمدة اللي ظاهرة) -----------------------
     def export_excel(self) -> None:
         if not self.can("export") or self.result is None:
             return
@@ -790,9 +815,7 @@ class CashStatementScreen(BaseScreen):
             return
         try:
             full = self.service.statement(page=1, page_size=None, **self.filters())
-            holder_key = self.COLUMNS[self.HOLDER_COL][0] if self.HOLDER_COL is not None else None
-            columns = [c for c in self.COLUMNS if full["is_all"] or c[0] != holder_key]
-            export_rows_to_excel(Path(path), self.TITLE, columns, full["rows"], self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"], self.format_cell)
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QBrush, QColor, QFont, QFontMetrics
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -40,7 +40,6 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
-    QMenu,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -51,6 +50,7 @@ from app.services.statement_service import balance_text
 from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
+from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import (
@@ -103,7 +103,7 @@ def money(value: Any) -> str:
     return f"{v:,.2f}" if v else ""
 
 
-class GeneralLedgerScreen(BaseScreen):
+class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
     MODULE = "rep"
     TARGET = "general_ledger"
     TITLE = "دفتر الأستاذ"
@@ -111,11 +111,13 @@ class GeneralLedgerScreen(BaseScreen):
     LIST_TITLE = "دفتر الأستاذ"
     EXIT_LAST = True
     COLUMNS = COLUMNS_ALL
+    DEFAULT_COLUMNS = DEFAULT_COLUMNS
+    LOCKED_COLUMNS = LOCKED_COLUMNS
+    MONEY_START = MONEY_START
 
     def __init__(self, service: GeneralLedgerService | None = None, opener: Opener | None = None,
                  prefs: UserPrefsService | None = None, parent: QWidget | None = None) -> None:
         self.service = service or GeneralLedgerService()
-        self.prefs = prefs or UserPrefsService(self.service.db)
         self.opener = opener or _main_window_opener
         self.page = 1
         self.result: dict[str, Any] | None = None
@@ -123,8 +125,7 @@ class GeneralLedgerScreen(BaseScreen):
         self._accounts: list[dict] = []
         self._multi_ids: list[int] = []
         self._from, self._to = self.service.default_period()
-        self.visible_keys = self._load_columns()
-        self._anchor = "description"
+        self._init_columns(prefs, self.service.db)          # «⚙ الأعمدة» (مشتركة لكل التقارير)
         super().__init__(parent)
         self.search.hide()                                   # البحث بتاعنا في صف الفلاتر
         self._order_toolbar()
@@ -136,63 +137,6 @@ class GeneralLedgerScreen(BaseScreen):
         self._ready = True
         self._load_choices()
         self.refresh_list()
-
-    # ---- الأعمدة (⚙) -------------------------------------------------------------
-    def _load_columns(self) -> list[str]:
-        saved = self.prefs.get_safe(PREF_KEY)
-        keys = [k for k, _t in COLUMNS_ALL]
-        if isinstance(saved, list) and any(k in keys for k in saved):
-            chosen = [k for k in keys if k in saved or k in LOCKED_COLUMNS]
-        else:
-            chosen = list(DEFAULT_COLUMNS)
-        return chosen
-
-    def _build_columns_menu(self) -> QMenu:
-        menu = QMenu(self)
-        menu.setLayoutDirection(Qt.RightToLeft)
-        self.column_actions: dict[str, QAction] = {}
-        for key, title in COLUMNS_ALL:
-            action = QAction(title + ("  (ثابت)" if key in LOCKED_COLUMNS else ""), menu)
-            action.setCheckable(True)
-            action.setChecked(key in self.visible_keys)
-            action.setEnabled(key not in LOCKED_COLUMNS)
-            action.toggled.connect(lambda on, k=key: self.set_column_visible(k, on))
-            menu.addAction(action)
-            self.column_actions[key] = action
-        menu.addSeparator()
-        reset = QAction("↺ الأعمدة الافتراضية", menu)
-        reset.triggered.connect(self.reset_columns)
-        menu.addAction(reset)
-        return menu
-
-    def set_column_visible(self, key: str, on: bool) -> None:
-        if key in LOCKED_COLUMNS:
-            return
-        keys = [k for k, _t in COLUMNS_ALL]
-        current = set(self.visible_keys)
-        current.add(key) if on else current.discard(key)
-        self.visible_keys = [k for k in keys if k in current]
-        self.prefs.set_safe(PREF_KEY, self.visible_keys)
-        self._sync_column_actions()
-        self.refresh_list()
-
-    def reset_columns(self) -> None:
-        self.visible_keys = list(DEFAULT_COLUMNS)
-        self.prefs.set_safe(PREF_KEY, self.visible_keys)
-        self._sync_column_actions()
-        self.refresh_list()
-
-    def _sync_column_actions(self) -> None:
-        for key, action in getattr(self, "column_actions", {}).items():
-            action.blockSignals(True)
-            action.setChecked(key in self.visible_keys)
-            action.blockSignals(False)
-
-    def _apply_columns(self) -> None:
-        for c, (key, _t) in enumerate(COLUMNS_ALL):
-            self.table.setColumnHidden(c, key not in self.visible_keys)
-        # كلام صفوف الرصيد والإجمالي على أول عمود ظاهر قبل الفلوس («البيان» ثابت فدايماً فيه واحد)
-        self._anchor = next(k for k, _t in COLUMNS_ALL[:MONEY_START] if k in self.visible_keys)
 
     # ---- البناء ------------------------------------------------------------
     def build_form(self, box: QGroupBox) -> None:
@@ -206,10 +150,7 @@ class GeneralLedgerScreen(BaseScreen):
         self.run_button = self._button("عرض ▶", "primary", self.run)
         self.run_button.setToolTip("يعرض الدفتر بالفلاتر اللي فوق")
         layout.addWidget(self.run_button)
-        self.columns_button = self._button("⚙ الأعمدة", "refresh", lambda: None)
-        self.columns_button.setToolTip("اختار الأعمدة اللي تظهر — اختيارك بيتحفظ لك")
-        self.columns_button.setMenu(self._build_columns_menu())
-        layout.addWidget(self.columns_button)
+        layout.addWidget(self.make_columns_button())
 
     def _order_toolbar(self) -> None:
         """عرض ▶ · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
@@ -850,8 +791,7 @@ class GeneralLedgerScreen(BaseScreen):
             return
         try:
             full = self.service.statement(page=1, page_size=None, **self.filters())
-            columns = [c for c in COLUMNS_ALL if c[0] in self.visible_keys]
-            export_rows_to_excel(Path(path), self.TITLE, columns, full["rows"], self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"], self.format_cell)
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

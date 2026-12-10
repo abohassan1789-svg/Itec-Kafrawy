@@ -296,6 +296,18 @@ def test_screen(env, monkeypatch, tmp_path):
         screen.deleteLater()
 
 
+
+def test_screen_columns(env, monkeypatch, tmp_path):
+    """«⚙ الأعمدة»: إخفاء / إظهار · الحفظ للمستخدم · الافتراضي · الـ span · الإكسل بالظاهر بس."""
+    from tests.helpers import check_column_chooser
+
+    screen = make_screen(env)
+    try:
+        check_column_chooser(screen, lambda: make_screen(env), tid(env["db"], "TRS-001"), "treasury_code", tmp_path, monkeypatch)
+    finally:
+        screen.close()
+        screen.deleteLater()
+
 def test_screen_export_permission(env):
     db = env["db"]
     admin_id = one(db, "SELECT id FROM sec.app_users WHERE username = %s", DEFAULT_ADMIN_USERNAME)

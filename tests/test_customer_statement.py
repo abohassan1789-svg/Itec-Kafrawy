@@ -529,6 +529,36 @@ def test_detail_screen(env, monkeypatch, tmp_path):
         screen.deleteLater()
 
 
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_screen_columns(env, monkeypatch, tmp_path, detail):
+    """«⚙ الأعمدة» في الإجمالي والتفصيلي — وكل تقرير ليه اختياره لوحده (مفتاح حفظ مختلف)."""
+    from tests.helpers import check_column_chooser
+
+    screen = make_screen(env, detail=detail)
+    try:
+        screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 1, 1))
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 12, 31))
+
+        def again():
+            s = make_screen(env, detail=detail)
+            s.from_edit.setDate(s.from_edit.date().__class__(2026, 1, 1))
+            s.to_edit.setDate(s.to_edit.date().__class__(2026, 12, 31))
+            return s
+
+        check_column_chooser(screen, again, env["cus"], "customer_name", tmp_path, monkeypatch)
+        screen.column_actions["doc_type_name"].setChecked(False)
+        other = make_screen(env, detail=not detail)                     # التقرير التاني مالوش دعوة
+        try:
+            assert other.pref_key == ("customer_statement_detail" if not detail else "customer_statement") + ".columns"
+            assert other.visible_keys == [k for k, _t in other.COLUMNS]
+        finally:
+            other.close()
+            other.deleteLater()
+    finally:
+        screen.close()
+        screen.deleteLater()
+
 def test_screen_export_permission(env):
     db = env["db"]
     admin_id = one(db, "SELECT id FROM sec.app_users WHERE username = %s", DEFAULT_ADMIN_USERNAME)
