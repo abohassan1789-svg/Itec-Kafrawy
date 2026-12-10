@@ -303,6 +303,9 @@ SECTIONS: tuple[Section, ...] = (
             # كشف حساب خزينة (النموذج 2 من غير الرسم): خزنة أو كل الخزائن · فلتر العملة · المسودات بتشيك بوكس.
             Target("treasury_statement", "كشف حساب خزينة", "Treasury Statement", kind="report", icon="💵",
                    actions=("view", "export")),
+            # كشف حساب بنك (نفس تصميم الخزينة): حساب بنكي أو كل الحسابات · فلتر البنك والعملة · المسودات.
+            Target("bank_statement", "كشف حساب بنك", "Bank Statement", kind="report", icon="🏦",
+                   actions=("view", "export")),
         ), icon="📑"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
