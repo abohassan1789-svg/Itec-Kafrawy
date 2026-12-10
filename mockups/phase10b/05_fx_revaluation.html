@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نماذج إعادة تقييم العملات — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6330;--b:#2563EB;--bd:#1D4ED8;--r:#DC2626;--rd:#B91C1C;--gr:#4B5563;--grd:#374151;
+ --bo:#D7DEE7;--cb:#E5E7EB;--bg:#F5F7FA;--ro:#F4F6F9;--sel:#E7F6EE;--tot:#E8F5EC;--totb:#BFE6CF;--ft:#EAF6EF;--ftb:#D7EBDF;--tx:#111827;--pk:#BE185D}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;background:#DCE3EA;color:var(--tx);font-size:13px}
+.top{background:var(--gd);color:#fff;padding:12px 20px;position:sticky;top:0;z-index:20}
+.top h1{margin:0 0 3px;font-size:19px;font-weight:900}.top p{margin:0;font-size:13px;opacity:.92}
+.wrap{padding:16px;max-width:1560px;margin:auto}
+.note{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.75}
+.note ul,.qs ol{margin:4px 0 0;padding-right:20px}
+.qs{background:#EFF6FF;color:#1E3A8A;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}
+.qs li{margin-bottom:3px}
+.mnav{position:sticky;top:54px;z-index:15;background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px 10px;margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.mnav b{color:var(--g);font-weight:900;margin-left:4px}
+.mnav span{cursor:pointer;border:1px solid var(--bo);border-radius:8px;padding:4px 11px;font-weight:800;background:#fff;color:#334155}
+.mnav span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.mnav .go{margin-right:auto;display:flex;gap:6px}.mnav .go span{background:#F1F5F9}
+.mh{margin:0 0 4px;color:var(--g);font-size:19px;font-weight:900}.mh i{font-style:normal;display:inline-block;background:var(--g);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;margin-left:6px;font-size:14px}
+.md{color:#475569;font-size:13.5px;margin:0 0 8px}
+.demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FFFBEB;border:1px dashed #F59E0B;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12.5px;font-weight:800;color:#92400E}
+.chip{cursor:pointer;border:1px dashed #B45309;border-radius:12px;padding:2px 10px;background:#fff}
+.chip.on{background:#B45309;color:#fff;border-style:solid}
+.chip.bl{border-color:#2563EB;color:#1D4ED8}
+.scr{background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.15);position:relative}
+.wbar{height:30px;background:#fff;border-bottom:1px solid var(--cb);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px}
+.wbar .x{margin-right:auto;color:#64748B;letter-spacing:10px}
+.body{padding:6px 12px 10px;display:flex;flex-direction:column;gap:8px}
+.hdr{display:flex;align-items:flex-start;gap:12px;padding:4px 4px 0}
+.ttl{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:#1F2D3D}
+.ttl .ic{color:var(--g);font-size:22px}
+.sub{color:#6B7280;font-size:12px;font-weight:700}
+.meta{margin-right:auto;color:#6B7280;font-size:12px;font-weight:700;line-height:1.6;text-align:left;direction:rtl}
+.st{display:inline-block;border-radius:10px;padding:1px 10px;font-size:12px;font-weight:800;border:1px solid}
+.st.dr{background:#FEF3C7;color:#92400E;border-color:#FDE68A}.st.po{background:#E8F5EC;color:var(--g);border-color:#BFE6CF}
+.tbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 4px 6px;border-bottom:1px solid var(--cb)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:34px;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none}
+.btn.g{background:var(--g);color:#fff;border-color:var(--g)}.btn.g:hover{background:var(--gd)}
+.btn.b{background:var(--b);color:#fff;border-color:var(--b)}.btn.b:hover{background:var(--bd)}
+.btn.r{background:var(--r);color:#fff;border-color:var(--r)}.btn.r:hover{background:var(--rd)}
+.btn.w{background:#fff;color:#374151;border-color:var(--bo)}.btn.w:hover{background:#F3F4F6}
+.btn.k{background:var(--gr);color:#fff;border-color:var(--gr)}.btn.k:hover{background:var(--grd)}
+.btn.o{background:#fff;color:var(--g);border-color:var(--g)}.btn.o:hover{background:var(--sel)}
+.btn.off{background:#EAECEF!important;color:#AEB6C0!important;border-color:#EAECEF!important;cursor:default}
+.btn.sq{width:38px;justify-content:center;padding:0;font-size:15px}
+.ck{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:0 6px;cursor:pointer;white-space:nowrap}
+.ck input{width:16px;height:16px;accent-color:var(--g);cursor:pointer;margin:0}
+.secT{display:flex;align-items:center;gap:8px;color:var(--g);font-size:15px;font-weight:800;margin:2px 4px 6px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 20px;padding:0 4px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px}
+.fl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl>label{font-size:12px;font-weight:700;color:#111827;min-height:16px}
+.in,.sl{height:30px;border:1px solid var(--bo);border-radius:6px;background:#fff;padding:1px 8px;color:#111827;font:inherit;font-size:12px;font-weight:700;width:100%;min-width:0;outline:none}
+.in:focus,.sl:focus{border-color:var(--g)}
+.in.ro,.in:disabled,.sl:disabled{background:var(--ro);color:#374151}
+.in.bad,.sl.bad{border-color:#DC2626;background:#FEF2F2}
+.n{direction:ltr;text-align:left}
+.lkw{display:flex;gap:5px;align-items:center}.lkw .sl,.lkw .in{flex:1}
+.lkb{width:30px;height:30px;flex-shrink:0;border-radius:6px;background:var(--g);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.card{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:12px 16px 14px;box-shadow:0 2px 14px rgba(15,23,42,.09);min-width:0}
+.row{display:flex;gap:16px;align-items:stretch}
+.tblw{border:1px solid var(--cb);border-radius:8px;overflow:auto;background:#fff;min-height:210px;max-height:330px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-weight:700}
+.tbl th{background:var(--g);color:#fff;font-size:12px;font-weight:800;padding:9px 6px;text-align:center;position:sticky;top:0;z-index:1;white-space:nowrap}
+.tbl th.pf{background:var(--pk)}
+.tbl td{padding:8px 6px;border-bottom:1px solid #EEF1F4;color:#374151;text-align:center;white-space:nowrap}
+.tbl tr:nth-child(even) td{background:#FAFBFC}
+.tbl tr.sel td{background:var(--sel);color:#0B3B23}
+.tbl tr[data-row]{cursor:pointer}
+.tbl td.nm{text-align:right}
+.tbl td.pf{background:#FDF2F8!important}
+.tbl td .in,.tbl td .sl{height:26px;font-size:12.5px}
+.tbl td .in.q{width:70px}.tbl td .in.p{width:86px}.tbl td .in.d{width:54px}.tbl td .sl{width:auto}
+.av{display:inline-block;min-width:44px;border-radius:6px;padding:1px 6px;background:#ECFDF3;color:#087443}
+.av.low{background:#FEE2E2;color:#B91C1C}
+.ln-e{display:block;color:#B91C1C;font-size:11px;font-weight:800;white-space:normal;text-align:right}
+.ln-w{display:block;color:#92400E;font-size:11px;font-weight:800;white-space:normal;text-align:right}
+.ln-i{display:block;color:#1D4ED8;font-size:11px;font-weight:700;text-align:right;white-space:normal}
+.empty{color:#94A3B8;padding:40px 0!important;font-weight:700}
+.tfoot{display:flex;justify-content:space-between;align-items:center;background:var(--ft);border:1px solid var(--ftb);border-radius:8px;height:38px;padding:0 14px;margin-top:8px;color:#0B3B23;font-weight:800}
+.tfoot b{font-size:14px;direction:ltr}
+.side{width:340px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.sr{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#F9FAFB;border:1px solid #EEF1F4;border-radius:8px;min-height:44px;padding:4px 12px;font-weight:700}
+.sr b{font-size:14px;font-weight:800;direction:ltr}
+.sr .in{width:110px}
+.sr small.fc{display:block;color:#1D4ED8;font-size:11px;font-weight:700}
+.net{display:flex;align-items:center;justify-content:space-between;background:var(--tot);border:1px solid var(--totb);border-radius:10px;min-height:56px;padding:8px 14px;color:var(--g);font-weight:800;font-size:12.5px}
+.net b{font-size:17px;direction:ltr}
+.net.egp{min-height:40px;background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8}.net.egp b{font-size:14px}
+.ready{font-weight:800;font-size:13px;padding:4px 6px}.ready.ok{color:#087443}.ready.no{color:#B91C1C}
+.add{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.add .fl.it{flex:1;min-width:230px}
+.add .fl.s{width:92px}.add .fl.m{width:160px}
+.add .btn{height:36px;font-size:12.5px}
+.info{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:12px;font-weight:700;color:#475569}
+.info b{color:#1D4ED8;direction:ltr;unicode-bidi:isolate}
+.msg{border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px}
+.msg.ok{background:#ECFDF3;color:#087443;border:1px solid #B7E4C7}.msg.no{background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA}
+.msg.inf{background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE}
+.cf{background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px}
+.ckl{display:flex;flex-direction:column}
+.ckl div{display:flex;gap:6px;align-items:flex-start;font-size:12px;font-weight:700;padding:5px 2px;border-bottom:1px dashed #E2E8F0}
+.ckl b{width:16px;flex-shrink:0;text-align:center}
+.ckl .ok b{color:#087443}.ckl .no b{color:#B91C1C}.ckl .wr b{color:#B45309}.ckl .in b{color:#2563EB}
+.stabs{display:flex;gap:3px;border-bottom:2px solid var(--g)}
+.stabs span{flex:1;text-align:center;padding:6px 3px;font-weight:800;font-size:12px;background:#EEF2F6;color:#475569;border-radius:6px 6px 0 0;cursor:pointer}
+.stabs span.on{background:var(--g);color:#fff}
+.mini{width:100%;border-collapse:collapse;font-size:12px;font-weight:700}
+.mini th{background:#F1F5F9;color:#334155;padding:6px 5px;font-weight:800;text-align:right}
+.mini td{padding:6px 5px;border-bottom:1px solid #EEF1F4}
+.mini td.n,.mini th.n{text-align:left;direction:ltr}
+.ok-l{color:#087443;font-weight:800}.bad-l{color:#B91C1C;font-weight:800}
+.htabs{display:flex;gap:4px;padding:0 4px}
+.htabs span{padding:6px 16px;border-radius:8px 8px 0 0;font-weight:800;background:#EEF2F6;color:#475569;cursor:pointer;border:1px solid var(--cb);border-bottom:none}
+.htabs span.on{background:#fff;color:var(--g)}
+.hpane{background:#fff;border:1px solid var(--cb);border-radius:0 8px 8px 8px;padding:12px 12px 14px}
+.ccard{width:340px;flex-shrink:0;border-right:4px solid var(--pk)}
+.ccard .tp{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.ccard .avt{width:38px;height:38px;border-radius:50%;background:#FCE7F3;color:var(--pk);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-weight:700;font-size:12.5px;border-bottom:1px dashed #E5E7EB}
+.kv b{direction:ltr;unicode-bidi:isolate}
+.bar{height:9px;background:#F1F5F9;border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:var(--g)}.bar i.w{background:#F59E0B}.bar i.x{background:#DC2626}
+.pcard{border-right:4px solid #7C3AED}
+.pgrid{display:grid;grid-template-columns:1.6fr repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.pgrid .sr{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:54px}
+.pgrid .sr small{color:#6B7280;font-size:11.5px}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:8px}
+.strip .sr{flex-direction:column;align-items:flex-start;justify-content:center;min-height:60px;gap:2px}
+.strip .sr small{color:#6B7280;font-size:11.5px}
+.strip .sr .in{width:100%}
+.strip .net{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+.wcell{display:inline-block;min-width:54px;border-radius:6px;padding:2px 6px;background:#F1F5F9;font-weight:800}
+.wcell.up{background:#E8F5EC;color:#087443}
+.lock{background:#FDF2F8;border:1px dashed #F9A8D4;color:#9D174D;border-radius:8px;padding:8px 12px;font-weight:800;font-size:12.5px}
+/* شكل الأكسس */
+.acc{background:#ECE9D8;border:2px solid #7A96DF;border-radius:4px;font-family:Tahoma,Arial,sans-serif;font-size:12px;color:#000;flex:1}
+.acc .at{background:linear-gradient(#0A246A,#3A6EA5);color:#fff;padding:4px 8px;font-weight:bold}
+.acc .ab{padding:10px}
+.acc .ar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 14px;margin-bottom:8px}
+.acc label{display:block;font-weight:bold;color:#000080}
+.acc .ai{background:#fff;border:1px solid #7F9DB9;height:22px;padding:2px 4px;font-weight:normal;overflow:hidden;white-space:nowrap}
+.acc table{width:100%;border-collapse:collapse;background:#fff}
+.acc th{background:#D4D0C8;border:1px solid #808080;padding:3px;font-weight:bold}
+.acc td{border:1px solid #C0C0C0;padding:3px;text-align:center}
+.acc .abt{display:flex;gap:6px;margin-top:8px}.acc .abt span{background:#D4D0C8;border:2px outset #fff;padding:3px 12px}
+.chg{width:540px;flex-shrink:0}
+.chg li{margin-bottom:6px;line-height:1.6;font-weight:700;font-size:12.5px}
+</style>
+</head>
+<style>
+/* ===== إضافات نماذج المرفقات */
+.fcard{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 16px 12px;box-shadow:0 2px 14px rgba(15,23,42,.09);border-top:3px solid #0F766E}
+.fcard h4{margin:0 0 8px;color:#0F766E;font-size:14px;font-weight:900}
+.frow{display:grid;grid-template-columns:110px 1fr 90px 1fr 90px 1fr;gap:8px 10px;align-items:center;font-size:12.5px;font-weight:700}
+.frow label{text-align:right}
+.low{display:flex;gap:14px;align-items:stretch}
+.low .main{flex:1;min-width:0}
+.kp{width:230px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.kp div{background:#fff;border:1px solid var(--cb);border-left:4px solid #2563EB;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12.5px;color:#475569}
+.kp div b{display:block;color:#111827;font-size:15px;direction:ltr;text-align:right}
+.kp div:nth-child(2){border-left-color:#7C3AED}.kp div:nth-child(3){border-left-color:#DC2626}.kp div:nth-child(4){border-left-color:#137A38}
+.tabs{display:flex;gap:3px;padding:0 2px}
+.tabs span{padding:6px 14px;border-radius:8px 8px 0 0;font-weight:800;background:#EEF2F6;color:#475569;border:1px solid var(--cb);border-bottom:none;cursor:pointer}
+.tabs span.on{background:#fff;color:var(--g)}
+.tabs span .cnt{display:inline-block;background:var(--g);color:#fff;border-radius:9px;padding:0 7px;font-size:11px;margin-right:4px}
+.pane{background:#fff;border:1px solid var(--cb);border-radius:0 8px 8px 8px;padding:10px;min-height:250px}
+.abar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.abar .hint{margin-right:auto;color:#64748B;font-size:11.5px;font-weight:700}
+.drop{border:2px dashed #94A3B8;border-radius:10px;background:#F8FAFC;padding:14px;text-align:center;color:#475569;font-weight:800;cursor:pointer;margin-bottom:8px}
+.drop:hover,.drop.hov{border-color:var(--g);background:var(--sel);color:var(--g)}
+.drop small{display:block;font-weight:700;color:#64748B;margin-top:3px}
+.fi{display:inline-flex;width:28px;height:28px;border-radius:6px;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#fff}
+.fi.pdf{background:#DC2626}.fi.img{background:#F59E0B}.fi.doc{background:#2563EB}.fi.xls{background:#16A34A}.fi.txt{background:#64748B}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.th{border:1px solid var(--cb);border-radius:10px;overflow:hidden;cursor:pointer;background:#fff}
+.th.sel{outline:3px solid var(--g)}
+.th .pic{height:92px;display:flex;align-items:center;justify-content:center;font-size:34px;background:#F1F5F9}
+.th .pic.img{background:linear-gradient(135deg,#FDE68A,#FCA5A5)}
+.th .cap{padding:6px 8px;font-size:11.5px;font-weight:800;line-height:1.5}
+.th .cap small{display:block;color:#64748B;font-weight:700}
+.th.add{display:flex;align-items:center;justify-content:center;flex-direction:column;border-style:dashed;color:var(--g);font-weight:900;min-height:140px}
+.split{display:flex;gap:10px}
+.split .lst{width:46%}
+.prev{flex:1;border:1px solid var(--cb);border-radius:8px;background:#F8FAFC;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:230px;color:#475569;font-weight:800;gap:6px;padding:10px;text-align:center}
+.prev .big{font-size:56px}
+.prev .img{width:90%;height:150px;border-radius:8px;background:linear-gradient(135deg,#FDE68A,#FCA5A5);display:flex;align-items:center;justify-content:center;font-size:40px}
+.dlg{position:absolute;inset:0;background:rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;z-index:5}
+.dlg .box{background:var(--bg);border-radius:10px;width:82%;box-shadow:0 10px 30px rgba(0,0,0,.3);overflow:hidden}
+.dlg .bh{background:#fff;padding:8px 12px;font-weight:900;color:var(--g);border-bottom:1px solid var(--cb);display:flex}
+.dlg .bh span{margin-right:auto;cursor:pointer;color:#64748B}
+.dlg .bb{padding:10px}
+.side-att{background:#fff;border:1px solid var(--cb);border-left:4px solid #0F766E;border-radius:10px;padding:8px 10px}
+.side-att h5{margin:0 0 6px;font-size:13px;color:#0F766E;font-weight:900;display:flex;align-items:center}
+.side-att h5 .btn{margin-right:auto;height:26px;font-size:11px}
+.side-att .it{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px dashed #E2E8F0;font-size:11.5px;font-weight:800;cursor:pointer}
+.side-att .it small{color:#64748B;margin-right:auto;font-weight:700}
+.grp{margin-bottom:6px;border:1px solid var(--cb);border-radius:8px;overflow:hidden}
+.grp .gh{background:#F1F5F9;padding:6px 10px;font-weight:900;color:#334155;display:flex;gap:8px;align-items:center;cursor:pointer}
+.grp .gh small{margin-right:auto;color:#64748B}
+.req{display:flex;gap:10px;align-items:center;border:1px solid var(--cb);border-radius:8px;padding:7px 10px;margin-bottom:6px;font-weight:800;font-size:12.5px}
+.req .ic{font-size:18px;width:24px;text-align:center}
+.req.ok{background:#F0FDF4;border-color:#BBF7D0}.req.no{background:#FFFBEB;border-color:#FDE68A}
+.req .fn{color:#475569;font-weight:700;font-size:11.5px}
+.req .sp{margin-right:auto;display:flex;gap:5px}
+.req .btn{height:28px;font-size:11.5px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--cb)}
+.chips b{color:#0F766E;font-size:12.5px}
+.fchip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--bo);border-radius:16px;padding:2px 4px 2px 10px;background:#F8FAFC;font-size:11.5px;font-weight:800;cursor:pointer}
+.fchip.sel{border-color:var(--g);background:var(--sel)}
+.fchip .x{color:#B91C1C;cursor:pointer;padding:0 4px}
+.fchip.add{border-style:dashed;color:var(--g);padding:2px 10px}
+.mform{display:grid;grid-template-columns:90px 1fr;gap:7px 8px;align-items:center;font-size:12px;font-weight:700}
+.mform textarea{height:54px;border:1px solid var(--bo);border-radius:6px;font:inherit;font-size:12px;padding:4px 8px;resize:none}
+.foot{display:flex;justify-content:space-between;align-items:center;background:var(--ft);border:1px solid var(--ftb);border-radius:8px;height:32px;padding:0 12px;margin-top:8px;color:#0B3B23;font-weight:800;font-size:12px}
+</style>
+<style>
+/* ===== إضافات نماذج الإهلاك */
+.mpick{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:12.5px}
+.mpick .sl{width:150px;height:34px;font-size:13px}
+.ckc{width:16px;height:16px;accent-color:var(--g);cursor:pointer;margin:0;vertical-align:middle}
+.tag{display:inline-block;border-radius:9px;padding:1px 8px;font-size:11px;font-weight:800;border:1px solid}
+.tag.ok{background:#E8F5EC;color:var(--g);border-color:#BFE6CF}.tag.due{background:#FEF3C7;color:#92400E;border-color:#FDE68A}
+.tag.late{background:#FEE2E2;color:#B91C1C;border-color:#FECACA}.tag.off{background:#F1F5F9;color:#64748B;border-color:#E2E8F0}
+.tag.fz{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE}
+.tbl td.mn{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.tbl tr.skip td{color:#94A3B8;background:#F8FAFC!important}
+.tbl tr.grp td{background:#EEF2F6!important;color:#0F172A;font-weight:900;cursor:pointer}
+.tbl tr.tot td{background:var(--tot)!important;color:var(--g);font-weight:900}
+.cal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.cal .mc{border:1px solid var(--cb);border-radius:10px;background:#fff;padding:8px 10px;cursor:pointer;min-height:84px;display:flex;flex-direction:column;gap:3px;font-weight:800}
+.cal .mc small{color:#64748B;font-weight:700;font-size:11px}
+.cal .mc b{direction:ltr;text-align:right;font-size:14px}
+.cal .mc.po{border-right:5px solid var(--g)}.cal .mc.due{border-right:5px solid #F59E0B;background:#FFFBEB}
+.cal .mc.fu{border-right:5px solid #CBD5E1;color:#94A3B8}.cal .mc.sel{outline:3px solid var(--g)}
+.steps{display:flex;gap:6px;margin-bottom:8px}
+.steps span{flex:1;text-align:center;padding:8px;border-radius:8px;font-weight:900;background:#EEF2F6;color:#64748B;border:1px solid var(--cb)}
+.steps span.on{background:var(--g);color:#fff;border-color:var(--g)}.steps span.dn{background:var(--sel);color:var(--g)}
+.wiz{background:#fff;border:1px solid var(--cb);border-radius:10px;padding:14px;min-height:300px}
+.wnav{display:flex;gap:8px;justify-content:flex-start;margin-top:10px}
+.big-m{font-size:30px;font-weight:900;color:var(--g);margin:10px 0}
+.pv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.lgd{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;font-weight:800;color:#475569;margin:6px 2px}
+.formrow{display:grid;grid-template-columns:90px 1fr 90px 1fr 90px 1fr;gap:8px 10px;align-items:center;font-size:12.5px;font-weight:700}
+.up{color:#087443;font-weight:900}.dn{color:#B91C1C;font-weight:900}
+.kind{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:800;border:1px solid}
+.kind.trs{background:#ECFDF3;color:#087443;border-color:#B7E4C7}.kind.bnk{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE}
+.kind.cus{background:#FDF2F8;color:#9D174D;border-color:#F9A8D4}.kind.sup{background:#FFF7ED;color:#9A3412;border-color:#FED7AA}
+.ccy{display:inline-block;min-width:38px;border-radius:6px;padding:1px 6px;background:#EEF2FF;color:#3730A3;font-weight:900;direction:ltr}
+.rtab{width:100%;border-collapse:collapse;font-size:12.5px;font-weight:700}
+.rtab th{background:#F1F5F9;color:#334155;padding:6px;font-weight:800}
+.rtab td{padding:5px 6px;border-bottom:1px solid #EEF1F4;text-align:center}
+.rtab .in{width:96px;display:inline-block}
+.rtab small{display:block;color:#B45309;font-size:11px;font-weight:800}
+.ccards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cc{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px;border-top:4px solid #6366F1;box-shadow:0 2px 10px rgba(15,23,42,.06)}
+.cc h4{margin:0 0 6px;font-size:15px;font-weight:900;display:flex;gap:8px;align-items:center}
+.cc h4 small{margin-right:auto;color:#64748B;font-size:11.5px}
+.cc .bigr{display:flex;gap:10px;align-items:center;font-weight:900;font-size:13px}
+.cc .bigr .in{width:100px}
+.cc .imp{margin-top:8px;border-radius:8px;padding:6px 10px;font-weight:900;display:flex;justify-content:space-between}
+.cc .imp.p{background:#ECFDF3;color:#087443}.cc .imp.m{background:#FEF2F2;color:#B91C1C}
+.mt{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.mt div{border:1px solid var(--cb);border-radius:10px;padding:8px;background:#fff;font-weight:800;cursor:pointer;min-height:70px;border-right:5px solid #CBD5E1}
+.mt div small{display:block;color:#64748B;font-size:11px;margin-top:3px}
+.mt div.po{border-right-color:var(--g)}.mt div.du{border-right-color:#F59E0B;background:#FFFBEB}.mt div.no{color:#94A3B8}
+.mt div.sel{outline:3px solid var(--g)}
+.dlgw{position:absolute;inset:0;background:rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;z-index:5}
+.dlg{background:#fff;border-radius:12px;width:min(1000px,94%);max-height:88%;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.dlg .dh{background:var(--g);color:#fff;padding:9px 14px;font-weight:900;display:flex}
+.dlg .dh span{margin-right:auto;cursor:pointer}
+.dlg .db{padding:12px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.barrow{display:grid;grid-template-columns:220px 1fr 120px;gap:8px;align-items:center;font-weight:800;font-size:12px;padding:5px 0;border-bottom:1px dashed #E2E8F0}
+.barrow .bb{height:14px;background:#F1F5F9;border-radius:6px;position:relative;overflow:hidden}
+.barrow .bb i{position:absolute;top:0;bottom:0;border-radius:6px}
+.barrow .bb i.p{background:#22C55E;right:50%}.barrow .bb i.m{background:#EF4444;left:50%}
+.barrow .bb:after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:2px solid #64748B}
+.hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hero .sr{flex-direction:column;align-items:flex-start;min-height:84px;justify-content:center}
+.hero .sr b{font-size:20px}
+.hero .sr small{color:#6B7280;font-size:11.5px}
+.mpick{display:inline-flex;gap:6px;align-items:center;font-weight:800;font-size:12.5px}
+.mpick .sl{width:150px}
+.subt td{background:#EEF2FF!important;font-weight:900!important;color:#3730A3!important}
+</style>
+<body>
+<div class="top">
+  <h1>A-H CODE — نماذج «💱 إعادة تقييم العملات الأجنبية» (المرحلة 10ب — آخر بند: فروق عملة غير محققة آخر الفترة)</h1>
+  <p>كل نموذج في صفحة لوحده (الأرقام فوق أو الأسهم ← →) وكلهم شغالين على نفس الأرصدة الوهمية (آخر تقييم اترحّل: أكتوبر 2026، والمستحق: نوفمبر 2026). غيّر سعر الإقفال وشوف الفرق والقيد بيتغيّروا، وجرّب «حفظ مسودة» و«ترحيل» و«إلغاء الترحيل»، والشريط الأصفر للتجربة.</p>
+</div>
+<div class="wrap">
+  <div class="note"><b>الفكرة:</b>
+   <ul>
+    <li>عندنا أرصدة <b>بعملة أجنبية</b>: خزنة دولار · حسابات بنك بالدولار واليورو · عملاء عليهم فواتير بالريال / الدولار · موردين لهم فواتير باليورو / الدولار. كل رصيد منهم متسجّل في الدفاتر بالجنيه <b>بسعر يوم الحركة</b> (سطر القيد فيه العملة والسعر والمبلغ بالعملة — من «فاتورة الشراء» `0048`).</li>
+    <li>آخر الشهر السعر بيتغيّر ← <b>الرصيد بالجنيه في الدفاتر مابقاش حقيقي</b>. مثال: خزنة فيها 4,200 $ متسجّلة بـ 203,700 ج (48.50) — وسعر 30/11 = 49.85 ← قيمتها الحقيقية 209,370 ج ← <b>فرق 5,670 ج مكسب غير محقق</b> (لسه مااتصرفش).</li>
+    <li><b>إعادة التقييم</b> = قيد آخر الشهر بيظبط كل رصيد أجنبي على سعر الإقفال، والفرق على <b>«فروق عملة غير محققة»</b> (أرباح / خسائر) — عشان الميزانية وقائمة الدخل يبقوا بالسعر الحقيقي. <b>الرصيد بالعملة نفسه مابيتغيّرش</b> (الـ 4,200 $ زي ما هي) — الجنيه بس.</li>
+    <li><b>المقترح: قيد عكسي أوتوماتيك أول يوم في الشهر اللي بعده</b> (01/12/2026). ليه؟ لأن «سند الصرف» و«سند القبض» بيقفلوا الفاتورة <b>بسعرها الأصلي</b> وبيحسبوا فرق العملة المحقق لوحدهم (`0050` / `0054`) — فلو التقييم فضل من غير عكس، الفرق هيتحسب مرتين. بالعكس: الشهر بيقفل صح، وأول الشهر الجديد كل حاجة ترجع لسعرها الأصلي، والسداد يكمّل زي ما هو من غير أي تعديل.</li>
+    <li><b>في كل النماذج:</b> مستند برقم <code>REV-2026-00002</code> · مسودة ← ترحيل (قيد التقييم + القيد العكسي مع بعض) · الشهر يتقيّم <b>مرة واحدة بس</b> (القاعدة بتمنع — حتى لو جهازين داسوا «ترحيل» في نفس اللحظة) · حركة اتسجلت بعد المسودة ← «الأرقام اتغيّرت» و«🔄 إعادة حساب» · السنة المقفولة ممنوعة · «↩ إلغاء الترحيل» لآخر شهر بس بالصلاحية (بيلغي القيدين).</li>
+   </ul>
+  </div>
+  <div class="qs"><b>أسئلة محتاج ردك عليها (مع اختيار النموذج) — وجنب كل سؤال اقتراحي:</b>
+   <ol>
+    <li><b>الطريقة:</b> <b>قيد عكسي أوتوماتيك أول الشهر الجاي</b> (المقترح — شرحه فوق، ومابيلمسش السندات). ولا من غير عكس (التقييم بيفضل، والسداد بعد كده يحسب الفرق من آخر سعر تقييم — ده محتاج تعديل في سند القبض والصرف)؟</li>
+    <li><b>إمتى:</b> <b>أي آخر شهر وإنت عايزه</b> (مش لازم كل شهر — ممكن آخر كل ربع أو آخر السنة بس) — المقترح. والشهر مرة واحدة، و<b>مش قبل آخر شهر اترحّل</b>. ولا لازم كل شهر بالترتيب زي «الإهلاك»؟</li>
+    <li><b>إيه اللي بيتقيّم:</b> المقترح <b>كله</b>: الخزائن والبنوك بعملة أجنبية · العملاء والموردين (رصيد كل واحد بكل عملة) · وأي حساب تاني عليه حركات بعملة. ولا الخزائن والبنوك بس؟</li>
+    <li><b>سعر الإقفال:</b> المقترح <b>بيتجاب لوحده من «أسعار الصرف»</b> (آخر سعر يوم آخر الشهر أو قبله — ولو أقدم من اليوم ده تنبيه أصفر) <b>ويتعدّل في الشاشة</b> (التعديل بيتحفظ في المستند بس). ولا ممنوع يتعدّل (لازم تسجّله في شاشة العملات الأول)؟</li>
+    <li><b>الحسابات:</b> المقترح حسابين جداد <b>4304 «فروق عملة غير محققة — دائنة»</b> و<b>5404 «فروق عملة غير محققة — مدينة»</b> (منفصلين عن 4301 / 5401 بتوع الفروق المحققة من السداد) + مفتاحين في «الحسابات الافتراضية». ولا نستخدم 4301 / 5401 نفسهم؟</li>
+    <li><b>شكل القيد:</b> المقترح <b>قيد واحد للشهر</b>: سطر لكل (حساب + عميل / مورد + عملة) + سطر أرباح بمجموعها + سطر خسائر بمجموعها. ولا سطر واحد بالصافي (أرباح − خسائر)؟</li>
+    <li><b>☑ قصاد كل رصيد</b> (تشيل رصيد من التقييم): المقترح <b>من غير ☑</b> — كله بيدخل عشان الميزانية تبقى صح. ولا ☑ (النموذج 2)؟</li>
+    <li><b>ديسمبر وآخر السنة:</b> القيد العكسي بتاريخ <b>01/01/2027</b> محتاج <b>سنة 2027 تبقى متعرّفة</b> — المقترح: ترحيل ديسمبر ممنوع لحد ما تتعمل السنة الجديدة (رسالة واضحة). وفي «إقفال السنة» يبقى <b>تنبيه</b> (مش منع) لو ديسمبر مااتقيّمش وفيه أرصدة أجنبية.</li>
+    <li><b>المكان والصلاحيات:</b> المقترح شاشة لوحدها «💱 إعادة تقييم العملات» في <b>«الحسابات» جنب «إقفال السنة»</b>، وشاشة جديدة في الصلاحيات (عرض · إضافة · حفظ · حذف · ترحيل · إلغاء الترحيل · تصدير). ولا جوه شاشة «العملات وأسعار الصرف» (النموذج 8)؟</li>
+    <li><b>الطباعة:</b> كشف إعادة التقييم يتأجّل لقسم «التقارير» (المرحلة 12) زي باقي التقارير — والتصدير لإكسل موجود من دلوقتي.</li>
+   </ol>
+  </div>
+  <div class="mnav" id="mnav"></div>
+  <div id="page"></div>
+</div>
+<script>
+const MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const mn=m=>MN[m]+" 2026";
+const eom=m=>{const d=new Date(2026,m+1,0);return String(d.getDate()).padStart(2,"0")+"/"+String(m+1).padStart(2,"0")+"/2026";};
+const bom=m=>m===11?"01/01/2027":"01/"+String(m+2).padStart(2,"0")+"/2026";
+const f=n=>(Math.round(n*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2=n=>Math.round(n*100)/100;
+const B=(cls,t,a,off)=>`<span class="btn ${cls} ${off?"off":""}" ${a||""}>${t}</span>`;
+const CUR={USD:"دولار أمريكي",EUR:"يورو",SAR:"ريال سعودي"};
+const KIND={trs:"خزنة",bnk:"بنك",cus:"عميل",sup:"مورد",oth:"حساب تاني"};
+// أسعار الصرف (1 وحدة = كام جنيه) — من شاشة «العملات وأسعار الصرف»
+const RT={9:{USD:48.90,EUR:53.10,SAR:13.04},10:{USD:49.85,EUR:52.40,SAR:13.29},11:{USD:50.10,EUR:52.75,SAR:13.36}};
+// الأرصدة الأجنبية آخر نوفمبر (بعد القيد العكسي لأكتوبر = بسعر يوم كل حركة)
+const BAL=[
+ {k:"trs",c:"TRS-003",nm:"خزنة الدولار",acc:"110103",cur:"USD",fc:4200,book:203700,s:1},
+ {k:"bnk",c:"BNK-001-03",nm:"البنك الأهلي — جاري دولار",acc:"110203",cur:"USD",fc:18500,book:893550,s:1},
+ {k:"bnk",c:"BNK-002-02",nm:"بنك مصر — جاري يورو",acc:"110206",cur:"EUR",fc:6000,book:318000,s:1},
+ {k:"cus",c:"CUS-014",nm:"شركة الخليج للمقاولات",acc:"1103",cur:"SAR",fc:85000,book:1113500,s:1,inv:[["SAL-2026-00141","14/09/2026",50000,13.05],["SAL-2026-00188","22/10/2026",35000,13.17]]},
+ {k:"cus",c:"CUS-022",nm:"شركة النيل للطاقة",acc:"1103",cur:"USD",fc:12000,book:579600,s:1,inv:[["SAL-2026-00201","03/11/2026",12000,48.30]]},
+ {k:"sup",c:"SUB-007",nm:"Delta Automation GmbH",acc:"2101",cur:"EUR",fc:22500,book:1201500,s:-1,inv:[["PUR-2026-00077","10/08/2026",15000,53.60],["PUR-2026-00102","18/10/2026",7500,53.00]]},
+ {k:"sup",c:"SUB-011",nm:"Gulf Cables Trading",acc:"2101",cur:"USD",fc:30000,book:1440000,s:-1,inv:[["PUR-2026-00095","01/10/2026",30000,48.00]]},
+ {k:"sup",c:"SUB-015",nm:"Shenzhen Electric Co.",acc:"2101",cur:"USD",fc:8250,book:401775,s:-1,inv:[["PUR-2026-00110","05/11/2026",8250,48.70]]}];
+const ACCN={"110103":"خزنة الدولار","110203":"الأهلي — جاري دولار","110206":"مصر — جاري يورو","1103":"العملاء","2101":"الموردين","4304":"فروق عملة غير محققة — دائنة","5404":"فروق عملة غير محققة — مدينة"};
+const PREV={USD:48.20,EUR:53.40,SAR:12.95};
+const RUNS=[{m:9,no:"REV-2026-00001",je:"JV-2026-00412",rj:"JV-2026-00413",gain:61240,loss:38115.5,rates:RT[9],by:"منى",at:"02/11/2026"}];
+const V={m:0,mon:10,rate:{...RT[10]},can:{post:1,unpost:1},cf:0,closed:0,nosar:0,y27:0,chg:0,msg:"",mt:"ok",tab:0,draft:0,stale:0,step:0,sel:3,dlg:0,open:{USD:1,EUR:1,SAR:1},k:"all"};
+const lastRun=()=>RUNS[RUNS.length-1];
+const isPosted=m=>RUNS.some(r=>r.m===m);
+const runOf=m=>RUNS.find(r=>r.m===m);
+function say(t,k="ok"){V.msg=t;V.mt=k;}
+function ratesFor(m){const r=runOf(m);return r?r.rates:m===V.mon?V.rate:RT[m]||RT[10];}
+function bal(){return V.chg?BAL.map(b=>b.c==="TRS-003"?{...b,fc:5200,book:252450}:b):BAL;}
+function calc(m){const R=ratesFor(m);return bal().map(b=>{const nv=r2(b.fc*R[b.cur]);const eff=r2(b.s*(nv-b.book));return {...b,rate:R[b.cur],avg:b.book/b.fc,nv,eff};});}
+function tot(rows){const g=rows.filter(r=>r.eff>0).reduce((s,r)=>s+r.eff,0),l=rows.filter(r=>r.eff<0).reduce((s,r)=>s-r.eff,0);return {g:r2(g),l:r2(l),n:r2(g-l)};}
+function lines(rows){const L=[];rows.forEach(r=>{if(!r.eff)return;L.push({a:r.acc,p:r.k==="cus"||r.k==="sup"?r.c+" "+r.nm:"",cur:r.cur,d:r.eff>0?r.eff:0,c:r.eff<0?-r.eff:0});});const t=tot(rows);if(t.g)L.push({a:"4304",p:"",cur:"",d:0,c:t.g});if(t.l)L.push({a:"5404",p:"",cur:"",d:t.l,c:0});return L;}
+function stCell(m){return isPosted(m)?'<span class="st po">مرحّل ✔</span>':V.draft?'<span class="st dr">مسودة REV-2026-00002</span>':'<span class="st dr">جديد — لسه مااتحفظش</span>';}
+// ---------------- العمليات ----------------
+function chk(m){
+ if(isPosted(m))return "✖ "+mn(m)+" اتقيّم واترحّل قبل كده ("+runOf(m).no+")";
+ if(m<lastRun().m)return "✖ مينفعش تقيّم "+mn(m)+" — آخر تقييم مترحّل "+mn(lastRun().m)+" (مش قبله)";
+ if(m===11&&!V.y27)return "✖ القيد العكسي بتاريخ 01/01/2027 — سنة 2027 لسه مااتعملتش. اعملها من «السنة المالية والفترات» الأول";
+ if(V.closed)return "✖ سنة 2026 مقفولة — مينفعش قيد فيها";
+ return "";}
+function doDraft(m){const e=chk(m);if(e){say(e,"no");return;}V.draft=1;V.stale=0;say("✔ اتحفظت المسودة REV-2026-00002 — راجع الأرصدة والقيد ودوس «✔ ترحيل»");}
+function doPost(m){
+ if(!V.can.post){say("✖ مالكش صلاحية «ترحيل» في «إعادة تقييم العملات»","no");return;}
+ const e=chk(m);if(e){say(e,"no");return;}
+ if(V.cf){V.cf=0;RUNS.push({m,no:"REV-2026-00002",je:"JV-2026-00511",rj:"JV-2026-00512",...(()=>{const t=tot(calc(m));return {gain:t.g,loss:t.l};})(),rates:{...ratesFor(m)},by:"منى",at:"اللحظة دي"});V.draft=0;say("✖ جهاز تاني (منى) رحّل تقييم "+mn(m)+" قبلك بثواني — الشاشة اتحدّثت ومفيش حاجة اتكررت","no");return;}
+ if(V.stale){say("✖ الأرقام اتغيّرت من وقت المسودة ("+(V.stale===2?"سعر اتعدّل":"سند جديد على خزنة الدولار")+") — دوس «🔄 إعادة حساب» وراجع قبل الترحيل","no");return;}
+ const t=tot(calc(m));RUNS.push({m,no:"REV-2026-00002",je:"JV-2026-00511",rj:"JV-2026-00512",gain:t.g,loss:t.l,rates:{...ratesFor(m)},by:"user",at:"10/12/2026"});V.draft=0;
+ say(`✔ اترحّل تقييم ${mn(m)}: قيد JV-2026-00511 بتاريخ ${eom(m)} (أرباح ${f(t.g)} · خسائر ${f(t.l)}) + القيد العكسي JV-2026-00512 بتاريخ ${bom(m)}`);}
+function doUnpost(){const r=lastRun();if(!V.can.unpost){say("✖ مالكش صلاحية «إلغاء الترحيل»","no");return;}if(RUNS.length<2){say("✖ ده أول تقييم في النموذج — (تجربة) سيبه","inf");return;}RUNS.pop();V.draft=1;say(`✔ اتلغى ترحيل ${r.no} (القيد ${r.je} والعكسي ${r.rj}) — رجع مسودة`);}
+function doRecalc(){if(V.stale===1){V.chg=1;say("🔄 اتحسب تاني: خزنة الدولار بقت 5,200 $ (سند قبض جديد) — راجع ودوس «ترحيل»","inf");}else say("🔄 اتحسب تاني بالأرصدة والأسعار الحالية — راجع ودوس «ترحيل»","inf");V.stale=0;}
+// ---------------- أجزاء الشاشة ----------------
+function win(title,inner,tb){return `<div class="scr"><div class="wbar">${title}<span class="x">— ▢ ✕</span></div><div class="body">${tb?`<div class="tbar">${tb}</div>`:""}${V.msg?`<div class="msg ${V.mt}">${V.msg}</div>`:""}${inner}</div></div>`;}
+function monthSel(){const o=[];for(let m=0;m<=11;m++)o.push(`<option value="${m}" ${V.mon===m?"selected":""}>${mn(m)}${isPosted(m)?" ✔":""}</option>`);return `<span class="mpick">الشهر <select class="sl" data-mon="1">${o.join("")}</select></span>`;}
+function stdBar(){const m=V.mon,p=isPosted(m);return monthSel()+B("w","➕ جديد",'data-new="1"')+B("o","💾 حفظ مسودة",'data-draft="1"',p)+B("g","✔ ترحيل",'data-post="1"',p||!V.can.post)+B("w","🔄 إعادة حساب",'data-recalc="1"',p)+B("r","🗑 مسح المسودة",'data-deldraft="1"',p||!V.draft)+B("","↩ إلغاء الترحيل",'data-unpost="1" style="background:#C2410C;color:#fff;border-color:#C2410C"',!(p&&lastRun().m===m)||!V.can.unpost)+B("b","تصدير إكسل",'style="background:#0E7490;border-color:#0E7490"')+B("k","خروج",'style="background:#1F2937;border-color:#1F2937"');}
+function hdr(m){return `<div class="hdr"><div><div class="ttl"><span class="ic">💱</span>إعادة تقييم العملات الأجنبية</div><div class="sub">فروق عملة غير محققة آخر الشهر — بتتعكس لوحدها أول الشهر اللي بعده</div></div><div class="meta">${stCell(m)}<br>تاريخ التقييم: <b>${eom(m)}</b> · القيد العكسي: <b>${bom(m)}</b></div></div>`;}
+function rateBox(m,small){const R=ratesFor(m),P=m>9?RT[9]:PREV,p=isPosted(m);return `<table class="rtab"><tr><th>العملة</th><th>سعر آخر تقييم قبله (${m>9?mn(9):"30/09/2026"})</th><th>سعر الإقفال ${eom(m)}</th>${small?"":"<th>التغيّر</th>"}</tr>${Object.keys(CUR).map(c=>{const ch=(R[c]-P[c])/P[c]*100;const old=c==="SAR"&&V.nosar&&!p;return `<tr><td><span class="ccy">${c}</span> ${CUR[c]}</td><td class="n">${P[c].toFixed(4)}</td><td>${p?`<b class="n">${R[c].toFixed(4)}</b>`:`<input class="in n ${old?"bad":""}" data-rate="${c}" value="${R[c].toFixed(4)}">`}${old?"<small>⚠ مفيش سعر يوم 30/11 — اتاخد سعر 27/11</small>":""}</td>${small?"":`<td class="${ch>=0?"up":"dn"}">${ch>=0?"▲":"▼"} ${Math.abs(ch).toFixed(2)}%</td>`}</tr>`;}).join("")}</table>`;}
+function balTable(rows,o={}){const sub=o.sub;let h=`<div class="tblw" style="${o.h?"max-height:"+o.h:""}"><table class="tbl"><tr>${o.ck?"<th>☑</th>":""}<th>النوع</th><th>الكود</th><th>الاسم</th><th>الحساب</th><th>العملة</th><th>الرصيد بالعملة</th><th>الدفتري بالجنيه</th><th>متوسط السعر</th><th>سعر الإقفال</th><th>بعد التقييم</th><th>الفرق (مكسب + / خسارة −)</th></tr>`;
+ rows.forEach((r,i)=>{h+=`<tr data-row="${BAL.findIndex(b=>b.c===r.c)}" class="${o.selc===r.c?"sel":""}">${o.ck?`<td><input type="checkbox" checked></td>`:""}<td><span class="kind ${r.k}">${KIND[r.k]}</span></td><td>${r.c}</td><td class="nm">${r.nm}</td><td>${r.acc}</td><td><span class="ccy">${r.cur}</span></td><td class="n">${f(r.fc)} ${r.s>0?"مدين":"دائن"}</td><td class="n">${f(r.book)}</td><td class="n">${r.avg.toFixed(4)}</td><td class="n">${r.rate.toFixed(4)}</td><td class="n">${f(r.nv)}</td><td class="n ${r.eff>=0?"up":"dn"}">${r.eff>=0?"+":"−"}${f(Math.abs(r.eff))}</td></tr>`;
+  if(sub&&(i===rows.length-1||rows[i+1][sub]!==r[sub])){const g=rows.filter(x=>x[sub]===r[sub]);const t=tot(g);h+=`<tr class="subt"><td colspan="${o.ck?11:10}" style="text-align:right">إجمالي ${sub==="cur"?CUR[r.cur]:KIND[r.k]}</td><td class="n">${t.n>=0?"+":"−"}${f(Math.abs(t.n))}</td></tr>`;}});
+ return h+`</table></div>`;}
+function entryTable(rows,m,rev){const L=lines(rows);const td=L.reduce((s,l)=>s+l.d,0);const r=runOf(m);
+ return `<div class="info">${rev?`القيد العكسي: <b>${r?r.rj:"(بيتعمل مع الترحيل)"}</b> · التاريخ: <b>${bom(m)}</b> · البيان: عكس إعادة تقييم ${mn(m)}`:`رقم القيد: <b>${r?r.je:"(مع الترحيل)"}</b> · التاريخ: <b>${eom(m)}</b> · البيان: إعادة تقييم الأرصدة بالعملات الأجنبية عن ${mn(m)}`}</div>
+ <div class="tblw" style="min-height:0;margin-top:6px"><table class="tbl"><tr><th>الحساب</th><th>الاسم</th><th>العميل / المورد</th><th>العملة (للعلم)</th><th>مدين</th><th>دائن</th></tr>${L.map(l=>{const d=rev?l.c:l.d,c=rev?l.d:l.c;return `<tr><td>${l.a}</td><td class="nm">${ACCN[l.a]}</td><td class="nm">${l.p||"—"}</td><td>${l.cur?`<span class="ccy">${l.cur}</span>`:"—"}</td><td class="n">${d?f(d):""}</td><td class="n">${c?f(c):""}</td></tr>`;}).join("")}</table></div>
+ <div class="tfoot"><span>الإجمالي — متوازن ✔ (الرصيد بالعملة مابيتغيّرش — الجنيه بس)</span><b>${f(td)} = ${f(td)}</b></div>`;}
+function histTable(){return `<div class="tblw" style="min-height:0"><table class="tbl"><tr><th>الشهر</th><th>المستند</th><th>قيد التقييم</th><th>القيد العكسي</th><th>أرباح</th><th>خسائر</th><th>الصافي</th><th>USD</th><th>EUR</th><th>SAR</th><th>رحّله</th></tr>${RUNS.slice().reverse().map(r=>`<tr><td>${mn(r.m)}</td><td>${r.no}</td><td>${r.je} · ${eom(r.m)}</td><td>${r.rj} · ${bom(r.m)}</td><td class="n up">${f(r.gain)}</td><td class="n dn">${f(r.loss)}</td><td class="n ${r.gain>=r.loss?"up":"dn"}">${f(r.gain-r.loss)}</td><td class="n">${r.rates.USD}</td><td class="n">${r.rates.EUR}</td><td class="n">${r.rates.SAR}</td><td>${r.by} · ${r.at}</td></tr>`).join("")}</table></div>`;}
+function side(m,rows){const t=tot(rows),p=isPosted(m),e=p?"":chk(m);
+ return `<div class="side"><div class="secT">📊 الإجماليات</div>
+ <div class="sr">عدد الأرصدة الأجنبية <b>${rows.length}</b></div>
+ <div class="sr"><span>أرصدة مدينة (خزائن · بنوك · عملاء)<small class="fc">الدفتري ← بعد التقييم</small></span><b>${f(rows.filter(r=>r.s>0).reduce((s,r)=>s+r.book,0))}<br>${f(rows.filter(r=>r.s>0).reduce((s,r)=>s+r.nv,0))}</b></div>
+ <div class="sr"><span>أرصدة دائنة (موردين)<small class="fc">الدفتري ← بعد التقييم</small></span><b>${f(rows.filter(r=>r.s<0).reduce((s,r)=>s+r.book,0))}<br>${f(rows.filter(r=>r.s<0).reduce((s,r)=>s+r.nv,0))}</b></div>
+ <div class="sr">أرباح غير محققة (4304) <b class="up">${f(t.g)}</b></div>
+ <div class="sr">خسائر غير محققة (5404) <b class="dn">${f(t.l)}</b></div>
+ <div class="net">${t.n>=0?"صافي مكسب":"صافي خسارة"} <b>${f(Math.abs(t.n))}</b></div>
+ <div class="net egp">القيد العكسي <b>${bom(m)}</b></div>
+ <div class="ready ${e||V.stale?"no":"ok"}">${p?"✔ مترحّل — "+runOf(m).no:e?e:V.stale?"⚠ الأرقام اتغيّرت — «🔄 إعادة حساب»":"✔ جاهز للترحيل"}</div></div>`;}
+function tabs(names){return `<div class="htabs">${names.map((n,i)=>`<span class="${V.tab===i?"on":""}" data-tab="${i}">${n}</span>`).join("")}</div>`;}
+// ---------------- النماذج ----------------
+const M=[
+["الكلاسيك: الشهر + أسعار الإقفال + جدول الأرصدة + الإجماليات يمين","زي شاشة «📉 الإهلاك» بالظبط: الشهر فوق، تحته كارت أسعار الإقفال (بتتجاب من «أسعار الصرف» وتتعدّل)، وتبويبات: الأرصدة · القيد · القيد العكسي · السابق — والإجماليات يمين.",
+ ()=>{const m=V.mon,rows=calc(m);const T=[()=>balTable(rows),()=>entryTable(rows,m),()=>entryTable(rows,m,1),()=>histTable()][V.tab]||(()=>balTable(rows));
+  return win("💱 إعادة تقييم العملات الأجنبية",hdr(m)+`<div class="row"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px"><div class="card"><div class="secT">💲 أسعار الإقفال</div>${rateBox(m)}</div>${tabs(["💱 الأرصدة ("+rows.length+")","📒 القيد","🔁 القيد العكسي","📜 التقييمات السابقة"])}<div class="hpane">${T()}</div></div>${side(m,rows)}</div>`,stdBar());}],
+["تبويب لكل نوع (خزائن · بنوك · عملاء · موردين) + ☑","نفس الفكرة بس الأرصدة متقسّمة تبويبات بالنوع وعليها العدد والصافي، وقصاد كل رصيد ☑ (لو اخترت إن ينفع تشيل رصيد من التقييم — سؤال 7).",
+ ()=>{const m=V.mon,rows=calc(m);const ks=["all","trs","bnk","cus","sup","oth"];const nm={all:"الكل",trs:"🏦 خزائن",bnk:"🏛 بنوك",cus:"👥 عملاء",sup:"🚚 موردين",oth:"📁 حسابات تانية"};
+  const tb=`<div class="htabs">${ks.map(k=>{const g=k==="all"?rows:rows.filter(r=>r.k===k);const t=tot(g);return `<span class="${V.k===k?"on":""}" data-k="${k}">${nm[k]} (${g.length}) ${g.length?`<small class="${t.n>=0?"up":"dn"}">${t.n>=0?"+":"−"}${f(Math.abs(t.n))}</small>`:""}</span>`;}).join("")}</div>`;
+  const g=V.k==="all"?rows:rows.filter(r=>r.k===V.k);
+  return win("💱 إعادة تقييم العملات الأجنبية",hdr(m)+`<div class="row"><div style="flex:1;min-width:0"><div class="card" style="margin-bottom:8px"><div class="secT">💲 أسعار الإقفال</div>${rateBox(m,1)}</div>${tb}<div class="hpane">${g.length?balTable(g,{ck:1}):'<div class="empty" style="text-align:center">مفيش حسابات تانية عليها حركات بعملة أجنبية</div>'}</div></div>${side(m,rows)}</div>`,stdBar());}],
+["متجمّعة حسب العملة (كل عملة بسعرها)","كل عملة كارت بيتفتح ويتقفل: سعر الإقفال في رأس الكارت جنبه التغيّر، وتحته أرصدة العملة دي وإجماليها — مناسب لو العملات كتير.",
+ ()=>{const m=V.mon,rows=calc(m);const R=ratesFor(m),p=isPosted(m);
+  const g=Object.keys(CUR).map(c=>{const rs=rows.filter(r=>r.cur===c);const t=tot(rs);const op=V.open[c];return `<div class="grp"><div class="gh" data-grp="${c}">${op?"▾":"▸"} <span class="ccy">${c}</span> ${CUR[c]} — سعر الإقفال ${p?`<b class="n">${R[c].toFixed(4)}</b>`:`<input class="in n" style="width:96px" data-rate="${c}" value="${R[c].toFixed(4)}">`} <small>${rs.length} رصيد · <span class="${t.n>=0?"up":"dn"}">${t.n>=0?"صافي مكسب":"صافي خسارة"} ${f(Math.abs(t.n))}</span></small></div>${op?balTable(rs,{h:"none"}):""}</div>`;}).join("");
+  return win("💱 إعادة تقييم العملات الأجنبية",hdr(m)+`<div class="row"><div style="flex:1;min-width:0">${tabs(["💱 حسب العملة","📒 القيد","🔁 العكسي"])}<div class="hpane">${V.tab===1?entryTable(rows,m):V.tab===2?entryTable(rows,m,1):g}</div></div>${side(m,rows)}</div>`,stdBar());}],
+["معالج 3 خطوات: الأسعار ← مراجعة الأرصدة ← القيد والترحيل","خطوة خطوة للي مش محاسب: أول حاجة يأكّد الأسعار، بعدين يشوف الأرصدة والفرق، وفي الآخر القيدين وزرار الترحيل.",
+ ()=>{const m=V.mon,rows=calc(m),s=V.step;const st=["١ أسعار الإقفال","٢ مراجعة الأرصدة","٣ القيد والترحيل"].map((t,i)=>`<span class="${i===s?"on":i<s?"dn":""}" data-step="${i}">${t}</span>`).join("");
+  const body=s===0?`<div class="secT">💲 أكّد أسعار ${eom(m)}</div>${rateBox(m)}<p class="md" style="margin-top:10px">الأسعار جاية من «العملات وأسعار الصرف». لو عدّلت هنا التعديل بيتحفظ في المستند بس.</p>`:s===1?balTable(rows):`<div class="row"><div style="flex:1;min-width:0">${entryTable(rows,m)}<div style="height:10px"></div>${entryTable(rows,m,1)}</div>${side(m,rows)}</div>`;
+  return win("💱 إعادة تقييم العملات الأجنبية",hdr(m)+`<div class="steps">${st}</div><div class="wiz">${body}</div><div class="wnav">${s>0?B("w","→ السابق",`data-step="${s-1}"`):""}${s<2?B("g","التالي ←",`data-step="${s+1}"`):B("g","✔ ترحيل",'data-post="1"',isPosted(m)||!V.can.post)}</div>`,monthSel()+B("o","💾 حفظ مسودة",'data-draft="1"',isPosted(m))+B("k","خروج",'style="background:#1F2937;border-color:#1F2937"'));}],
+["كروت العملات فوق + جدول واحد","كارت لكل عملة فوق: سعر آخر تقييم ← سعر الإقفال (يتعدّل) والتغيّر % وأثره بالجنيه — وتحته جدول كل الأرصدة والإجماليات يمين.",
+ ()=>{const m=V.mon,rows=calc(m),R=ratesFor(m),P=RT[9],p=isPosted(m);
+  const cc=`<div class="ccards">${Object.keys(CUR).map(c=>{const rs=rows.filter(r=>r.cur===c);const t=tot(rs);const ch=(R[c]-P[c])/P[c]*100;return `<div class="cc"><h4><span class="ccy">${c}</span>${CUR[c]}<small>${rs.length} رصيد</small></h4><div class="bigr"><span class="n">${P[c].toFixed(4)}</span> ← ${p?`<b class="n">${R[c].toFixed(4)}</b>`:`<input class="in n" data-rate="${c}" value="${R[c].toFixed(4)}">`} <span class="${ch>=0?"up":"dn"}">${ch>=0?"▲":"▼"}${Math.abs(ch).toFixed(2)}%</span></div><div class="imp ${t.n>=0?"p":"m"}"><span>${t.n>=0?"مكسب":"خسارة"}</span><b class="n">${f(Math.abs(t.n))}</b></div></div>`;}).join("")}</div>`;
+  return win("💱 إعادة تقييم العملات الأجنبية",hdr(m)+cc+`<div class="row"><div style="flex:1;min-width:0">${tabs(["💱 الأرصدة","📒 القيد","🔁 العكسي","📜 السابق"])}<div class="hpane">${[()=>balTable(rows),()=>entryTable(rows,m),()=>entryTable(rows,m,1),()=>histTable()][V.tab]?.()??""}</div></div>${side(m,rows)}</div>`,stdBar());}],
+["تقويم الشهور (إيه اللي اتقيّم وإيه لأ)","12 مربع للشهور: ✔ أخضر اتقيّم ومعاه العكسي · أصفر آخر شهر خلص ولسه مااتقيّمش · رمادي مااتعملش (اختياري). تدوس على شهر يفتح تفاصيله تحت.",
+ ()=>{const m=V.mon,rows=calc(m);const cal=`<div class="mt">${MN.map((n,i)=>{const r=runOf(i);const cls=r?"po":i===10?"du":"no";return `<div class="${cls} ${i===m?"sel":""}" data-cal="${i}">${n}<small>${r?"✔ "+r.no+"<br>"+(r.gain>=r.loss?"+":"−")+f(Math.abs(r.gain-r.loss)):i===10?"⏳ مستحق":i===11?"لسه ماخلصش":"— مااتعملش"}</small></div>`;}).join("")}</div>`;
+  return win("💱 إعادة تقييم العملات الأجنبية",hdr(m)+`<div class="card">${cal}</div><div class="row"><div style="flex:1;min-width:0">${tabs(["💱 الأرصدة","📒 القيد","🔁 العكسي"])}<div class="hpane">${[()=>balTable(rows),()=>entryTable(rows,m),()=>entryTable(rows,m,1)][V.tab]?.()??""}</div></div>${side(m,rows)}</div>`,stdBar());}],
+["تفاصيل لحد الفاتورة (اللوحة الجانبية)","تختار عميل أو مورد من الجدول ← لوحة على الشمال فيها فواتيره المفتوحة بالعملة، سعر كل فاتورة، وفرق كل واحدة — عشان تعرف الفرق جاي منين.",
+ ()=>{const m=V.mon,rows=calc(m);const r=rows[V.sel]||rows[3];const R=ratesFor(m);
+  const det=r.inv?`<table class="mini"><tr><th>الفاتورة</th><th>التاريخ</th><th class="n">بالعملة</th><th class="n">سعرها</th><th class="n">الفرق</th></tr>${r.inv.map(i=>{const e=r2(r.s*(i[2]*R[r.cur]-i[2]*i[3]));return `<tr><td>${i[0]}</td><td>${i[1]}</td><td class="n">${f(i[2])}</td><td class="n">${i[3].toFixed(4)}</td><td class="n ${e>=0?"up":"dn"}">${e>=0?"+":"−"}${f(Math.abs(e))}</td></tr>`;}).join("")}</table>`:`<div class="ln-i">رصيد ${KIND[r.k]} — مفيش فواتير. الرصيد = مجموع الحركات بالعملة (${f(r.fc)} ${r.cur}) بمتوسط ${r.avg.toFixed(4)}</div>`;
+  const pn=`<div class="card ccard" style="width:380px"><div class="tp"><div class="avt">${r.cur}</div><div><b>${r.c} — ${r.nm}</b><div class="sub">${KIND[r.k]} · حساب ${r.acc}</div></div></div><div class="kv">الرصيد بالعملة<b>${f(r.fc)} ${r.cur}</b></div><div class="kv">الدفتري<b>${f(r.book)}</b></div><div class="kv">بعد التقييم (${r.rate})<b>${f(r.nv)}</b></div><div class="kv">الفرق<b class="${r.eff>=0?"up":"dn"}">${r.eff>=0?"+":"−"}${f(Math.abs(r.eff))}</b></div><div class="secT" style="margin-top:8px">🧾 الفواتير المفتوحة</div>${det}</div>`;
+  return win("💱 إعادة تقييم العملات الأجنبية",hdr(m)+`<div class="card"><div class="secT">💲 أسعار الإقفال</div>${rateBox(m,1)}</div><div class="row"><div style="flex:1;min-width:0">${balTable(rows,{selc:r.c})}<div class="tfoot"><span>صافي الفرق</span><b>${(()=>{const t=tot(rows);return (t.n>=0?"+":"−")+f(Math.abs(t.n));})()}</b></div></div>${pn}</div>`,stdBar());}],
+["جوه شاشة «العملات وأسعار الصرف»","من غير شاشة جديدة: في شاشة العملات (النموذج 10 اللي اخترته) يبقى تبويب «💱 إعادة التقييم» — تسجّل السعر وتقيّم من نفس المكان، والتفاصيل في نافذة منبثقة.",
+ ()=>{const m=V.mon,rows=calc(m),t=tot(rows),R=ratesFor(m);
+  const left=`<div class="card" style="width:330px"><div class="secT">💲 العملات</div><table class="mini"><tr><th>الكود</th><th>الاسم</th><th class="n">آخر سعر</th></tr>${Object.keys(CUR).map(c=>`<tr><td><span class="ccy">${c}</span></td><td>${CUR[c]}</td><td class="n">${R[c].toFixed(4)}</td></tr>`).join("")}<tr><td><span class="ccy">EGP</span></td><td>جنيه مصري (الأساسية)</td><td class="n">1.0000</td></tr></table></div>`;
+  const right=`<div style="flex:1;min-width:0"><div class="htabs"><span>📈 أسعار الصرف</span><span>🔁 المحوّل</span><span class="on">💱 إعادة التقييم</span></div><div class="hpane"><div class="row" style="align-items:center">${monthSel()}<span class="sub">${stCell(m)}</span></div><div style="height:8px"></div>${rateBox(m)}<div class="hero" style="margin-top:10px"><div class="sr">الأرصدة<b>${rows.length}</b></div><div class="sr">أرباح<b class="up">${f(t.g)}</b></div><div class="sr">خسائر<b class="dn">${f(t.l)}</b></div><div class="net">${t.n>=0?"صافي مكسب":"صافي خسارة"}<b>${f(Math.abs(t.n))}</b></div></div><div class="row" style="margin-top:10px;gap:8px">${B("b","👁 التفاصيل",'data-dlg="1"')}${B("o","💾 حفظ مسودة",'data-draft="1"',isPosted(m))}${B("g","✔ ترحيل",'data-post="1"',isPosted(m)||!V.can.post)}${B("","↩ إلغاء الترحيل",'data-unpost="1" style="background:#C2410C;color:#fff;border-color:#C2410C"',!(isPosted(m)&&lastRun().m===m))}</div></div></div>`;
+  const dl=V.dlg?`<div class="dlgw"><div class="dlg"><div class="dh">💱 تفاصيل تقييم ${mn(m)}<span data-dlg="0">✕</span></div><div class="db">${balTable(rows)}<div style="height:8px"></div>${entryTable(rows,m)}</div></div></div>`:"";
+  return win("💲 العملات وأسعار الصرف",`<div class="row">${left}${right}</div>${dl}`,B("w","➕ عملة")+B("w","✏️ تعديل")+B("b","تصدير إكسل",'style="background:#0E7490;border-color:#0E7490"')+B("k","خروج",'style="background:#1F2937;border-color:#1F2937"'));}],
+["لوحة مختصرة (الرقم الكبير + زرار واحد)","أبسط شكل: 4 أرقام كبيرة (أرباح · خسائر · الصافي · عدد الأرصدة) وأسعار الإقفال، وزرار «✔ ترحيل التقييم». الجدول والقيد في «👁 التفاصيل» منبثقة.",
+ ()=>{const m=V.mon,rows=calc(m),t=tot(rows);
+  const dl=V.dlg?`<div class="dlgw"><div class="dlg"><div class="dh">💱 تفاصيل تقييم ${mn(m)}<span data-dlg="0">✕</span></div><div class="db">${tabs(["💱 الأرصدة","📒 القيد","🔁 العكسي"])}<div class="hpane">${[()=>balTable(rows),()=>entryTable(rows,m),()=>entryTable(rows,m,1)][V.tab]?.()??""}</div></div></div></div>`:"";
+  return win("💱 إعادة تقييم العملات الأجنبية",hdr(m)+`<div class="hero"><div class="sr"><small>أرباح غير محققة</small><b class="up">${f(t.g)}</b></div><div class="sr"><small>خسائر غير محققة</small><b class="dn">${f(t.l)}</b></div><div class="net" style="flex-direction:column;align-items:flex-start;min-height:84px;justify-content:center"><small>${t.n>=0?"صافي مكسب":"صافي خسارة"}</small><b style="font-size:22px">${f(Math.abs(t.n))}</b></div><div class="sr"><small>الأرصدة الأجنبية</small><b>${rows.length}</b></div></div><div class="row"><div class="card" style="flex:1">${rateBox(m)}</div><div class="card" style="width:340px;display:flex;flex-direction:column;gap:8px;justify-content:center">${B("b","👁 التفاصيل (الأرصدة والقيد)",'data-dlg="1"')}${B("g","✔ ترحيل التقييم + العكسي",'data-post="1" style="height:46px;font-size:14px;justify-content:center"',isPosted(m)||!V.can.post)}<div class="ready ${isPosted(m)||!chk(m)?"ok":"no"}">${isPosted(m)?"✔ مترحّل — "+runOf(m).no:chk(m)||"✔ جاهز"}</div></div></div>${dl}`,stdBar());}],
+["قبل / بعد بالأعمدة (الأثر بالرسم)","كل رصيد سطر: الدفتري قصاد بعد التقييم وعمود أخضر (مكسب) أو أحمر (خسارة) بحجم الفرق — تشوف بعينك مين أثّر أكتر. والقيد في تبويب.",
+ ()=>{const m=V.mon,rows=calc(m);const mx=Math.max(...rows.map(r=>Math.abs(r.eff)))||1;
+  const bars=rows.map(r=>`<div class="barrow"><span>${r.c} — ${r.nm} <span class="ccy">${r.cur}</span></span><div class="bb"><i class="${r.eff>=0?"p":"m"}" style="width:${Math.abs(r.eff)/mx*50}%"></i></div><b class="n ${r.eff>=0?"up":"dn"}">${r.eff>=0?"+":"−"}${f(Math.abs(r.eff))}</b></div>`).join("");
+  const cmp=`<div class="cmp"><div class="card"><div class="secT">📘 الدفتري (بسعر الحركة)</div><table class="mini">${rows.map(r=>`<tr><td>${r.c}</td><td class="n">${f(r.fc)} ${r.cur}</td><td class="n">${f(r.book)}</td></tr>`).join("")}</table></div><div class="card"><div class="secT">📗 بعد التقييم (سعر ${eom(m)})</div><table class="mini">${rows.map(r=>`<tr><td>${r.c}</td><td class="n">× ${r.rate.toFixed(4)}</td><td class="n">${f(r.nv)}</td></tr>`).join("")}</table></div></div>`;
+  return win("💱 إعادة تقييم العملات الأجنبية",hdr(m)+`<div class="row"><div style="flex:1;min-width:0">${tabs(["📊 الأثر","⚖ قبل / بعد","📒 القيد","🔁 العكسي"])}<div class="hpane">${[()=>`<div class="lgd"><span>🟩 مكسب (أصل زاد / التزام قل)</span><span>🟥 خسارة (أصل قل / التزام زاد)</span></div>`+bars,()=>cmp,()=>entryTable(rows,m),()=>entryTable(rows,m,1)][V.tab]?.()??""}</div></div><div style="display:flex;flex-direction:column;gap:8px"><div class="card" style="width:340px">${rateBox(m,1)}</div>${side(m,rows)}</div></div>`,stdBar());}]
+];
+function render(){
+ document.getElementById("mnav").innerHTML=`<b>النموذج:</b>${M.map((m,i)=>`<span class="${V.m===i?'on':''}" data-m="${i}" title="${m[0]}">${i+1}</span>`).join("")}<span class="go"><span data-m="${Math.max(0,V.m-1)}">→ السابق</span><span data-m="${Math.min(M.length-1,V.m+1)}">التالي ←</span></span>`;
+ const m=M[V.m];const ch=(k,t,on)=>`<span class="chip ${on?'on':''}" data-${k}="1">${t}</span>`;
+ document.getElementById("page").innerHTML=`<h2 class="mh"><i>${V.m+1}</i>${m[0]}</h2><p class="md">${m[1]}</p>
+ <div class="demo">🧪 للتجربة — صلاحيات: ${ch("pp","ترحيل",V.can.post)}${ch("pu","إلغاء الترحيل",V.can.unpost)} · ${ch("ns","⚠ الريال مالوش سعر يوم 30/11",V.nosar)}${ch("cl","🔒 سنة 2026 مقفولة",V.closed)}${ch("y7","📅 سنة 2027 اتعملت",V.y27)} · ${ch("st","📥 سند جديد بعد المسودة",V.stale)} · <span class="chip bl" data-cf="1">🔁 جهاز تاني هيرحّل نفس الشهر قبلك</span>${V.cf?" ← دوس «ترحيل» دلوقتي":""}</div>${m[2]()}`;}
+document.addEventListener("click",e=>{const t=e.target.closest("[data-m],[data-pp],[data-pu],[data-ns],[data-cl],[data-y7],[data-st],[data-cf],[data-tab],[data-post],[data-unpost],[data-draft],[data-deldraft],[data-recalc],[data-new],[data-grp],[data-cal],[data-step],[data-dlg],[data-k],[data-row]");if(!t)return;const d=t.dataset;
+ if(t.classList.contains("off"))return;
+ if(d.m!==undefined){V.m=+d.m;V.msg="";V.tab=0;V.dlg=0;V.step=0;}
+ else if(d.pp)V.can.post^=1;else if(d.pu)V.can.unpost^=1;else if(d.ns)V.nosar^=1;else if(d.cl)V.closed^=1;else if(d.y7)V.y27^=1;
+ else if(d.st){if(!V.draft){say("احفظ مسودة الأول («💾 حفظ مسودة») وبعدين جرّب","inf");}else{V.stale=V.stale?0:1;if(V.stale)say("📥 (تجربة) سند قبض جديد اتسجّل على خزنة الدولار بعد ما حفظت المسودة — جرّب «ترحيل»","inf");}}
+ else if(d.cf){V.cf=1;say("🔁 (تجربة) جهاز تاني (منى) فاتح نفس الشاشة وهيدوس «ترحيل» قبلك — جرّب دلوقتي","inf");}
+ else if(d.tab!==undefined)V.tab=+d.tab;
+ else if(d.post)doPost(V.mon);
+ else if(d.unpost){doUnpost();}
+ else if(d.draft)doDraft(V.mon);
+ else if(d.deldraft){V.draft=0;V.stale=0;say("✔ اتمسحت المسودة ورقمها رجع للجاية");}
+ else if(d.recalc)doRecalc();
+ else if(d.new){V.draft=0;V.stale=0;V.chg=0;V.rate={...RT[10]};V.mon=10;say("مستند جديد — الشهر المقترح: آخر شهر خلص ولسه مااتقيّمش","inf");}
+ else if(d.grp){V.open[d.grp]^=1;}
+ else if(d.cal!==undefined){V.mon=+d.cal;V.msg="";}
+ else if(d.step!==undefined)V.step=+d.step;
+ else if(d.dlg!==undefined){V.dlg=+d.dlg;V.tab=0;}
+ else if(d.k)V.k=d.k;
+ else if(d.row!==undefined)V.sel=+d.row;
+ render();});
+document.addEventListener("change",e=>{const d=e.target.dataset;if(d.mon){V.mon=+e.target.value;V.msg="";if(V.mon===11&&!V.y27&&!isPosted(11))say("⚠ ديسمبر لسه ماخلصش — والقيد العكسي بتاريخ 01/01/2027 محتاج سنة 2027","inf");render();}else if(d.rate){const v=parseFloat(e.target.value);if(v>0){V.rate[d.rate]=v;if(V.draft)V.stale=2;}render();}});
+document.addEventListener("keydown",e=>{if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName))return;if(e.key==="ArrowLeft")V.m=Math.min(M.length-1,V.m+1);else if(e.key==="ArrowRight")V.m=Math.max(0,V.m-1);else return;V.msg="";V.tab=0;V.dlg=0;V.step=0;render();});
+render();
+</script>
+</body>
+</html>
