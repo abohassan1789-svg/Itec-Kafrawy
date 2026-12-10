@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نماذج كشف حساب عميل — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6330;--b:#2563EB;--bd:#1D4ED8;--r:#DC2626;--gr:#4B5563;
+ --bo:#D7DEE7;--cb:#E5E7EB;--bg:#F5F7FA;--ro:#F4F6F9;--sel:#E7F6EE;--tot:#E8F5EC;--totb:#BFE6CF;--ft:#EAF6EF;--ftb:#D7EBDF;--tx:#111827}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;background:#DCE3EA;color:var(--tx);font-size:13px}
+.top{background:var(--gd);color:#fff;padding:12px 20px;position:sticky;top:0;z-index:20}
+.top h1{margin:0 0 3px;font-size:19px;font-weight:900}.top p{margin:0;font-size:13px;opacity:.92}
+.wrap{padding:16px;max-width:1560px;margin:auto}
+.note{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.75}
+.note ul,.qs ol{margin:4px 0 0;padding-right:20px}
+.qs{background:#EFF6FF;color:#1E3A8A;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}
+.qs li{margin-bottom:3px}
+.cmp{display:flex;gap:14px;align-items:stretch;margin-bottom:12px}
+.chg{flex:1;background:#fff;border:1px solid var(--cb);border-radius:8px;padding:10px 14px}
+.chg h4{margin:0 0 6px;color:var(--g);font-size:14px}
+.chg li{margin-bottom:5px;line-height:1.6;font-weight:700;font-size:12.5px}
+.mnav{position:sticky;top:54px;z-index:15;background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px 10px;margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.mnav b{color:var(--g);font-weight:900;margin-left:4px}
+.mnav span{cursor:pointer;border:1px solid var(--bo);border-radius:8px;padding:4px 11px;font-weight:800;background:#fff;color:#334155}
+.mnav span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.mnav .go{margin-right:auto;display:flex;gap:6px}.mnav .go span{background:#F1F5F9}
+.mh{margin:0 0 4px;color:var(--g);font-size:19px;font-weight:900}
+.mh i{font-style:normal;display:inline-block;background:var(--g);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;margin-left:6px}
+.md{color:#475569;font-size:13.5px;margin:0 0 8px}
+.demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FFFBEB;border:1px dashed #F59E0B;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12.5px;font-weight:800;color:#92400E}
+.chip{cursor:pointer;border:1px dashed #B45309;border-radius:12px;padding:2px 10px;background:#fff}
+.chip.on{background:#B45309;color:#fff;border-style:solid}
+.scr{background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.15);position:relative}
+.wbar{height:30px;background:#fff;border-bottom:1px solid var(--cb);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px}
+.wbar .x{margin-right:auto;color:#64748B;letter-spacing:10px}
+.body{padding:6px 12px 10px;display:flex;flex-direction:column;gap:8px}
+.hdr{display:flex;align-items:flex-start;gap:12px;padding:4px 4px 0}
+.ttl{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:#1F2D3D}
+.ttl .ic{color:var(--g);font-size:22px}
+.sub{color:#6B7280;font-size:12px;font-weight:700}
+.meta{margin-right:auto;color:#6B7280;font-size:12px;font-weight:700;line-height:1.6;text-align:left}
+.tbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 4px 6px;border-bottom:1px solid var(--cb)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:34px;padding:3px 10px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none}
+.btn.g{background:var(--g);color:#fff;border-color:var(--g)}.btn.g:hover{background:var(--gd)}
+.btn.b{background:var(--b);color:#fff;border-color:var(--b)}.btn.b:hover{background:var(--bd)}
+.btn.w{background:#fff;color:#374151;border-color:var(--bo)}.btn.w:hover{background:#F3F4F6}
+.btn.off{background:#EAECEF;color:#AEB6C0;border-color:#EAECEF;cursor:default}
+.card{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px 12px;box-shadow:0 2px 14px rgba(15,23,42,.09);min-width:0}
+.flt{display:flex;gap:12px 16px;align-items:flex-end;flex-wrap:wrap}
+.fl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl>label{font-size:12px;font-weight:700;color:#111827}
+.in,.sl{height:30px;border:1px solid var(--bo);border-radius:6px;background:#fff;padding:1px 8px;color:#111827;font:inherit;font-size:12px;font-weight:700;width:100%;outline:none}
+.in:focus,.sl:focus{border-color:var(--g)}
+.lkw{display:flex;gap:5px;align-items:center}.lkw .sl{flex:1}
+.lkb{width:30px;height:30px;flex-shrink:0;border-radius:6px;background:var(--g);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.pc{display:flex;gap:4px;flex-wrap:wrap}
+.pc span{cursor:pointer;border:1px solid var(--bo);border-radius:14px;padding:3px 10px;font-weight:800;font-size:11.5px;background:#fff;color:#475569}
+.pc span.on{background:var(--sel);border-color:var(--g);color:var(--g)}
+.tblw{border:1px solid var(--cb);border-radius:8px;overflow:auto;background:#fff;max-height:430px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-weight:700}
+.tbl th{background:var(--g);color:#fff;font-size:12px;font-weight:800;padding:9px 6px;text-align:center;position:sticky;top:0;z-index:1;white-space:nowrap}
+.tbl td{padding:7px 6px;border-bottom:1px solid #EEF1F4;color:#374151;text-align:center;white-space:nowrap}
+.tbl tr:nth-child(even) td{background:#FAFBFC}
+.tbl tr[data-i]{cursor:pointer}
+.tbl tr.sel td{background:var(--sel)!important;color:#0B3B23}
+.tbl td.nm{text-align:right;white-space:normal;min-width:220px}
+.tbl td.n{direction:ltr;font-variant-numeric:tabular-nums}
+.tbl td.in-a{color:#087443}.tbl td.out-a{color:#B91C1C}
+.tbl tr.ob td{background:#EFF6FF!important;color:#1D4ED8;font-weight:900}
+.tbl tr.tt td{background:var(--tot)!important;color:var(--g);font-weight:900;border-top:2px solid var(--totb)}
+.tbl tr.cl td{background:var(--g)!important;color:#fff;font-weight:900}
+.tbl tr.day td{background:#F1F5F9!important;color:#1F2D3D;font-weight:900;cursor:pointer;text-align:right;border-top:2px solid #CBD5E1}
+.tbl tr.day td .dt{display:inline-flex;gap:14px;margin-right:18px;font-weight:800;font-size:12px}
+.fc{display:block;color:#1D4ED8;font-size:11px;font-weight:700}
+.dc{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:800;background:#F1F5F9;color:#334155}
+.dc.RV,.dc.INV,.dc.CS,.dc.PD{background:#ECFDF3;color:#087443}
+.dc.PV,.dc.EXP,.dc.PUR,.dc.SRT,.dc.CD,.dc.PW{background:#FEF2F2;color:#B91C1C}
+.dc.CT{background:#EFF6FF;color:#1D4ED8}.dc.JV{background:#FEF3C7;color:#92400E}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sr{display:flex;flex-direction:column;justify-content:center;gap:2px;background:#F9FAFB;border:1px solid #EEF1F4;border-radius:8px;min-height:54px;padding:6px 12px;font-weight:700}
+.sr small{color:#6B7280;font-size:11.5px}
+.sr b{font-size:15px;font-weight:900;direction:ltr;text-align:right}
+.sr.in-s b{color:#087443}.sr.out-s b{color:#B91C1C}
+.sr.end{background:var(--tot);border-color:var(--totb)}.sr.end b{color:var(--g);font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px;box-shadow:0 2px 10px rgba(15,23,42,.07);border-top:4px solid #2563EB}
+.kpi small{display:block;color:#6B7280;font-weight:800;font-size:12px}
+.kpi b{display:block;font-size:20px;font-weight:900;direction:ltr;text-align:right;margin:2px 0}
+.kpi i{font-style:normal;color:#64748B;font-size:11.5px;font-weight:700}
+.kpi.k2{border-top-color:#16A34A}.kpi.k2 b{color:#087443}
+.kpi.k3{border-top-color:#DC2626}.kpi.k3 b{color:#B91C1C}
+.kpi.k4{border-top-color:var(--g);background:var(--tot)}.kpi.k4 b{color:var(--g)}
+.row{display:flex;gap:12px;align-items:stretch}
+.row>.grow{flex:1;min-width:0}
+.side{width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:120px;padding:6px 4px 0;border-bottom:1px solid var(--cb)}
+.chart .c{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end;cursor:pointer}
+.chart .bars{display:flex;gap:2px;align-items:flex-end;height:100%}
+.chart .bars i{display:block;width:9px;border-radius:3px 3px 0 0}
+.chart .bars i.ii{background:#16A34A}.chart .bars i.oo{background:#DC2626}
+.chart .c small{font-size:10px;color:#64748B;font-weight:800}
+.chart .c.on small{color:var(--g)}
+.leg{display:flex;gap:12px;font-size:11.5px;font-weight:800;color:#475569;margin-top:4px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:4px;vertical-align:middle}
+.mini{width:100%;border-collapse:collapse;font-size:12px;font-weight:700}
+.mini th{background:#F1F5F9;color:#334155;padding:6px 5px;font-weight:800;text-align:right}
+.mini td{padding:6px 5px;border-bottom:1px solid #EEF1F4}
+.mini td.n,.mini th.n{text-align:left;direction:ltr}
+.secT{display:flex;align-items:center;gap:8px;color:var(--g);font-size:14px;font-weight:900;margin:0 0 6px}
+.book{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.book .card{padding:8px 10px}
+.book h4{margin:0 0 6px;font-size:14px;font-weight:900;display:flex;justify-content:space-between}
+.book .ri h4{color:#087443}.book .ro h4{color:#B91C1C}
+.book .ri .tbl th{background:#15803D}.book .ro .tbl th{background:#B91C1C}
+.eq{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px;font-weight:900}
+.eq .bx{border-radius:10px;padding:6px 14px;text-align:center;min-width:150px}
+.eq .bx small{display:block;font-size:11.5px;color:#64748B;font-weight:800}
+.eq .bx b{font-size:16px;direction:ltr;display:block}
+.eq .op{font-size:22px;color:#64748B}
+.eq .b1{background:#EFF6FF}.eq .b1 b{color:#1D4ED8}.eq .b2{background:#ECFDF3}.eq .b2 b{color:#087443}
+.eq .b3{background:#FEF2F2}.eq .b3 b{color:#B91C1C}.eq .b4{background:var(--g)}.eq .b4 b,.eq .b4 small{color:#fff}
+.tlist{width:290px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.tc{background:#fff;border:1px solid var(--cb);border-right:5px solid #94A3B8;border-radius:10px;padding:8px 12px;cursor:pointer}
+.tc.on{border-right-color:var(--g);background:var(--sel);box-shadow:0 2px 10px rgba(19,122,56,.18)}
+.tc .t1{display:flex;justify-content:space-between;font-weight:900;font-size:13.5px}
+.tc .t1 span{color:#64748B;font-size:11.5px}
+.tc b{display:block;direction:ltr;text-align:right;font-size:17px;font-weight:900;color:var(--g);margin:3px 0 1px}
+.tc i{font-style:normal;color:#64748B;font-size:11.5px;font-weight:700}
+.tc.all{border-right-color:#2563EB}.tc.all b{color:#1D4ED8}
+.msg{border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE}
+.hid{display:none}
+/* شكل الأكسس */
+.acc{background:#fff;border:2px solid #7A96DF;border-radius:4px;font-family:'Times New Roman',Tahoma,serif;font-size:12.5px;color:#000;width:560px;flex-shrink:0}
+.acc .at{background:linear-gradient(#0A246A,#3A6EA5);color:#fff;padding:4px 8px;font-weight:bold;font-family:Tahoma}
+.acc .ab{padding:10px 14px}
+.acc h3{text-align:center;margin:2px 0 6px;font-size:20px}
+.acc .ad{display:flex;justify-content:space-between;font-weight:bold;margin-bottom:6px}
+.acc table{width:100%;border-collapse:collapse}
+.acc th{border-bottom:2px solid #000;padding:3px;font-weight:bold}
+.acc td{padding:3px;text-align:center;border-bottom:1px dotted #999}
+.acc td.nt{text-align:right}
+.acc .af{display:flex;justify-content:space-around;margin-top:8px;font-weight:bold;border-top:2px solid #000;padding-top:6px}
+/* إضافات كشف حساب العميل */
+.cusbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--cb);border-right:4px solid var(--g);border-radius:8px;padding:7px 12px;font-weight:800;font-size:12.5px}
+.cusbar .nm{font-size:16px;font-weight:900;color:#1F2D3D}
+.cusbar .tg{background:#F1F5F9;border-radius:6px;padding:2px 8px;color:#334155}
+.cusbar .warn{background:#FEF2F2;color:#B91C1C;border-radius:6px;padding:2px 8px}
+.cusbar .ok{background:#ECFDF3;color:#087443;border-radius:6px;padding:2px 8px}
+.tbl tr.it td{background:#FBFDFF!important;color:#475569;font-weight:600;font-size:12px;border-bottom:1px dashed #E2E8F0}
+.tbl tr.it td.nm{padding-right:26px}
+.tbl td.tg{cursor:pointer;color:var(--g);font-weight:900}
+.dc.INV{background:#FEF2F2;color:#B91C1C}.dc.CHB{background:#FEF2F2;color:#B91C1C}
+.dc.RV,.dc.RVB,.dc.CHR,.dc.SRT{background:#ECFDF3;color:#087443}
+.dc.JV{background:#FEF3C7;color:#92400E}.dc.FX{background:#EFF6FF;color:#1D4ED8}
+.cc{width:310px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.cc .card{padding:9px 12px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:12.5px;font-weight:700}
+.kv span{color:#6B7280}.kv b{text-align:left;direction:ltr}
+.kv b.ar{direction:rtl;text-align:right}
+.bar{height:10px;background:#E5E7EB;border-radius:6px;overflow:hidden;margin:6px 0 3px}
+.bar i{display:block;height:100%;background:#16A34A}
+.bar i.hi{background:#F59E0B}.bar i.over{background:#DC2626}
+.ag{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-weight:800;font-size:11.5px}
+.ag div{border-radius:8px;padding:5px 2px;background:#F1F5F9}
+.ag b{display:block;font-size:12.5px;direction:ltr}
+.ag .a1{background:#ECFDF3;color:#087443}.ag .a2{background:#FEF9C3;color:#854D0E}.ag .a3{background:#FFEDD5;color:#9A3412}.ag .a4{background:#FEE2E2;color:#B91C1C}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--g)}
+.tabs span{cursor:pointer;padding:7px 16px;border-radius:8px 8px 0 0;font-weight:900;background:#F1F5F9;color:#334155;border:1px solid var(--cb);border-bottom:none}
+.tabs span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.late{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:900}
+.late.l0{background:#ECFDF3;color:#087443}.late.l1{background:#FEF9C3;color:#854D0E}.late.l2{background:#FEE2E2;color:#B91C1C}.late.pd{background:#F1F5F9;color:#64748B}
+.paper{background:#fff;border:1px solid #CBD5E1;box-shadow:0 4px 18px rgba(15,23,42,.12);max-width:900px;margin:0 auto;padding:22px 30px;font-size:12.5px}
+.paper .ph{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid var(--g);padding-bottom:10px;margin-bottom:12px}
+.paper .co{font-size:18px;font-weight:900;color:var(--g)}
+.paper .pt{text-align:center;font-size:20px;font-weight:900;margin:4px 0 10px}
+.paper .boxes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.paper .bx{border:1px solid var(--cb);border-radius:8px;padding:7px 10px;line-height:1.8;font-weight:700}
+.paper .tbl th{background:#334155}
+.paper .sig{display:flex;justify-content:space-between;margin-top:26px;font-weight:800}
+.paper .sig div{border-top:1px solid #94A3B8;padding-top:4px;width:200px;text-align:center}
+.paper .lt{background:#F8FAFC;border:1px dashed #94A3B8;border-radius:8px;padding:8px 12px;margin-top:10px;line-height:1.8;font-weight:700}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>📈 المرحلة 12 «التقارير» — التقرير التالت: 👤 كشف حساب عميل — 5 نماذج</h1>
+  <p>شاشة لوحدها في قسم «📈 التقارير» · من دفتر اليومية (حساب العملاء + العميل على السطر) · الأرصدة بالجنيه والعملة الأجنبية للعلم · كل البيانات هنا وهمية</p>
+</div>
+<div class="wrap">
+
+<div class="note"><b>الفكرة — كشف حساب العميل في الأكسس كان معمول إزاي (اتقرا من نسخة مؤقتة — قراية بس):</b>
+<ul>
+<li><b>المكان:</b> شاشة «تقارير» ← تختار «كشف حساب عميل» ← يظهر «اسم العميل» (قايمة بالاسم) + «التاريخ من / إلى» ← «معاينه التقرير» أو «طباعه التقرير» أو PDF أو «تصدير اكسيل». <b>لو سبت العميل فاضي</b> ← كل العملاء بيطلعوا متلخبطين في كشف واحد برصيد واحد.</li>
+<li><b>البيانات:</b> الاستعلام <code>HissapCUSTOMER</code> بيلم الحركات بـ UNION من <b>9 أجزاء</b>: المبيعات الآجل (<b>سطر لكل صنف</b>: الصنف · الكمية · السعر · القيمة) · مرتجع الآجل · سند قبض كاش · سند «صرف» للعميل · رصيد أول المدة من بطاقة العميل · الشيكات اللي حالتها «مدفوع» بس · المبيعات النقدي + سطر «سداد فاتورة» بيلغيها · مرتجع النقدي. وبعدين <code>KashHissapCUS</code> بيفلتر بالعميل والفترة.</li>
+<li><b>التقرير (<code>ACCCus</code>):</b> فوق «ملخص الحساب»: إجمالي المبيعات · إجمالي التحصيلات النقدية · إجمالي التحصيلات بشيك · إجمالي التحصيلات · <b>«الرصيد الحالي» = المبيعات − التحصيلات</b>. الأعمدة: <b>رقم الحركة · التاريخ · نوع العملية · البيان (اسم الصنف) · الكمية · السعر · القيمة · تحصيل نقدي · تحصيل بشيك · الرصيد (تراكمي) · اسم الموظف</b> — مترتب بالتاريخ.</li>
+<li><b>اللي كان ناقص أو غلط فيه:</b> (1) <b>مفيش رصيد سابق</b> — الرصيد بيبدأ من صفر أول الفترة، فـ«الرصيد الحالي» صح بس لو الفترة من أول يوم. (2) <b>المرتجع بيتكتب في عمود «تحصيل نقدي»</b>. (3) <b>الشيكات اللي لسه «غير مدفوع» مابتنزلش</b> من الرصيد (31 شيك وقت النسخة)، والشيك اللي رجع مالوش سطر. (4) <b>الفواتير اللي من غير «نقدي / آجل» مابتظهرش خالص</b> (19 فاتورة). (5) رصيد أول المدة بيظهر بس لو <b>أكبر من صفر</b> (الدفعة المقدمة بتضيع). (6) مفيش أمر توريد ولا مدة سداد ولا حد ائتمان. (7) زرار «ACCCus2» في الكود بيفتح تقرير مش موجود.</li>
+<li><b>عندنا:</b> الكشف بيتقرا من <b>دفتر اليومية</b> على حساب العملاء (<code>1103</code>) والعميل مكتوب على السطر ← <b>أي مستند بيلمس العميل بيظهر لوحده</b> (فواتير البيع · المردودات · سندات القبض · الشيكات: استلام / رجوع / رد · صرف مرتجع نقدي · قيود يدوي · إعادة تقييم العملات · أرصدة افتتاحية) ومطابق لدفتر الأستاذ وميزان المراجعة بالقرش. وبيانات الفاتورة نفسها (الأصناف · أمر التوريد · الموظف · الاستحقاق · المحصّل منها) موجودة عندنا لو حبيت تظهر.</li>
+</ul></div>
+
+<div class="cmp">
+  <div class="acc"><div class="at">كشف حساب عميل — (شكل الأكسس — تقريبي)</div><div class="ab">
+    <h3>كشف حساب عميل</h3>
+    <div class="ad"><span>اسم العميل : شركة النور للمقاولات</span><span>من 01/01/2026 إلي 31/12/2026</span></div>
+    <div class="ad" style="font-weight:normal"><span>إجمالى المبيعات 388,740 · التحصيلات النقدية 166,840 · بشيك 0</span><span>الرصيد الحالى 221,900</span></div>
+    <table><tr><th>التاريخ</th><th>نوع العملية</th><th>البيان</th><th>الكمية</th><th>السعر</th><th>القيمة</th><th>تحصيل نقدى</th><th>تحصيل بشيك</th><th>الرصيد</th></tr>
+    <tr><td>12-01-26</td><td>بيع اجل</td><td class="nt">كابل نحاس 4×16</td><td>400</td><td>180</td><td>72,000</td><td></td><td></td><td>72,000</td></tr>
+    <tr><td>12-01-26</td><td>بيع اجل</td><td class="nt">لوحة توزيع 12 خط</td><td>4</td><td>6,000</td><td>24,000</td><td></td><td></td><td>96,000</td></tr>
+    <tr><td>20-01-26</td><td>سند قبض كاش</td><td class="nt">تحصيلات كاش</td><td></td><td></td><td></td><td>50,000</td><td></td><td>46,000</td></tr>
+    <tr><td>25-02-26</td><td>مرتجع بيع أجل</td><td class="nt">مفتاح 3×63</td><td>2</td><td>3,000</td><td></td><td>6,000</td><td></td><td>…</td></tr>
+    <tr><td colspan="9">…</td></tr></table>
+    <div style="font-family:Tahoma;font-size:11.5px;color:#9A3412;margin-top:6px">⚠ لنفس حركات النموذج الأول تحت (تقريبي): الأكسس بيبدأ من صفر (مش من الرصيد السابق 85,000) · الشيك اللي في الحافظة 60,000 مابينزلش · المرتجع 6,840 داخل في «تحصيل نقدي» · التحويل البنكي والخصم المسموح به مالهمش مكان — الرصيد الحقيقي عندنا 185,860.</div>
+  </div></div>
+  <div class="chg"><h4>إيه اللي هيتغيّر عندنا (في كل النماذج)</h4><ul>
+    <li>✅ <b>اختيار العميل بالكود أو الاسم</b> (🔍) — والفترة الافتراضية = السنة المالية كلها + أزرار سريعة (زي الخزينة والبنك).</li>
+    <li>✅ <b>سطر «رصيد سابق»</b> أول الكشف و<b>رصيد بعد كل حركة</b> و<b>رصيد آخر المدة</b> = اللي على العميل فعلاً (زي دفتر الأستاذ بالظبط).</li>
+    <li>✅ أعمدة واضحة: <b>«عليه» (مدين — فواتير، شيك راجع…) و«له» (دائن — تحصيل، مرتجع، شيك…)</b> بدل ما المرتجع يتحط في «تحصيل نقدي».</li>
+    <li>✅ <b>الشيك بينزل من الرصيد يوم استلامه</b>، ولو رجع من البنك بيرجع على العميل بسطر لوحده — والشيكات اللي لسه في الحافظة تظهر «للعلم».</li>
+    <li>✅ <b>دبل كليك على أي سطر يفتح المستند نفسه</b> · فلتر نوع المستند + بحث · ☑ «إظهار المسودات» · 📤 تصدير إكسل · 🖨 الطباعة PDF في آخر المرحلة.</li>
+    <li>✅ عميل بعملة أجنبية: الأرقام بالجنيه زي دفتر الأستاذ، والمبلغ بالعملة وسعره مكتوب للعلم تحت البيان.</li>
+  </ul></div>
+</div>
+
+<div class="qs"><b>أسئلة محتاج ردك عليها (مع اختيار النموذج) — وجنب كل سؤال اقتراحي ✍:</b>
+<ol>
+<li><b>رقم النموذج</b> (1–5)؟ ✍ النموذج 1 (نفس شكل الخزينة والبنك) + كارت العميل الصغير من النموذج 3 (حد الائتمان وأعمار الرصيد).</li>
+<li><b>عميل واحد بس في الكشف؟</b> (الأكسس كان بيسمح «كل العملاء» متلخبطين) ✍ عميل واحد — و«أرصدة العملاء / أعمار الديون» لكل العملاء تقرير لوحده بعدين.</li>
+<li><b>أسماء الأعمدة:</b> «عليه / له» ولا «مدين / دائن» ولا «مبيعات / تحصيلات»؟ ✍ «عليه / له» (أوضح للعميل وللمحاسب).</li>
+<li><b>تفاصيل الأصناف</b> (الكمية والسعر زي الأكسس)؟ ✍ ☑ «إظهار الأصناف» اختياري تحت كل فاتورة — مقفول افتراضياً.</li>
+<li><b>عمود «أمر التوريد»</b> + فلتر بيه (كشف العميل لأمر توريد واحد)؟ ✍ أيوه — العمود والفلتر.</li>
+<li><b>عمود «الموظف / المندوب»</b> (اللي كان في الأكسس «اسم الموظف»)؟ ✍ لأ في الجدول — يظهر في التصدير بس (عشان الجدول مايزحمش).</li>
+<li><b>حد الائتمان ومدة السداد وأعمار الرصيد</b> (0–30 · 31–60 · 61–90 · أكتر من 90 يوم) في نفس الشاشة؟ ✍ أيوه، كارت صغير على الجنب.</li>
+<li><b>الشيكات اللي لسه في الحافظة (ماتحصّلتش):</b> تظهر «للعلم» تحت الرصيد؟ ✍ أيوه — «الرصيد + شيكات لسه ماتحصّلتش = الخطر الحقيقي».</li>
+<li><b>نفس قرارات الخزينة:</b> المرحّل بس و☑ المسودات · فلتر نوع المستند + بحث · مفيش رسم بياني · تصدير إكسل · صلاحية لوحدها «كشف حساب عميل» (عرض · تصدير)؟ ✍ أيوه.</li>
+</ol></div>
+
+<div class="mnav" id="mnav"></div>
+<div id="stage"></div>
+</div>
+
+<script>
+const f=n=>(Math.round(n*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fz=n=>n?f(n):"";
+const DTN={INV:"فاتورة بيع",SRT:"مردود بيع",RV:"سند قبض (خزنة)",RVB:"سند قبض (بنك)",CHR:"شيك وارد",CHB:"شيك راجع",JV:"قيد يدوي",FX:"إعادة تقييم عملات"};
+const KIND={INV:"فواتير",SRT:"مردودات",RV:"تحصيل",RVB:"تحصيل",CHR:"شيكات",CHB:"شيكات",JV:"قيود",FX:"قيود"};
+// [تاريخ dd/mm، نوع، رقم، بيان، عليه، له، أمر توريد، الموظف، أصناف[], الاستحقاق، ملاحظة عملة]
+const CU=[
+ {c:"CUS-0042",nm:"شركة النور للمقاولات",grp:"مقاولات",mob:"0100 000 0042",cur:"EGP",terms:30,limit:350000,ob:85000,cheq:[["CHR-2026-00019","شيك 10377 — بنك مصر","20/08/2026",60000]],rows:[
+  ["12/01","INV","INV-2026-00012","فاتورة بيع آجل (شامل ض.ق.م 14%)",109440,0,"PRJ-0004","أ. كريم",[["كابل نحاس 4×16 مم","400 م",180,72000],["لوحة توزيع 12 خط","4",6000,24000],["ض.ق.م 14%","","",13440]],"11/02"],
+  ["20/01","RV","RV-2026-00009","تحصيل جزء من INV-2026-00012",0,50000,"PRJ-0004","",[]],
+  ["05/02","CHR","CHR-2026-00004","شيك 10234 — البنك الأهلي — يستحق 05/03",0,59440,"PRJ-0004","",[]],
+  ["18/02","INV","INV-2026-00031","فاتورة بيع آجل (شامل ض.ق.م 14%)",68400,0,"PRJ-0004","أ. كريم",[["مفتاح 3×63 أمبير","20",3000,60000],["ض.ق.م 14%","","",8400]],"20/03"],
+  ["25/02","SRT","SRT-2026-00003","مردود من INV-2026-00031 (2 مفتاح)",0,6840,"PRJ-0004","",[["مفتاح 3×63 أمبير","2",3000,6000],["ض.ق.م 14%","","",840]]],
+  ["10/03","CHB","CHR-2026-00004","الشيك 10234 رجع من البنك (رصيد غير كافي)",59440,0,"PRJ-0004","",[]],
+  ["15/03","RVB","RV-2026-00031","تحويل بنكي على البنك الأهلي — بدل الشيك الراجع",0,59440,"PRJ-0004","",[]],
+  ["02/04","INV","INV-2026-00058","فاتورة بيع آجل (شامل ض.ق.م 14%)",45600,0,"PRJ-0007","أ. هالة",[["كشاف LED 200 وات","10",4000,40000],["ض.ق.م 14%","","",5600]],"02/05"],
+  ["30/04","JV","JV-2026-00012","خصم مسموح به — تسوية فرق",0,1600,"","",[]],
+  ["12/05","RV","RV-2026-00044","تحصيل INV-2026-00031 + جزء من INV-2026-00058",0,80000,"","",[]],
+  ["03/06","INV","INV-2026-00077","فاتورة بيع آجل (شامل ض.ق.م 14%)",125400,0,"PRJ-0007","أ. هالة",[["محوّل 250 ك.ف.أ","1",110000,110000],["ض.ق.م 14%","","",15400]],"03/07"],
+  ["20/06","CHR","CHR-2026-00019","شيك 10377 — بنك مصر — يستحق 20/08 (لسه في الحافظة)",0,60000,"PRJ-0007","",[]],
+  ["14/09","INV","INV-2026-00121","فاتورة بيع آجل (شامل ض.ق.م 14%)",39900,0,"PRJ-0007","أ. كريم",[["كابل نحاس 4×16 مم","175 م",200,35000],["ض.ق.م 14%","","",4900]],"14/10"],
+  ["01/11","RV","RV-2026-00102","تحصيل تحت الحساب",0,30000,"","",[]]]},
+ {c:"CUS-0108",nm:"مؤسسة الرواد للتوريدات",grp:"تجار",mob:"0111 000 0108",cur:"EGP",terms:15,limit:100000,ob:0,cheq:[],rows:[
+  ["08/03","INV","INV-2026-00040","فاتورة بيع آجل",22800,0,"","أ. هالة",[["لمبة 18 وات","200",100,20000],["ض.ق.م 14%","","",2800]],"23/03"],
+  ["30/03","RV","RV-2026-00027","تحصيل كامل الفاتورة",0,22800,"","",[]],
+  ["11/10","INV","INV-2026-00140","فاتورة بيع آجل",34200,0,"","أ. هالة",[["كشاف LED 100 وات","15",2000,30000],["ض.ق.م 14%","","",4200]],"26/10"],
+  ["15/11","RV","RV-2026-00110","تحصيل جزء",0,10000,"","",[]]]},
+ {c:"CUS-0215",nm:"شركة الأفق للتجارة",grp:"تصدير",mob:"0122 000 0215",cur:"USD",terms:45,limit:500000,ob:96200,obfc:"2,000.00 USD × 48.10",cheq:[],rows:[
+  ["15/02","INV","INV-2026-00025","فاتورة بيع (تصدير — من غير ض.ق.م)",240500,0,"","أ. كريم",[["محوّل 100 ك.ف.أ","1","5,000.00 USD",240500]],"01/04","5,000.00 USD × 48.10"],
+  ["10/04","RVB","RV-2026-00036","تحويل بنكي — حساب الدولار",0,241500,"","",[],"","5,000.00 USD × 48.30 (فرق عملة 1,000 مع السند)"],
+  ["31/10","FX","FX-2026-00002","إعادة تقييم آخر أكتوبر (سعر 49.50)",2800,0,"","",[],"","0.00 USD — فرق السعر بس"]]}];
+const V={m:1,c:0,p:3,kind:"",q:"",sel:null,items:0,tab:0,msg:""};
+const PER=["الشهر ده","آخر 3 شهور","من أول السنة","السنة كلها"];
+const C=()=>CU[V.c];
+function data(){
+  const c=C();let run=c.ob;
+  const list=c.rows.map((r,k)=>({k,d:r[0],dc:r[1],no:r[2],ds:r[3],dr:r[4],cr:r[5],prj:r[6],emp:r[7],its:r[8]||[],due:r[9]||"",fc:r[10]||""}));
+  list.forEach(r=>{run+=r.dr-r.cr;r.bal=run;});
+  const vis=list.filter(r=>(!V.kind||KIND[r.dc]===V.kind)&&(!V.q||(r.ds+r.no+r.prj).includes(V.q)));
+  const td=list.reduce((s,r)=>s+r.dr,0),tc=list.reduce((s,r)=>s+r.cr,0);
+  const sales=list.filter(r=>r.dc==="INV").reduce((s,r)=>s+r.dr,0);
+  const ret=list.filter(r=>r.dc==="SRT").reduce((s,r)=>s+r.cr,0);
+  const cash=list.filter(r=>r.dc==="RV").reduce((s,r)=>s+r.cr,0);
+  const bank=list.filter(r=>r.dc==="RVB"||r.dc==="CHR").reduce((s,r)=>s+r.cr,0)-list.filter(r=>r.dc==="CHB").reduce((s,r)=>s+r.dr,0);
+  return {list,vis,ob:c.ob,td,tc,end:c.ob+td-tc,sales,ret,cash,bank,cd:list.filter(r=>r.dr).length,cc:list.filter(r=>r.cr).length};
+}
+// الفواتير المفتوحة (من التوزيع على الفواتير — هنا وهمي بالأقدم الأول)
+function invoices(){
+  const c=C(),D=data();let pool=c.ob? -c.ob:0;   // الرصيد السابق بيتغطّى الأول
+  const inv=D.list.filter(r=>r.dc==="INV").map(r=>({no:r.no,d:r.d,tot:r.dr,ret:0,paid:0,due:r.due,prj:r.prj}));
+  D.list.filter(r=>r.dc==="SRT").forEach(r=>{const m=r.ds.match(/INV-\d{4}-\d{5}/);const i=inv.find(x=>m&&x.no===m[0]);if(i)i.ret+=r.cr;});
+  let credit=D.list.reduce((s,r)=>s+(r.dc!=="SRT"&&r.dc!=="INV"?r.cr-(r.dc==="CHB"||r.dc==="FX"?r.dr:0):0),0)-c.ob;
+  inv.forEach(i=>{const need=i.tot-i.ret;const p=Math.max(0,Math.min(need,credit));i.paid=p;credit-=p;i.rest=need-p;});
+  return inv;
+}
+const today=[10,12];
+function lateDays(due){if(!due)return 0;const[d,m]=due.split("/").map(Number);return (today[1]-m)*30+(today[0]-d);}
+function aging(){
+  const b=[0,0,0,0];invoices().forEach(i=>{if(i.rest<=0)return;const l=lateDays(i.due);b[l<=0?0:l<=30?1:l<=60?2:3]+=i.rest;});
+  const c=C();if(c.cur!=="EGP"){const D=data();b[0]=D.end;}
+  return b;}
+const cname=()=>C().c+" — "+C().nm;
+function wbar(){return `<div class="wbar">👤 <b>كشف حساب عميل</b> <span class="sub">📈 التقارير</span><span class="x">— ▢ ✕</span></div>`;}
+function head(){return `<div class="hdr"><div><div class="ttl"><span class="ic">👤</span>كشف حساب عميل</div>
+ <div class="sub">من دفتر اليومية — المرحّل بس · الأرصدة بالجنيه</div></div>
+ <div class="meta">المستخدم: منى · 10/12/2026 11:42</div></div>`;}
+function tools(extra){return `<div class="tbar"><span class="btn g" onclick="say('🔄 اتعرض الكشف من جديد')">عرض ▶</span>
+ <span class="btn b" onclick="say('📤 اتصدّر الكشف لملف إكسل: كشف حساب عميل ${C().c}.xlsx')">📤 تصدير إكسل</span>
+ <span class="btn off" title="الطباعة PDF في آخر المرحلة 12">🖨 طباعة (بعدين)</span>
+ ${extra||""}<span style="margin-right:auto;color:#64748B;font-size:11.5px;font-weight:700">دبل كليك على أي سطر = يفتح المستند</span></div>`;}
+function filters(o){o=o||{};
+  const opts=CU.map((c,i)=>`<option value="${i}" ${V.c===i?"selected":""}>${c.c} — ${c.nm}${c.cur!=="EGP"?" ("+c.cur+")":""}</option>`).join("");
+  return `<div class="card"><div class="flt">
+   <div class="fl" style="width:300px"><label>العميل</label><div class="lkw"><select class="sl" onchange="V.c=+this.value;V.sel=null;R()">${opts}</select><span class="lkb" title="اختار العميل من القايمة (بالكود أو الاسم أو المجموعة)">🔍</span></div></div>
+   <div class="fl" style="width:160px"><label>أمر التوريد</label><select class="sl" onchange="V.q=this.value;R()"><option value="">الكل</option>${[...new Set(C().rows.map(r=>r[6]).filter(Boolean))].map(p=>`<option ${V.q===p?"selected":""}>${p}</option>`).join("")}</select></div>
+   <div class="fl" style="width:120px"><label>من</label><input class="in n" value="01/01/2026"></div>
+   <div class="fl" style="width:120px"><label>إلى</label><input class="in n" value="31/12/2026"></div>
+   <div class="fl"><label>فترة سريعة</label><div class="pc">${PER.map((p,i)=>`<span class="${V.p===i?"on":""}" onclick="V.p=${i};say('الفترة اتغيّرت (في النموذج الأرقام نفسها — وهمي)')">${p}</span>`).join("")}</div></div>
+   ${o.noType?"":`<div class="fl" style="width:140px"><label>نوع المستند</label><select class="sl" onchange="V.kind=this.value;R()"><option value="">الكل</option>${["فواتير","مردودات","تحصيل","شيكات","قيود"].map(k=>`<option ${V.kind===k?"selected":""}>${k}</option>`).join("")}</select></div>
+   <div class="fl" style="width:170px"><label>بحث</label><input class="in" placeholder="🔍 البيان / الرقم…" value="${V.q&&!/^PRJ/.test(V.q)?V.q:""}" onchange="V.q=this.value;R()"></div>`}
+   <label style="font-weight:800;font-size:12px"><input type="checkbox"> إظهار المسودات</label>
+  </div></div>`;}
+function cusbar(){const c=C(),D=data();const use=D.end/c.limit;
+  return `<div class="cusbar"><span class="nm">👤 ${c.c}  ${c.nm}</span><span class="tg">المجموعة: ${c.grp}</span><span class="tg">📞 ${c.mob}</span><span class="tg">السداد: ${c.terms} يوم</span>
+   <span class="${use>1?"warn":"ok"}">حد الائتمان ${f(c.limit)} — مستخدم ${Math.round(use*100)}%</span>${c.cur!=="EGP"?`<span class="tg">عملة العميل ${c.cur} — الأرقام بالجنيه</span>`:""}</div>`;}
+function th(o){o=o||{};return `<tr><th>التاريخ</th><th>نوع المستند</th><th>رقم المستند</th><th>البيان</th>${o.prj!==false?"<th>أمر التوريد</th>":""}<th>عليه (مدين)</th><th>له (دائن)</th><th>الرصيد</th></tr>`;}
+function rowsHTML(D,o){o=o||{};let h="";const prj=o.prj!==false;
+  D.vis.forEach(r=>{
+   h+=`<tr data-i="${r.k}" class="${V.sel===r.k?"sel":""}" onclick="V.sel=${r.k};R()" ondblclick="say('📂 هيفتح ${DTN[r.dc]} ${r.no} في شاشته')"><td class="n">${r.d}/2026</td><td><span class="dc ${r.dc}">${DTN[r.dc]}</span></td><td class="n">${r.no}</td>
+    <td class="nm">${r.ds}${r.fc?`<span class="fc">(${r.fc})</span>`:""}</td>${prj?`<td>${r.prj||"—"}</td>`:""}<td class="n out-a">${fz(r.dr)}</td><td class="n in-a">${fz(r.cr)}</td><td class="n"><b>${f(r.bal)}</b></td></tr>`;
+   if(V.items&&r.its.length)r.its.forEach(it=>h+=`<tr class="it"><td></td><td></td><td></td><td class="nm">▫ ${it[0]}${it[1]?` — ${it[1]} × ${typeof it[2]==="number"?f(it[2]):it[2]}`:""}</td>${prj?"<td></td>":""}<td class="n">${f(it[3])}</td><td></td><td></td></tr>`);});
+  return h;}
+function table(D,o){o=o||{};const span=o.prj===false?4:5;
+  let h=`<div class="tblw"><table class="tbl"><thead>${th(o)}</thead><tbody>`;
+  h+=`<tr class="ob"><td colspan="${span}" style="text-align:right">⏮ رصيد سابق (قبل 01-01-2026)${C().obfc?` <span class="fc" style="display:inline">(${C().obfc})</span>`:""}</td><td></td><td></td><td class="n">${f(D.ob)}</td></tr>`;
+  h+=rowsHTML(D,o);
+  if(!D.vis.length)h+=`<tr><td colspan="${span+3}" style="color:#94A3B8;padding:30px">مفيش حركات بالفلتر ده</td></tr>`;
+  h+=`<tr class="tt"><td colspan="${span}" style="text-align:right">إجمالي حركة الفترة (${D.list.length} حركة)${V.kind||V.q?" — كل الحركات من غير الفلتر":""}</td><td class="n">${f(D.td)}</td><td class="n">${f(D.tc)}</td><td></td></tr>
+   <tr class="cl"><td colspan="${span}" style="text-align:right">⏭ رصيد آخر المدة (31-12-2026) — ${D.end>=0?"عليه":"له"}</td><td></td><td></td><td class="n">${f(D.end)}</td></tr>`;
+  return h+`</tbody></table></div>`;}
+function kpis(D){return `<div class="kpis"><div class="kpi"><small>رصيد أول المدة</small><b>${f(D.ob)}</b><i>قبل 01-01-2026</i></div>
+ <div class="kpi k3"><small>عليه (فواتير وغيرها)</small><b>${f(D.td)}</b><i>${D.cd} حركة</i></div>
+ <div class="kpi k2"><small>له (تحصيل ومردودات)</small><b>${f(D.tc)}</b><i>${D.cc} حركة</i></div>
+ <div class="kpi k4"><small>الرصيد المستحق على العميل</small><b>${f(D.end)}</b><i>في 31-12-2026</i></div></div>`;}
+function byType(D){const byK={};D.list.forEach(r=>{const k=DTN[r.dc];byK[k]=byK[k]||[0,0,0];byK[k][0]++;byK[k][1]+=r.dr;byK[k][2]+=r.cr;});
+  return `<div class="card"><div class="secT">🧾 ملخص بنوع الحركة</div><table class="mini"><tr><th>النوع</th><th>عدد</th><th class="n">عليه</th><th class="n">له</th></tr>
+  ${Object.entries(byK).map(([k,v])=>`<tr><td>${k}</td><td>${v[0]}</td><td class="n" style="color:#B91C1C">${fz(v[1])}</td><td class="n" style="color:#087443">${fz(v[2])}</td></tr>`).join("")}</table></div>`;}
+function cheqNote(){const ch=C().cheq;if(!ch.length)return "";const t=ch.reduce((s,x)=>s+x[3],0);
+  return `<div class="msg" style="background:#FFFBEB;color:#92400E;border-color:#FDE68A">📄 للعلم: شيكات من العميل لسه في الحافظة / تحت التحصيل = <b>${f(t)}</b> (${ch.map(x=>x[1]+" يستحق "+x[2]).join(" · ")}) — نزلت من الرصيد يوم الاستلام، ولو رجعت بترجع عليه.</div>`;}
+const itemsBox=()=>`<label style="font-weight:800;font-size:12px;margin-right:6px"><input type="checkbox" ${V.items?"checked":""} onchange="V.items=this.checked?1:0;R()"> إظهار الأصناف تحت الفاتورة</label>`;
+const msg=()=>V.msg?`<div class="msg">${V.msg}</div>`:"";
+function say(t){V.msg=t;R();}
+function sideCard(D){const c=C(),use=D.end/c.limit,ag=aging(),last=D.list.filter(r=>r.cr&&r.dc!=="SRT"&&r.dc!=="JV").slice(-1)[0],lastI=D.list.filter(r=>r.dc==="INV").slice(-1)[0];
+  const t=C().cheq.reduce((s,x)=>s+x[3],0);
+  return `<div class="cc"><div class="card"><div class="secT">👤 بيانات العميل</div><div class="kv">
+   <span>الكود</span><b>${c.c}</b><span>الاسم</span><b class="ar">${c.nm}</b><span>المجموعة</span><b class="ar">${c.grp}</b><span>الموبايل</span><b>${c.mob}</b>
+   <span>العملة</span><b>${c.cur}</b><span>مدة السداد</span><b class="ar">${c.terms} يوم</b></div></div>
+   <div class="card"><div class="secT">💳 حد الائتمان</div><div class="kv"><span>الحد</span><b>${f(c.limit)}</b><span>المستخدم (الرصيد)</span><b>${f(D.end)}</b><span>المتاح</span><b style="color:${use>1?"#B91C1C":"#087443"}">${f(c.limit-D.end)}</b></div>
+   <div class="bar"><i class="${use>1?"over":use>.8?"hi":""}" style="width:${Math.min(100,use*100)}%"></i></div><small style="font-weight:800;color:#64748B">${Math.round(use*100)}% من الحد${use>1?" — ⚠ متجاوز":""}</small></div>
+   <div class="card"><div class="secT">⏳ أعمار الرصيد (من الاستحقاق)</div><div class="ag"><div class="a1">لسه<br><b>${f(ag[0])}</b></div><div class="a2">1–30 يوم<br><b>${f(ag[1])}</b></div><div class="a3">31–60<br><b>${f(ag[2])}</b></div><div class="a4">+60 يوم<br><b>${f(ag[3])}</b></div></div></div>
+   ${t?`<div class="card"><div class="secT">📄 شيكات لسه ماتحصّلتش</div><div class="kv"><span>في الحافظة</span><b>${f(t)}</b><span>الرصيد + الشيكات</span><b style="color:#B91C1C">${f(D.end+t)}</b></div><small style="color:#64748B;font-weight:700">= الخطر الحقيقي لو الشيكات رجعت</small></div>`:""}
+   <div class="card"><div class="kv"><span>آخر فاتورة</span><b>${lastI?lastI.d+" · "+f(lastI.dr):"—"}</b><span>آخر تحصيل</span><b>${last?last.d+" · "+f(last.cr):"—"}</b></div></div></div>`;}
+
+const M=[
+ {t:"نفس شكل «كشف حساب خزينة» و«كشف حساب بنك»",d:"نفس الشاشة اللي اتعملت بالظبط: الفلاتر فوق (العميل 🔍 · أمر التوريد · الفترة · نوع المستند · بحث · المسودات) · سطر بيانات العميل · 4 كروت (رصيد أول المدة · عليه · له · الرصيد المستحق) · الجدول بالرصيد بعد كل حركة · و«ملخص بنوع الحركة» جنبه.",
+  r:()=>{const D=data();return head()+tools(itemsBox())+filters()+msg()+cusbar()+kpis(D)+`<div class="row"><div class="grow">${table(D)}</div><div class="side">${byType(D)}</div></div>`+cheqNote();}},
+ {t:"زي الأكسس بالظبط بس صح — أعمدة المبيعات والتحصيل لوحدها",d:"نفس أعمدة تقرير الأكسس اللي متعوّد عليها: «القيمة (مبيعات)» · «مرتجع» · «تحصيل نقدي» · «تحصيل بنك / شيكات» · الرصيد · الموظف — و«ملخص الحساب» فوق زي الأكسس — بس بالرصيد السابق والمرتجع في عموده والشيك الراجع بسطره. ☑ «إظهار الأصناف» = الصنف والكمية والسعر تحت الفاتورة (زي الأكسس).",
+  r:()=>{const D=data();
+   const col=r=>({s:r.dc==="INV"||r.dc==="CHB"||r.dc==="FX"?r.dr:0,ret:r.dc==="SRT"?r.cr:0,ca:r.dc==="RV"||r.dc==="JV"?r.cr:0,bk:r.dc==="RVB"||r.dc==="CHR"?r.cr:0});
+   let h=`<div class="tblw"><table class="tbl"><thead><tr><th>التاريخ</th><th>نوع العملية</th><th>رقم الحركة</th><th>البيان</th><th>القيمة (مبيعات)</th><th>مرتجع</th><th>تحصيل نقدي / تسوية</th><th>تحصيل بنك / شيكات</th><th>الرصيد</th><th>الموظف</th></tr></thead><tbody>
+    <tr class="ob"><td colspan="4" style="text-align:right">⏮ رصيد سابق (قبل 01-01-2026)</td><td></td><td></td><td></td><td></td><td class="n">${f(D.ob)}</td><td></td></tr>`;
+   D.vis.forEach(r=>{const x=col(r);h+=`<tr data-i="${r.k}" class="${V.sel===r.k?"sel":""}" onclick="V.sel=${r.k};R()" ondblclick="say('📂 هيفتح ${DTN[r.dc]} ${r.no} في شاشته')"><td class="n">${r.d}/2026</td><td><span class="dc ${r.dc}">${DTN[r.dc]}</span></td><td class="n">${r.no}</td><td class="nm">${r.ds}${r.fc?`<span class="fc">(${r.fc})</span>`:""}</td>
+     <td class="n out-a">${fz(x.s)}</td><td class="n in-a">${fz(x.ret)}</td><td class="n in-a">${fz(x.ca)}</td><td class="n in-a">${fz(x.bk)}</td><td class="n"><b>${f(r.bal)}</b></td><td>${r.emp||""}</td></tr>`;
+     if(V.items&&r.its.length)r.its.forEach(it=>h+=`<tr class="it"><td></td><td></td><td></td><td class="nm">▫ ${it[0]}${it[1]?` — ${it[1]} × ${typeof it[2]==="number"?f(it[2]):it[2]}`:""}</td><td class="n">${f(it[3])}</td><td></td><td></td><td></td><td></td><td></td></tr>`);});
+   const T=D.list.reduce((a,r)=>{const x=col(r);a[0]+=x.s;a[1]+=x.ret;a[2]+=x.ca;a[3]+=x.bk;return a;},[0,0,0,0]);
+   h+=`<tr class="tt"><td colspan="4" style="text-align:right">الإجمالي</td><td class="n">${f(T[0])}</td><td class="n">${f(T[1])}</td><td class="n">${f(T[2])}</td><td class="n">${f(T[3])}</td><td></td><td></td></tr>
+    <tr class="cl"><td colspan="4" style="text-align:right">⏭ الرصيد الحالي (31-12-2026)</td><td></td><td></td><td></td><td></td><td class="n">${f(D.end)}</td><td></td></tr></tbody></table></div>`;
+   const sum=`<div class="eq"><div class="bx b1"><small>رصيد سابق</small><b>${f(D.ob)}</b></div><span class="op">+</span><div class="bx b3"><small>المبيعات (وشيك راجع)</small><b>${f(T[0])}</b></div><span class="op">−</span><div class="bx b2"><small>مرتجع</small><b>${f(T[1])}</b></div><span class="op">−</span><div class="bx b2"><small>تحصيل نقدي / تسوية</small><b>${f(T[2])}</b></div><span class="op">−</span><div class="bx b2"><small>تحصيل بنك / شيكات</small><b>${f(T[3])}</b></div><span class="op">=</span><div class="bx b4"><small>الرصيد الحالي</small><b>${f(D.end)}</b></div></div>`;
+   return head()+tools(itemsBox())+filters()+msg()+cusbar()+sum+h+cheqNote();}},
+ {t:"بطاقة العميل على الجنب + الكشف",d:"يمين: كل اللي محتاج تعرفه عن العميل قبل ما تبيعله تاني — بياناته · حد الائتمان بشريط (أخضر / أصفر / أحمر) · أعمار الرصيد من تاريخ استحقاق الفواتير · الشيكات اللي لسه ماتحصّلتش · آخر فاتورة وآخر تحصيل. شمال: الكشف بالرصيد الجاري.",
+  r:()=>{const D=data();return head()+tools(itemsBox())+filters()+msg()+`<div class="row"><div class="grow" style="display:flex;flex-direction:column;gap:8px">${table(D,{prj:true})}<div class="strip"><div class="sr"><small>رصيد سابق</small><b>${f(D.ob)}</b></div><div class="sr out-s"><small>+ عليه (${D.cd} حركة)</small><b>${f(D.td)}</b></div><div class="sr in-s"><small>− له (${D.cc} حركة)</small><b>${f(D.tc)}</b></div><div class="sr end"><small>= الرصيد المستحق</small><b>${f(D.end)}</b></div></div></div>${sideCard(D)}</div>`;}},
+ {t:"الفواتير ومتابعة السداد + الكشف (تبويبين)",d:"تبويب «📋 الفواتير»: كل فاتورة في الفترة بإجماليها والمرتجع منها والمحصّل (من ربط سند القبض بالفاتورة — والباقي بالأقدم الأول) والباقي وتاريخ الاستحقاق و«متأخرة كام يوم». تبويب «📒 الحركة»: الكشف العادي بالرصيد. مناسب للتحصيل والمتابعة مع المندوب.",
+  r:()=>{const D=data();const inv=invoices();
+   const tabs=`<div class="tabs"><span class="${V.tab===0?"on":""}" onclick="V.tab=0;R()">📋 الفواتير (${inv.length})</span><span class="${V.tab===1?"on":""}" onclick="V.tab=1;R()">📒 الحركة (${D.list.length})</span></div>`;
+   let body;
+   if(V.tab===0){const tot=inv.reduce((a,i)=>[a[0]+i.tot,a[1]+i.ret,a[2]+i.paid,a[3]+i.rest],[0,0,0,0]);
+    body=`<div class="tblw"><table class="tbl"><thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>أمر التوريد</th><th>الإجمالي</th><th>المرتجع منها</th><th>المحصّل</th><th>الباقي</th><th>الاستحقاق</th><th>الحالة</th></tr></thead><tbody>
+     ${inv.map(i=>{const l=lateDays(i.due);const st=i.rest<=0?`<span class="late pd">✔ اتسددت</span>`:l<=0?`<span class="late l0">لسه ميعادها</span>`:`<span class="late ${l>30?"l2":"l1"}">متأخرة ${l} يوم</span>`;
+      return `<tr data-i ondblclick="say('📂 هيفتح فاتورة البيع ${i.no}')"><td class="n">${i.d}/2026</td><td class="n">${i.no}</td><td>${i.prj||"—"}</td><td class="n">${f(i.tot)}</td><td class="n in-a">${fz(i.ret)}</td><td class="n in-a">${fz(i.paid)}</td><td class="n out-a"><b>${fz(i.rest)}</b></td><td class="n">${i.due}/2026</td><td>${st}</td></tr>`;}).join("")}
+     <tr class="tt"><td colspan="3" style="text-align:right">الإجمالي</td><td class="n">${f(tot[0])}</td><td class="n">${f(tot[1])}</td><td class="n">${f(tot[2])}</td><td class="n">${f(tot[3])}</td><td colspan="2"></td></tr></tbody></table></div>
+     <div class="msg">الباقي على الفواتير (${f(tot[3])}) + الرصيد السابق اللي لسه ماتسددش − التحصيل اللي مش مربوط بفاتورة (دفعة مقدمة) = الرصيد المستحق ${f(D.end)}.</div>`;}
+   else body=table(D);
+   return head()+tools()+filters({noType:V.tab===0})+msg()+cusbar()+kpis(D)+tabs+body+cheqNote();}},
+ {t:"كشف حساب للإرسال للعميل (شكل الورقة)",d:"نفس البيانات بس متظبطة كورقة تتبعت للعميل للمطابقة: هيدر الشركة · بيانات العميل والفترة · جدول بسيط (التاريخ · البيان · عليه · له · الرصيد) · أعمار الرصيد · فقرة «برجاء المطابقة» وتوقيعين. التصدير إكسل دلوقتي والـ PDF مع الطباعة في الآخر.",
+  r:()=>{const D=data(),c=C(),ag=aging();
+   return head()+tools()+filters({noType:true})+msg()+`<div class="paper"><div class="ph"><div><div class="co">🏢 اسم شركتك</div><div class="sub">العنوان · التليفون · السجل التجاري · البطاقة الضريبية (من «بيانات الشركة»)</div></div><div class="sub" style="text-align:left">التاريخ: 10/12/2026<br>رقم المرجع: CS-${c.c}-2026</div></div>
+    <div class="pt">كشف حساب عميل</div>
+    <div class="boxes"><div class="bx">السادة / <b>${c.nm}</b><br>كود العميل: ${c.c} · ${c.mob}</div><div class="bx">الفترة: من 01/01/2026 إلى 31/12/2026<br>العملة: الجنيه المصري${c.cur!=="EGP"?` (حساب العميل بالـ ${c.cur})`:""}</div></div>
+    <table class="tbl"><thead><tr><th>التاريخ</th><th>المستند</th><th>البيان</th><th>عليكم</th><th>لكم</th><th>الرصيد</th></tr></thead><tbody>
+    <tr class="ob"><td colspan="3" style="text-align:right">رصيد سابق</td><td></td><td></td><td class="n">${f(D.ob)}</td></tr>
+    ${D.list.map(r=>`<tr><td class="n">${r.d}/2026</td><td class="n">${r.no}</td><td class="nm">${r.ds}</td><td class="n">${fz(r.dr)}</td><td class="n">${fz(r.cr)}</td><td class="n"><b>${f(r.bal)}</b></td></tr>`).join("")}
+    <tr class="tt"><td colspan="3" style="text-align:right">الإجمالي</td><td class="n">${f(D.td)}</td><td class="n">${f(D.tc)}</td><td></td></tr>
+    <tr class="cl"><td colspan="3" style="text-align:right">الرصيد المستحق عليكم في 31/12/2026</td><td></td><td></td><td class="n">${f(D.end)}</td></tr></tbody></table>
+    <div class="ag" style="margin-top:10px"><div class="a1">لسه ميعاده<br><b>${f(ag[0])}</b></div><div class="a2">متأخر 1–30 يوم<br><b>${f(ag[1])}</b></div><div class="a3">31–60 يوم<br><b>${f(ag[2])}</b></div><div class="a4">أكتر من 60 يوم<br><b>${f(ag[3])}</b></div></div>
+    <div class="lt">برجاء مراجعة الكشف ومطابقته مع دفاتركم، وإبلاغنا بأي ملاحظات خلال 15 يوم من تاريخه، وإلا يُعتبر الرصيد صحيحاً.</div>
+    <div class="sig"><div>المحاسب</div><div>توقيع وختم العميل (موافق على الرصيد)</div></div></div>`;}}
+];
+function R(){
+  document.getElementById("mnav").innerHTML=`<b>النماذج:</b>`+M.map((m,i)=>`<span class="${V.m===i+1?"on":""}" onclick="go(${i+1})">${i+1}</span>`).join("")+`<div class="go"><span onclick="go(V.m>1?V.m-1:5)">◂ اللي قبله</span><span onclick="go(V.m<5?V.m+1:1)">اللي بعده ▸</span></div>`;
+  const m=M[V.m-1];
+  document.getElementById("stage").innerHTML=`<h2 class="mh"><i>${V.m}</i>${m.t}</h2><p class="md">${m.d}</p>
+   <div class="demo">🎛 جرّب: ${CU.map((c,i)=>`<span class="chip ${V.c===i?"on":""}" onclick="V.c=${i};V.sel=null;V.q='';R()">${c.nm}${c.cur!=="EGP"?" ("+c.cur+")":""}</span>`).join("")}
+   <span class="chip ${V.kind==="تحصيل"?"on":""}" onclick="V.kind=V.kind==='تحصيل'?'':'تحصيل';R()">فلتر: التحصيل بس</span>
+   <span class="chip ${V.items?"on":""}" onclick="V.items=V.items?0:1;R()">إظهار الأصناف</span></div>
+   <div class="scr">${wbar()}<div class="body">${m.r()}</div></div>`;
+  V.msg="";
+}
+function go(n){V.m=n;V.sel=null;V.tab=0;R();window.scrollTo({top:document.getElementById("mnav").offsetTop-60,behavior:"smooth"});}
+R();
+</script>
+</body>
+</html>
