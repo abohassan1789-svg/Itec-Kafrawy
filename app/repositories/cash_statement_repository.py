@@ -3,8 +3,8 @@
 * مفيش جداول للتقرير: كله من ``acc.journal_lines`` + ``acc.journal_entries`` على **حسابات الدليل** بتاعة
   الخزائن (``cash.treasuries.account_id``) أو الحسابات البنكية (``cash.bank_accounts.account_id``) — فأي مستند
   بيلمسها بيظهر لوحده (مطابق لدفتر الأستاذ بالقرش).
-* ``kind`` = ``"treasury"`` أو ``"bank"`` (أو ``"customer"`` في كشف العميل) — منين بتيجي القايمة (``HOLDERS``)،
-  و``SCOPE`` = شرط السطور (كشف العميل بيغيّره: العميل + العملة + أمر التوريد).
+* ``kind`` = ``"treasury"`` أو ``"bank"`` (أو ``"customer"`` / ``"supplier"`` في كشف العميل والمورد) — منين بتيجي
+  القايمة (``HOLDERS``)، و``SCOPE`` = شرط السطور (كشف الطرف بيغيّره: الطرف + العملة + أمر التوريد).
 * ``statuses`` = ``['posted']`` (الافتراضي) أو ``['posted', 'draft']`` لما «إظهار المسودات» يتعلّم.
 * ``net_transfers`` (أكتر من خزنة / حساب في الكشف): القيد اللي سطوره على الحسابات اللي في الكشف **صافيها صفر**
   (تحويل من خزنة لخزنة أو من حساب بنكي لحساب بنكي) مابيظهرش — بيلغي بعضه.
@@ -42,17 +42,24 @@ HOLDERS = {
         "       c.group_id, g.name_ar AS group_name, c.payment_terms_days, c.credit_limit, c.mobile, "
         "       c.code::bigint AS sort1, 0 AS sort2 "
         "FROM party.customers c JOIN party.customer_groups g ON g.id = c.group_id"),
+    # كشف المورد: زي العميل (مفيش حد ائتمان للموردين) — الترتيب بالمسلسل (الكود SUB-001).
+    "supplier": (
+        "SELECT s.id, s.code, s.name_ar AS name, s.currency_code, NULL::integer AS account_id, s.is_active, "
+        "       s.group_id, g.name_ar AS group_name, s.payment_terms_days, NULL::numeric AS credit_limit, s.mobile, "
+        "       s.seq AS sort1, 0 AS sort2 "
+        "FROM party.suppliers s JOIN party.supplier_groups g ON g.id = s.group_id"),
 }
 
 
 def _moves(net_transfers: bool, scope: str = "l.account_id = ANY(%(acc)s)") -> str:
     """CTE ``mv``: سطور النطاق في الفترة (+ الرصيد الجاري ورقم السطر) — من غير فلاتر العرض.
 
-    ``scope`` = شرط السطور (حسابات الخزائن / البنوك — أو العميل وفلاتره في كشف العميل)."""
+    ``scope`` = شرط السطور (حسابات الخزائن / البنوك — أو الطرف وفلاتره في كشف العميل / المورد)."""
     net = ("WHERE NOT (b.entry_cnt > 1 AND b.entry_net = 0)" if net_transfers else "")
     return (
         "WITH b AS ("
-        "  SELECT l.id AS line_id, l.entry_id, l.account_id, l.project_id, l.customer_id, l.debit, l.credit, "
+        "  SELECT l.id AS line_id, l.entry_id, l.account_id, l.project_id, l.customer_id, l.supplier_id, l.debit, "
+        "         l.credit, "
         "         coalesce(nullif(btrim(l.description), ''), e.description) AS description, "
         "         l.currency_code, l.fx_rate, l.amount_fc, e.entry_date, e.entry_no, e.draft_no, e.source_type, "
         "         e.source_id, e.source_no, e.status, "

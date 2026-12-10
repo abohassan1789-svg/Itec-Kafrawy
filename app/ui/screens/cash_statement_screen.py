@@ -123,6 +123,7 @@ class CashStatementScreen(BaseScreen):
     TYPE_HEADERS = ("النوع", "عدد", "داخل", "خارج")
     PERIOD_CHIPS = PERIOD_CHIPS                 # كشف العميل بيزوّد «آخر شهرين» (الفترة الافتراضية بتاعته)
     TYPE_COLORS = (IN_COLOR, OUT_COLOR)
+    TYPE_KEYS = ("debit", "credit")             # ترتيب عمودين الفلوس في «ملخص بنوع الحركة» (المورد: له الأول)
 
     @staticmethod
     def make_service() -> CashStatementService:
@@ -713,7 +714,7 @@ class CashStatementScreen(BaseScreen):
         types = res["by_type"] if res else []
         self.type_table.setRowCount(len(types))
         for r, t in enumerate(types):
-            cells = (t["type_name"], f"{t['lines']:,}", money(t["debit"]), money(t["credit"]))
+            cells = (t["type_name"], f"{t['lines']:,}", *(money(t[k]) for k in self.TYPE_KEYS))
             for c, text in enumerate(cells):
                 item = QTableWidgetItem(text)
                 item.setData(Qt.UserRole, t["source_type"])

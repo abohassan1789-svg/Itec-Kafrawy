@@ -40,6 +40,9 @@ class CashStatementService:
     HOLDER = ""                 # treasury · bank_account
     HOLDERS = ""                # treasuries · bank_accounts
     GROUP = None                # bank (فلتر «البنك» في الحسابات البنكية)
+    # إشارة الرصيد في العرض: +1 = المدين − الدائن (خزينة · بنك · عميل) · −1 = الدائن − المدين (المورد: الرصيد
+    # المستحق ليه بيطلع موجب). المبالغ نفسها (مدين / دائن) زي دفتر الأستاذ.
+    SIGN = 1
     NOT_FOUND = ""
     NO_HOLDERS = ""
     NO_CURRENCY = ""
@@ -129,7 +132,8 @@ class CashStatementService:
             # لقطة واحدة: الرصيد السابق والملخص والحركات من نفس اللحظة حتى لو جهاز تاني بيرحّل — من غير قفل.
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             scope, accounts, net = self._resolve(holder_id, currency, group_id, tx)
-            prev = Decimal(self.repository.previous_balance(accounts, date_from, statuses, tx))
+            # (``or ZERO``: من غير «-0» لما الإشارة سالبة والرصيد صفر)
+            prev = self.SIGN * Decimal(self.repository.previous_balance(accounts, date_from, statuses, tx)) or ZERO
             by_type = self.repository.by_type(accounts, date_from, date_to, statuses, net, tx)
             offset = (max(1, int(page)) - 1) * page_size if page_size else 0
             lines = self.repository.lines(accounts, date_from, date_to, statuses, net, source_type, search,
@@ -151,7 +155,7 @@ class CashStatementService:
             "group_id": group_id if is_all and self.GROUP else None,
             "holders": scope, self.HOLDERS: scope, "is_all": is_all, "date_from": date_from, "date_to": date_to,
             "include_drafts": include_drafts, "source_type": source_type, "search": search,
-            "prev": prev, "debit": debit, "credit": credit, "end": prev + debit - credit,
+            "prev": prev, "debit": debit, "credit": credit, "end": prev + self.SIGN * (debit - credit),
             "lines": sum(int(t["lines"]) for t in by_type),
             "in_count": sum(int(t["in_count"]) for t in by_type),
             "out_count": sum(int(t["out_count"]) for t in by_type),
@@ -178,8 +182,7 @@ class CashStatementService:
             add("prev", label=f"⏮ رصيد سابق (قبل {from_text})", balance=prev)
         elif lines:
             first = lines[0]
-            carry = prev + Decimal(first["run"]) - Decimal(first["debit"]) + Decimal(first["credit"])
-            add("carry", label="⏮ رصيد منقول من الصفحة اللي قبلها", balance=carry)
+            add("carry", label="⏮ رصيد منقول من الصفحة اللي قبلها", balance=self._before(first, prev))
         for ln in lines:
             add("line", **self._line(ln, prev))
         if last_page:
@@ -189,6 +192,14 @@ class CashStatementService:
             add("total", label=label, debit=result["debit"], credit=result["credit"])
             add("end", label=f"⏭ رصيد آخر المدة ({result['date_to'].strftime('%d-%m-%Y')})", balance=result["end"])
         return rows
+
+    def _after(self, ln: dict[str, Any], prev: Decimal) -> Decimal:
+        """الرصيد بعد السطر (``run`` = المدين − الدائن من أول الفترة لحد السطر ده)."""
+        return prev + self.SIGN * Decimal(ln["run"])
+
+    def _before(self, ln: dict[str, Any], prev: Decimal) -> Decimal:
+        """الرصيد قبل السطر (المنقول من الصفحة اللي قبلها / أول سطر في المستند)."""
+        return prev + self.SIGN * (Decimal(ln["run"]) - Decimal(ln["debit"]) + Decimal(ln["credit"]))
 
     def _line(self, ln: dict[str, Any], prev: Decimal) -> dict[str, Any]:
         note = fc_note(ln)
@@ -203,5 +214,5 @@ class CashStatementService:
                 "holder_code": ln.get("holder_code"), "holder_name": ln.get("holder_name"),
                 f"{self.HOLDER}_code": ln.get("holder_code"), f"{self.HOLDER}_name": ln.get("holder_name"),
                 "debit": Decimal(ln["debit"]), "credit": Decimal(ln["credit"]),
-                "balance": prev + Decimal(ln["run"]), "entry_id": int(ln["entry_id"]),
+                "balance": self._after(ln, prev), "entry_id": int(ln["entry_id"]),
                 "source_type": ln["source_type"], "is_draft": draft}

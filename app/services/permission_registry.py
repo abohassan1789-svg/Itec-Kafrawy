@@ -312,6 +312,12 @@ SECTIONS: tuple[Section, ...] = (
                    actions=("view", "export")),
             Target("customer_statement_detail", "كشف حساب عميل تفصيلي", "Customer Statement (Detailed)",
                    kind="report", icon="👤", actions=("view", "export")),
+            # كشف حساب مورد (2026-12-10 — «زي تصميم كشف حساب عميل»): نفس العميل بالعكس — له (دائن) / عليه (مدين)
+            # والرصيد المستحق للمورد · التفصيلي بالأصناف · سداد نقدي · سداد بشيك / بنك · كل الموردين أو مورد.
+            Target("supplier_statement", "كشف حساب مورد إجمالي", "Supplier Statement", kind="report", icon="🏭",
+                   actions=("view", "export")),
+            Target("supplier_statement_detail", "كشف حساب مورد تفصيلي", "Supplier Statement (Detailed)",
+                   kind="report", icon="🏭", actions=("view", "export")),
         ), icon="📑"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
