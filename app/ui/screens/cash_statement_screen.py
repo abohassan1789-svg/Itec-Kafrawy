@@ -121,6 +121,7 @@ class CashStatementScreen(BaseScreen):
     RIGHT_KEYS = ("description", "party")
     CARDS = CARDS
     TYPE_HEADERS = ("النوع", "عدد", "داخل", "خارج")
+    PERIOD_CHIPS = PERIOD_CHIPS                 # كشف العميل بيزوّد «آخر شهرين» (الفترة الافتراضية بتاعته)
     TYPE_COLORS = (IN_COLOR, OUT_COLOR)
 
     @staticmethod
@@ -217,7 +218,7 @@ class CashStatementScreen(BaseScreen):
         row2.setSpacing(6)
         self.period_buttons = QButtonGroup(self)
         self.period_buttons.setExclusive(True)
-        for key, text in PERIOD_CHIPS:
+        for key, text in self.PERIOD_CHIPS:
             chip = QPushButton(text)
             chip.setCheckable(True)
             chip.setCursor(Qt.PointingHandCursor)
@@ -450,12 +451,12 @@ class CashStatementScreen(BaseScreen):
         self.run()
 
     def _chip_range(self, key: str) -> tuple[dt.date, dt.date]:
-        """الشهر ده / آخر 3 شهور لحد «إلى» · من أول السنة لحد النهارده · السنة كلها (سنة «إلى»)."""
+        """الشهر ده / آخر شهرين / آخر 3 شهور لحد «إلى» · من أول السنة لحد النهارده · السنة كلها (سنة «إلى»)."""
         to = _pydate(self.to_edit.date())
         if key == "month":
             return to.replace(day=1), to
-        if key == "quarter":
-            month = to.month - 2
+        if key in ("two", "quarter"):
+            month = to.month - (1 if key == "two" else 2)
             year = to.year + (month - 1) // 12
             return dt.date(year, (month - 1) % 12 + 1, 1), to
         if key == "ytd":
@@ -779,7 +780,7 @@ class CashStatementScreen(BaseScreen):
         if not self.can("export") or self.result is None:
             return
         res = self.result
-        first = res["holders"][0]
+        first = res["holders"][0] if res["holders"] else {}
         name = self.ALL_TEXT.split(" ", 1)[1] if res["is_all"] else f"{first['code']} {first['name']}"
         title = f"{self.TITLE} {name}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx".replace("/", "-"),

@@ -5,7 +5,8 @@
 بالقرش) + فلتر **العملة** (عملة السطر؛ والفاضي = العملة الأساسية؛ وسطور إعادة التقييم من غير عملة ← عملتها من
 ``acc.fx_revaluation_lines``) + فلتر **أمر التوريد** (``l.project_id``).
 
-* ``scope`` = ``{"customer_id": …, "currency": None | "USD", "project_id": None | id}`` (بدل قايمة الحسابات).
+* ``scope`` = ``{"customer_id": None | id, "currency": None | "USD", "project_id": None | id}`` (بدل قايمة
+  الحسابات) — ``customer_id=None`` = **كل العملاء** (قرار المستخدم: العميل مش شرط).
 * التفصيلي: كل سطر بيتقسم على ``v_value`` (القيمة) · ``v_cash`` (تحصيل نقدي) · ``v_bank`` (تحصيل بشيك / بنك)
   بحيث **القيمة − النقدي − البنك = المدين − الدائن** دايماً (فالرصيد التراكمي = رصيد الإجمالي = دفتر الأستاذ):
     - فاتورة البيع ← القيمة · المرتجع ← تحصيل نقدي · الشيكات ← تحصيل بشيك / بنك (الراجع بالسالب)
@@ -32,7 +33,7 @@ LINE_CURRENCY = (
     "     ORDER BY (abs(r.diff) = abs(l.debit - l.credit)) DESC, r.id LIMIT 1) END, "
     "  (SELECT c.code FROM core.currencies c WHERE c.is_base))")
 
-SCOPE = ("l.customer_id = %(acc)s "
+SCOPE = ("l.customer_id IS NOT NULL AND (%(acc)s::int IS NULL OR l.customer_id = %(acc)s) "
          "AND (%(prj)s::int IS NULL OR l.project_id = %(prj)s) "
          f"AND (%(cur)s::text IS NULL OR {LINE_CURRENCY} = %(cur)s)")
 
@@ -64,7 +65,8 @@ class CustomerStatementRepository(CashStatementRepository):
         super().__init__("customer", db)
 
     def _params(self, scope: Any) -> dict[str, Any]:
-        return {"acc": int(scope["customer_id"]), "cur": scope.get("currency") or None,
+        cid = scope.get("customer_id")
+        return {"acc": int(cid) if cid else None, "cur": scope.get("currency") or None,
                 "prj": scope.get("project_id"), "cash_docs": list(CASH_DOCS)}
 
     # ---- الاختيارات ------------------------------------------------------------------
@@ -74,61 +76,76 @@ class CustomerStatementRepository(CashStatementRepository):
     def customer(self, customer_id: int, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(f"SELECT h.* FROM ({HOLDERS['customer']}) h WHERE h.id = %s", [customer_id])
 
-    def currencies(self, customer_id: int, ex: Executor | None = None) -> list[str]:
-        """عملات حركات العميل (كل الفترات) — العملة الأساسية الأول."""
+    def currencies(self, customer_id: int | None = None, ex: Executor | None = None) -> list[str]:
+        """عملات حركات العميل (أو كل العملاء) في كل الفترات — العملة الأساسية الأول."""
         rows = self._x(ex).fetch_all(
             f"SELECT DISTINCT {LINE_CURRENCY} AS code FROM acc.journal_lines l "
-            "JOIN acc.journal_entries e ON e.id = l.entry_id WHERE l.customer_id = %s", [customer_id])
+            "JOIN acc.journal_entries e ON e.id = l.entry_id "
+            "WHERE l.customer_id IS NOT NULL AND (%(c)s::int IS NULL OR l.customer_id = %(c)s)", {"c": customer_id})
         base = self._x(ex).fetch_value("SELECT code FROM core.currencies WHERE is_base")
         codes = sorted(r["code"] for r in rows if r["code"])
         return sorted(codes, key=lambda c: c != base)
 
-    def projects(self, customer_id: int, ex: Executor | None = None) -> list[dict]:
-        """أوامر التوريد: بتاعة العميل + أي أمر عليه حركة للعميل."""
+    def projects(self, customer_id: int | None = None, ex: Executor | None = None) -> list[dict]:
+        """أوامر التوريد: بتاعة العميل + أي أمر عليه حركة للعميل (ولكل العملاء: أي أمر ليه عميل أو حركة عميل)."""
         return self._x(ex).fetch_all(
-            "SELECT p.id, p.code, p.name FROM acc.projects p WHERE p.customer_id = %(c)s "
-            "   OR p.id IN (SELECT l.project_id FROM acc.journal_lines l "
-            "               WHERE l.customer_id = %(c)s AND l.project_id IS NOT NULL) "
+            "SELECT p.id, p.code, p.name FROM acc.projects p "
+            "WHERE (%(c)s::int IS NULL AND p.customer_id IS NOT NULL) OR p.customer_id = %(c)s "
+            "   OR p.id IN (SELECT l.project_id FROM acc.journal_lines l WHERE l.customer_id IS NOT NULL "
+            "               AND (%(c)s::int IS NULL OR l.customer_id = %(c)s) AND l.project_id IS NOT NULL) "
             "ORDER BY p.order_date DESC, p.code DESC", {"c": customer_id})
 
-    def open_cheques(self, customer_id: int, project_id: int | None = None,
+    def last_move(self, scope: Any, statuses: list[str], ex: Executor | None = None) -> Any:
+        """تاريخ آخر حركة للعميل بنفس الفلاتر (كل الفترات) — لما الفترة تطلع فاضية."""
+        return self._x(ex).fetch_value(
+            "SELECT max(e.entry_date) FROM acc.journal_lines l JOIN acc.journal_entries e ON e.id = l.entry_id "
+            f"WHERE {self.SCOPE} AND e.status = ANY(%(st)s)", self._params(scope) | {"st": list(statuses)})
+
+    def open_cheques(self, customer_id: int | None, project_id: int | None = None,
                      ex: Executor | None = None) -> list[dict]:
-        """شيكات العميل اللي لسه ماتحصّلتش (في الحافظة / تحت التحصيل) — للعلم."""
+        """شيكات العميل (أو كل العملاء) اللي لسه ماتحصّلتش (في الحافظة / تحت التحصيل) — للعلم."""
         return self._x(ex).fetch_all(
-            "SELECT c.id, c.cheque_ref, c.cheque_no, c.due_date, c.amount, c.status, b.name_ar AS bank_name "
+            "SELECT c.id, c.cheque_ref, c.cheque_no, c.due_date, c.amount, c.status, b.name_ar AS bank_name, "
+            "       cu.name_ar AS customer_name "
             "FROM cash.cheques c LEFT JOIN cash.banks b ON b.id = c.drawer_bank_id "
-            "WHERE c.direction = 'in' AND c.customer_id = %s AND c.status IN ('portfolio', 'under_collection') "
-            "  AND (%s::int IS NULL OR c.project_id = %s) ORDER BY c.due_date, c.id",
-            [customer_id, project_id, project_id])
+            "JOIN party.customers cu ON cu.id = c.customer_id "
+            "WHERE c.direction = 'in' AND c.status IN ('portfolio', 'under_collection') "
+            "  AND (%(c)s::int IS NULL OR c.customer_id = %(c)s) "
+            "  AND (%(p)s::int IS NULL OR c.project_id = %(p)s) ORDER BY c.due_date, c.id",
+            {"c": customer_id, "p": project_id})
 
     # ---- الإجمالي --------------------------------------------------------------------
     def lines(self, scope: Any, date_from: date, date_to: date, statuses: list[str], net_transfers: bool = False,
               source_type: str | None = None, search: str = "", limit: int | None = None, offset: int = 0,
               ex: Executor | None = None) -> list[dict]:
-        """حركات العميل بالترتيب والرصيد الجاري (من غير الرصيد السابق) + أمر التوريد + أعمدة التفصيلي."""
+        """حركات العميل (أو كل العملاء) بالترتيب والرصيد الجاري (من غير الرصيد السابق) + العميل + أمر التوريد +
+        أعمدة التفصيلي. كل العملاء: القيد اللي سطوره على العملاء صافيه صفر (تحويل من عميل لعميل) مابيظهرش."""
         pattern = f"%{search.strip()}%" if search and search.strip() else None
         return self._x(ex).fetch_all(
-            _moves(False, self.SCOPE)
+            _moves(net_transfers, self.SCOPE)
             + "SELECT q.* FROM ("
               "  SELECT mv.*, dt.name_ar AS doc_type_name, p.code AS project_code, p.name AS project_name, "
+              "         cu.code AS customer_code, cu.name_ar AS customer_name, "
               "         bk.is_bank, " + DETAIL_COLUMNS + ", count(*) OVER () AS total_rows "
               "  FROM mv "
               "  LEFT JOIN acc.posting_doc_types dt ON dt.code = mv.source_type "
               "  LEFT JOIN acc.projects p ON p.id = mv.project_id "
+              "  LEFT JOIN party.customers cu ON cu.id = mv.customer_id "
               + BANK_SIDE +
               "  WHERE (%(type)s::text IS NULL OR mv.source_type = %(type)s) "
               "    AND (%(q)s::text IS NULL OR mv.description ILIKE %(q)s OR mv.entry_no ILIKE %(q)s "
-              "         OR mv.source_no ILIKE %(q)s OR p.code ILIKE %(q)s OR p.name ILIKE %(q)s)"
+              "         OR mv.source_no ILIKE %(q)s OR p.code ILIKE %(q)s OR p.name ILIKE %(q)s "
+              "         OR cu.name_ar ILIKE %(q)s OR cu.code ILIKE %(q)s)"
               ") q ORDER BY q.rn LIMIT %(lim)s OFFSET %(off)s",
             self._params(scope) | {"st": list(statuses), "f": date_from, "t": date_to, "type": source_type,
                                    "q": pattern, "lim": limit, "off": max(0, int(offset))})
 
     # ---- التفصيلي --------------------------------------------------------------------
     def detail_totals(self, scope: Any, date_from: date, date_to: date, statuses: list[str],
-                      ex: Executor | None = None) -> dict:
+                      net_transfers: bool = False, ex: Executor | None = None) -> dict:
         """مجموع أعمدة التفصيلي على كل حركة الفترة (القيمة · نقدي · بنك) وعدد كل واحد."""
         return self._x(ex).fetch_one(
-            _moves(False, self.SCOPE)
+            _moves(net_transfers, self.SCOPE)
             + ", d AS (SELECT " + DETAIL_COLUMNS + " FROM mv " + BANK_SIDE + ") "
               "SELECT coalesce(sum(v_value), 0) AS value, coalesce(sum(v_cash), 0) AS cash, "
               "       coalesce(sum(v_bank), 0) AS bank, count(*) FILTER (WHERE v_value <> 0) AS value_count, "

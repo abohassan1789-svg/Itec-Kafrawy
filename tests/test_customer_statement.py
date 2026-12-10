@@ -197,8 +197,6 @@ def test_statement_prev_running_debit_credit(env):
     assert mar["prev"] == D_("1000") + D_("1254") - 500 - D_("205.20") and mar["end"] == END
     with pytest.raises(BusinessError, match="مش موجود"):
         service.statement(99999, Y0, Y1)
-    with pytest.raises(BusinessError, match="اختار العميل"):
-        service.statement(None, Y0, Y1)
     # عميل تاني مالوش دعوة
     assert service.statement(env["other"], Y0, Y1)["end"] == 999
 
@@ -358,7 +356,42 @@ def test_other_device_posts_meanwhile(env, monkeypatch):
 
 
 def test_default_period(env):
-    assert env["service"].default_period(D(2026, 5, 3)) == (Y0, Y1)
+    """آخر شهرين: من أول الشهر اللي فات لحد آخر الشهر ده (قرار المستخدم)."""
+    assert env["service"].default_period(D(2026, 5, 3)) == (D(2026, 4, 1), D(2026, 5, 31))
+    assert env["detail"].default_period(D(2027, 1, 15)) == (D(2026, 12, 1), D(2027, 1, 31))
+    assert env["service"].default_period(D(2026, 12, 10)) == (D(2026, 11, 1), D(2026, 12, 31))
+
+
+# ---- كل العملاء (العميل مش شرط) ---------------------------------------------------
+ALL_END = END + 999                                       # + العميل التاني
+
+
+def test_all_customers(env):
+    db, service, detail, cus, other = env["db"], env["service"], env["detail"], env["cus"], env["other"]
+    res = service.statement(None, Y0, Y1)
+    assert res["is_all"] and res["customer"] is None and res["customer_id"] is None and res["credit_used"] is None
+    assert res["prev"] == 1000 and res["end"] == ALL_END
+    assert res["end"] == service.statement(cus, Y0, Y1)["end"] + service.statement(other, Y0, Y1)["end"]
+    assert res["end"] == ledger_end(db, cus) + ledger_end(db, other)
+    ls = lines_of(res)
+    assert len(ls) == 12 and {r["customer_name"] for r in ls} == {"شركة النور للمقاولات", "مؤسسة الرواد"}
+    assert ls[-1]["balance"] == ALL_END and res["cheques_total"] == 200
+    assert res["cheques"][0]["customer_name"] == "شركة النور للمقاولات"
+    assert len(lines_of(service.statement(None, Y0, Y1, search="الرواد"))) == 1        # البحث باسم العميل
+    assert service.currencies() == ["EGP", "USD"] and [p["code"] for p in service.projects()] == ["PRJ-A"]
+    det = detail.statement(None, Y0, Y1)
+    assert (det["prev"], det["end"]) == (res["prev"], res["end"])
+    assert det["prev"] + det["value"] - det["cash"] - det["bank"] == det["end"]
+    assert {r["customer_name"] for r in lines_of(det)} == {"شركة النور للمقاولات", "مؤسسة الرواد"}
+    # التحويل من عميل لعميل (صافيه صفر) مابيظهرش في «الكل» وبيظهر في كشف كل عميل
+    move = entry(db, "2026-06-01", "تحويل رصيد من عميل لعميل", [("1103", 100, 0, other), ("1103", 0, 100, cus)])
+    assert all(r["entry_id"] != move for r in lines_of(service.statement(None, Y0, Y1)))
+    assert all(r["entry_id"] != move for r in lines_of(detail.statement(None, Y0, Y1)))
+    assert any(r["entry_id"] == move for r in lines_of(service.statement(cus, Y0, Y1)))
+    assert service.statement(None, Y0, Y1)["end"] == ALL_END and detail.statement(None, Y0, Y1)["end"] == ALL_END
+    # مفيش حركة في الفترة ← تاريخ آخر حركة
+    empty = service.statement(None, D(2026, 11, 1), D(2026, 11, 30))
+    assert empty["lines"] == 0 and empty["last_move"] == D(2026, 6, 1) and empty["end"] == ALL_END
 
 
 # ---- الشاشتين -----------------------------------------------------------------
@@ -385,15 +418,30 @@ def test_screen(env, monkeypatch, tmp_path):
     opened: list = []
     screen = make_screen(env, opened=opened)
     try:
-        # مفيش عميل لسه ← مفيش كشف (عميل واحد — مفيش «الكل»)
+        # بتفتح على «كل العملاء» وآخر شهرين (العميل مش شرط)
         f = screen.filters()
-        assert f["customer_id"] is None and f["date_from"] == Y0 and f["date_to"] == Y1 and screen.result is None
-        assert "اختار العميل" in screen.title_label.text() and screen.table.rowCount() == 0
-        assert 0 not in [r[0] for r in screen.customer_edit._rows]
+        assert f["customer_id"] is None and screen.result and screen.result["is_all"]
+        assert (f["date_from"], f["date_to"]) == env["service"].default_period()
+        assert screen.period_buttons.checkedButton().text() == "آخر شهرين"
+        assert screen.customer_edit.currentData() == 0 and "كل العملاء" in screen.title_label.text()
         headers = [screen.table.horizontalHeaderItem(c).text() for c in range(screen.table.columnCount())]
-        assert headers == ["التاريخ", "نوع المستند", "رقم المستند", "البيان", "أمر التوريد", "عليه (مدين)",
-                           "له (دائن)", "الرصيد"]
+        assert headers == ["التاريخ", "العميل", "نوع المستند", "رقم المستند", "البيان", "أمر التوريد",
+                           "عليه (مدين)", "له (دائن)", "الرصيد"]
+        assert not screen.table.isColumnHidden(1)
+        screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 1, 1))
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 12, 31))
+        assert screen.result["end"] == ALL_END and screen.cards["end"][0].text() == "2,528.80"
+        assert screen.table.item(1, 1).text() == "شركة النور للمقاولات" and "على العملاء" in screen.cards["end"][1].text()
+        assert "العملاء" in screen.cheques_label.text()
+        # عميل مالوش حركة في الفترة ← سطر بيقول كده وتاريخ آخر حركة
+        screen.customer_edit.set_value(env["other"])
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 3, 31))
+        assert screen.result["lines"] == 0 and screen.result["last_move"] == D(2026, 4, 25)
+        assert "مفيش حركة" in screen.count_label.text() and "25-04-2026" in screen.count_label.text()
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 12, 31))
         screen.customer_edit.set_value(cus)
+        assert screen.table.isColumnHidden(1)                          # عميل واحد ← من غير عمود «العميل»
+        headers = [h for h in headers if h != "العميل"]
         res = screen.result
         assert res["end"] == END and screen.cards["end"][0].text() == "1,529.80"
         assert screen.cards["prev"][0].text() == "1,000.00" and "عليه" in screen.cards["end"][1].text()
@@ -406,8 +454,8 @@ def test_screen(env, monkeypatch, tmp_path):
             "كل الأوامر", "PRJ-A — توريد كابلات البرج"]
         rows = screen.table.rows
         assert [r["kind"] for r in rows] == ["prev"] + ["line"] * 11 + ["total", "end"]
-        assert screen.table.item(1, 4).text() == "PRJ-A" and screen.table.item(1, 5).text() == "1,254.00"
-        assert screen.table.item(1, 7).text() == "2,254.00" and screen.table.columnSpan(0, 0) == 5
+        assert screen.table.item(1, 5).text() == "PRJ-A" and screen.table.item(1, 6).text() == "1,254.00"
+        assert screen.table.item(1, 8).text() == "2,254.00" and screen.table.columnSpan(0, 0) == 6
         assert screen.type_table.horizontalHeaderItem(2).text() == "عليه"
         # أمر التوريد · العملة
         screen.project_combo.setCurrentIndex(1)
@@ -449,21 +497,26 @@ def test_detail_screen(env, monkeypatch, tmp_path):
     try:
         headers = [screen.table.horizontalHeaderItem(c).text().replace("\n", " ")
                    for c in range(screen.table.columnCount())]
-        assert headers == ["التاريخ", "نوع العملية", "البيان", "الكمية", "السعر", "القيمة", "تحصيل نقدي",
-                           "تحصيل بشيك / بنك", "الرصيد التراكمي"]
+        assert headers == ["التاريخ", "العميل", "نوع العملية", "البيان", "الكمية", "السعر", "القيمة",
+                           "تحصيل نقدي", "تحصيل بشيك / بنك", "الرصيد التراكمي"]
+        assert screen.result["is_all"] and not screen.table.isColumnHidden(1)          # بتفتح على كل العملاء
+        screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 1, 1))
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 12, 31))
+        assert screen.cards["end"][0].text() == "2,528.80"
         screen.customer_edit.set_value(cus)
+        headers.remove("العميل")
         assert [k for k in screen.cards] == ["prev", "value", "cash", "bank", "end"]
         assert screen.cards["end"][0].text() == "1,529.80" and screen.cards["cash"][0].text() == "709.20"
         assert screen.cards["bank"][0].text() == "500.00" and screen.cards["value"][0].text() == "1,739.00"
         t = screen.table
-        assert [t.item(1, c).text() for c in (2, 3, 4, 5, 8)] == ["كابل نحاس 4×16", "10", "100.00", "1,000.00",
+        assert [t.item(1, c).text() for c in (3, 4, 5, 6, 9)] == ["كابل نحاس 4×16", "10", "100.00", "1,000.00",
                                                                  "2,000.00"]
-        assert t.item(4, 2).text() == "خصم" and t.item(4, 5).text().endswith("-100.00")
+        assert t.item(4, 3).text() == "خصم" and t.item(4, 6).text().endswith("-100.00")
         bounced = next(r for r, row in enumerate(t.rows) if row.get("bank") == -300)
-        assert t.item(bounced, 7).text().endswith("-300.00")
+        assert t.item(bounced, 8).text().endswith("-300.00")
         total = next(r for r, row in enumerate(t.rows) if row["kind"] == "total")
-        assert [t.item(total, c).text() for c in (5, 6, 7)] == ["1,739.00", "709.20", "500.00"]
-        assert t.item(t.rowCount() - 1, 8).text() == "1,529.80"
+        assert [t.item(total, c).text() for c in (6, 7, 8)] == ["1,739.00", "709.20", "500.00"]
+        assert t.item(t.rowCount() - 1, 9).text() == "1,529.80"
         target = tmp_path / "detail.xlsx"
         monkeypatch.setattr("app.ui.screens.cash_statement_screen.QFileDialog.getSaveFileName",
                             lambda *_a, **_k: (str(target), ""))

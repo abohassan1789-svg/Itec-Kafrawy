@@ -52,7 +52,7 @@ def _moves(net_transfers: bool, scope: str = "l.account_id = ANY(%(acc)s)") -> s
     net = ("WHERE NOT (b.entry_cnt > 1 AND b.entry_net = 0)" if net_transfers else "")
     return (
         "WITH b AS ("
-        "  SELECT l.id AS line_id, l.entry_id, l.account_id, l.project_id, l.debit, l.credit, "
+        "  SELECT l.id AS line_id, l.entry_id, l.account_id, l.project_id, l.customer_id, l.debit, l.credit, "
         "         coalesce(nullif(btrim(l.description), ''), e.description) AS description, "
         "         l.currency_code, l.fx_rate, l.amount_fc, e.entry_date, e.entry_no, e.draft_no, e.source_type, "
         "         e.source_id, e.source_no, e.status, "

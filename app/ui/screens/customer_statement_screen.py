@@ -3,15 +3,17 @@
 
 ```
 ┌ [عرض ▶] [تصدير إكسل] [تحديث] [خروج]                                                              ┐
-│ العميل [1 — شركة النور…] 🔍   أمر التوريد [كل الأوامر ▾]   العملة [كل العملات ▾]   من [..]   إلى [..] │
-│ (الشهر ده) (آخر 3 شهور) (من أول السنة) (السنة كلها)  نوع المستند [الكل ▾]  بحث [….]  ☐ المسودات      │
+│ العميل [👥 كل العملاء / 1 — شركة النور…] 🔍  أمر التوريد [كل الأوامر ▾]  العملة [▾]  من [..]  إلى [..] │
+│ (الشهر ده) (آخر شهرين) (آخر 3 شهور) (من أول السنة) (السنة كلها)  نوع المستند [▾]  بحث [….]  ☐ المسودات │
 │ 👤 1  شركة النور للمقاولات — المجموعة · 📞 · السداد 30 يوم · حد الائتمان 5,000 — مستخدم 31%          │
 │ ┌ رصيد أول المدة ┐ ┌ عليه ┐ ┌ له ┐ ┌ الرصيد المستحق ┐                                                 │
-│ ╔ التاريخ │ نوع المستند │ رقمه │ البيان │ أمر التوريد │ عليه (مدين) │ له (دائن) │ الرصيد ╗ ┌ ملخص بالنوع ┐ │
+│ ╔ التاريخ │ (العميل) │ نوع المستند │ رقمه │ البيان │ أمر التوريد │ عليه │ له │ الرصيد ╗ ┌ ملخص بالنوع ┐ │
 │ 📄 للعلم: شيكات لسه في الحافظة / تحت التحصيل = …                                                    │
 └ N حركة · دبل كليك على السطر = يفتح المستند                              › السابق صفحة 1 من 1 التالي ‹ ┘
 ```
-* **عميل واحد** (مفيش «الكل») · العملة = حركات العميل بالعملة دي بس · «أمر التوريد» عمود وفلتر.
+* **بتفتح على «👥 كل العملاء» وآخر شهرين** (قرار المستخدم 2026-12-10: «العميل مش شرط») — عمود «العميل» بيظهر
+  في «كل العملاء» بس، واختيار عميل بيطلّع بياناته وحد الائتمان · العملة = الحركات بالعملة دي بس · «أمر التوريد»
+  عمود وفلتر.
 * التفصيلي: نفس الشاشة بأعمدة الأكسس (التاريخ · نوع العملية · البيان · الكمية · السعر · القيمة · تحصيل نقدي ·
   تحصيل بشيك / بنك · الرصيد التراكمي) و5 كروت على حسب الأعمدة.
 الشاشة مشتركة مع الخزينة والبنك في :mod:`app.ui.screens.cash_statement_screen` · الصلاحيات
@@ -31,7 +33,15 @@ from app.services.customer_statement_service import CustomerDetailStatementServi
 from app.ui.common import messages
 from app.ui.common.theme import GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import _pydate, ltr
-from app.ui.screens.cash_statement_screen import IN_COLOR, NEG_COLOR, OUT_COLOR, CashStatementScreen, money
+from app.ui.screens.cash_statement_screen import (
+    ALL_ID,
+    IN_COLOR,
+    NEG_COLOR,
+    OUT_COLOR,
+    PERIOD_CHIPS,
+    CashStatementScreen,
+    money,
+)
 
 __all__ = ["CustomerDetailStatementScreen", "CustomerStatementScreen"]
 
@@ -52,30 +62,31 @@ class CustomerStatementScreen(CashStatementScreen):
     TITLE = "كشف حساب عميل إجمالي"
     ICON = "👤"
     LIST_TITLE = "كشف حساب عميل إجمالي"
-    COLUMNS = [("entry_date", "التاريخ"), ("doc_type_name", "نوع المستند"), ("doc_no", "رقم المستند"),
-               ("description", "البيان"), ("project_code", "أمر التوريد"), ("debit", "عليه (مدين)"),
-               ("credit", "له (دائن)"), ("balance", "الرصيد")]
+    COLUMNS = [("entry_date", "التاريخ"), ("customer_name", "العميل"), ("doc_type_name", "نوع المستند"),
+               ("doc_no", "رقم المستند"), ("description", "البيان"), ("project_code", "أمر التوريد"),
+               ("debit", "عليه (مدين)"), ("credit", "له (دائن)"), ("balance", "الرصيد")]
     HOLDER_KEY = "customer_id"
     HOLDER_LABEL = "العميل"
     HOLDER_ICON = "👤"
     HOLDERS_TITLE = "العملاء"
-    ALL_TEXT = ""
+    ALL_TEXT = "👥 كل العملاء"
     COUNT_NOUN = "عميل"
     PLACEHOLDER = "اكتب كود العميل أو اسمه…"
     IN_TITLE, OUT_TITLE = "عليه", "له"
     GROUP_KEY = "project_id"                 # «أمر التوريد» مكان فلتر «البنك»
     GROUP_LABEL = "أمر التوريد"
     GROUP_ALL = "كل الأوامر"
-    HOLDER_COL = None
-    LABEL_SPAN = 5
+    HOLDER_COL = 1                              # «العميل» — في «كل العملاء» بس
+    LABEL_SPAN = 6
     MONEY_COLORS = {"debit": DEBIT_COLOR, "credit": CREDIT_COLOR}
     RIGHT_KEYS = ("description",)
     CARDS = (("prev", "رصيد أول المدة", "#2563EB", "#111827", "#FFFFFF"),
              ("debit", "عليه (فواتير وغيرها)", "#DC2626", DEBIT_COLOR, "#FFFFFF"),
              ("credit", "له (تحصيل ومردودات)", "#16A34A", CREDIT_COLOR, "#FFFFFF"),
-             ("end", "الرصيد المستحق على العميل", GREEN, GREEN, "#E8F5EC"))
+             ("end", "الرصيد المستحق", GREEN, GREEN, "#E8F5EC"))
     TYPE_HEADERS = ("النوع", "عدد", "عليه", "له")
     TYPE_COLORS = (DEBIT_COLOR, CREDIT_COLOR)
+    PERIOD_CHIPS = PERIOD_CHIPS[:1] + (("two", "آخر شهرين"),) + PERIOD_CHIPS[1:]
 
     @staticmethod
     def make_service() -> CustomerStatementService:
@@ -113,7 +124,7 @@ class CustomerStatementScreen(CashStatementScreen):
 
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         super().add_list_filters(layout)
-        self.find_edit.setPlaceholderText("🔍 بحث في البيان / الرقم / أمر التوريد…")
+        self.find_edit.setPlaceholderText("🔍 بحث في البيان / العميل / الرقم / أمر التوريد…")
 
     # ---- الاختيارات والفلاتر -------------------------------------------------------
     def _load_choices(self) -> None:
@@ -126,7 +137,7 @@ class CustomerStatementScreen(CashStatementScreen):
         self._load_customer_choices()
 
     def _fill_holders(self, keep: Any) -> None:
-        rows = []
+        rows = [(ALL_ID, "0", self.ALL_TEXT)]
         for h in self._holders:
             text = f"{h['code']} — {h['name']}"
             if h["currency_code"] != "EGP":
@@ -136,16 +147,16 @@ class CustomerStatementScreen(CashStatementScreen):
             rows.append((int(h["id"]), str(h["code"]), text))
         ids = [r[0] for r in rows]
         self.holder_edit.blockSignals(True)
-        self.holder_edit.set_items(rows, keep if keep in ids else None)
+        self.holder_edit.set_items(rows, keep if keep in ids else ALL_ID)
         self.holder_edit.blockSignals(False)
 
     def _load_customer_choices(self) -> None:
-        """عملات حركات العميل وأوامر التوريد بتاعته (بيتغيّروا مع العميل)."""
-        cid = self.holder_edit.currentData()
+        """عملات الحركات وأوامر التوريد (بتوع العميل — أو كل العملاء) — بيتغيّروا مع العميل."""
+        cid = self.holder_edit.currentData() or None
         keep_cur, keep_prj = self.currency_combo.currentData(), self.group_combo.currentData()
         try:
-            currencies = self.service.currencies(cid) if cid else []
-            projects = self.service.projects(cid) if cid else []
+            currencies = self.service.currencies(cid)
+            projects = self.service.projects(cid)
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر تحميل بيانات العميل", exc)
             currencies, projects = [], []
@@ -171,8 +182,9 @@ class CustomerStatementScreen(CashStatementScreen):
     def _find_holder(self) -> None:
         from app.ui.dialogs.lookup_dialog import LookupDialog
 
+        rows = [{"id": ALL_ID, "code": "—", "name": self.ALL_TEXT, "group": "الكل", "currency": "الكل"}]
         dialog = LookupDialog(self.HOLDERS_TITLE, self._lookup_columns(),
-                              [self._lookup_row(h) for h in self._holders], parent=self)
+                              rows + [self._lookup_row(h) for h in self._holders], parent=self)
         if dialog.exec() and dialog.selected_id is not None:
             self.holder_edit.set_value(dialog.selected_id)
 
@@ -200,21 +212,15 @@ class CustomerStatementScreen(CashStatementScreen):
         self.refresh_list()
 
     # ---- البيانات ----------------------------------------------------------
-    def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready or not self.holder_edit.currentData():
-            self.result = None
-            return []
-        return super().fetch_rows(keyword)
-
     def format_cell(self, key: str, value: Any, row: dict) -> str:
-        if row.get("kind") == "line" and key == "project_code":
+        if row.get("kind") == "line" and key in ("project_code", "customer_name"):
             return value or ""
         return super().format_cell(key, value, row)
 
     def _update_header(self) -> None:
         res = self.result
         if res is None:
-            self.title_label.setText(f"{self.HOLDER_ICON} اختار العميل (بالكود أو الاسم أو 🔍)")
+            self.title_label.setText(f"{self.HOLDER_ICON} {self.TITLE}")
             self.summary_label.setText("")
             self.info_label.setText("")
             self.count_label.setText("")
@@ -222,7 +228,7 @@ class CustomerStatementScreen(CashStatementScreen):
             self._update_paging()
             return
         c = res["customer"]
-        title = f"{self.HOLDER_ICON} {ltr(c['code'])}  {c['name']}"
+        title = self.ALL_TEXT if c is None else f"{self.HOLDER_ICON} {ltr(c['code'])}  {c['name']}"
         if res.get("currency"):
             title += f"  — حركات عملة {res['currency']} بس"
         if res.get("project_id"):
@@ -232,6 +238,12 @@ class CustomerStatementScreen(CashStatementScreen):
         self.summary_label.setText(
             f"من {ltr(res['date_from'].strftime('%d-%m-%Y'))} إلى {ltr(res['date_to'].strftime('%d-%m-%Y'))} · "
             f"{state} · الأرصدة بالجنيه زي دفتر الأستاذ")
+        if c is None:
+            self.info_label.setText(
+                f"<span style='color:{TEXT_MUTED}'>الرصيد = إجمالي أرصدة العملاء · التحويل من عميل لعميل مابيظهرش "
+                "(صافيه صفر) · اختار عميل عشان بياناته وحد الائتمان</span>")
+            self._update_footer(res, "للعملاء")
+            return
         parts = [f"المجموعة: {c.get('group_name') or '—'}"]
         if c.get("mobile"):
             parts.append(f"📞 {ltr(c['mobile'])}")
@@ -248,16 +260,28 @@ class CustomerStatementScreen(CashStatementScreen):
         else:
             text += f" · <span style='color:{TEXT_MUTED}'>من غير حد ائتمان</span>"
         self.info_label.setText(text)
+        self._update_footer(res, "للعميل")
+
+    def _update_footer(self, res: dict[str, Any], who: str) -> None:
+        """سطر عدد الحركات (أو «مفيش حركة» وتاريخ آخر حركة) + الشيكات اللي في الحافظة."""
         shown = f"{res['shown']:,} من {res['lines']:,} حركة (فلتر)" if res["filtered"] else f"{res['lines']:,} حركة"
-        self.count_label.setText(f"{shown} في الفترة · دبل كليك على السطر = يفتح المستند")
+        if not res["lines"] and not res["filtered"]:
+            last = res.get("last_move")
+            hint = (f"آخر حركة {ltr(last.strftime('%d-%m-%Y'))} — غيّر «من» / «إلى»" if last
+                    else "مفيش حركات مترحّلة خالص")
+            self.count_label.setText(f"⚠ مفيش حركة {who} في الفترة دي · {hint}")
+        else:
+            self.count_label.setText(f"{shown} في الفترة · دبل كليك على السطر = يفتح المستند")
         if res["cheques"]:
             listed = " · ".join(f"شيك {ch['cheque_no']} {ch.get('bank_name') or ''} يستحق "
                                 f"{ch['due_date'].strftime('%d-%m-%Y')} {ch['status_name']}"
+                                + (f" ({ch['customer_name']})" if res["is_all"] else "")
                                 for ch in res["cheques"][:5])
             more = f" · و{len(res['cheques']) - 5} كمان" if len(res["cheques"]) > 5 else ""
+            source = "العملاء" if res["is_all"] else "العميل"
             self.cheques_label.setText(
-                f"📄 للعلم: شيكات من العميل لسه في الحافظة / تحت التحصيل = {res['cheques_total']:,.2f} "
-                f"({listed}{more}) — نزلت من الرصيد يوم الاستلام، ولو رجعت بترجع عليه · الرصيد + الشيكات = "
+                f"📄 للعلم: شيكات من {source} لسه في الحافظة / تحت التحصيل = {res['cheques_total']:,.2f} "
+                f"({listed}{more}) — نزلت من الرصيد يوم الاستلام، ولو رجعت بترجع على العميل · الرصيد + الشيكات = "
                 f"{res['end'] + res['cheques_total']:,.2f}")
             self.cheques_label.show()
         else:
@@ -266,7 +290,8 @@ class CustomerStatementScreen(CashStatementScreen):
 
     def _card_note(self, key: str, res: dict[str, Any]) -> str:
         if key == "end":
-            side = "عليه" if res["end"] >= 0 else "له"
+            side = ("على العملاء" if res["end"] >= 0 else "للعملاء") if res["is_all"] else (
+                "عليه" if res["end"] >= 0 else "له")
             return f"في {res['date_to'].strftime('%d-%m-%Y')} — {side}"
         return super()._card_note(key, res)
 
@@ -277,16 +302,16 @@ class CustomerDetailStatementScreen(CustomerStatementScreen):
     TARGET = "customer_statement_detail"
     TITLE = "كشف حساب عميل تفصيلي"
     LIST_TITLE = "كشف حساب عميل تفصيلي"
-    COLUMNS = [("entry_date", "التاريخ"), ("doc_type_name", "نوع العملية"), ("description", "البيان"),
-               ("qty", "الكمية"), ("price", "السعر"), ("value", "القيمة"), ("cash", "تحصيل نقدي"),
-               ("bank", "تحصيل بشيك / بنك"), ("balance", "الرصيد التراكمي")]
-    LABEL_SPAN = 5
+    COLUMNS = [("entry_date", "التاريخ"), ("customer_name", "العميل"), ("doc_type_name", "نوع العملية"),
+               ("description", "البيان"), ("qty", "الكمية"), ("price", "السعر"), ("value", "القيمة"),
+               ("cash", "تحصيل نقدي"), ("bank", "تحصيل بشيك / بنك"), ("balance", "الرصيد التراكمي")]
+    LABEL_SPAN = 6
     MONEY_COLORS = {"value": DEBIT_COLOR, "cash": CREDIT_COLOR, "bank": CREDIT_COLOR}
     CARDS = (("prev", "رصيد أول المدة", "#2563EB", "#111827", "#FFFFFF"),
              ("value", "القيمة (مبيعات وغيرها)", "#DC2626", DEBIT_COLOR, "#FFFFFF"),
              ("cash", "تحصيل نقدي", "#16A34A", CREDIT_COLOR, "#FFFFFF"),
              ("bank", "تحصيل بشيك / بنك", "#0EA5E9", CREDIT_COLOR, "#FFFFFF"),
-             ("end", "الرصيد المستحق على العميل", GREEN, GREEN, "#E8F5EC"))
+             ("end", "الرصيد المستحق", GREEN, GREEN, "#E8F5EC"))
 
     # العناوين الطويلة على سطرين في الجدول بس (الإكسل بالعنوان كامل في سطر) — عشان الجدول يكفي على 1366.
     HEADER_LINES = {"cash": "تحصيل\nنقدي", "bank": "تحصيل\nبشيك / بنك", "balance": "الرصيد\nالتراكمي"}
@@ -314,21 +339,22 @@ class CustomerDetailStatementScreen(CustomerStatementScreen):
         return super().format_cell(key, value, row)
 
     def _paint_line(self, r: int, row: dict) -> None:
-        if not row.get("first"):
-            for c in (0, 1):
-                item = self.table.item(r, c)
+        col = {key: c for c, (key, _t) in enumerate(self.COLUMNS)}
+        if not row.get("first"):                       # سطور الصنف التانية: التاريخ والعميل والنوع باهتين
+            for key in ("entry_date", "customer_name", "doc_type_name"):
+                item = self.table.item(r, col[key])
                 if item is not None:
                     item.setForeground(QBrush(QColor(TEXT_MUTED)))
-        doc = self.table.item(r, 1)
+        doc = self.table.item(r, col["doc_type_name"])
         if doc is not None:
             doc.setToolTip(f"{row.get('doc_no') or ''}  {row.get('project_code') or ''}".strip())
         if row.get("source_type") in ("sales_invoice", "sales_return") and not row.get("is_item"):
-            desc = self.table.item(r, 2)
+            desc = self.table.item(r, col["description"])
             if desc is not None:
                 desc.setForeground(QBrush(QColor(TEXT_MUTED)))
-        for c in (5, 6, 7):
-            item = self.table.item(r, c)
-            if item is not None and item.text().startswith("‎"):
+        for key in ("value", "cash", "bank"):
+            item = self.table.item(r, col[key])
+            if item is not None and item.text().startswith("\u200e"):
                 item.setForeground(QBrush(QColor(NEG_COLOR)))
 
     def _card_note(self, key: str, res: dict[str, Any]) -> str:
