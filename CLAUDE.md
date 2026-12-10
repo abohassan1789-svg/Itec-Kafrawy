@@ -1,12 +1,14 @@
 # تعليمات ثابتة للمشروع (ITEC — A-H CODE)
 
 ## أول كل تاسك
-1. **اقرا [PROJECT_STATUS.md](PROJECT_STATUS.md) الأول** — فيه آخر حالة للمشروع وآخر حاجة اتعملت والخطوة الجاية. ماتعيدش دراسة المشروع من الأول.
-2. لو محتاج تفاصيل: الخطة في [docs/01_access_study_and_plan.md](docs/01_access_study_and_plan.md)، والتصميم والصلاحيات في [docs/02_hrgad_design_and_security_study.md](docs/02_hrgad_design_and_security_study.md)، والأفكار المحاسبية وقرارات المستخدم في [docs/03_e3mareg_accounting_study.md](docs/03_e3mareg_accounting_study.md) (القسم 8 والقسم 9.5 = القرارات).
+1. **اقرا [PROJECT_STATUS.md](PROJECT_STATUS.md) بس** (قصير) — فيه آخر حالة للمشروع والخطوة الجاية. ماتعيدش دراسة المشروع من الأول.
+2. **الأرشيف في [docs/status/](docs/status/)** ([history.md](docs/status/history.md) السجل · [database.md](docs/status/database.md) الـ migrations وهيكل الكود · [decisions.md](docs/status/decisions.md) القرارات وتفاصيل الشاشات والأسئلة) — **تقراه بـ Grep لما تحتاج تفصيلة، مش كامل.**
+3. لو محتاج تفاصيل: الخطة في [docs/01_access_study_and_plan.md](docs/01_access_study_and_plan.md)، والتصميم والصلاحيات في [docs/02_hrgad_design_and_security_study.md](docs/02_hrgad_design_and_security_study.md)، والأفكار المحاسبية وقرارات المستخدم في [docs/03_e3mareg_accounting_study.md](docs/03_e3mareg_accounting_study.md) (القسم 8 والقسم 9.5 = القرارات). **ماتقراش ملفات docs الكبيرة ولا `plan_data.json` كاملة** — Grep على اللي محتاجه واقرا السطور دي بس.
 
 ## آخر كل تاسك
-- **حدّث PROJECT_STATUS.md**: الحالة الحالية، والمرحلة، وأضف سطر في "سجل التحديثات" (التاريخ + اللي اتعمل + الملفات)، والخطوة الجاية، وأي سؤال مفتوح.
-- **حدّث ملف الخطة وولّد الـ PDF**: في [docs/plan/plan_data.json](docs/plan/plan_data.json) غيّر حالة البند اللي خلص لـ `done` واكتب التاريخ (والجاي `next`، واللي شغالين فيه `doing`)، وبعدين شغّل `py -3.11 docs/plan/build_plan.py` ← بيطلّع `docs/plan/خطة_التنفيذ.pdf` (بالألوان و«تم التنفيذ ✅» قصاد كل بند خلص). أي بند جديد في الخطة يتضاف هناك كمان.
+- **حدّث «الحالة الحالية» و«الخطوة الجاية» في PROJECT_STATUS.md** (والأسئلة اللي لسه مفتوحة، وآخر 3 سطور «آخر التحديثات» بعناوينهم بس) — **خليه قصير: أقل من 12 كيلوبايت**، والتفاصيل الطويلة تروح الأرشيف.
+- **ضيف سطر السجل في [docs/status/history.md](docs/status/history.md) فوق** (التاريخ + اللي اتعمل + الملفات)، و**الـ migration الجديدة سطر في [docs/status/database.md](docs/status/database.md)**، وأي قرار أو تفاصيل شاشة في [docs/status/decisions.md](docs/status/decisions.md).
+- **حدّث ملف الخطة وولّد الـ PDF**: في [docs/plan/plan_data.json](docs/plan/plan_data.json) **عدّل سطر البند بس (Grep على اسمه) من غير ما تعيد كتابة الملف** — غيّر حالة البند اللي خلص لـ `done` واكتب التاريخ (والجاي `next`، واللي شغالين فيه `doing`)، وبعدين شغّل `py -3.11 docs/plan/build_plan.py` ← بيطلّع `docs/plan/خطة_التنفيذ.pdf` (بالألوان و«تم التنفيذ ✅» قصاد كل بند خلص). أي بند جديد في الخطة يتضاف هناك كمان.
 - **اسأل المستخدم: «أرفع التعديلات دي على GitHub ولا لأ؟»** (الريبو https://github.com/abohassan1789-svg/Itec-Kafrawy — Public). **من الديسكتوب (`E:\PostGre\Itec`): بعد موافقته الرفع على `main` مباشرة** (قرار المستخدم 2026-11-11) — قبلها `git fetch` ولو `main` اتقدّم `git pull --ff-only` الأول. **الشغل من جهاز أو إيميل تاني** (جلسات cloud) بيرفع على فرع لوحده ومعاه Pull Request على `main` والمستخدم بيدمجه، ولما يرجع للديسكتوب بيقول «اسحب» ← `git pull --ff-only` في `E:\PostGre\Itec` (الشورت كت بيشغّل من الفولدر ده). ممنوع force push. وقبل الرفع اتأكد إن مفيش أسرار ولا بيانات عملاء حقيقية من الأكسس (`Review1/` مستبعد، والنماذج بيانات وهمية).
 
 ## قواعد ثابتة
