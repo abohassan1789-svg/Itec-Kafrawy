@@ -520,6 +520,7 @@ def test_party_statement_shows_cheque_once(env):
     assert party_lines(db, "supplier_id", supplier(db)) == [("2101", 4000, 0)]
 
 
+@pytest.mark.empty_db               # سكريبتات جزئية ← محتاج قاعدة فاضية خالص
 def test_0039_fixes_old_lines(temp_db, tmp_path):
     """القاعدة اللي اتنفذ عليها 0038 بقيود على أوراق القبض بالعميل ← 0039 بيشيل الطرف والقيد يفضل مرحّل."""
     import shutil

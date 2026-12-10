@@ -183,6 +183,7 @@ def test_posting_uses_partner_account(env):
 
 
 # ---- ترقية قاعدة عليها حركة على 32 (زي DBITEC: 0041 + شريك + إيداع مرحّل) -------------
+@pytest.mark.empty_db               # سكريبتات جزئية ← محتاج قاعدة فاضية خالص
 def test_upgrade_moves_existing_lines(qapp, temp_db, tmp_path):
     db = temp_db
     old = tmp_path / "migrations"

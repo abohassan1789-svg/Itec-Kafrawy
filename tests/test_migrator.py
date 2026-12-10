@@ -2,6 +2,9 @@ import pytest
 
 from app.database import migrator
 
+# اختبارات الـ migrator نفسه ← كل اختبار على قاعدة فاضية خالص (من غير السكريبتات).
+pytestmark = pytest.mark.empty_db
+
 EXPECTED_SCHEMAS = {"sec", "core", "acc", "party", "inv", "sales", "purch", "cash", "exp"}
 
 

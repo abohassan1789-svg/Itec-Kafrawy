@@ -465,6 +465,7 @@ def test_menu_and_registry():
         assert set(t.action_codes()) == {"view", "create", "edit", "save", "delete", "export", "post", "unpost"}
 
 
+@pytest.mark.empty_db               # سكريبتات جزئية ← محتاج قاعدة فاضية خالص
 def test_migration_keeps_used_customer_payments(temp_db, tmp_path):
     """0036 على قاعدة فيها «سند صرف العملاء» متسجّل (حد جرّبه): الجدول بيفضل قديم بحمايته ونوعه بياخد CPV
     عشان PV تبقى لسند الصرف (المورد) — من غير ما بيانات تضيع."""
