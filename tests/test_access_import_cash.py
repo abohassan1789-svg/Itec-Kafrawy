@@ -91,3 +91,29 @@ def test_import_cash(db):
                           "AND status = 'posted'") == 2
     again = AccessCashImport(db).run(fake())
     assert again.done == {} and again.skipped_done == 7
+
+
+def test_cash_head_fix_like_access(db):
+    """فاتورة نقدي الخزينة دفعت فيها إجمالي الرأس (أقل من الأصناف) ← الفرق يرجع الخزينة ويفضل على المورد."""
+    from app.services.access_import_cash import AccessCashFix
+    AccessDocsImport(db).run({
+        "purchase": [{"id": 9, "inv_date": dt.datetime(2026, 2, 1), "party_id": 5, "op_type1": "نقدى",
+                      "kind": "بيان", "lines": [{"id": 9, "item_id": 10, "qty": 10, "unit_price": 100}]}],
+        "sales": [{"id": 9, "inv_date": dt.datetime(2026, 2, 2), "party_id": 1, "op_type1": "نقدى",
+                   "kind": "بيان", "lines": [{"id": 9, "item_id": 10, "qty": 1, "unit_price": 150}]}]})
+    sup = db.fetch_value("SELECT id FROM party.suppliers WHERE access_id = 5")
+    cust = db.fetch_value("SELECT id FROM party.customers WHERE access_id = 1")
+    before_s = balance(db, "suppliers", "supplier_id", sup)
+    before_c = balance(db, "customers", "customer_id", cust)
+    heads = {"purchase": {9: Decimal("800.00"), 1: Decimal("1000.00")}, "sales": {9: Decimal("150.00")}}
+    report = AccessCashFix(db).run(heads)
+    assert report.done == {"je_supplier": 1}                         # البيع إجماليه مطابق ← مفيش تصحيح
+    assert balance(db, "suppliers", "supplier_id", sup) - before_s == Decimal("-200.00")   # 200 لسه للمورد
+    assert balance(db, "customers", "customer_id", cust) == before_c
+    treasury = db.fetch_value("SELECT coalesce(sum(l.debit - l.credit), 0) FROM acc.journal_lines l JOIN "
+                              "acc.journal_entries e ON e.id = l.entry_id WHERE e.status = 'posted' AND "
+                              "e.access_ref = 'cashfix:purchaseHead:9' AND l.account_id = (SELECT account_id FROM "
+                              "cash.treasuries ORDER BY seq LIMIT 1)")
+    assert treasury == Decimal("200.00")
+    again = AccessCashFix(db).run(heads)
+    assert again.done == {} and again.skipped_done == 1

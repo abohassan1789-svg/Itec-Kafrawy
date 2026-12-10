@@ -192,3 +192,65 @@ class AccessCashImport:
             if n % 100 == 0:
                 self.progress(f"{n:,} / {len(queue):,}")
         return report
+
+
+def read_access_cash_heads(path: str) -> dict[str, dict[int, Decimal]]:
+    """إجمالي رأس الفواتير النقدي في الأكسس (اللي الخزينة دفعته / استلمته فعلاً في «q-khazina»)."""
+    import pyodbc  # noqa: PLC0415 - مطلوب للنقل بس
+
+    conn = pyodbc.connect(f"DRIVER={{Microsoft Access Driver (*.mdb, *.accdb)}};DBQ={path};ReadOnly=1")
+    try:
+        cur = conn.cursor()
+        out = {}
+        for kind, table in (("purchase", "purchaseHead"), ("sales", "sallesHead")):
+            cur.execute(f"SELECT id, total FROM {table} WHERE op_type1 = 'نقدى'")
+            out[kind] = {int(r[0]): money(r[1]) for r in cur.fetchall()}
+        return out
+    finally:
+        conn.close()
+
+
+class AccessCashFix:
+    """الفواتير النقدي اللي إجمالي رأسها في الأكسس ≠ مجموع أصنافها (رد المستخدم 2026-12-10: «زي الأكسس»):
+    الخزينة في الأكسس اتحركت بإجمالي الرأس والفرق فضل على الطرف ← **قيد تصحيح** لكل فاتورة بتاريخها:
+    شراء: الفرق (الأصناف − الرأس) مدين الخزينة / دائن المورد · بيع: مدين العميل / دائن الخزينة (والسالب بالعكس)."""
+
+    def __init__(self, db: Database | None = None, repository: AccessCashRepository | None = None) -> None:
+        from app.services.journal_service import JournalService  # noqa: PLC0415
+
+        self.db = db or get_db()
+        self.repo = repository or AccessCashRepository()
+        self.journal = JournalService(self.db)
+
+    def run(self, heads: dict[str, dict[int, Decimal]]) -> CashReport:
+        report = CashReport()
+        done = self.repo.done_refs(self.db)
+        cash_account = self.repo.main_treasury_account(self.db)
+        accounts = {"purchase": self.repo.control_account(self.db, "party.supplier_groups"),
+                    "sales": self.repo.control_account(self.db, "party.customer_groups")}
+        for kind, table in (("purchase", "purchaseHead"), ("sales", "sallesHead")):
+            for aid, doc in sorted(self.repo.cash_doc_totals(self.db, kind).items()):
+                head = heads.get(kind, {}).get(aid)
+                diff = Decimal(doc["total"]) - head if head is not None else Decimal(0)
+                ref = f"cashfix:{table}:{aid}"
+                if abs(diff) < CENT:
+                    continue
+                if ref in done:
+                    report.skipped_done += 1
+                    continue
+                desc = (f"من الأكسس — {table} {aid} نقدي: الخزينة اتحركت بإجمالي الرأس {head:,.2f} "
+                        f"والفرق {diff:,.2f} فضل على الطرف (زي كشف الأكسس)")
+                # الشراء: الطرف دائن بالفرق والخزينة مدينة · البيع: الطرف مدين والخزينة دائنة
+                sign = 1 if kind == "sales" else -1
+                party_amt, cash_amt = diff * sign, -diff * sign
+                lines = [{"account_id": accounts[kind], "party_id": int(doc["party"]), "description": desc[:300],
+                          "debit": str(max(party_amt, Decimal(0))), "credit": str(max(-party_amt, Decimal(0)))},
+                         {"account_id": cash_account, "description": desc[:300],
+                          "debit": str(max(cash_amt, Decimal(0))), "credit": str(max(-cash_amt, Decimal(0)))}]
+                with self.db.atomic() as tx:
+                    eid = self.journal.save_draft(None, {"entry_date": doc["day"], "description": desc[:500],
+                                                         "reference": ref[:100], "lines": lines})
+                    self.repo.set_entry_ref(tx, eid, ref)
+                    self.journal.post(eid)
+                report.add("je_supplier" if kind == "purchase" else "je_customer", abs(diff))
+        return report

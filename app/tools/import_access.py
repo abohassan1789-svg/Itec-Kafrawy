@@ -4,11 +4,19 @@
     py -3.11 -m app.tools.import_access master "Review1/ITEC6 (25.06.2026).accdb"
     py -3.11 -m app.tools.import_access docs "Review1/ITEC6 (25.06.2026).accdb" [--db itec_dryrun]
     py -3.11 -m app.tools.import_access cash "Review1/ITEC6 (25.06.2026).accdb" [--db itec_dryrun]
+    py -3.11 -m app.tools.import_access expenses "Review1/ITEC6 (25.06.2026).accdb" [--db itec_dryrun]
+    py -3.11 -m app.tools.import_access cheques "Review1/ITEC6 (25.06.2026).accdb" [--db itec_dryrun]
+    py -3.11 -m app.tools.import_access stock "Review1/ITEC6 (25.06.2026).accdb" [--db itec_dryrun]
+    py -3.11 -m app.tools.import_access cashfix "Review1/ITEC6 (25.06.2026).accdb" [--db itec_dryrun]
 
 المراحل:
     master   العملاء · الموردين · الموظفين · الخزينة · البنوك · أوامر التوريد
     docs     المشتريات · المبيعات · ومرتجعاتهم (بالترتيب الزمني — كل مستند بقيده وحركة مخزونه)
     cash     سندات العملاء والموردين الكاش + الشيكات والتحويلات المدفوعة
+    expenses المصروفات (والأنواع اللي اتمسحت من الأكسس بتتعمل) + العهد وتسوياتها
+    cheques  الشيكات / التحويلات غير المدفوعة ← شاشة الشيكات (في الحافظة / مصدرة)
+    stock    تسويات الجرد (Gard2 بتاريخ 2026-03-24 + فروق 3hoda بتواريخها)
+    cashfix  قيد تصحيح للفواتير النقدي اللي إجمالي رأسها في الأكسس ≠ أصنافها (زي كشف الأكسس والخزينة)
 
 ``--db`` = قاعدة تانية بنفس بيانات الاتصال (تجربة على نسخة قبل DBITEC).
 
@@ -26,12 +34,15 @@ from dataclasses import replace
 from app.database import migrator
 from app.database.db import Database, get_db
 from app.security.session import SESSION
-from app.services.access_import_cash import AccessCashImport, read_access_cash
+from app.services.access_import_cash import AccessCashFix, AccessCashImport, read_access_cash, read_access_cash_heads
+from app.services.access_import_cheques import AccessChequesImport, read_access_cheques
 from app.services.access_import_docs import AccessDocsImport, read_access_docs
+from app.services.access_import_expenses import AccessExpensesImport, read_access_expenses
+from app.services.access_import_stock import AccessStockImport, read_access_stock
 from app.services.access_import_service import AccessImportService, read_access_master
 from app.services.permission_service import PermissionService
 
-STAGES = ("master", "docs", "cash")
+STAGES = ("master", "docs", "cash", "expenses", "cheques", "cashfix", "stock")
 
 
 def start_admin_session(db: Database) -> None:
@@ -75,6 +86,19 @@ def main(argv: list[str]) -> int:
             data = read_access_cash(path)
             print("في الأكسس: " + " · ".join(f"{k} {len(v)}" for k, v in data.items()))
             report = AccessCashImport(db, progress=lambda m: print("  …", m, flush=True)).run(data)
+        elif stage == "expenses":
+            data = read_access_expenses(path)
+            print("في الأكسس: " + " · ".join(f"{k} {len(v)}" for k, v in data.items()))
+            report = AccessExpensesImport(db).run(data)
+        elif stage == "stock":
+            stock = AccessStockImport(db).run(read_access_stock(path))
+            for line in stock.lines_text():
+                print("•", line)
+            return 0
+        elif stage == "cashfix":
+            report = AccessCashFix(db).run(read_access_cash_heads(path))
+        elif stage == "cheques":
+            report = AccessChequesImport(db).run(read_access_cheques(path))
         for line in report.lines():
             print("•", line)
     finally:

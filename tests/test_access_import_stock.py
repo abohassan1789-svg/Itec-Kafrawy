@@ -1,0 +1,78 @@
+"""اختبار نقل تسويات الجرد من الأكسس (المرحلة 11 — ``AccessStockImport``) — **ببيانات وهمية**: Gard2 ← تسوية مباشرة
+واحدة بتاريخ 2026-03-24 (المتكرر بيتجمع · النوع بيان / فاتورة) · 3hoda ← تسوية لكل تاريخ · الصنف الممسوح بيتساب ·
+الموقوف بيتنقل ويرجع موقوف · القيد على 5205 · التشغيل مرتين."""
+
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal
+
+import pytest
+
+from app.database import migrator
+from app.security.session import SESSION
+from app.services.access_import_docs import AccessDocsImport
+from app.services.access_import_service import AccessImportService
+from app.services.access_import_stock import AccessStockImport
+from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
+from app.services.permissions_sync_service import PermissionsSyncService
+
+
+@pytest.fixture()
+def db(temp_db):
+    migrator.migrate(temp_db)
+    temp_db.execute("INSERT INTO core.fiscal_years (year_code, start_date, end_date) VALUES "
+                    "('2026', '2026-01-01', '2026-12-31')")
+    AuthService(temp_db).seed_admin()
+    PermissionsSyncService(temp_db).sync()
+    SESSION.clear()
+    assert AuthService(temp_db).login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+    for seq, aid in ((1, 10), (2, 11)):
+        temp_db.execute("INSERT INTO inv.items (seq, name, unit_id, tax_code_id, access_id) VALUES (%s, %s, "
+                        "(SELECT id FROM inv.units WHERE is_default), (SELECT id FROM acc.tax_codes WHERE code = "
+                        "'VAT14'), %s)", [seq, f"صنف {aid}", aid])
+    temp_db.execute("UPDATE inv.items SET is_active = false WHERE access_id = 11")
+    AccessImportService(temp_db).import_master({"customers": [], "suppliers": [{"id": 5, "name": "مورد أ"}],
+                                                "employees": [], "banks": [], "projects": []})
+    AccessDocsImport(temp_db).run({"purchase": [
+        {"id": 1, "inv_date": dt.datetime(2026, 1, 5), "party_id": 5, "op_type1": "أجل", "kind": "فاتورة",
+         "lines": [{"id": 1, "item_id": 10, "qty": 10, "unit_price": 100}]},
+        {"id": 2, "inv_date": dt.datetime(2026, 1, 6), "party_id": 5, "op_type1": "أجل", "kind": "فاتورة",
+         "lines": [{"id": 2, "item_id": 10, "qty": 4, "unit_price": 100}]}]})            # «وهمي» في الأكسس
+    yield temp_db
+    SESSION.clear()
+
+
+def fake() -> dict:
+    return {
+        "virtual": [2],
+        "Gard2": [{"id": 1, "item": 10, "qty": -2.0, "kind": "فاتورة", "cost": 100.0},
+                  {"id": 2, "item": 10, "qty": -1.0, "kind": "فاتورة", "cost": 100.0},
+                  {"id": 3, "item": 11, "qty": 4.0, "kind": "بيان", "cost": 25.0},
+                  {"id": 4, "item": 999, "qty": 1.0, "kind": "فاتورة", "cost": 5.0}],
+        "3hoda": [{"id": 7, "d": dt.datetime(2026, 4, 6), "item": 10, "qty": 1.0, "kind": None, "cost": 0.0},
+                  {"id": 8, "d": dt.datetime(2026, 4, 7), "item": 10, "qty": -2.0, "kind": "فاتورة", "cost": 0.0}],
+    }
+
+
+def test_import_stock_adjustments(db):
+    report = AccessStockImport(db).run(fake())
+    assert (report.transfers, report.counts, report.lines, report.deleted_items) == (1, 3, 4, {999})
+    virtual = db.fetch_value("SELECT coalesce(sum(b.qty), 0) FROM inv.stock_balances b JOIN inv.warehouses w "
+                             "ON w.id = b.warehouse_id WHERE w.is_virtual")
+    assert virtual == Decimal("4")
+    counts = db.fetch_all("SELECT access_ref, count_date, count_type, status FROM inv.stock_counts ORDER BY count_date")
+    assert [(c["access_ref"], c["count_date"], c["count_type"], c["status"]) for c in counts] == [
+        ("Gard2", dt.date(2026, 3, 24), "direct", "posted"), ("3hoda:2026-04-06", dt.date(2026, 4, 6), "direct", "posted"),
+        ("3hoda:2026-04-07", dt.date(2026, 4, 7), "direct", "posted")]
+    qty = {(r["access_id"], r["stock_kind"]): r["qty"] for r in db.fetch_all(
+        "SELECT i.access_id, b.stock_kind, sum(b.qty) AS qty FROM inv.stock_balances b JOIN inv.items i "
+        "ON i.id = b.item_id JOIN inv.warehouses w ON w.id = b.warehouse_id WHERE NOT w.is_virtual GROUP BY 1, 2")}
+    assert qty[(10, "invoice")] == Decimal("6") and qty[(11, "statement")] == Decimal("4")     # 10 − 3 + 1 − 2
+    assert db.fetch_value("SELECT is_active FROM inv.items WHERE access_id = 11") is False
+    adj = db.fetch_value("SELECT coalesce(sum(l.debit - l.credit), 0) FROM acc.journal_lines l JOIN acc.journal_entries e "
+                         "ON e.id = l.entry_id JOIN acc.accounts a ON a.id = l.account_id WHERE e.status = 'posted' "
+                         "AND a.code = '5205'")
+    assert adj == Decimal("300.00")          # عجز 3×100 + 2×100 − زيادة 1×100 − زيادة البيان 4×25
+    again = AccessStockImport(db).run(fake())
+    assert again.counts == 0 and again.skipped_done == 4

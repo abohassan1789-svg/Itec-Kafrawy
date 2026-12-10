@@ -56,3 +56,13 @@ class AccessCashRepository:
             return {}
         return {int(r["id"]): r["invoice_date"] for r in ex.fetch_all(
             f"SELECT id, invoice_date FROM {_INVOICES[kind]} WHERE id = ANY(%s)", [ids])}
+
+    @staticmethod
+    def cash_doc_totals(ex: Executor, kind: str) -> dict[int, dict]:
+        """المستندات النقدي اللي اتنقلت من الأكسس: رقم الأكسس ← (الإجمالي في البرنامج، التاريخ، الطرف)."""
+        table, party = {"purchase": ("purch.purchase_invoices", "supplier_id"),
+                        "sales": ("sales.sales_invoices", "customer_id")}[kind]
+        return {int(r["access_id"]): r for r in ex.fetch_all(
+            f"SELECT access_id, sum(total_amount) AS total, min(invoice_date) AS day, min({party}) AS party "
+            f"FROM {table} WHERE access_id IS NOT NULL AND pay_kind = 'cash' AND status = 'posted' "
+            f"GROUP BY access_id")}
