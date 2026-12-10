@@ -98,6 +98,18 @@ class CashStatementService:
                 raise BusinessError(self.NO_CURRENCY.format(code=currency))
         return rows
 
+    def _resolve(self, holder_id: int | None, currency: str | None, group_id: int | None,
+                 tx) -> tuple[list[dict], Any, bool]:
+        """(الحسابات اللي في الكشف، نطاق الـ Repository، إلغاء التحويلات بينهم؟) — كشف العميل بيغيّرها."""
+        scope = self._scope(holder_id, currency, group_id, tx)
+        accounts = [int(r["account_id"]) for r in scope]
+        return scope, accounts, len(accounts) > 1
+
+    def _extra(self, scope: Any, date_from: dt.date, date_to: dt.date, statuses: list[str], lines: list[dict],
+               tx) -> dict[str, Any]:
+        """بيانات زيادة من نفس اللقطة (كشف العميل: الشيكات · أعمدة التفصيلي · الأصناف) — بتتضاف للنتيجة."""
+        return {}
+
     def _statement(self, holder_id: int | None, date_from: dt.date, date_to: dt.date, currency: str | None = None,
                    group_id: int | None = None, include_drafts: bool = False, source_type: str | None = None,
                    search: str = "", page: int = 1, page_size: int | None = PAGE_SIZE) -> dict[str, Any]:
@@ -116,9 +128,7 @@ class CashStatementService:
         with self.db.atomic() as tx:
             # لقطة واحدة: الرصيد السابق والملخص والحركات من نفس اللحظة حتى لو جهاز تاني بيرحّل — من غير قفل.
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            scope = self._scope(holder_id, currency, group_id, tx)
-            accounts = [int(r["account_id"]) for r in scope]
-            net = len(accounts) > 1
+            scope, accounts, net = self._resolve(holder_id, currency, group_id, tx)
             prev = Decimal(self.repository.previous_balance(accounts, date_from, statuses, tx))
             by_type = self.repository.by_type(accounts, date_from, date_to, statuses, net, tx)
             offset = (max(1, int(page)) - 1) * page_size if page_size else 0
@@ -128,6 +138,7 @@ class CashStatementService:
                 page, offset = 1, 0
                 lines = self.repository.lines(accounts, date_from, date_to, statuses, net, source_type, search,
                                               limit=page_size, offset=0, ex=tx)
+            extra = self._extra(accounts, date_from, date_to, statuses, lines, tx)
         shown = int(lines[0]["total_rows"]) if lines else 0
         pages = max(1, -(-shown // page_size)) if page_size else 1
         page = max(1, min(int(page), pages))
@@ -150,6 +161,7 @@ class CashStatementService:
         }
         if self.GROUP:
             result[f"{self.GROUP}_id"] = result["group_id"]
+        result.update(extra)
         result["rows"] = self._rows(result, lines, first_page=page == 1, last_page=page == pages)
         return result
 

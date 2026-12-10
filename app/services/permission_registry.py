@@ -306,6 +306,12 @@ SECTIONS: tuple[Section, ...] = (
             # كشف حساب بنك (نفس تصميم الخزينة): حساب بنكي أو كل الحسابات · فلتر البنك والعملة · المسودات.
             Target("bank_statement", "كشف حساب بنك", "Bank Statement", kind="report", icon="🏦",
                    actions=("view", "export")),
+            # كشف حساب عميل (2026-12-10 — قرارات المستخدم): تقريرين كل واحد بصلاحيته — الإجمالي (النموذج 1:
+            # عليه / له والرصيد) والتفصيلي (أعمدة الأكسس: الأصناف · تحصيل نقدي · بشيك / بنك) · عميل واحد.
+            Target("customer_statement", "كشف حساب عميل إجمالي", "Customer Statement", kind="report", icon="👤",
+                   actions=("view", "export")),
+            Target("customer_statement_detail", "كشف حساب عميل تفصيلي", "Customer Statement (Detailed)",
+                   kind="report", icon="👤", actions=("view", "export")),
         ), icon="📑"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(

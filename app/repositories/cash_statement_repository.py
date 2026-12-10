@@ -3,7 +3,8 @@
 * مفيش جداول للتقرير: كله من ``acc.journal_lines`` + ``acc.journal_entries`` على **حسابات الدليل** بتاعة
   الخزائن (``cash.treasuries.account_id``) أو الحسابات البنكية (``cash.bank_accounts.account_id``) — فأي مستند
   بيلمسها بيظهر لوحده (مطابق لدفتر الأستاذ بالقرش).
-* ``kind`` = ``"treasury"`` أو ``"bank"`` — الفرق الوحيد هو منين بتيجي القايمة (``HOLDERS``).
+* ``kind`` = ``"treasury"`` أو ``"bank"`` (أو ``"customer"`` في كشف العميل) — منين بتيجي القايمة (``HOLDERS``)،
+  و``SCOPE`` = شرط السطور (كشف العميل بيغيّره: العميل + العملة + أمر التوريد).
 * ``statuses`` = ``['posted']`` (الافتراضي) أو ``['posted', 'draft']`` لما «إظهار المسودات» يتعلّم.
 * ``net_transfers`` (أكتر من خزنة / حساب في الكشف): القيد اللي سطوره على الحسابات اللي في الكشف **صافيها صفر**
   (تحويل من خزنة لخزنة أو من حساب بنكي لحساب بنكي) مابيظهرش — بيلغي بعضه.
@@ -35,6 +36,12 @@ HOLDERS = {
         "       bk.seq AS sort1, b.seq AS sort2 "
         "FROM cash.bank_accounts b JOIN acc.accounts a ON a.id = b.account_id "
         "JOIN cash.banks bk ON bk.id = b.bank_id"),
+    # كشف العميل: العميل واحد (مفيش «الكل») — بياناته في سطر فوق الكشف.
+    "customer": (
+        "SELECT c.id, c.code, c.name_ar AS name, c.currency_code, NULL::integer AS account_id, c.is_active, "
+        "       c.group_id, g.name_ar AS group_name, c.payment_terms_days, c.credit_limit, c.mobile, "
+        "       c.code::bigint AS sort1, 0 AS sort2 "
+        "FROM party.customers c JOIN party.customer_groups g ON g.id = c.group_id"),
 }
 
 
@@ -48,7 +55,7 @@ def _moves(net_transfers: bool, scope: str = "l.account_id = ANY(%(acc)s)") -> s
         "  SELECT l.id AS line_id, l.entry_id, l.account_id, l.project_id, l.debit, l.credit, "
         "         coalesce(nullif(btrim(l.description), ''), e.description) AS description, "
         "         l.currency_code, l.fx_rate, l.amount_fc, e.entry_date, e.entry_no, e.draft_no, e.source_type, "
-        "         e.source_no, e.status, "
+        "         e.source_id, e.source_no, e.status, "
         "         sum(l.debit - l.credit) OVER (PARTITION BY l.entry_id) AS entry_net, "
         "         count(*) OVER (PARTITION BY l.entry_id) AS entry_cnt "
         "  FROM acc.journal_lines l JOIN acc.journal_entries e ON e.id = l.entry_id "
@@ -61,6 +68,9 @@ def _moves(net_transfers: bool, scope: str = "l.account_id = ANY(%(acc)s)") -> s
 
 
 class CashStatementRepository:
+    # شرط سطور الكشف (``%(acc)s`` = حسابات الدليل) — كشف العميل بيغيّره (العميل + العملة + أمر التوريد).
+    SCOPE = "l.account_id = ANY(%(acc)s)"
+
     def __init__(self, kind: str, db: Database | None = None) -> None:
         if kind not in HOLDERS:
             raise ValueError(f"نوع كشف مش معروف: {kind}")
@@ -69,6 +79,10 @@ class CashStatementRepository:
 
     def _x(self, ex: Executor | None) -> Executor:
         return ex if ex is not None else self.db
+
+    def _params(self, accounts: Any) -> dict[str, Any]:
+        """باراميترات ``SCOPE`` — هنا قايمة حسابات الدليل (كشف العميل: العميل وفلاتره)."""
+        return {"acc": list(accounts)}
 
     # ---- الاختيارات ------------------------------------------------------------------
     def holders(self, ex: Executor | None = None) -> list[dict]:
@@ -87,21 +101,21 @@ class CashStatementRepository:
         return self._x(ex).fetch_value(
             "SELECT coalesce(sum(l.debit - l.credit), 0) FROM acc.journal_lines l "
             "JOIN acc.journal_entries e ON e.id = l.entry_id "
-            "WHERE l.account_id = ANY(%s) AND e.status = ANY(%s) AND e.entry_date < %s",
-            [list(accounts), list(statuses), date_from])
+            f"WHERE {self.SCOPE} AND e.status = ANY(%(st)s) AND e.entry_date < %(f)s",
+            self._params(accounts) | {"st": list(statuses), "f": date_from})
 
     def by_type(self, accounts: list[int], date_from: date, date_to: date, statuses: list[str],
                 net_transfers: bool, ex: Executor | None = None) -> list[dict]:
         """«ملخص بنوع الحركة»: لكل نوع مستند ← عدد السطور · داخل · خارج (كل حركة الفترة)."""
         return self._x(ex).fetch_all(
-            _moves(net_transfers)
+            _moves(net_transfers, self.SCOPE)
             + "SELECT mv.source_type, coalesce(t.name_ar, mv.source_type) AS type_name, count(*) AS lines, "
               "       sum(mv.debit) AS debit, sum(mv.credit) AS credit, "
               "       count(*) FILTER (WHERE mv.debit > 0) AS in_count, "
               "       count(*) FILTER (WHERE mv.credit > 0) AS out_count "
               "FROM mv LEFT JOIN acc.posting_doc_types t ON t.code = mv.source_type "
               "GROUP BY mv.source_type, t.name_ar ORDER BY sum(mv.debit) + sum(mv.credit) DESC, 2",
-            {"acc": list(accounts), "st": list(statuses), "f": date_from, "t": date_to})
+            self._params(accounts) | {"st": list(statuses), "f": date_from, "t": date_to})
 
     def lines(self, accounts: list[int], date_from: date, date_to: date, statuses: list[str], net_transfers: bool,
               source_type: str | None = None, search: str = "", limit: int | None = None, offset: int = 0,
@@ -112,7 +126,7 @@ class CashStatementRepository:
         """
         pattern = f"%{search.strip()}%" if search and search.strip() else None
         return self._x(ex).fetch_all(
-            _moves(net_transfers)
+            _moves(net_transfers, self.SCOPE)
             + "SELECT q.* FROM ("
               "  SELECT mv.*, dt.name_ar AS doc_type_name, h.code AS holder_code, h.name AS holder_name, "
               "         CASE WHEN p.customer_id IS NOT NULL THEN 'customer' WHEN p.supplier_id IS NOT NULL "
@@ -137,5 +151,5 @@ class CashStatementRepository:
               "         OR mv.source_no ILIKE %(q)s OR coalesce(c.name_ar, s.name_ar, em.name_ar, pa.name_ar) "
               "            ILIKE %(q)s)"
               ") q ORDER BY q.rn LIMIT %(lim)s OFFSET %(off)s",
-            {"acc": list(accounts), "st": list(statuses), "f": date_from, "t": date_to, "type": source_type,
-             "q": pattern, "lim": limit, "off": max(0, int(offset))})
+            self._params(accounts) | {"st": list(statuses), "f": date_from, "t": date_to, "type": source_type,
+                                      "q": pattern, "lim": limit, "off": max(0, int(offset))})

@@ -265,6 +265,18 @@ def _bank_statement() -> QWidget:
     return BankStatementScreen()
 
 
+def _customer_statement() -> QWidget:
+    from app.ui.screens.customer_statement_screen import CustomerStatementScreen
+
+    return CustomerStatementScreen()
+
+
+def _customer_statement_detail() -> QWidget:
+    from app.ui.screens.customer_statement_screen import CustomerDetailStatementScreen
+
+    return CustomerDetailStatementScreen()
+
+
 def _trial_balance() -> QWidget:
     from app.ui.screens.trial_balance_screen import TrialBalanceScreen
 
@@ -342,6 +354,8 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "trial_balance": _trial_balance,
     "treasury_statement": _treasury_statement,
     "bank_statement": _bank_statement,
+    "customer_statement": _customer_statement,
+    "customer_statement_detail": _customer_statement_detail,
     "customer_groups": _customer_groups,
     "customers": _customers,
     "projects": _projects,

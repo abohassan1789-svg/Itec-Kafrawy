@@ -113,6 +113,15 @@ class CashStatementScreen(BaseScreen):
     GROUP_KEY = None                # bank_id (فلتر «البنك»)
     GROUP_LABEL = ""
     GROUP_ALL = ""
+    # شكل الجدول (كشف العميل بيغيّرهم): عمود الحساب (None = مفيش) · الكلام في صفوف الرصيد ممدود على كام عمود ·
+    # ألوان أعمدة الفلوس · الأعمدة اللي كلامها يمين · الكروت · عناوين «ملخص بنوع الحركة» وألوانها.
+    HOLDER_COL: int | None = HOLDER_COL
+    LABEL_SPAN = LABEL_SPAN
+    MONEY_COLORS = {"debit": IN_COLOR, "credit": OUT_COLOR}
+    RIGHT_KEYS = ("description", "party")
+    CARDS = CARDS
+    TYPE_HEADERS = ("النوع", "عدد", "داخل", "خارج")
+    TYPE_COLORS = (IN_COLOR, OUT_COLOR)
 
     @staticmethod
     def make_service() -> CashStatementService:
@@ -269,7 +278,7 @@ class CashStatementScreen(BaseScreen):
         row = QHBoxLayout()
         row.setSpacing(10)
         self.cards: dict[str, tuple[QLabel, QLabel]] = {}
-        for key, title, bar, fg, bg in CARDS:
+        for key, title, bar, fg, bg in self.CARDS:
             card = QFrame()
             card.setObjectName(f"card_{key}")
             card.setStyleSheet(f"QFrame#card_{key} {{ background:{bg}; border:1px solid {BORDER_CARD}; "
@@ -277,7 +286,8 @@ class CashStatementScreen(BaseScreen):
             box = QVBoxLayout(card)
             box.setContentsMargins(14, 8, 14, 8)
             box.setSpacing(1)
-            title = {"debit": f"ال{self.IN_TITLE}", "credit": f"ال{self.OUT_TITLE}"}.get(key, title)
+            if self.CARDS is CARDS:                    # الخزينة والبنك: «المقبوضات» / «الإيداعات»…
+                title = {"debit": f"ال{self.IN_TITLE}", "credit": f"ال{self.OUT_TITLE}"}.get(key, title)
             caption = QLabel(title)
             caption.setStyleSheet(f"color:{TEXT_MUTED}; font-weight:800;")
             value = QLabel("—")
@@ -308,7 +318,7 @@ class CashStatementScreen(BaseScreen):
         title = QLabel("🧾 ملخص بنوع الحركة")
         title.setStyleSheet(f"color:{GREEN}; font-weight:900; font-size:14px;")
         self.type_table = QTableWidget(0, 4)
-        self.type_table.setHorizontalHeaderLabels(["النوع", "عدد", "داخل", "خارج"])
+        self.type_table.setHorizontalHeaderLabels(list(self.TYPE_HEADERS))
         self.type_table.verticalHeader().hide()
         self.type_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.type_table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -555,7 +565,8 @@ class CashStatementScreen(BaseScreen):
         super().refresh_list()
         if not self._ready:                       # وقت البناء (قبل الكروت والملخص)
             return
-        self.table.setColumnHidden(HOLDER_COL, not (self.result and self.result["is_all"]))
+        if self.HOLDER_COL is not None:
+            self.table.setColumnHidden(self.HOLDER_COL, not (self.result and self.result["is_all"]))
         self._paint_rows()
         self._update_header()
         self._update_cards()
@@ -569,15 +580,20 @@ class CashStatementScreen(BaseScreen):
         bold = QFont(self.table.font())
         bold.setBold(True)
         metrics = QFontMetrics(bold)
+        black = QFont(header.font())                 # العناوين في الثيم: font-weight:900 + padding 8px من الجنبين
+        black.setWeight(QFont.Black)
+        title_metrics = QFontMetrics(black)
         desc = next(c for c, (k, _t) in enumerate(self.COLUMNS) if k == "description")
-        for c, (key, title) in enumerate(self.COLUMNS):
+        for c, (key, _title) in enumerate(self.COLUMNS):
             if key == "description":
                 continue
-            texts = [title] + [self.table.item(r, c).text() for r, row in enumerate(self.table.rows)
-                               if self.table.item(r, c) is not None
-                               and (row["kind"] == "line" or c >= LABEL_SPAN)]
+            texts = [self.table.item(r, c).text() for r, row in enumerate(self.table.rows)
+                     if self.table.item(r, c) is not None and (row["kind"] == "line" or c >= self.LABEL_SPAN)]
+            title = self.table.horizontalHeaderItem(c).text()            # (ممكن يبقى على سطرين)
+            head = max(title_metrics.horizontalAdvance(part) for part in title.split("\n")) + 40
+            width = max([metrics.horizontalAdvance(t) + 28 for t in texts] + [head, header.sectionSizeHint(c) + 6])
             header.setSectionResizeMode(c, QHeaderView.Interactive)
-            self.table.setColumnWidth(c, min(320, max(metrics.horizontalAdvance(t) for t in texts) + 28))
+            self.table.setColumnWidth(c, min(320, width))
         header.setSectionResizeMode(desc, QHeaderView.Stretch)
         self.table.setTextElideMode(Qt.ElideNone)
 
@@ -586,24 +602,26 @@ class CashStatementScreen(BaseScreen):
         bold.setBold(True)
         cols = len(self.COLUMNS)
         bal = cols - 1
+        col_of = {key: c for c, (key, _t) in enumerate(self.COLUMNS)}
         for r, row in enumerate(self.table.rows):
             kind = row["kind"]
             if kind == "line":
-                for c, color in ((cols - 3, IN_COLOR), (cols - 2, OUT_COLOR)):
-                    item = self.table.item(r, c)
+                for key, color in self.MONEY_COLORS.items():
+                    item = self.table.item(r, col_of[key])
                     if item is not None and item.text():
                         item.setForeground(QBrush(QColor(color)))
                         item.setFont(bold)
-                for c in (4, 5):
-                    item = self.table.item(r, c)
+                for key in self.RIGHT_KEYS:
+                    item = self.table.item(r, col_of[key]) if key in col_of else None
                     if item is not None:
                         item.setTextAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
-                party = self.table.item(r, 5)
+                party = self.table.item(r, col_of["party"]) if "party" in col_of else None
                 if party is not None and row.get("party_kind_name"):
                     party.setToolTip(row["party_kind_name"])
-                holder = self.table.item(r, HOLDER_COL)
+                holder = self.table.item(r, self.HOLDER_COL) if self.HOLDER_COL is not None else None
                 if holder is not None:
                     holder.setToolTip(row.get("holder_name") or "")
+                self._paint_line(r, row)
                 balance = self.table.item(r, bal)
                 if balance is not None:
                     balance.setFont(bold)
@@ -629,10 +647,13 @@ class CashStatementScreen(BaseScreen):
             balance = self.table.item(r, bal)
             if balance is not None and kind != "total" and Decimal(row["balance"]) < 0:
                 balance.setText("‎" + balance.text())          # علامة السالب على الشمال (RTL)
-            self.table.setSpan(r, 0, 1, LABEL_SPAN)
+            self.table.setSpan(r, 0, 1, self.LABEL_SPAN)
             label = self.table.item(r, 0)
             if label is not None:
                 label.setTextAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
+
+    def _paint_line(self, r: int, row: dict) -> None:
+        """تلوين زيادة لسطر الحركة (كشف العميل التفصيلي بيستخدمه)."""
 
     def _update_header(self) -> None:
         res = self.result
@@ -673,15 +694,18 @@ class CashStatementScreen(BaseScreen):
                 note.setText("")
                 continue
             value.setText(amount(res[key]))
-            fg = next(c[3] for c in CARDS if c[0] == key)
+            fg = next(c[3] for c in self.CARDS if c[0] == key)
             negative = key in ("prev", "end") and Decimal(res[key]) < 0
             value.setStyleSheet(f"color:{NEG_COLOR if negative else fg}; font-weight:900; font-size:20px;")
         if res is None:
             return
-        self.cards["prev"][1].setText(f"قبل {res['date_from'].strftime('%d-%m-%Y')}")
-        self.cards["debit"][1].setText(f"{res['in_count']:,} حركة")
-        self.cards["credit"][1].setText(f"{res['out_count']:,} حركة")
-        self.cards["end"][1].setText(f"في {res['date_to'].strftime('%d-%m-%Y')}")
+        for key, (_value, note) in self.cards.items():
+            note.setText(self._card_note(key, res))
+
+    def _card_note(self, key: str, res: dict[str, Any]) -> str:
+        return {"prev": f"قبل {res['date_from'].strftime('%d-%m-%Y')}", "debit": f"{res['in_count']:,} حركة",
+                "credit": f"{res['out_count']:,} حركة",
+                "end": f"في {res['date_to'].strftime('%d-%m-%Y')}"}.get(key, "")
 
     def _update_types(self) -> None:
         res = self.result
@@ -694,10 +718,8 @@ class CashStatementScreen(BaseScreen):
                 item.setData(Qt.UserRole, t["source_type"])
                 if c:
                     item.setTextAlignment(Qt.AlignCenter)
-                if c == 2:
-                    item.setForeground(QBrush(QColor(IN_COLOR)))
-                if c == 3:
-                    item.setForeground(QBrush(QColor(OUT_COLOR)))
+                if c in (2, 3):
+                    item.setForeground(QBrush(QColor(self.TYPE_COLORS[c - 2])))
                 self.type_table.setItem(r, c, item)
         # قايمة «نوع المستند» = الأنواع اللي ليها حركة في الفترة (من غير ما تعيد العرض)
         current = self.type_combo.currentData()
@@ -766,7 +788,7 @@ class CashStatementScreen(BaseScreen):
             return
         try:
             full = self.service.statement(page=1, page_size=None, **self.filters())
-            holder_key = self.COLUMNS[HOLDER_COL][0]
+            holder_key = self.COLUMNS[self.HOLDER_COL][0] if self.HOLDER_COL is not None else None
             columns = [c for c in self.COLUMNS if full["is_all"] or c[0] != holder_key]
             export_rows_to_excel(Path(path), self.TITLE, columns, full["rows"], self.format_cell)
         except Exception as exc:  # noqa: BLE001
