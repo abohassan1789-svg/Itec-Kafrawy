@@ -27,7 +27,8 @@ DRAFT_DOCS: tuple[tuple[str, str], ...] = (
     ("inv.stock_transfers", "تحويل مخازن"), ("inv.stock_counts", "جرد"), ("purch.purchase_invoices", "فاتورة شراء"),
     ("purch.purchase_returns", "مرتجع مشتريات"), ("sales.sales_invoices", "فاتورة بيع"),
     ("sales.sales_returns", "مرتجع مبيعات"), ("sales.fake_dispatches", "صرف وهمي"), ("exp.expenses", "مصروف"),
-    ("acc.fixed_assets", "أصل ثابت"), ("acc.asset_disposals", "بيع / استبعاد أصول"),
+    ("acc.fixed_assets", "أصل ثابت"), ("acc.depreciation_runs", "إهلاك"),
+    ("acc.asset_disposals", "بيع / استبعاد أصول"), ("acc.fx_revaluations", "إعادة تقييم عملات"),
 )
 CHEQUE_OPEN = {"portfolio": "في الحافظة", "under_collection": "تحت التحصيل", "endorsed": "مظهّر",
                "issued": "صادر لسه ماتصرفش"}
@@ -150,6 +151,12 @@ class YearClosingRepository:
             "GROUP BY a.code, a.name_ar, l.currency_code "
             "HAVING sum(CASE WHEN l.debit > 0 THEN l.amount_fc ELSE -l.amount_fc END) <> 0 "
             "ORDER BY a.code, l.currency_code", [year["end_date"]])
+
+    def fx_revaluation_for(self, period, ex: Executor | None = None) -> dict | None:
+        """مستند «💱 إعادة تقييم العملات» بتاع شهر (0065) — للتنبيه لو آخر شهر في السنة مااتقيّمش."""
+        if not self._x(ex).fetch_value("SELECT to_regclass('acc.fx_revaluations') IS NOT NULL"):
+            return None
+        return self._x(ex).fetch_one("SELECT id, doc_no, status FROM acc.fx_revaluations WHERE period = %s", [period])
 
     def open_cheques(self, ex: Executor | None = None) -> list[dict]:
         """الشيكات اللي لسه ماخلصتش (حالياً): الحافظة · تحت التحصيل · مظهّر · صادر."""

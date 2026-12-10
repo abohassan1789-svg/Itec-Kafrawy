@@ -72,7 +72,7 @@ def plain(text: str) -> str:
 def test_seed_keys_and_new_accounts(env):
     db = env["db"]
     m = mapping(db)
-    assert len(m) == 35 and all(m.values())                                  # كله متحدد من أول يوم
+    assert len(m) == 37 and all(m.values())                                  # كله متحدد من أول يوم
     assert m == {
         "sales": "4101", "services": "4102", "sales_ret": "42", "disc_allowed": "5303", "customers": "1103",
         "cust_adv": "2105", "suppliers": "2101", "disc_received": "4302", "inventory": "1105", "cogs": "51",
@@ -80,8 +80,10 @@ def test_seed_keys_and_new_accounts(env):
         "cheques_coll": "1108", "notes_pay": "2102", "bank_charges": "5402", "custody": "1107", "vat_out": "2103", "vat_in": "110601",
         "wht_rec": "110602", "wht_pay": "2104", "fx_gain": "4301", "fx_loss": "5401", "rounding": "5403",
         "opening": "34", "retained": "33", "capital": "31", "partner_cur": "3299", "depr": "120901", "depr_exp": "5211",
-        "asset_gain": "4303", "asset_loss": "5501"}   # 0060: 1209 اتفرّع («— عام» خد الدور) + مصروف الإهلاك
-    assert db.fetch_value("SELECT count(DISTINCT row_version) FROM acc.default_accounts") == 1    # كله 1
+        "asset_gain": "4303", "asset_loss": "5501", "fx_unreal_gain": "4304", "fx_unreal_loss": "5404"}   # 0060: 1209 اتفرّع («— عام» خد الدور) + مصروف الإهلاك
+    # كله 1 — غير fx_gain / fx_loss: 0065 غيّر اسمهم لـ «… — محققة» (التعديل بيزوّد row_version)
+    assert db.fetch_value("SELECT count(DISTINCT row_version) FROM acc.default_accounts "
+                          "WHERE key NOT IN ('fx_gain', 'fx_loss')") == 1
     groups = [r["group_code"] for r in db.fetch_all(
         "SELECT DISTINCT ON (group_code) group_code, sort_order FROM acc.default_accounts ORDER BY group_code, sort_order")]
     assert set(groups) == set(GROUPS)
@@ -153,7 +155,7 @@ def test_service_read_save_and_account_for(env):
     assert {r["key"] for r in found} == {"disc_allowed", "disc_received", "wht_rec", "wht_pay"}
     assert {r["key"] for r in service.list_keys(None, "4301")} == {"fx_gain"}
     summary = service.group_summary()
-    assert summary["sales"] == {"total": 6, "missing": 0} and sum(s["total"] for s in summary.values()) == 35                     # + depr_exp (0060) + asset_gain / asset_loss (0064)
+    assert summary["sales"] == {"total": 6, "missing": 0} and sum(s["total"] for s in summary.values()) == 37                     # + depr_exp (0060) + asset_gain / asset_loss (0064) + fx_unreal_gain / fx_unreal_loss (0065)
     assert [a["code"] for a in service.account_choices("asset")][:3] == ["110101", "110102", "110201"]
     assert service.suggested_account("bank")["code"] == "110201"
     assert service.suggested_account("services") is None                     # مالوش دور
@@ -177,7 +179,7 @@ def test_service_read_save_and_account_for(env):
     db.execute("UPDATE acc.default_accounts SET account_id = NULL WHERE key = 'rounding'")
     with pytest.raises(BusinessError, match="«فروق التقريب» مش متحدد — حدده من شاشة «الحسابات الافتراضية»"):
         service.account_for("rounding")
-    assert service.group_summary()["fx"] == {"total": 3, "missing": 1}
+    assert service.group_summary()["fx"] == {"total": 5, "missing": 1}   # + fx_unreal_gain / fx_unreal_loss (0065)
     with pytest.raises(BusinessError, match="مش معروف"):
         service.account_for("xxx")
 
@@ -281,18 +283,18 @@ def test_screen_groups_list_and_form(env):
     assert screen.type_name.text().startswith("الإيرادات") and "متحدد" in screen.status_label.text()
     assert not screen.account_combo.isEnabled() and not screen.suggest_button.isEnabled()
     assert plain(screen.count_label.text()) == "«المبيعات»: 6 مفتاح · 6 متحدد · 0 ناقص"
-    assert plain(screen.total_label.text()).startswith("35 مفتاح · 35 متحدد")
+    assert plain(screen.total_label.text()).startswith("37 مفتاح · 37 متحدد")
     assert screen.format_cell("account", None, screen.table.rows[0]) == "⁦4101⁩ مبيعات بضاعة"
     # قسم تاني
     screen.groups_list.setCurrentRow(5)                                   # العملات
-    assert screen.current_group == "fx" and [r["key"] for r in screen.table.rows] == ["fx_gain", "fx_loss", "rounding"]
+    assert screen.current_group == "fx" and [r["key"] for r in screen.table.rows] == ["fx_gain", "fx_loss", "rounding", "fx_unreal_gain", "fx_unreal_loss"]
     assert screen.current_id == "fx_gain"
     # البحث في كل الأقسام
     screen.search.setText("خصم")
     assert {r["key"] for r in screen.table.rows} == {"disc_allowed", "disc_received", "wht_rec", "wht_pay"}
     assert plain(screen.count_label.text()).startswith("نتايج البحث: 4 مفتاح")
     screen.search.clear()
-    assert len(screen.table.rows) == 3
+    assert len(screen.table.rows) == 5
 
 
 def test_screen_edit_suggest_and_save(env):

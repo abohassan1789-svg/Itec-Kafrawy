@@ -39,6 +39,8 @@ PERM = "acc.year_closing"
 DOC_TYPE = "year_closing"
 ENTITY, ENTITY_LABEL = "acc.year_end_closings", "إقفال السنة"
 ACTION_NAMES = {"close": "إقفال السنة", "reopen": "إلغاء الإقفال"}
+MONTHS = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر",
+          "ديسمبر")
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
 REASON_MAX = 500
@@ -222,10 +224,19 @@ class YearClosingService:
                                    "«الحسابات الافتراضية».", "default_accounts"))
         fc = self.repository.foreign_balances(year, tx)
         if fc:
+            # «💱 إعادة تقييم العملات» (0065 — قرار المستخدم 2026-12-10): تنبيه (مش منع) لو آخر شهر مااتقيّمش.
             what = " · ".join(f"{f['code']} {f['name']} {fmt(f['amount_fc'])} {f['currency_code']}" for f in fc[:4])
             more = f" و{len(fc) - 4} كمان" if len(fc) > 4 else ""
-            out.append(check("wr", f"فيه أرصدة بعملة أجنبية: {what}{more} — بسعر الدفاتر؛ تقييم آخر السنة مش جزء من "
-                                   "الإقفال (لو عايز تعمله، قبل الإقفال)."))
+            last_month = dt.date(year["end_date"].year, year["end_date"].month, 1)
+            run = self.repository.fx_revaluation_for(last_month, tx)
+            label = f"{MONTHS[last_month.month - 1]} {last_month.year}"
+            if run is not None and run["status"] == "posted":
+                out.append(check("ok", f"{label} اتقيّم ({run['doc_no']}) — الأرصدة بالعملة الأجنبية بسعر الإقفال في "
+                                       "الميزانية."))
+            else:
+                out.append(check("wr", f"{label} مااتقيّمش وفيه أرصدة بعملة أجنبية: {what}{more} — بسعر الدفاتر؛ "
+                                       "اعمل «💱 إعادة تقييم العملات» للشهر ده قبل الإقفال (تنبيه بس — مش إجباري).",
+                                 "fx_revaluation"))
         cheques = self.repository.open_cheques(tx)
         if cheques:
             what = " · ".join(f"{CHEQUE_OPEN.get(c['status'], c['status'])} {c['n']}" for c in cheques)

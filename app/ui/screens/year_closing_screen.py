@@ -74,7 +74,8 @@ QLabel#kvValue { color:#111827; font-size:14px; font-weight:900; }
 """
 ICONS = {"ok": ("✔", OK), "no": ("✖", BAD), "wr": ("⚠", WARN), "in": ("ℹ", INFO)}
 FIX_NAMES = {"journal_entries": "القيود اليومية", "cost_differences": "فروق التكلفة",
-             "fiscal_years": "السنة المالية والفترات", "default_accounts": "الحسابات الافتراضية"}
+             "fiscal_years": "السنة المالية والفترات", "default_accounts": "الحسابات الافتراضية",
+             "fx_revaluation": "إعادة تقييم العملات"}
 ZERO = Decimal("0")
 
 
