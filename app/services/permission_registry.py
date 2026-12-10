@@ -318,6 +318,10 @@ SECTIONS: tuple[Section, ...] = (
                    actions=("view", "export")),
             Target("supplier_statement_detail", "كشف حساب مورد تفصيلي", "Supplier Statement (Detailed)",
                    kind="report", icon="🏭", actions=("view", "export")),
+            # دفتر الأستاذ (2026-12-10 — النموذج 1 «حساب ورا حساب»): كل الدليل أو حساب / كذا حساب · مستوى التجميع
+            # (الفرعي أو 1–4) · فلاتر مركز التكلفة وأمر التوريد والطرف · «⚙ الأعمدة» بتتحفظ للمستخدم.
+            Target("general_ledger", "دفتر الأستاذ", "General Ledger", kind="report", icon="📒",
+                   actions=("view", "export")),
         ), icon="📑"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(

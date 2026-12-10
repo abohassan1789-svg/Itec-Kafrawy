@@ -46,6 +46,7 @@
 | **69** (`0069_access_ref_expenses`) ✅ اتنفذ على DBITEC 2026-12-10 | `access_ref` (unique) على `exp.expenses` · `cash.custody_disbursements` · `cash.custody_settlements` |
 | **70** (`0070_access_ref_cheques`) ✅ اتنفذ على DBITEC 2026-12-10 | `access_ref` (unique) على `cash.cheques` (الشيكات غير المدفوعة من الأكسس) |
 | **71** (`0071_access_ref_stock_counts`) ✅ اتنفذ على DBITEC 2026-12-10 | `access_ref` (unique) على `inv.stock_counts` (Gard2 / 3hoda) و`inv.stock_transfers` (الشراء «الوهمي» ← المخزن الوهمي) |
+| **72** (`0072_user_prefs`) ⏳ مكتوب ومتجرّب على قواعد الاختبار — **بيتنفذ لوحده على DBITEC أول ما البرنامج يتفتح** | `sec.user_prefs` (المستخدم · المفتاح · القيمة JSON · PK على الاتنين · بيتمسح مع المستخدم) — تفضيلات كل مستخدم، أولها «⚙ الأعمدة» في «📒 دفتر الأستاذ» (upsert — آخر حفظ بيفضل) |
 | **66** (`0066_access_ids_master`) ✅ اتنفذ على DBITEC 2026-12-10 | `access_id` (رقم السجل في الأكسس · > 0 · unique لو مش فاضي) على `party.customers` · `party.suppliers` · `party.employees` · `cash.bank_accounts` · `acc.projects` — النقل مايتكررش والحركات بتتربط بيه · مفيش بيانات أكسس في السكريبت |
 | **67** (`0067_access_ids_documents`) ✅ اتنفذ على DBITEC 2026-12-10 | `access_id` على `purch.purchase_invoices` · `purch.purchase_returns` · `sales.sales_invoices` · `sales.sales_returns` — unique على (access_id، stock_kind) لأن مستند الأكسس بيتقسم فاتورة + بيان |
 | **68** (`0068_access_ref_cash`) ✅ اتنفذ على DBITEC 2026-12-10 | `access_ref` («جدول:رقم» · unique) على `cash.customer_receipts` · `cash.supplier_payments` · `acc.journal_entries` |
