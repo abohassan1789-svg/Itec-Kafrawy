@@ -228,3 +228,157 @@ def test_permission(env):
     codes = {r["permission_code"] for r in db.fetch_all(
         "SELECT permission_code FROM sec.permissions WHERE permission_code LIKE 'rep.purchases_report.%%'")}
     assert codes == {"rep.purchases_report.view", "rep.purchases_report.export"}
+
+
+# ---- الشاشة ----------------------------------------------------------------
+def make_screen(env, opened=None):
+    from app.ui.screens.purchases_report_screen import PurchasesReportScreen
+
+    opened = opened if opened is not None else []
+
+    class FakeWindow:
+        class table:  # noqa: N801
+            @staticmethod
+            def select_id(_i):
+                return True
+
+            @staticmethod
+            def clearSelection():  # noqa: N802
+                pass
+
+        def load(self, doc_id):
+            opened.append(("load", doc_id))
+            return True
+
+    def opener(key):
+        opened.append((key, None))
+        return FakeWindow()
+
+    return PurchasesReportScreen(env["service"], opener=opener, prefs=env["prefs"])
+
+
+def set_year(screen):
+    screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 1, 1))
+    screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 12, 31))
+
+
+def shown(screen):
+    return [screen.COLUMNS[c][0] for c in range(screen.table.columnCount()) if not screen.table.isColumnHidden(c)]
+
+
+def test_screen(env, monkeypatch, tmp_path):
+    from app.ui.screens import purchases_report_screen as mod
+
+    no = env["no"]
+    opened: list = []
+    screen = make_screen(env, opened)
+    try:
+        # بيفتح على كل الموردين وآخر شهرين · الأعمدة الافتراضية
+        f = screen.filters()
+        assert f["supplier_id"] is None and (f["date_from"], f["date_to"]) == env["service"].default_period()
+        assert screen.period_buttons.checkedButton().text() == "آخر شهرين" and screen.result["is_all"]
+        assert shown(screen) == list(mod.DEFAULT_COLUMNS)
+        assert not screen.new_button.isVisible() and not screen.search.isVisibleTo(screen)
+        set_year(screen)
+        t, rows = screen.table, screen.table.rows
+        assert [r["kind"] for r in rows] == ["line"] * 6 + ["total_purchase", "total_return", "grand"]
+        assert screen.cards["docs"][0].text() == "5" and screen.cards["purchase"][0].text() == "3,600.00"
+        assert screen.cards["return"][0].text() == "180.00" and screen.cards["total"][0].text() == "3,758.80"
+        assert screen.cards["vat"][0].text() == "338.80" and "4 فاتورة · 1 مرتجع" in screen.cards["docs"][1].text()
+        col = {k: c for c, (k, _t) in enumerate(screen.COLUMNS)}
+        assert t.item(0, col["doc_no"]).text() == no["A"] and t.item(0, col["qty"]).text() == "10"
+        assert t.item(0, col["net"]).text() == "900.00" and t.item(0, col["total"]).text() == "1,026.00"
+        back = next(r for r, row in enumerate(rows) if row.get("is_return"))
+        assert t.item(back, col["total"]).text().endswith("-205.20") and "تالف" in t.item(back, col["item"]).text()
+        grand = len(rows) - 1
+        assert "صافي المشتريات" in t.item(grand, 0).text() and t.columnSpan(grand, 0) == screen.MONEY_START
+        assert t.item(grand, col["total"]).text() == "3,758.80"
+        assert "6 سطر في 5 مستند" in screen.count_label.text()
+        # الفلاتر: المورد (وعمود المورد بيستخبى) · المخزن · النوع · من غير رقم إلكتروني · المسودات · البحث
+        screen.supplier_edit.set_value(env["other"])
+        assert "supplier" not in shown(screen) and "مؤسسة النيل" in screen.title_label.text()
+        assert [r["doc_no"] for r in screen.table.rows if r["kind"] == "line"] == [no["B"]]
+        screen.supplier_edit.set_value(mod.ALL_ID)
+        screen.warehouse_combo.setCurrentIndex(screen.warehouse_combo.findData(env["site"]))
+        assert {r["doc_no"] for r in screen.table.rows if r["kind"] == "line"} == {no["B"]}
+        assert "مخزن الموقع" in screen.title_label.text()
+        screen.warehouse_combo.setCurrentIndex(0)
+        screen.kind_combo.setCurrentIndex(screen.kind_combo.findData("return"))
+        assert [r["kind"] for r in screen.table.rows] == ["line", "grand"]
+        screen.kind_combo.setCurrentIndex(0)
+        screen.noe_check.setChecked(True)
+        assert [r["doc_no"] for r in screen.table.rows if r["kind"] == "line"] == [no["C"], no["S"]]
+        screen.noe_check.setChecked(False)
+        screen.drafts_check.setChecked(True)
+        assert any(r.get("is_draft") for r in screen.table.rows) and "شامل المسودات" in screen.summary_label.text()
+        screen.drafts_check.setChecked(False)
+        screen.category_edit.set_value(env["install"])
+        assert [r["doc_no"] for r in screen.table.rows if r["kind"] == "line"] == [no["S"]]
+        screen.category_edit.set_value(mod.ALL_ID)
+        screen.find_edit.setText("DL-1")
+        screen.run()
+        assert {r["doc_no"] for r in screen.table.rows if r["kind"] == "line"} == {no["A"]}
+        screen.find_edit.clear()
+        # دبل كليك ← الفاتورة / المرتجع في شاشتها
+        screen._on_double_click(back, 0)
+        assert opened == [("purchase_returns", None), ("load", env["ret"])]
+        screen._on_double_click(0, 0)
+        assert opened[-2:] == [("purchase_invoices", None), ("load", env["inv"]["A"])]
+        # ⚙ الأعمدة: إظهار المخزن وأمر التوريد · إخفاء التاريخ ← الكلام بيتنقل · بيتحفظ · الإكسل بالظاهر بس
+        assert "في «كل الموردين» بس" in screen.column_actions["supplier"].text()
+        assert not screen.column_actions["item"].isEnabled()
+        screen.column_actions["warehouse"].setChecked(True)
+        screen.column_actions["e_invoice_no"].setChecked(True)
+        screen.column_actions["doc_date"].setChecked(False)
+        assert "warehouse" in shown(screen) and "doc_date" not in shown(screen) and screen._anchor == "doc_no"
+        grand = len(screen.table.rows) - 1
+        assert "صافي المشتريات" in t.item(grand, col["doc_no"]).text()
+        assert t.columnSpan(grand, col["doc_no"]) == screen.MONEY_START - col["doc_no"]
+        saved = env["prefs"].get("purchases_report.columns")
+        assert "warehouse" in saved and "doc_date" not in saved
+        again = make_screen(env)
+        try:
+            assert again.visible_keys == saved
+        finally:
+            again.close()
+            again.deleteLater()
+        target = tmp_path / "pur.xlsx"
+        monkeypatch.setattr("app.ui.screens.purchases_report_screen.QFileDialog.getSaveFileName",
+                            lambda *_a, **_k: (str(target), ""))
+        screen.export_excel()
+        assert target.exists() and "اتصدّر" in env["shown"][-1]
+        from openpyxl import load_workbook
+
+        ws = load_workbook(target).active
+        assert [c.value for c in ws[1]] == [dict(screen.COLUMNS)[k] for k in shown(screen)]
+        assert ws.cell(ws.max_row, 1).value.startswith("صافي المشتريات")
+        screen.reset_columns()
+        assert shown(screen) == list(mod.DEFAULT_COLUMNS)
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+def test_screen_export_permission(env):
+    db = env["db"]
+    admin_id = one(db, "SELECT id FROM sec.app_users WHERE username = %s", DEFAULT_ADMIN_USERNAME)
+    SESSION.start({"id": admin_id, "username": "clerk", "is_admin": False, "full_access": False},
+                  {"rep.purchases_report.view"})
+    screen = make_screen(env)
+    try:
+        assert screen.result is not None and not screen.export_button.isEnabled()
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+def test_menu_and_registry(env):
+    from app.services import navigation_service as nav
+    from app.services import permission_registry as reg
+    from app.ui.screen_registry import SCREEN_FACTORIES
+
+    target = reg.find_target("rep", "purchases_report")
+    assert target.kind == "report" and target.action_codes() == ("view", "export") and target.icon == "🧾"
+    assert "purchases_report" in SCREEN_FACTORIES
+    item = nav.find_item(nav.menu_tree(SESSION.can), "purchases_report")
+    assert item is not None and item["module"] == "rep" and item["title"] == "تقرير المشتريات"
