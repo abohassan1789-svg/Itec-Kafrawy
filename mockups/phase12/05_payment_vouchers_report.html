@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نماذج تقرير سندات الصرف — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6330;--b:#2563EB;--bd:#1D4ED8;--r:#DC2626;--gr:#4B5563;
+ --bo:#D7DEE7;--cb:#E5E7EB;--bg:#F5F7FA;--ro:#F4F6F9;--sel:#E7F6EE;--tot:#E8F5EC;--totb:#BFE6CF;--ft:#EAF6EF;--ftb:#D7EBDF;--tx:#111827}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;background:#DCE3EA;color:var(--tx);font-size:13px}
+.top{background:var(--gd);color:#fff;padding:12px 20px;position:sticky;top:0;z-index:20}
+.top h1{margin:0 0 3px;font-size:19px;font-weight:900}.top p{margin:0;font-size:13px;opacity:.92}
+.wrap{padding:16px;max-width:1560px;margin:auto}
+.note{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.75}
+.note ul,.qs ol{margin:4px 0 0;padding-right:20px}
+.qs{background:#EFF6FF;color:#1E3A8A;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}
+.qs li{margin-bottom:3px}
+.cmp{display:flex;gap:14px;align-items:stretch;margin-bottom:12px}
+.chg{flex:1;background:#fff;border:1px solid var(--cb);border-radius:8px;padding:10px 14px}
+.chg h4{margin:0 0 6px;color:var(--g);font-size:14px}
+.chg li{margin-bottom:5px;line-height:1.6;font-weight:700;font-size:12.5px}
+.mnav{position:sticky;top:54px;z-index:15;background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px 10px;margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.mnav b{color:var(--g);font-weight:900;margin-left:4px}
+.mnav span{cursor:pointer;border:1px solid var(--bo);border-radius:8px;padding:4px 11px;font-weight:800;background:#fff;color:#334155}
+.mnav span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.mnav .go{margin-right:auto;display:flex;gap:6px}.mnav .go span{background:#F1F5F9}
+.mh{margin:0 0 4px;color:var(--g);font-size:19px;font-weight:900}
+.mh i{font-style:normal;display:inline-block;background:var(--g);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;margin-left:6px}
+.md{color:#475569;font-size:13.5px;margin:0 0 8px}
+.demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FFFBEB;border:1px dashed #F59E0B;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12.5px;font-weight:800;color:#92400E}
+.chip{cursor:pointer;border:1px dashed #B45309;border-radius:12px;padding:2px 10px;background:#fff}
+.chip.on{background:#B45309;color:#fff;border-style:solid}
+.scr{background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.15);position:relative}
+.wbar{height:30px;background:#fff;border-bottom:1px solid var(--cb);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px}
+.wbar .x{margin-right:auto;color:#64748B;letter-spacing:10px}
+.body{padding:6px 12px 10px;display:flex;flex-direction:column;gap:8px}
+.hdr{display:flex;align-items:flex-start;gap:12px;padding:4px 4px 0}
+.ttl{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:#1F2D3D}
+.ttl .ic{color:var(--g);font-size:22px}
+.sub{color:#6B7280;font-size:12px;font-weight:700}
+.meta{margin-right:auto;color:#6B7280;font-size:12px;font-weight:700;line-height:1.6;text-align:left}
+.tbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 4px 6px;border-bottom:1px solid var(--cb)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:34px;padding:3px 10px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none}
+.btn.g{background:var(--g);color:#fff;border-color:var(--g)}.btn.g:hover{background:var(--gd)}
+.btn.b{background:var(--b);color:#fff;border-color:var(--b)}.btn.b:hover{background:var(--bd)}
+.btn.w{background:#fff;color:#374151;border-color:var(--bo)}.btn.w:hover{background:#F3F4F6}
+.btn.off{background:#EAECEF;color:#AEB6C0;border-color:#EAECEF;cursor:default}
+.card{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px 12px;box-shadow:0 2px 14px rgba(15,23,42,.09);min-width:0}
+.flt{display:flex;gap:12px 16px;align-items:flex-end;flex-wrap:wrap}
+.fl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl>label{font-size:12px;font-weight:700;color:#111827}
+.in,.sl{height:30px;border:1px solid var(--bo);border-radius:6px;background:#fff;padding:1px 8px;color:#111827;font:inherit;font-size:12px;font-weight:700;width:100%;outline:none}
+.in:focus,.sl:focus{border-color:var(--g)}
+.lkw{display:flex;gap:5px;align-items:center}.lkw .sl{flex:1}
+.lkb{width:30px;height:30px;flex-shrink:0;border-radius:6px;background:var(--g);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.pc{display:flex;gap:4px;flex-wrap:wrap}
+.pc span{cursor:pointer;border:1px solid var(--bo);border-radius:14px;padding:3px 10px;font-weight:800;font-size:11.5px;background:#fff;color:#475569}
+.pc span.on{background:var(--sel);border-color:var(--g);color:var(--g)}
+.tblw{border:1px solid var(--cb);border-radius:8px;overflow:auto;background:#fff;max-height:430px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-weight:700}
+.tbl th{background:var(--g);color:#fff;font-size:12px;font-weight:800;padding:9px 6px;text-align:center;position:sticky;top:0;z-index:1;white-space:nowrap}
+.tbl td{padding:7px 6px;border-bottom:1px solid #EEF1F4;color:#374151;text-align:center;white-space:nowrap}
+.tbl tr:nth-child(even) td{background:#FAFBFC}
+.tbl tr[data-i]{cursor:pointer}
+.tbl tr.sel td{background:var(--sel)!important;color:#0B3B23}
+.tbl td.nm{text-align:right;white-space:normal;min-width:220px}
+.tbl td.n{direction:ltr;font-variant-numeric:tabular-nums}
+.tbl td.in-a{color:#087443}.tbl td.out-a{color:#B91C1C}
+.tbl tr.ob td{background:#EFF6FF!important;color:#1D4ED8;font-weight:900}
+.tbl tr.tt td{background:var(--tot)!important;color:var(--g);font-weight:900;border-top:2px solid var(--totb)}
+.tbl tr.cl td{background:var(--g)!important;color:#fff;font-weight:900}
+.tbl tr.day td{background:#F1F5F9!important;color:#1F2D3D;font-weight:900;cursor:pointer;text-align:right;border-top:2px solid #CBD5E1}
+.tbl tr.day td .dt{display:inline-flex;gap:14px;margin-right:18px;font-weight:800;font-size:12px}
+.fc{display:block;color:#1D4ED8;font-size:11px;font-weight:700}
+.dc{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:800;background:#F1F5F9;color:#334155}
+.dc.RV,.dc.INV,.dc.CS,.dc.PD{background:#ECFDF3;color:#087443}
+.dc.PV,.dc.EXP,.dc.PUR,.dc.SRT,.dc.CD,.dc.PW{background:#FEF2F2;color:#B91C1C}
+.dc.CT{background:#EFF6FF;color:#1D4ED8}.dc.JV{background:#FEF3C7;color:#92400E}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sr{display:flex;flex-direction:column;justify-content:center;gap:2px;background:#F9FAFB;border:1px solid #EEF1F4;border-radius:8px;min-height:54px;padding:6px 12px;font-weight:700}
+.sr small{color:#6B7280;font-size:11.5px}
+.sr b{font-size:15px;font-weight:900;direction:ltr;text-align:right}
+.sr.in-s b{color:#087443}.sr.out-s b{color:#B91C1C}
+.sr.end{background:var(--tot);border-color:var(--totb)}.sr.end b{color:var(--g);font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px;box-shadow:0 2px 10px rgba(15,23,42,.07);border-top:4px solid #2563EB}
+.kpi small{display:block;color:#6B7280;font-weight:800;font-size:12px}
+.kpi b{display:block;font-size:20px;font-weight:900;direction:ltr;text-align:right;margin:2px 0}
+.kpi i{font-style:normal;color:#64748B;font-size:11.5px;font-weight:700}
+.kpi.k2{border-top-color:#16A34A}.kpi.k2 b{color:#087443}
+.kpi.k3{border-top-color:#DC2626}.kpi.k3 b{color:#B91C1C}
+.kpi.k4{border-top-color:var(--g);background:var(--tot)}.kpi.k4 b{color:var(--g)}
+.row{display:flex;gap:12px;align-items:stretch}
+.row>.grow{flex:1;min-width:0}
+.side{width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:120px;padding:6px 4px 0;border-bottom:1px solid var(--cb)}
+.chart .c{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end;cursor:pointer}
+.chart .bars{display:flex;gap:2px;align-items:flex-end;height:100%}
+.chart .bars i{display:block;width:9px;border-radius:3px 3px 0 0}
+.chart .bars i.ii{background:#16A34A}.chart .bars i.oo{background:#DC2626}
+.chart .c small{font-size:10px;color:#64748B;font-weight:800}
+.chart .c.on small{color:var(--g)}
+.leg{display:flex;gap:12px;font-size:11.5px;font-weight:800;color:#475569;margin-top:4px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:4px;vertical-align:middle}
+.mini{width:100%;border-collapse:collapse;font-size:12px;font-weight:700}
+.mini th{background:#F1F5F9;color:#334155;padding:6px 5px;font-weight:800;text-align:right}
+.mini td{padding:6px 5px;border-bottom:1px solid #EEF1F4}
+.mini td.n,.mini th.n{text-align:left;direction:ltr}
+.secT{display:flex;align-items:center;gap:8px;color:var(--g);font-size:14px;font-weight:900;margin:0 0 6px}
+.book{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.book .card{padding:8px 10px}
+.book h4{margin:0 0 6px;font-size:14px;font-weight:900;display:flex;justify-content:space-between}
+.book .ri h4{color:#087443}.book .ro h4{color:#B91C1C}
+.book .ri .tbl th{background:#15803D}.book .ro .tbl th{background:#B91C1C}
+.eq{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px;font-weight:900}
+.eq .bx{border-radius:10px;padding:6px 14px;text-align:center;min-width:150px}
+.eq .bx small{display:block;font-size:11.5px;color:#64748B;font-weight:800}
+.eq .bx b{font-size:16px;direction:ltr;display:block}
+.eq .op{font-size:22px;color:#64748B}
+.eq .b1{background:#EFF6FF}.eq .b1 b{color:#1D4ED8}.eq .b2{background:#ECFDF3}.eq .b2 b{color:#087443}
+.eq .b3{background:#FEF2F2}.eq .b3 b{color:#B91C1C}.eq .b4{background:var(--g)}.eq .b4 b,.eq .b4 small{color:#fff}
+.tlist{width:290px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.tc{background:#fff;border:1px solid var(--cb);border-right:5px solid #94A3B8;border-radius:10px;padding:8px 12px;cursor:pointer}
+.tc.on{border-right-color:var(--g);background:var(--sel);box-shadow:0 2px 10px rgba(19,122,56,.18)}
+.tc .t1{display:flex;justify-content:space-between;font-weight:900;font-size:13.5px}
+.tc .t1 span{color:#64748B;font-size:11.5px}
+.tc b{display:block;direction:ltr;text-align:right;font-size:17px;font-weight:900;color:var(--g);margin:3px 0 1px}
+.tc i{font-style:normal;color:#64748B;font-size:11.5px;font-weight:700}
+.tc.all{border-right-color:#2563EB}.tc.all b{color:#1D4ED8}
+.msg{border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE}
+.hid{display:none}
+/* إضافات تقرير المشتريات */
+.tbl td.neg,.tbl td .neg{color:#B91C1C}
+.tbl tr.rt td{background:#FFF5F5!important}
+.tbl tr.dr td{color:#9A3412!important;background:#FFF7ED!important}
+.tbl tr.dh td{background:#1F2D3D!important;color:#fff;font-weight:900;text-align:right;font-size:12.5px;cursor:pointer}
+.tbl tr.dh.r td{background:#7F1D1D!important}
+.tbl tr.dh td .x{font-weight:700;font-size:11.5px;opacity:.85;margin-right:12px}
+.tbl tr.ds td{background:#F8FAFC!important;color:#334155;font-weight:900;border-bottom:2px solid #CBD5E1}
+.tbl tr.gt td{background:#0F172A!important;color:#fff;font-weight:900;font-size:13.5px}
+.tbl tr.gap td{background:#fff!important;border:none;height:6px;padding:0}
+.tbl tr.sub td{background:#FCFDFE!important;font-weight:600;font-size:12px;color:#475569}
+.tbl td.tg{cursor:pointer;color:var(--g);font-weight:900;width:26px}
+.tbl td.dim{color:#475569;font-size:12px}
+.dc{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:800;background:#F1F5F9;color:#334155}
+.dc.PUR{background:#ECFDF3;color:#087443}.dc.PRT{background:#FEF2F2;color:#B91C1C}.dc.DRAFT{background:#FFEDD5;color:#9A3412}
+.tag{display:inline-block;border-radius:6px;padding:0 6px;font-size:11px;font-weight:800;background:#F1F5F9;color:#475569;margin-right:4px}
+.tag.w{background:#FEF9C3;color:#854D0E}.tag.s{background:#E0F2FE;color:#0369A1}.tag.c{background:#ECFDF3;color:#087443}
+.chk{display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:12px;cursor:pointer;user-select:none;height:30px}
+.chk input{accent-color:var(--g);width:15px;height:15px}
+.rad{display:inline-flex;border:1px solid var(--bo);border-radius:8px;overflow:hidden;height:30px}
+.rad span{padding:5px 10px;font-weight:800;font-size:11.5px;cursor:pointer;background:#fff;color:#475569;border-left:1px solid var(--bo)}
+.rad span:last-child{border-left:none}.rad span.on{background:var(--sel);color:var(--g)}
+.kpis5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.kpi.k5{border-top-color:#7C3AED}.kpi.k5 b{color:#6D28D9}
+.cm{position:relative;display:inline-block}
+.cmp-pop{position:absolute;top:38px;right:0;z-index:30;background:#fff;border:1px solid var(--bo);border-radius:10px;box-shadow:0 10px 24px rgba(15,23,42,.18);padding:6px;min-width:190px}
+.cmp-pop label{display:flex;gap:6px;align-items:center;padding:4px 8px;font-weight:800;font-size:12px;cursor:pointer;border-radius:6px}
+.cmp-pop label:hover{background:#F1F5F9}.cmp-pop label.lk{color:#94A3B8;cursor:default}
+.cmp-pop .rs{border-top:1px solid var(--cb);margin-top:4px;padding:6px 8px 2px;color:var(--g);font-weight:900;font-size:12px;cursor:pointer}
+.bar{height:8px;border-radius:4px;background:#E2E8F0;overflow:hidden;min-width:90px}.bar i{display:block;height:100%;background:var(--g)}
+.pane{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:8px 10px}
+.pane h4{margin:0 0 6px;color:var(--g);font-size:13.5px;font-weight:900;display:flex;justify-content:space-between}
+.pane h4 span{color:#64748B;font-size:11.5px;font-weight:800}
+.mini tr[data-i]{cursor:pointer}.mini tr.sel td{background:var(--sel)}
+.mini tr.tt td{background:var(--tot);color:var(--g);font-weight:900}
+.dc.PV{background:#FEF2F2;color:#B91C1C}
+.tag.t{background:#ECFDF3;color:#087443}.tag.b{background:#EFF6FF;color:#1D4ED8}.tag.a{background:#FEF3C7;color:#92400E}
+.tbl tr.al td{background:#FCFDFE!important;font-weight:600;font-size:12px;color:#475569}
+.tbl tr.al.adv td{background:#FFFBEB!important;color:#92400E}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>📈 المرحلة 12 «التقارير» — التقرير الثامن: 💸 تقرير سندات الصرف — 5 نماذج</h1>
+  <p>شاشة لوحدها في «📈 التقارير ← الخزينة والسندات» · من «سند الصرف» للموردين (المرحّل بس) · المبالغ بالجنيه · كل البيانات هنا وهمية</p>
+</div>
+<div class="wrap">
+
+<div class="note"><b>الفكرة:</b>
+<ul>
+<li><b>في الأكسس:</b> مكانش فيه تقرير لسندات الصرف (البند جديد — قرارك 2026-12-10). السندات كانت بتبان بس في كشف المورد أو كشف الخزنة.</li>
+<li><b>عندنا:</b> «سند الصرف» = مورد واحد + <b>صرف من خزنة أو حساب بنك</b> + المبلغ <b>بعملة السند</b> وسعره (والجنيه) + البيان + رقم الدفتر الورقي + أمر التوريد · و<b>بيتوزّع على فواتير الشراء</b> — واللي مااتوزّعش = <b>دفعة مقدمة</b> على حساب المورد · ولو السند بالدولار بسعر غير سعر الفاتورة ← <b>فرق عملة</b>.</li>
+<li><b>التقرير الجديد:</b> <b>بيفتح على «🏭 كل الموردين» وآخر شهرين</b> (01/11/2026 ← 31/12/2026) من غير ما تختار حاجة · كل الفلوس اللي خرجت للموردين في الفترة ومن أنهي خزنة أو بنك.</li>
+</ul></div>
+
+<div class="cmp">
+  <div class="chg"><h4>المشترك في كل النماذج</h4><ul>
+    <li>✅ <b>الفلاتر:</b> المورد 🔍 · <b>صرف من</b> (الكل / خزائن / بنوك) · <b>الخزنة أو الحساب البنكي</b> · العملة · أمر التوريد · بحث (رقم السند / المورد / البيان / رقم الدفتر) · ☑ «فيها دفعة مقدمة» · ☑ المسودات.</li>
+    <li>✅ <b>الفترة:</b> آخر شهرين افتراضياً + «الشهر ده · الشهر اللي فات · من أول السنة».</li>
+  </ul></div>
+  <div class="chg"><h4>&nbsp;</h4><ul>
+    <li>✅ <b>المبالغ بالجنيه</b> (زي الكشوف) — والسند بعملة أجنبية مكتوب جنبه مبلغه بعملته وسعره للعلم.</li>
+    <li>✅ <b>⚙ الأعمدة</b> (بتتحفظ لك) · دبل كليك = يفتح السند في شاشته · 📤 إكسل بالأعمدة اللي ظاهرة · 🖨 الطباعة في آخر المرحلة · صلاحية لوحدها (عرض · تصدير).</li>
+  </ul></div>
+</div>
+
+<div class="qs"><b>أسئلة محتاج ردك عليها (مع اختيار النموذج) — وجنب كل سؤال اقتراحي ✍:</b>
+<ol>
+<li><b>رقم النموذج</b> (1–5)؟ ✍ النموذج 1 «سطر لكل سند» — نفس شكل تقرير المشتريات والمبيعات.</li>
+<li><b>الشيكات الصادرة للموردين</b> (من «شيكات الموردين») تدخل في نفس التقرير؟ ✍ لأ افتراضياً — ☑ «+ الشيكات الصادرة» تظهرها بنوع «شيك» (رقم الشيك وتاريخ استحقاقه) عشان تشوف كل اللي اتدفع للمورد في مكان واحد.</li>
+<li><b>فواتير الشراء النقدي</b> (الفاتورة نفسها بتصرف من الخزنة من غير سند): تظهر هنا؟ ✍ لأ — دي في «تقرير المشتريات» بفلتر «نقدي»، والسندات هنا بس.</li>
+<li><b>الفواتير اللي السند سددها:</b> عمود «الفواتير» فيه أرقامها (والمبلغ لكل واحدة لما تقف عليه) ✍ أيوه ظاهر افتراضياً · و«دفعة مقدمة» و«فرق العملة» من ⚙ الأعمدة.</li>
+<li><b>مكان التقرير:</b> «📈 التقارير ← 🏦 الخزينة والسندات» (جروب جديد — وتقرير «سندات القبض» جنبه بعد كده)؟ ✍ أيوه — ولا تحت «🛒 المشتريات والمبيعات»؟</li>
+<li><b>إجماليات في الآخر:</b> إجمالي الخزائن · إجمالي البنوك · الإجمالي الكلي؟ ✍ أيوه — وكل خزنة / بنك سطر لوحده في النموذج 4.</li>
+</ol></div>
+
+<div class="mnav" id="mnav"></div>
+<div id="stage"></div>
+</div>
+
+<script>
+const f=n=>(Math.round(n*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fz=n=>Math.abs(n)<0.005?"":f(n);
+const dd=s=>s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4);
+const MON={"10":"أكتوبر","11":"نوفمبر","12":"ديسمبر"};
+// الخزائن والحسابات البنكية (وهمية): الاسم ← [النوع، العملة]
+const SRC={"الخزنة الرئيسية":["خزنة","EGP"],"خزنة الموقع":["خزنة","EGP"],"البنك الأهلي — جاري 1234":["بنك","EGP"],"بنك مصر — دولار 5678":["بنك","USD"]};
+// السندات (وهمية): رقم · تاريخ · مورد · صرف من · المبلغ بالعملة · السعر · البيان · رقم الدفتر · أمر التوريد · التوزيع [فاتورة، تاريخها، المبلغ بالعملة، سعر الفاتورة]
+const D=[
+ {no:"PV-2026-00101",d:"2026-10-28",s:"شركة الدلتا للكابلات",src:"الخزنة الرئيسية",a:20000,fx:1,ds:"دفعة من فاتورة كابلات أكتوبر",pap:"3288",prj:"PRJ-0007",A:[["PUR-2026-00049","2026-10-20",20000,1]]},
+ {no:"PV-2026-00112",d:"2026-11-04",s:"شركة المصباح للإنارة",src:"الخزنة الرئيسية",a:15000,fx:1,ds:"سداد فاتورة الإنارة",pap:"3301",prj:"",A:[["PUR-2026-00058","2026-11-10",15000,1]]},
+ {no:"PV-2026-00115",d:"2026-11-09",s:"شركة الدلتا للكابلات",src:"البنك الأهلي — جاري 1234",a:100000,fx:1,ds:"تحويل بنكي — باقي أكتوبر + نوفمبر",pap:"",prj:"PRJ-0007",A:[["PUR-2026-00049","2026-10-20",40876,1],["PUR-2026-00055","2026-11-03",50000,1]]},
+ {no:"PV-2026-00118",d:"2026-11-15",s:"المصرية للأدوات الكهربائية",src:"خزنة الموقع",a:8500,fx:1,ds:"نقدي من خزنة الموقع — قواطع",pap:"3317",prj:"PRJ-0009",A:[["PUR-2026-00061","2026-11-18",8500,1]]},
+ {no:"PV-2026-00121",d:"2026-11-25",s:"مؤسسة النيل للتوريدات",src:"البنك الأهلي — جاري 1234",a:50000,fx:1,ds:"دفعة مقدمة — توريدات ديسمبر",pap:"",prj:"PRJ-0009",A:[]},
+ {no:"PV-2026-00126",d:"2026-12-03",s:"شركة جلوبال للتحكم",src:"بنك مصر — دولار 5678",a:1500,fx:50.8,ds:"تحويل دولار — لوحة MCC",pap:"",prj:"PRJ-0009",A:[["PUR-2026-00066","2026-12-02",1500,50.5]]},
+ {no:"PV-2026-00129",d:"2026-12-06",s:"شركة الدلتا للكابلات",src:"الخزنة الرئيسية",a:12000,fx:1,ds:"باقي فاتورة نوفمبر",pap:"3342",prj:"PRJ-0007",A:[["PUR-2026-00055","2026-11-03",12000,1]]},
+ {no:"PV-2026-00133",d:"2026-12-08",s:"شركة المصباح للإنارة",src:"البنك الأهلي — جاري 1234",a:25000,fx:1,ds:"تحويل — كشافات",pap:"",prj:"",A:[["PUR-2026-00072","2026-12-05",18400,1]]},
+ {no:"PV-2026-00135",d:"2026-12-09",s:"مؤسسة النيل للتوريدات",src:"خزنة الموقع",a:6000,fx:1,ds:"نقدي — نقل ومعايرة",pap:"3350",prj:"PRJ-0009",A:[["PUR-2026-00070","2026-12-07",6000,1]]},
+ {no:"مسودة 14",d:"2026-12-10",dr:1,s:"مؤسسة النيل للتوريدات",src:"الخزنة الرئيسية",a:30000,fx:1,ds:"دفعة تحت الحساب",pap:"",prj:"PRJ-0009",A:[]}];
+D.forEach(x=>{x.k=SRC[x.src][0];x.cur=SRC[x.src][1];x.base=x.a*x.fx;
+ x.al=x.A.map(([inv,idt,am,rt])=>({inv,idt,am,rt,base:am*rt,fxd:am*(x.fx-rt)}));
+ const done=x.al.reduce((s,l)=>s+l.am,0);x.adv=(x.a-done)*x.fx;x.fxd=x.al.reduce((s,l)=>s+l.fxd,0);});
+const SUPS=[...new Set(D.map(x=>x.s))],SRCS=Object.keys(SRC);
+const PER=[["آخر شهرين","2026-11-01","2026-12-31"],["الشهر ده","2026-12-01","2026-12-31"],["الشهر اللي فات","2026-11-01","2026-11-30"],["من أول السنة","2026-01-01","2026-12-31"]];
+const COLS=[["d","التاريخ"],["no","السند"],["s","المورد"],["src","صرف من"],["cur","العملة"],["fc","المبلغ بالعملة"],["fx","السعر"],["base","المبلغ بالجنيه"],["inv","الفواتير اللي اتسددت"],["adv","دفعة مقدمة"],["fxd","فرق العملة"],["ds","البيان"],["pap","رقم الدفتر"],["prj","أمر التوريد"]];
+const DEF=["d","no","s","src","base","inv","ds"];
+const MONEY=["base","adv","fxd"];
+const V={m:1,per:0,sup:"",kind:"",src:"",cur:"",prj:"",q:"",adv:0,draft:0,grp:"s",sel:null,open:{},msg:"",cm:0,show:new Set(DEF)};
+function ok(x){const[,a,b]=PER[V.per];return x.d>=a&&x.d<=b&&(!V.sup||x.s===V.sup)&&(!V.kind||x.k===V.kind)&&(!V.src||x.src===V.src)&&(!V.cur||x.cur===V.cur)
+ &&(!V.prj||x.prj===V.prj)&&(!V.adv||x.adv>0.004)&&(V.draft||!x.dr)&&(!V.q||(x.no+x.s+x.ds+x.pap).includes(V.q));}
+function docs(){return D.filter(ok);}
+function sum(ds){const r={n:0,nt:0,nb:0,t:0,b:0,base:0,adv:0,fxd:0};ds.forEach(x=>{r.n++;r.base+=x.base;r.adv+=x.adv;r.fxd+=x.fxd;if(x.k==="خزنة"){r.nt++;r.t+=x.base;}else{r.nb++;r.b+=x.base;}});return r;}
+function say(t){V.msg=t;R();}
+function openDoc(no){say("↗ هيفتح "+(no.startsWith("PUR")?"فاتورة الشراء ":"سند الصرف ")+no+" في شاشته");}
+function wbar(){return `<div class="wbar">💸 <b>تقرير سندات الصرف</b> <span class="sub">📈 التقارير ← الخزينة والسندات</span><span class="x">— ▢ ✕</span></div>`;}
+function head(){const[,a,b]=PER[V.per];return `<div class="hdr"><div><div class="ttl"><span class="ic">💸</span>تقرير سندات الصرف</div>
+ <div class="sub">${V.sup||"🏭 كل الموردين"} · ${V.src||(V.kind?"كل ال"+(V.kind==="خزنة"?"خزائن":"بنوك"):"كل الخزائن والبنوك")} · ${V.draft?"المرحّل + المسودات":"المرحّل بس"} · المبالغ بالجنيه · من ${dd(a)} إلى ${dd(b)}</div></div>
+ <div class="meta">المستخدم: منى · 11/12/2026 10:15</div></div>`;}
+function colsMenu(){return `<span class="cm"><span class="btn w" onclick="V.cm=!V.cm;R()">⚙ الأعمدة</span>${V.cm?`<div class="cmp-pop">${COLS.map(([k,t])=>`<label class="${k==="no"?"lk":""}"><input type="checkbox" ${V.show.has(k)?"checked":""} ${k==="no"?"disabled":""} onchange="this.checked?V.show.add('${k}'):V.show.delete('${k}');R()">${t}${k==="no"?" (ثابت)":""}</label>`).join("")}<div class="rs" onclick="V.show=new Set(DEF);R()">↺ الأعمدة الافتراضية</div></div>`:""}</span>`;}
+function tools(){return `<div class="tbar"><span class="btn g" onclick="say('🔄 اتعرض التقرير من جديد')">عرض ▶</span>
+ <span class="btn b" onclick="say('📤 اتصدّر التقرير لإكسل بالأعمدة اللي ظاهرة: تقرير سندات الصرف 01-11-2026 — 31-12-2026.xlsx')">📤 تصدير إكسل</span>${colsMenu()}
+ <span class="btn off" title="الطباعة PDF في آخر المرحلة 12">🖨 طباعة (بعدين)</span>
+ <span style="margin-right:auto;color:#64748B;font-size:11.5px;font-weight:700">دبل كليك على أي سطر = يفتح السند</span></div>`;}
+function sel(lbl,key,opts,w,all){return `<div class="fl" style="width:${w||150}px"><label>${lbl}</label><select class="sl" onchange="V.${key}=this.value;V.sel=null;R()"><option value="">${all||"الكل"}</option>${opts.map(o=>`<option ${V[key]===o?"selected":""}>${o}</option>`).join("")}</select></div>`;}
+function lk(lbl,key,opts,w,all){return `<div class="fl" style="width:${w}px"><label>${lbl}</label><div class="lkw"><select class="sl" onchange="V.${key}=this.value;V.sel=null;R()"><option value="">${all}</option>${opts.map(o=>`<option ${V[key]===o?"selected":""}>${o}</option>`).join("")}</select><span class="lkb" title="اختار من القايمة">🔍</span></div></div>`;}
+function rad(lbl,key,opts){return `<div class="fl"><label>${lbl}</label><div class="rad">${opts.map(([v,t])=>`<span class="${V[key]===v?"on":""}" onclick="V.${key}='${v}';V.sel=null;R()">${t}</span>`).join("")}</div></div>`;}
+function filters(){const[,a,b]=PER[V.per];const srcs=SRCS.filter(s=>!V.kind||SRC[s][0]===V.kind);
+ return `<div class="card"><div class="flt">
+  ${lk("المورد","sup",SUPS,250,"🏭 كل الموردين")}
+  ${rad("صرف من","kind",[["","الكل"],["خزنة","💵 خزائن"],["بنك","🏦 بنوك"]])}
+  ${lk("الخزنة / الحساب البنكي","src",srcs,230,"كل الخزائن والبنوك")}
+  <div class="fl" style="width:105px"><label>من</label><input class="in n" value="${dd(a)}"></div>
+  <div class="fl" style="width:105px"><label>إلى</label><input class="in n" value="${dd(b)}"></div>
+  <div class="fl"><label>&nbsp;</label><div class="pc">${PER.map((p,i)=>`<span class="${V.per===i?"on":""}" onclick="V.per=${i};R()">${p[0]}</span>`).join("")}</div></div>
+ </div><div class="flt" style="margin-top:8px">
+  ${sel("العملة","cur",["EGP","USD"],90)}
+  ${sel("أمر التوريد","prj",["PRJ-0007","PRJ-0009"],110,"كل الأوامر")}
+  <div class="fl" style="width:230px"><label>بحث (رقم / مورد / بيان / رقم الدفتر)</label><input class="in" value="${V.q}" placeholder="مثلاً PV-2026 أو 3301" onchange="V.q=this.value;R()"></div>
+  <label class="chk" title="السندات اللي فيها جزء مااتوزّعش على فواتير (دفعة مقدمة على حساب المورد)"><input type="checkbox" ${V.adv?"checked":""} onchange="V.adv=this.checked?1:0;R()">فيها دفعة مقدمة</label>
+  <label class="chk"><input type="checkbox" ${V.draft?"checked":""} onchange="V.draft=this.checked?1:0;R()">المسودات</label>
+ </div></div>`;}
+function msg(){return V.msg?`<div class="msg">${V.msg}</div>`:"";}
+function kpis(r){return `<div class="kpis5">
+ <div class="kpi"><small>السندات</small><b>${r.n}</b><i>${r.nt} من خزائن · ${r.nb} من بنوك</i></div>
+ <div class="kpi k2"><small>💵 من الخزائن</small><b>${f(r.t)}</b><i>${r.base?(r.t/r.base*100).toFixed(1):0}% من الإجمالي</i></div>
+ <div class="kpi k5"><small>🏦 من البنوك</small><b>${f(r.b)}</b><i>${r.base?(r.b/r.base*100).toFixed(1):0}% من الإجمالي</i></div>
+ <div class="kpi k3"><small>دفعات مقدمة (مااتوزّعتش)</small><b>${f(r.adv)}</b><i>على حساب الموردين</i></div>
+ <div class="kpi k4"><small>إجمالي المصروف للموردين</small><b>${f(r.base)}</b><i>بالجنيه${r.fxd?" · فرق عملة "+f(r.fxd):""}</i></div></div>`;}
+function badge(x){return `<span class="dc ${x.dr?"DRAFT":"PV"}">${x.no}</span>`;}
+function srcTag(x){return `<span class="tag ${x.k==="خزنة"?"t":"b"}">${x.k==="خزنة"?"💵":"🏦"} ${x.src}</span>`;}
+function invs(x){return x.al.length?x.al.map(l=>`<span class="tag" title="${f(l.am)} ${x.cur}">${l.inv}</span>`).join("")+(x.adv>0.004?`<span class="tag a">+ مقدم</span>`:""):`<span class="tag a">دفعة مقدمة</span>`;}
+function cell(k,x){switch(k){
+ case"d":return `<td class="n">${dd(x.d)}</td>`;case"no":return `<td>${badge(x)}</td>`;case"s":return `<td class="nm" style="min-width:170px">${x.s}</td>`;
+ case"src":return `<td>${srcTag(x)}</td>`;case"cur":return `<td class="dim">${x.cur}</td>`;case"fc":return `<td class="n dim">${x.cur!=="EGP"?f(x.a)+" "+x.cur:""}</td>`;
+ case"fx":return `<td class="n dim">${x.cur!=="EGP"?x.fx:""}</td>`;case"base":return `<td class="n"><b>${f(x.base)}</b>${x.cur!=="EGP"?`<span class="fc">${f(x.a)} ${x.cur} × ${x.fx}</span>`:""}</td>`;
+ case"inv":return `<td style="text-align:right">${invs(x)}</td>`;case"adv":return `<td class="n">${fz(x.adv)}</td>`;case"fxd":return `<td class="n">${fz(x.fxd)}</td>`;
+ case"ds":return `<td class="nm" style="min-width:190px">${x.ds}</td>`;case"pap":return `<td class="dim">${x.pap}</td>`;case"prj":return `<td class="dim">${x.prj}</td>`;}}
+function totRow(ds,cls,label){const ks=COLS.map(c=>c[0]).filter(k=>V.show.has(k));let first=ks.findIndex(k=>MONEY.includes(k));if(first<1)first=1;
+ const r={base:0,adv:0,fxd:0};ds.forEach(x=>MONEY.forEach(k=>r[k]+=x[k]));
+ return `<tr class="${cls}"><td colspan="${first}" style="text-align:right">${label}</td>${ks.slice(first).map(k=>MONEY.includes(k)?`<td class="n">${f(r[k])}</td>`:"<td></td>").join("")}</tr>`;}
+// النموذج 1: سطر لكل سند
+function m1(){const ds=docs();const ks=COLS.map(c=>c[0]).filter(k=>V.show.has(k));
+ const body=ds.map((x,i)=>`<tr data-i class="${V.sel===i?"sel":""} ${x.dr?"dr":""}" onclick="V.sel=${i};R()" ondblclick="openDoc('${x.no}')">${ks.map(k=>cell(k,x)).join("")}</tr>`).join("");
+ const t=ds.filter(x=>x.k==="خزنة"),b=ds.filter(x=>x.k==="بنك");
+ return kpis(sum(ds))+`<div class="tblw" style="max-height:420px"><table class="tbl"><thead><tr>${ks.map(k=>`<th>${COLS.find(c=>c[0]===k)[1]}</th>`).join("")}</tr></thead><tbody>
+ ${body||`<tr><td colspan="${ks.length}">مفيش سندات صرف بالفلاتر دي</td></tr>`}
+ ${t.length&&b.length?totRow(t,"tt","💵 إجمالي الخزائن ("+t.length+" سند)")+totRow(b,"tt","🏦 إجمالي البنوك ("+b.length+" سند)"):""}${totRow(ds,"gt","إجمالي المصروف — "+ds.length+" سند")}</tbody></table></div>`;}
+// النموذج 2: سند ورا سند بالفواتير اللي سددها
+function m2(){const ds=docs();let h="";
+ ds.forEach(x=>{h+=`<tr class="dh" ondblclick="openDoc('${x.no}')"><td colspan="5">${badge(x)} &nbsp;${dd(x.d)} — ${x.s}
+  <span class="x">${x.k==="خزنة"?"💵":"🏦"} ${x.src} · ${x.ds}${x.pap?" · دفتر "+x.pap:""}${x.prj?" · "+x.prj:""}${x.cur!=="EGP"?` · ${f(x.a)} ${x.cur} × ${x.fx}`:""}</span></td></tr>`;
+  x.al.forEach(l=>{h+=`<tr class="al ${x.dr?"dr":""}" ondblclick="openDoc('${l.inv}')"><td class="nm" style="padding-right:26px">↳ <span class="dc PUR">${l.inv}</span> <span class="dim">بتاريخ ${dd(l.idt)}</span></td><td class="n">${x.cur!=="EGP"?f(l.am)+" "+x.cur:""}</td><td class="n dim">${x.cur!=="EGP"?l.rt:""}</td><td class="n">${fz(l.fxd)}</td><td class="n">${f(l.am*x.fx)}</td></tr>`;});
+  if(x.adv>0.004)h+=`<tr class="al adv"><td class="nm" style="padding-right:26px">↳ دفعة مقدمة على حساب المورد (مااتوزّعتش)</td><td></td><td></td><td></td><td class="n">${f(x.adv)}</td></tr>`;
+  h+=`<tr class="ds"><td colspan="4" style="text-align:right">إجمالي السند</td><td class="n">${f(x.base)}</td></tr><tr class="gap"><td colspan="5"></td></tr>`;});
+ const r=sum(ds);
+ return kpis(r)+`<div class="tblw" style="max-height:440px"><table class="tbl"><thead><tr><th>الفاتورة اللي اتسددت</th><th>بالعملة</th><th>سعر الفاتورة</th><th>فرق العملة</th><th>المبلغ بالجنيه</th></tr></thead><tbody>${h||`<tr><td colspan="5">مفيش سندات صرف بالفلاتر دي</td></tr>`}
+ <tr class="gt"><td colspan="3" style="text-align:right">إجمالي المصروف — ${r.n} سند · منه دفعات مقدمة ${f(r.adv)}</td><td class="n">${fz(r.fxd)}</td><td class="n">${f(r.base)}</td></tr></tbody></table></div>`;}
+// النموذج 3: تجميع
+const GRP=[["s","المورد"],["src","الخزنة / البنك"],["m","الشهر"],["prj","أمر التوريد"],["cur","العملة"]];
+function gkey(x){return V.grp==="s"?x.s:V.grp==="src"?x.src:V.grp==="m"?MON[x.d.slice(5,7)]+" "+x.d.slice(0,4):V.grp==="cur"?x.cur:(x.prj||"(من غير أمر توريد)");}
+function groups(ds){const m={};ds.forEach(x=>{const k=gkey(x);m[k]=m[k]||{k,ds:[],base:0,adv:0,fc:0};m[k].ds.push(x);m[k].base+=x.base;m[k].adv+=x.adv;m[k].fc+=x.a;});
+ return Object.values(m).sort((a,b)=>V.grp==="m"?(a.ds[0].d<b.ds[0].d?-1:1):b.base-a.base);}
+function m3(){const ds=docs(),gs=groups(ds),r=sum(ds),mx=Math.max(...gs.map(g=>g.base),1);let h="";
+ gs.forEach(g=>{h+=`<tr><td class="tg" onclick="V.open['${g.k}']=!V.open['${g.k}'];R()">${V.open[g.k]?"▾":"▸"}</td><td class="nm"><b>${g.k}</b></td><td>${g.ds.length}</td>${V.grp==="cur"?`<td class="n">${f(g.fc)} ${g.k}</td>`:""}<td class="n">${fz(g.adv)}</td><td class="n"><b>${f(g.base)}</b></td><td><div class="bar"><i style="width:${g.base/mx*100}%"></i></div><small>${r.base?(g.base/r.base*100).toFixed(1):0}%</small></td></tr>`;
+  if(V.open[g.k])g.ds.forEach(x=>{h+=`<tr class="sub" ondblclick="openDoc('${x.no}')"><td></td><td class="nm" style="padding-right:28px">${dd(x.d)} · ${badge(x)} ${V.grp==="s"?x.src:x.s} — ${x.ds}</td><td></td>${V.grp==="cur"?`<td class="n">${f(x.a)}</td>`:""}<td class="n">${fz(x.adv)}</td><td class="n">${f(x.base)}</td><td></td></tr>`;});});
+ return `<div class="flt" style="padding:0 4px">${rad("التجميع بـ","grp",GRP)}<span class="btn w" style="height:30px" onclick="Object.assign(V.open,Object.fromEntries(groups(docs()).map(g=>[g.k,1])));R()">▾ فتح الكل</span><span class="btn w" style="height:30px" onclick="V.open={};R()">▸ قفل الكل</span></div>`+kpis(r)+
+ `<div class="tblw" style="max-height:420px"><table class="tbl"><thead><tr><th></th><th>${GRP.find(g=>g[0]===V.grp)[1]}</th><th>سندات</th>${V.grp==="cur"?"<th>بالعملة</th>":""}<th>دفعات مقدمة</th><th>المبلغ بالجنيه</th><th>النسبة</th></tr></thead><tbody>${h||`<tr><td colspan="7">مفيش سندات صرف بالفلاتر دي</td></tr>`}
+ <tr class="gt"><td></td><td style="text-align:right">الإجمالي — ${gs.length} ${GRP.find(g=>g[0]===V.grp)[1]}</td><td>${r.n}</td>${V.grp==="cur"?"<td></td>":""}<td class="n">${f(r.adv)}</td><td class="n">${f(r.base)}</td><td>100%</td></tr></tbody></table></div>`;}
+// النموذج 4: دفترين — الخزائن | البنوك
+function book(ds,cls,title){const by={};ds.forEach(x=>{by[x.src]=by[x.src]||[];by[x.src].push(x);});let h="";
+ Object.entries(by).forEach(([s,xs])=>{h+=`<tr class="day"><td colspan="4">${s}<span class="dt"><span>${xs.length} سند</span><span>${f(xs.reduce((a,x)=>a+x.base,0))}</span></span></td></tr>`;
+  xs.forEach(x=>{h+=`<tr class="${x.dr?"dr":""}" ondblclick="openDoc('${x.no}')"><td class="n">${dd(x.d)}</td><td>${badge(x)}</td><td class="nm" style="min-width:140px">${x.s}</td><td class="n"><b>${f(x.base)}</b>${x.cur!=="EGP"?`<span class="fc">${f(x.a)} ${x.cur}</span>`:""}</td></tr>`;});});
+ const t=ds.reduce((a,x)=>a+x.base,0);
+ return `<div class="card ${cls}"><h4><span>${title}</span><span>${f(t)}</span></h4><div class="tblw" style="max-height:330px"><table class="tbl"><thead><tr><th>التاريخ</th><th>السند</th><th>المورد</th><th>المبلغ</th></tr></thead><tbody>${h||`<tr><td colspan="4">مفيش</td></tr>`}<tr class="tt"><td colspan="3" style="text-align:right">الإجمالي (${ds.length} سند)</td><td class="n">${f(t)}</td></tr></tbody></table></div></div>`;}
+function m4(){const ds=docs(),r=sum(ds);
+ return kpis(r)+`<div class="book">${book(ds.filter(x=>x.k==="خزنة"),"ri","💵 من الخزائن")}${book(ds.filter(x=>x.k==="بنك"),"ro","🏦 من البنوك")}</div>
+ <div class="eq"><div class="bx b2"><small>💵 الخزائن</small><b>${f(r.t)}</b></div><span class="op">+</span><div class="bx b1"><small>🏦 البنوك</small><b>${f(r.b)}</b></div><span class="op">=</span><div class="bx b4"><small>إجمالي المصروف للموردين</small><b>${f(r.base)}</b></div></div>`;}
+// النموذج 5: ملخص بالمورد فوق + سنداته تحت
+function m5(){const ds=docs(),r=sum(ds);const save=V.grp;V.grp="s";const gs=groups(ds);V.grp=save;
+ const cur=gs.find(x=>x.k===V.sel)||gs[0];const dl=cur?cur.ds:[];
+ return kpis(r)+`<div class="pane"><h4>🏭 الموردين<span>دوس على مورد تظهر سنداته تحت</span></h4><div class="tblw" style="max-height:190px"><table class="tbl"><thead><tr><th>المورد</th><th>سندات</th><th>💵 من الخزائن</th><th>🏦 من البنوك</th><th>دفعات مقدمة</th><th>الإجمالي</th><th>آخر سند</th></tr></thead><tbody>
+ ${gs.map(g=>{const t=g.ds.filter(x=>x.k==="خزنة").reduce((a,x)=>a+x.base,0);return `<tr data-i class="${cur&&g.k===cur.k?"sel":""}" onclick="V.sel='${g.k}';R()"><td class="nm"><b>${g.k}</b></td><td>${g.ds.length}</td><td class="n">${fz(t)}</td><td class="n">${fz(g.base-t)}</td><td class="n">${fz(g.adv)}</td><td class="n"><b>${f(g.base)}</b></td><td class="n">${dd(g.ds[g.ds.length-1].d)}</td></tr>`;}).join("")}
+ <tr class="gt"><td style="text-align:right">الإجمالي</td><td>${r.n}</td><td class="n">${f(r.t)}</td><td class="n">${f(r.b)}</td><td class="n">${f(r.adv)}</td><td class="n">${f(r.base)}</td><td></td></tr></tbody></table></div></div>
+ <div class="pane"><h4>📄 سندات: ${cur?cur.k:"—"}<span>${dl.length} سند · دبل كليك = يفتح السند</span></h4><div class="tblw" style="max-height:210px"><table class="tbl"><thead><tr><th>التاريخ</th><th>السند</th><th>صرف من</th><th>الفواتير اللي اتسددت</th><th>البيان</th><th>رقم الدفتر</th><th>المبلغ بالجنيه</th></tr></thead><tbody>
+ ${dl.map(x=>`<tr class="${x.dr?"dr":""}" ondblclick="openDoc('${x.no}')"><td class="n">${dd(x.d)}</td><td>${badge(x)}</td><td>${srcTag(x)}</td><td style="text-align:right">${invs(x)}</td><td class="nm">${x.ds}</td><td class="dim">${x.pap}</td><td class="n"><b>${f(x.base)}</b>${x.cur!=="EGP"?`<span class="fc">${f(x.a)} ${x.cur} × ${x.fx}</span>`:""}</td></tr>`).join("")}</tbody></table></div></div>`;}
+const M=[
+ {t:"سطر لكل سند (زي تقرير المشتريات)",d:"جدول واحد: كل سند صرف سطر — التاريخ · السند · المورد · صرف من (💵 خزنة / 🏦 بنك) · المبلغ بالجنيه (والدولار تحته) · الفواتير اللي اتسددت (أو «دفعة مقدمة») · البيان. في الآخر: إجمالي الخزائن · إجمالي البنوك · الإجمالي. 5 كروت فوق · ⚙ الأعمدة (جرّبها: العملة · دفعة مقدمة · فرق العملة · رقم الدفتر · أمر التوريد…).",r:m1},
+ {t:"سند ورا سند بالفواتير اللي سددها",d:"كل سند ليه رأس غامق (الرقم · التاريخ · المورد · صرف من · البيان · رقم الدفتر · العملة) وتحته الفواتير اللي اتسددت بيه (وسعرها وفرق العملة) وسطر «دفعة مقدمة» لو فيه جزء مااتوزّعش — وبعدها إجمالي السند.",r:m2},
+ {t:"تجميع (بالمورد · بالخزنة / البنك · بالشهر · بأمر التوريد · بالعملة)",d:"اختار «التجميع بـ» ← سطر لكل مورد (أو خزنة / بنك · شهر · أمر توريد · عملة): عدد السندات · الدفعات المقدمة · الإجمالي · نسبته بشريط — ودوس ▸ تنزل سنداته تحته.",r:m3},
+ {t:"دفترين: الخزائن | البنوك",d:"على اليمين كل اللي اتصرف من الخزائن وعلى الشمال كل اللي اتصرف من البنوك — كل خزنة / حساب بنكي عنوان لوحده بإجماليه وسنداته تحته · وتحت: الخزائن + البنوك = الإجمالي.",r:m4},
+ {t:"ملخص بالمورد فوق + سنداته تحت",d:"فوق جدول بالموردين: عدد السندات · من الخزائن · من البنوك · الدفعات المقدمة · الإجمالي · تاريخ آخر سند — دوس على أي مورد تظهر سنداته كاملة في الجدول اللي تحت.",r:m5}];
+function R(){
+ document.getElementById("mnav").innerHTML=`<b>النماذج:</b>`+M.map((m,i)=>`<span class="${V.m===i+1?"on":""}" onclick="go(${i+1})">${i+1}</span>`).join("")+`<div class="go"><span onclick="go(V.m>1?V.m-1:5)">◂ اللي قبله</span><span onclick="go(V.m<5?V.m+1:1)">اللي بعده ▸</span></div>`;
+ const m=M[V.m-1];const body=m.r();
+ document.getElementById("stage").innerHTML=`<h2 class="mh"><i>${V.m}</i>${m.t}</h2><p class="md">${m.d}</p>
+  <div class="demo">🎛 جرّب: <span class="chip ${V.sup==="شركة الدلتا للكابلات"?"on":""}" onclick="V.sup=V.sup?'':'شركة الدلتا للكابلات';V.sel=null;R()">مورد واحد: الدلتا</span>
+  <span class="chip ${V.kind==="بنك"?"on":""}" onclick="V.kind=V.kind?'':'بنك';V.src='';R()">البنوك بس</span>
+  <span class="chip ${V.cur==="USD"?"on":""}" onclick="V.cur=V.cur?'':'USD';R()">بالدولار</span>
+  <span class="chip ${V.adv?"on":""}" onclick="V.adv=V.adv?0:1;R()">فيها دفعة مقدمة</span>
+  <span class="chip ${V.draft?"on":""}" onclick="V.draft=V.draft?0:1;R()">+ المسودات</span>
+  <span class="chip ${V.per===3?"on":""}" onclick="V.per=V.per===3?0:3;R()">من أول السنة</span></div>
+  <div class="scr">${wbar()}<div class="body">${head()+tools()+filters()+msg()+body}</div></div>`;
+ V.msg="";}
+function go(n){V.m=n;V.sel=null;V.cm=0;R();window.scrollTo({top:document.getElementById("mnav").offsetTop-60,behavior:"smooth"});}
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;if(e.key==="ArrowLeft")go(V.m<5?V.m+1:1);if(e.key==="ArrowRight")go(V.m>1?V.m-1:5);});
+R();
+</script>
+</body>
+</html>
