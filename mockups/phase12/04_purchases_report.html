@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نماذج تقرير المشتريات — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6330;--b:#2563EB;--bd:#1D4ED8;--r:#DC2626;--gr:#4B5563;
+ --bo:#D7DEE7;--cb:#E5E7EB;--bg:#F5F7FA;--ro:#F4F6F9;--sel:#E7F6EE;--tot:#E8F5EC;--totb:#BFE6CF;--ft:#EAF6EF;--ftb:#D7EBDF;--tx:#111827}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;background:#DCE3EA;color:var(--tx);font-size:13px}
+.top{background:var(--gd);color:#fff;padding:12px 20px;position:sticky;top:0;z-index:20}
+.top h1{margin:0 0 3px;font-size:19px;font-weight:900}.top p{margin:0;font-size:13px;opacity:.92}
+.wrap{padding:16px;max-width:1560px;margin:auto}
+.note{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.75}
+.note ul,.qs ol{margin:4px 0 0;padding-right:20px}
+.qs{background:#EFF6FF;color:#1E3A8A;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}
+.qs li{margin-bottom:3px}
+.cmp{display:flex;gap:14px;align-items:stretch;margin-bottom:12px}
+.chg{flex:1;background:#fff;border:1px solid var(--cb);border-radius:8px;padding:10px 14px}
+.chg h4{margin:0 0 6px;color:var(--g);font-size:14px}
+.chg li{margin-bottom:5px;line-height:1.6;font-weight:700;font-size:12.5px}
+.mnav{position:sticky;top:54px;z-index:15;background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px 10px;margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.mnav b{color:var(--g);font-weight:900;margin-left:4px}
+.mnav span{cursor:pointer;border:1px solid var(--bo);border-radius:8px;padding:4px 11px;font-weight:800;background:#fff;color:#334155}
+.mnav span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.mnav .go{margin-right:auto;display:flex;gap:6px}.mnav .go span{background:#F1F5F9}
+.mh{margin:0 0 4px;color:var(--g);font-size:19px;font-weight:900}
+.mh i{font-style:normal;display:inline-block;background:var(--g);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;margin-left:6px}
+.md{color:#475569;font-size:13.5px;margin:0 0 8px}
+.demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FFFBEB;border:1px dashed #F59E0B;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12.5px;font-weight:800;color:#92400E}
+.chip{cursor:pointer;border:1px dashed #B45309;border-radius:12px;padding:2px 10px;background:#fff}
+.chip.on{background:#B45309;color:#fff;border-style:solid}
+.scr{background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.15);position:relative}
+.wbar{height:30px;background:#fff;border-bottom:1px solid var(--cb);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px}
+.wbar .x{margin-right:auto;color:#64748B;letter-spacing:10px}
+.body{padding:6px 12px 10px;display:flex;flex-direction:column;gap:8px}
+.hdr{display:flex;align-items:flex-start;gap:12px;padding:4px 4px 0}
+.ttl{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:#1F2D3D}
+.ttl .ic{color:var(--g);font-size:22px}
+.sub{color:#6B7280;font-size:12px;font-weight:700}
+.meta{margin-right:auto;color:#6B7280;font-size:12px;font-weight:700;line-height:1.6;text-align:left}
+.tbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 4px 6px;border-bottom:1px solid var(--cb)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:34px;padding:3px 10px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none}
+.btn.g{background:var(--g);color:#fff;border-color:var(--g)}.btn.g:hover{background:var(--gd)}
+.btn.b{background:var(--b);color:#fff;border-color:var(--b)}.btn.b:hover{background:var(--bd)}
+.btn.w{background:#fff;color:#374151;border-color:var(--bo)}.btn.w:hover{background:#F3F4F6}
+.btn.off{background:#EAECEF;color:#AEB6C0;border-color:#EAECEF;cursor:default}
+.card{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px 12px;box-shadow:0 2px 14px rgba(15,23,42,.09);min-width:0}
+.flt{display:flex;gap:12px 16px;align-items:flex-end;flex-wrap:wrap}
+.fl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl>label{font-size:12px;font-weight:700;color:#111827}
+.in,.sl{height:30px;border:1px solid var(--bo);border-radius:6px;background:#fff;padding:1px 8px;color:#111827;font:inherit;font-size:12px;font-weight:700;width:100%;outline:none}
+.in:focus,.sl:focus{border-color:var(--g)}
+.lkw{display:flex;gap:5px;align-items:center}.lkw .sl{flex:1}
+.lkb{width:30px;height:30px;flex-shrink:0;border-radius:6px;background:var(--g);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.pc{display:flex;gap:4px;flex-wrap:wrap}
+.pc span{cursor:pointer;border:1px solid var(--bo);border-radius:14px;padding:3px 10px;font-weight:800;font-size:11.5px;background:#fff;color:#475569}
+.pc span.on{background:var(--sel);border-color:var(--g);color:var(--g)}
+.tblw{border:1px solid var(--cb);border-radius:8px;overflow:auto;background:#fff;max-height:430px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-weight:700}
+.tbl th{background:var(--g);color:#fff;font-size:12px;font-weight:800;padding:9px 6px;text-align:center;position:sticky;top:0;z-index:1;white-space:nowrap}
+.tbl td{padding:7px 6px;border-bottom:1px solid #EEF1F4;color:#374151;text-align:center;white-space:nowrap}
+.tbl tr:nth-child(even) td{background:#FAFBFC}
+.tbl tr[data-i]{cursor:pointer}
+.tbl tr.sel td{background:var(--sel)!important;color:#0B3B23}
+.tbl td.nm{text-align:right;white-space:normal;min-width:220px}
+.tbl td.n{direction:ltr;font-variant-numeric:tabular-nums}
+.tbl td.in-a{color:#087443}.tbl td.out-a{color:#B91C1C}
+.tbl tr.ob td{background:#EFF6FF!important;color:#1D4ED8;font-weight:900}
+.tbl tr.tt td{background:var(--tot)!important;color:var(--g);font-weight:900;border-top:2px solid var(--totb)}
+.tbl tr.cl td{background:var(--g)!important;color:#fff;font-weight:900}
+.tbl tr.day td{background:#F1F5F9!important;color:#1F2D3D;font-weight:900;cursor:pointer;text-align:right;border-top:2px solid #CBD5E1}
+.tbl tr.day td .dt{display:inline-flex;gap:14px;margin-right:18px;font-weight:800;font-size:12px}
+.fc{display:block;color:#1D4ED8;font-size:11px;font-weight:700}
+.dc{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:800;background:#F1F5F9;color:#334155}
+.dc.RV,.dc.INV,.dc.CS,.dc.PD{background:#ECFDF3;color:#087443}
+.dc.PV,.dc.EXP,.dc.PUR,.dc.SRT,.dc.CD,.dc.PW{background:#FEF2F2;color:#B91C1C}
+.dc.CT{background:#EFF6FF;color:#1D4ED8}.dc.JV{background:#FEF3C7;color:#92400E}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sr{display:flex;flex-direction:column;justify-content:center;gap:2px;background:#F9FAFB;border:1px solid #EEF1F4;border-radius:8px;min-height:54px;padding:6px 12px;font-weight:700}
+.sr small{color:#6B7280;font-size:11.5px}
+.sr b{font-size:15px;font-weight:900;direction:ltr;text-align:right}
+.sr.in-s b{color:#087443}.sr.out-s b{color:#B91C1C}
+.sr.end{background:var(--tot);border-color:var(--totb)}.sr.end b{color:var(--g);font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px;box-shadow:0 2px 10px rgba(15,23,42,.07);border-top:4px solid #2563EB}
+.kpi small{display:block;color:#6B7280;font-weight:800;font-size:12px}
+.kpi b{display:block;font-size:20px;font-weight:900;direction:ltr;text-align:right;margin:2px 0}
+.kpi i{font-style:normal;color:#64748B;font-size:11.5px;font-weight:700}
+.kpi.k2{border-top-color:#16A34A}.kpi.k2 b{color:#087443}
+.kpi.k3{border-top-color:#DC2626}.kpi.k3 b{color:#B91C1C}
+.kpi.k4{border-top-color:var(--g);background:var(--tot)}.kpi.k4 b{color:var(--g)}
+.row{display:flex;gap:12px;align-items:stretch}
+.row>.grow{flex:1;min-width:0}
+.side{width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:120px;padding:6px 4px 0;border-bottom:1px solid var(--cb)}
+.chart .c{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end;cursor:pointer}
+.chart .bars{display:flex;gap:2px;align-items:flex-end;height:100%}
+.chart .bars i{display:block;width:9px;border-radius:3px 3px 0 0}
+.chart .bars i.ii{background:#16A34A}.chart .bars i.oo{background:#DC2626}
+.chart .c small{font-size:10px;color:#64748B;font-weight:800}
+.chart .c.on small{color:var(--g)}
+.leg{display:flex;gap:12px;font-size:11.5px;font-weight:800;color:#475569;margin-top:4px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:4px;vertical-align:middle}
+.mini{width:100%;border-collapse:collapse;font-size:12px;font-weight:700}
+.mini th{background:#F1F5F9;color:#334155;padding:6px 5px;font-weight:800;text-align:right}
+.mini td{padding:6px 5px;border-bottom:1px solid #EEF1F4}
+.mini td.n,.mini th.n{text-align:left;direction:ltr}
+.secT{display:flex;align-items:center;gap:8px;color:var(--g);font-size:14px;font-weight:900;margin:0 0 6px}
+.book{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.book .card{padding:8px 10px}
+.book h4{margin:0 0 6px;font-size:14px;font-weight:900;display:flex;justify-content:space-between}
+.book .ri h4{color:#087443}.book .ro h4{color:#B91C1C}
+.book .ri .tbl th{background:#15803D}.book .ro .tbl th{background:#B91C1C}
+.eq{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px;font-weight:900}
+.eq .bx{border-radius:10px;padding:6px 14px;text-align:center;min-width:150px}
+.eq .bx small{display:block;font-size:11.5px;color:#64748B;font-weight:800}
+.eq .bx b{font-size:16px;direction:ltr;display:block}
+.eq .op{font-size:22px;color:#64748B}
+.eq .b1{background:#EFF6FF}.eq .b1 b{color:#1D4ED8}.eq .b2{background:#ECFDF3}.eq .b2 b{color:#087443}
+.eq .b3{background:#FEF2F2}.eq .b3 b{color:#B91C1C}.eq .b4{background:var(--g)}.eq .b4 b,.eq .b4 small{color:#fff}
+.tlist{width:290px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.tc{background:#fff;border:1px solid var(--cb);border-right:5px solid #94A3B8;border-radius:10px;padding:8px 12px;cursor:pointer}
+.tc.on{border-right-color:var(--g);background:var(--sel);box-shadow:0 2px 10px rgba(19,122,56,.18)}
+.tc .t1{display:flex;justify-content:space-between;font-weight:900;font-size:13.5px}
+.tc .t1 span{color:#64748B;font-size:11.5px}
+.tc b{display:block;direction:ltr;text-align:right;font-size:17px;font-weight:900;color:var(--g);margin:3px 0 1px}
+.tc i{font-style:normal;color:#64748B;font-size:11.5px;font-weight:700}
+.tc.all{border-right-color:#2563EB}.tc.all b{color:#1D4ED8}
+.msg{border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE}
+.hid{display:none}
+/* إضافات تقرير المشتريات */
+.tbl td.neg,.tbl td .neg{color:#B91C1C}
+.tbl tr.rt td{background:#FFF5F5!important}
+.tbl tr.dr td{color:#9A3412!important;background:#FFF7ED!important}
+.tbl tr.dh td{background:#1F2D3D!important;color:#fff;font-weight:900;text-align:right;font-size:12.5px;cursor:pointer}
+.tbl tr.dh.r td{background:#7F1D1D!important}
+.tbl tr.dh td .x{font-weight:700;font-size:11.5px;opacity:.85;margin-right:12px}
+.tbl tr.ds td{background:#F8FAFC!important;color:#334155;font-weight:900;border-bottom:2px solid #CBD5E1}
+.tbl tr.gt td{background:#0F172A!important;color:#fff;font-weight:900;font-size:13.5px}
+.tbl tr.gap td{background:#fff!important;border:none;height:6px;padding:0}
+.tbl tr.sub td{background:#FCFDFE!important;font-weight:600;font-size:12px;color:#475569}
+.tbl td.tg{cursor:pointer;color:var(--g);font-weight:900;width:26px}
+.tbl td.dim{color:#475569;font-size:12px}
+.dc{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:800;background:#F1F5F9;color:#334155}
+.dc.PUR{background:#ECFDF3;color:#087443}.dc.PRT{background:#FEF2F2;color:#B91C1C}.dc.DRAFT{background:#FFEDD5;color:#9A3412}
+.tag{display:inline-block;border-radius:6px;padding:0 6px;font-size:11px;font-weight:800;background:#F1F5F9;color:#475569;margin-right:4px}
+.tag.w{background:#FEF9C3;color:#854D0E}.tag.s{background:#E0F2FE;color:#0369A1}.tag.c{background:#ECFDF3;color:#087443}
+.chk{display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:12px;cursor:pointer;user-select:none;height:30px}
+.chk input{accent-color:var(--g);width:15px;height:15px}
+.rad{display:inline-flex;border:1px solid var(--bo);border-radius:8px;overflow:hidden;height:30px}
+.rad span{padding:5px 10px;font-weight:800;font-size:11.5px;cursor:pointer;background:#fff;color:#475569;border-left:1px solid var(--bo)}
+.rad span:last-child{border-left:none}.rad span.on{background:var(--sel);color:var(--g)}
+.kpis5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.kpi.k5{border-top-color:#7C3AED}.kpi.k5 b{color:#6D28D9}
+.cm{position:relative;display:inline-block}
+.cmp-pop{position:absolute;top:38px;right:0;z-index:30;background:#fff;border:1px solid var(--bo);border-radius:10px;box-shadow:0 10px 24px rgba(15,23,42,.18);padding:6px;min-width:190px}
+.cmp-pop label{display:flex;gap:6px;align-items:center;padding:4px 8px;font-weight:800;font-size:12px;cursor:pointer;border-radius:6px}
+.cmp-pop label:hover{background:#F1F5F9}.cmp-pop label.lk{color:#94A3B8;cursor:default}
+.cmp-pop .rs{border-top:1px solid var(--cb);margin-top:4px;padding:6px 8px 2px;color:var(--g);font-weight:900;font-size:12px;cursor:pointer}
+.bar{height:8px;border-radius:4px;background:#E2E8F0;overflow:hidden;min-width:90px}.bar i{display:block;height:100%;background:var(--g)}
+.pane{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:8px 10px}
+.pane h4{margin:0 0 6px;color:var(--g);font-size:13.5px;font-weight:900;display:flex;justify-content:space-between}
+.pane h4 span{color:#64748B;font-size:11.5px;font-weight:800}
+.mini tr[data-i]{cursor:pointer}.mini tr.sel td{background:var(--sel)}
+.mini tr.tt td{background:var(--tot);color:var(--g);font-weight:900}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>📈 المرحلة 12 «التقارير» — التقرير السادس: 🧾 تقرير المشتريات (والمرتجعات) — 5 نماذج</h1>
+  <p>شاشة لوحدها في «📈 التقارير ← المشتريات والمبيعات» · من فواتير الشراء ومرتجعاتها (المرحّل بس) · المبالغ بالجنيه · كل البيانات هنا وهمية</p>
+</div>
+<div class="wrap">
+
+<div class="note"><b>الفكرة:</b>
+<ul>
+<li><b>في الأكسس:</b> «تقرير المشتريات» (من شاشة التقارير) و«تقرير مشتريات - مرتجع مشتريات» (mandob6): <b>سطر لكل صنف</b> — التاريخ · رقم الفاتورة · المورد · الصنف · الكمية · السعر · الإجمالي (وبالدولار) — بفلتر فترة · مورد · صنف · مشتريات / مرتجع · فاتورة / بيان · رئيسي / وهمي · الموظف. وتقرير لوحده «مشتريات بدون رقم داخلي» (الفواتير اللي مالهاش رقم إلكتروني).</li>
+<li><b>عندنا:</b> فاتورة الشراء ومرتجعها فيهم أكتر: رقم المورد · الرقم الإلكتروني · نقدي / آجل · أمر التوريد · الخصم · ض.ق.م · العملة وسعرها · سبب المرتجع.</li>
+<li><b>التقرير الجديد:</b> <b>بيفتح على «🏭 كل الموردين» وآخر شهرين</b> (01/11/2026 ← 31/12/2026) من غير ما تختار حاجة · <b>المرتجع بالسالب وبلون أحمر</b> فالصافي = المشتريات − المرتجعات.</li>
+</ul></div>
+
+<div class="cmp">
+  <div class="chg"><h4>المشترك في كل النماذج</h4><ul>
+    <li>✅ <b>الفلاتر:</b> المورد 🔍 · الصنف 🔍 · فئة الصنف · أمر التوريد · <b>النوع</b> (الكل / مشتريات / مرتجعات) · فاتورة / بيان · نقدي / آجل · ☑ «من غير رقم إلكتروني» (بدل تقرير الأكسس اللي لوحده) · ☑ المسودات · بحث.</li>
+    <li>✅ <b>الفترة:</b> آخر شهرين افتراضياً + «الشهر ده · الشهر اللي فات · من أول السنة».</li>
+  </ul></div>
+  <div class="chg"><h4>&nbsp;</h4><ul>
+    <li>✅ <b>المبالغ بالجنيه:</b> الصافي قبل الضريبة · ض.ق.م · الإجمالي — والفاتورة بعملة أجنبية مكتوب جنبها مبلغها بعملتها للعلم.</li>
+    <li>✅ <b>⚙ الأعمدة</b> (زي باقي التقارير — بتتحفظ لك) · دبل كليك = يفتح الفاتورة / المرتجع · 📤 إكسل بالأعمدة اللي ظاهرة · 🖨 الطباعة في آخر المرحلة · صلاحية لوحدها (عرض · تصدير).</li>
+  </ul></div>
+</div>
+
+<div class="qs"><b>أسئلة محتاج ردك عليها (مع اختيار النموذج) — وجنب كل سؤال اقتراحي ✍:</b>
+<ol>
+<li><b>رقم النموذج</b> (1–5)؟ ✍ النموذج 1 «سطر لكل صنف» (زي الأكسس) — وزرار «سطر لكل مستند» من النموذج 3 لما تحب تشوف الفواتير بس.</li>
+<li><b>المرتجعات:</b> في نفس التقرير بالسالب (والفلتر «النوع» يفصلهم) ولا تقرير لوحده؟ ✍ نفس التقرير بالسالب — والصافي في الآخر.</li>
+<li><b>المبالغ:</b> الصافي قبل الضريبة والضريبة والإجمالي (الـ3) ولا الإجمالي بس زي الأكسس؟ ✍ الـ3 — واللي مش عايزه يشيله من ⚙ الأعمدة.</li>
+<li><b>«مشتريات بدون رقم إلكتروني»:</b> ☑ فلتر هنا بدل تقرير لوحده؟ ✍ أيوه ☑ هنا (والبيان مالوش رقم إلكتروني فمابيظهرش فيه) — وتقرير «الفواتير اللي ناقصها الرقم الإلكتروني» (مبيعات ومشتريات) يفضل في آخر القايمة زي ما هو.</li>
+<li><b>فلاتر الأكسس «رئيسي / وهمي» و«الموظف»:</b> مالهمش مكان في فاتورة الشراء عندنا — نسيبهم؟ ✍ أيوه نسيبهم (الوهمي في المبيعات بس) · ونزوّد بدلهم «أمر التوريد» و«نقدي / آجل».</li>
+<li><b>الأصناف الخدمية</b> (تركيب · نقل…) تدخل في التقرير؟ ✍ أيوه — وفئتها «خدمات» فتقدر تفلترها.</li>
+<li><b>الكمية:</b> بوحدة الفاتورة (زي ما اتكتبت) ولا بالوحدة الأساسية؟ ✍ بوحدة الفاتورة وجنبها الوحدة · وفي «تجميع بالصنف» بالوحدة الأساسية عشان تتجمع صح.</li>
+</ol></div>
+
+<div class="mnav" id="mnav"></div>
+<div id="stage"></div>
+</div>
+
+<script>
+const f=n=>(Math.round(n*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fz=n=>Math.abs(n)<0.005?"":f(n);
+const fq=n=>(+n).toLocaleString("en-US",{maximumFractionDigits:3});
+const ng=n=>n<-0.004?`<span class="neg">${f(n)}</span>`:f(n);
+const dd=s=>s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4);
+const MON={"10":"أكتوبر","11":"نوفمبر","12":"ديسمبر","01":"يناير"};
+// الأصناف (وهمية): الاسم ← [الفئة، الوحدة]
+const IT={"كابل نحاس 4×16":["كابلات","متر"],"كابل نحاس 4×25":["كابلات","متر"],"لمبة LED 18 وات":["إنارة","قطعة"],"كشاف LED 50 وات":["إنارة","قطعة"],
+ "قاطع 32 أمبير":["لوحات وقواطع","قطعة"],"لوحة توزيع 12 خط":["لوحات وقواطع","قطعة"],"لوحة تحكم MCC":["لوحات وقواطع","قطعة"],"خدمة تركيب ومعايرة":["خدمات","خدمة"]};
+// المستندات (وهمية): نوع · رقم · تاريخ · مورد · رقم المورد · الرقم الإلكتروني · فاتورة/بيان · نقدي/آجل · أمر توريد · عملة · سعر · سطور [صنف، كمية، سعر، خصم%، ضريبة%]
+const D=[
+ {t:"PUR",no:"PUR-2026-00049",d:"2026-10-20",s:"شركة الدلتا للكابلات",sn:"DL-8790",e:"EG-24102033",k:"فاتورة",p:"آجل",prj:"PRJ-0007",L:[["كابل نحاس 4×16",300,178,0,14]]},
+ {t:"PUR",no:"PUR-2026-00055",d:"2026-11-03",s:"شركة الدلتا للكابلات",sn:"DL-8812",e:"EG-24110355",k:"فاتورة",p:"آجل",prj:"PRJ-0007",L:[["كابل نحاس 4×16",500,180,0,14],["كابل نحاس 4×25",200,260,5,14]]},
+ {t:"PUR",no:"PUR-2026-00058",d:"2026-11-10",s:"شركة المصباح للإنارة",sn:"M-1209",e:"",k:"فاتورة",p:"نقدي",prj:"",L:[["لمبة LED 18 وات",300,45,0,14],["كشاف LED 50 وات",40,320,0,14]]},
+ {t:"PUR",no:"PUR-2026-00061",d:"2026-11-18",s:"المصرية للأدوات الكهربائية",sn:"",e:"",k:"بيان",p:"آجل",prj:"PRJ-0009",L:[["قاطع 32 أمبير",60,210,0,0],["لوحة توزيع 12 خط",5,1850,0,0]]},
+ {t:"PRT",no:"PRT-2026-00012",d:"2026-11-22",s:"شركة الدلتا للكابلات",ref:"PUR-2026-00055",rs:"تالف",k:"فاتورة",p:"آجل",prj:"PRJ-0007",L:[["كابل نحاس 4×16",40,180,0,14]]},
+ {t:"PUR",no:"PUR-2026-00066",d:"2026-12-02",s:"شركة جلوبال للتحكم",sn:"GC-441",e:"EG-24120201",k:"فاتورة",p:"آجل",prj:"PRJ-0009",cur:"USD",fx:50.5,L:[["لوحة تحكم MCC",2,1200,0,14]]},
+ {t:"PUR",no:"PUR-2026-00070",d:"2026-12-07",s:"مؤسسة النيل للتوريدات",sn:"N-77",e:"EG-24120711",k:"فاتورة",p:"آجل",prj:"PRJ-0009",L:[["خدمة تركيب ومعايرة",1,8000,0,14],["لمبة LED 18 وات",200,44,2,14]]},
+ {t:"PRT",no:"PRT-2026-00015",d:"2026-12-09",s:"شركة المصباح للإنارة",ref:"PUR-2026-00058",rs:"مخالف للمواصفات",k:"فاتورة",p:"نقدي",prj:"",L:[["كشاف LED 50 وات",5,320,0,14]]},
+ {t:"PUR",no:"مسودة 9",d:"2026-12-10",dr:1,s:"شركة الدلتا للكابلات",sn:"DL-8840",e:"",k:"فاتورة",p:"آجل",prj:"PRJ-0007",L:[["كابل نحاس 4×25",100,262,0,14]]}];
+D.forEach(x=>{x.fx=x.fx||1;x.cur=x.cur||"EGP";const sg=x.t==="PRT"?-1:1;
+ x.ls=x.L.map(([it,q,pr,dp,vp],i)=>{const g=q*pr,dc=g*dp/100,n=g-dc,v=n*vp/100;
+  return {doc:x,i,it,cat:IT[it][0],u:IT[it][1],q:q*sg,pr:pr*x.fx,dc:dc*x.fx*sg,net:n*x.fx*sg,vat:v*x.fx*sg,tot:(n+v)*x.fx*sg,fc:(n+v)*sg};});
+ ["net","vat","tot","dc"].forEach(k=>x[k]=x.ls.reduce((s,l)=>s+l[k],0));});
+const SUPS=[...new Set(D.map(x=>x.s))],ITEMS=Object.keys(IT),CATS=[...new Set(Object.values(IT).map(v=>v[0]))];
+const PER=[["آخر شهرين","2026-11-01","2026-12-31"],["الشهر ده","2026-12-01","2026-12-31"],["الشهر اللي فات","2026-11-01","2026-11-30"],["من أول السنة","2026-01-01","2026-12-31"]];
+const COLS=[["d","التاريخ"],["no","المستند"],["s","المورد"],["it","الصنف"],["u","الوحدة"],["q","الكمية"],["pr","السعر"],["dc","الخصم"],["net","الصافي"],["vat","ض.ق.م"],["tot","الإجمالي"],["prj","أمر التوريد"],["k","فاتورة / بيان"],["p","نقدي / آجل"],["e","الرقم الإلكتروني"],["fc","بالعملة"]];
+const DEF=["d","no","s","it","u","q","pr","net","vat","tot"];
+const V={m:1,per:0,sup:"",item:"",cat:"",prj:"",typ:"",k:"",p:"",noE:0,draft:0,q:"",grp:"s",sel:null,open:{},msg:"",cm:0,show:new Set(DEF),one:0};
+function okDoc(x){const[,a,b]=PER[V.per];return x.d>=a&&x.d<=b&&(!V.sup||x.s===V.sup)&&(!V.typ||x.t===V.typ)&&(!V.k||x.k===V.k)&&(!V.p||x.p===V.p)&&(!V.prj||x.prj===V.prj)
+ &&(!V.noE||(x.t==="PUR"&&x.k==="فاتورة"&&!x.e))&&(V.draft||!x.dr)&&(!V.q||(x.no+x.s+(x.sn||"")).includes(V.q));}
+function okLine(l){return (!V.item||l.it===V.item)&&(!V.cat||l.cat===V.cat);}
+function docs(){return D.filter(okDoc).map(x=>({...x,vl:x.ls.filter(okLine)})).filter(x=>x.vl.length);}
+function lines(){return docs().flatMap(x=>x.vl);}
+function sum(ls){const r={pur:0,ret:0,net:0,vat:0,tot:0,n:0,np:0,nr:0};const seen=new Set();
+ ls.forEach(l=>{if(l.doc.t==="PUR")r.pur+=l.net;else r.ret+=-l.net;r.net+=l.net;r.vat+=l.vat;r.tot+=l.tot;if(!seen.has(l.doc.no)){seen.add(l.doc.no);r.n++;l.doc.t==="PUR"?r.np++:r.nr++;}});return r;}
+function say(t){V.msg=t;R();}
+function openDoc(no){say("↗ هيفتح "+(no.startsWith("PRT")?"المرتجع ":"الفاتورة ")+no+" في شاشتها");}
+function wbar(){return `<div class="wbar">🧾 <b>تقرير المشتريات</b> <span class="sub">📈 التقارير ← المشتريات والمبيعات</span><span class="x">— ▢ ✕</span></div>`;}
+function head(){const[,a,b]=PER[V.per];return `<div class="hdr"><div><div class="ttl"><span class="ic">🧾</span>تقرير المشتريات والمرتجعات</div>
+ <div class="sub">${V.sup||"🏭 كل الموردين"} · ${V.draft?"المرحّل + المسودات":"المرحّل بس"} · المبالغ بالجنيه · من ${dd(a)} إلى ${dd(b)}</div></div>
+ <div class="meta">المستخدم: منى · 11/12/2026 10:15</div></div>`;}
+function colsMenu(){return `<span class="cm"><span class="btn w" onclick="V.cm=!V.cm;R()">⚙ الأعمدة</span>${V.cm?`<div class="cmp-pop">${COLS.map(([k,t])=>`<label class="${k==="it"?"lk":""}"><input type="checkbox" ${V.show.has(k)?"checked":""} ${k==="it"?"disabled":""} onchange="this.checked?V.show.add('${k}'):V.show.delete('${k}');R()">${t}${k==="it"?" (ثابت)":""}</label>`).join("")}<div class="rs" onclick="V.show=new Set(DEF);R()">↺ الأعمدة الافتراضية</div></div>`:""}</span>`;}
+function tools(extra){return `<div class="tbar"><span class="btn g" onclick="say('🔄 اتعرض التقرير من جديد')">عرض ▶</span>
+ <span class="btn b" onclick="say('📤 اتصدّر التقرير لإكسل بالأعمدة اللي ظاهرة: تقرير المشتريات 01-11-2026 — 31-12-2026.xlsx')">📤 تصدير إكسل</span>${colsMenu()}
+ <span class="btn off" title="الطباعة PDF في آخر المرحلة 12">🖨 طباعة (بعدين)</span>${extra||""}
+ <span style="margin-right:auto;color:#64748B;font-size:11.5px;font-weight:700">دبل كليك على أي سطر = يفتح الفاتورة / المرتجع</span></div>`;}
+function sel(lbl,key,opts,w,all){return `<div class="fl" style="width:${w||150}px"><label>${lbl}</label><select class="sl" onchange="V.${key}=this.value;V.sel=null;R()"><option value="">${all||"الكل"}</option>${opts.map(o=>`<option ${V[key]===o?"selected":""}>${o}</option>`).join("")}</select></div>`;}
+function lk(lbl,key,opts,w,all){return `<div class="fl" style="width:${w}px"><label>${lbl}</label><div class="lkw"><select class="sl" onchange="V.${key}=this.value;V.sel=null;R()"><option value="">${all}</option>${opts.map(o=>`<option ${V[key]===o?"selected":""}>${o}</option>`).join("")}</select><span class="lkb" title="اختار من القايمة">🔍</span></div></div>`;}
+function rad(lbl,key,opts){return `<div class="fl"><label>${lbl}</label><div class="rad">${opts.map(([v,t])=>`<span class="${V[key]===v?"on":""}" onclick="V.${key}='${v}';V.sel=null;R()">${t}</span>`).join("")}</div></div>`;}
+function filters(){const[,a,b]=PER[V.per];
+ return `<div class="card"><div class="flt">
+  ${lk("المورد","sup",SUPS,250,"🏭 كل الموردين")}
+  ${lk("الصنف","item",ITEMS,210,"📦 كل الأصناف")}
+  <div class="fl" style="width:105px"><label>من</label><input class="in n" value="${dd(a)}"></div>
+  <div class="fl" style="width:105px"><label>إلى</label><input class="in n" value="${dd(b)}"></div>
+  <div class="fl"><label>&nbsp;</label><div class="pc">${PER.map((p,i)=>`<span class="${V.per===i?"on":""}" onclick="V.per=${i};R()">${p[0]}</span>`).join("")}</div></div>
+ </div><div class="flt" style="margin-top:8px">
+  ${rad("النوع","typ",[["","الكل"],["PUR","مشتريات"],["PRT","مرتجعات"]])}
+  ${sel("فئة الصنف","cat",CATS,125)}
+  ${sel("فاتورة / بيان","k",["فاتورة","بيان"],95)}
+  ${sel("نقدي / آجل","p",["نقدي","آجل"],90)}
+  ${sel("أمر التوريد","prj",["PRJ-0007","PRJ-0009"],105,"كل الأوامر")}
+  <div class="fl" style="width:150px"><label>بحث (رقم / مورد)</label><input class="in" value="${V.q}" placeholder="مثلاً PUR أو DL-" onchange="V.q=this.value;R()"></div>
+  <label class="chk" title="فواتير الشراء (مش البيان) اللي لسه مالهاش رقم إلكتروني — بدل تقرير الأكسس «مشتريات بدون رقم داخلي»"><input type="checkbox" ${V.noE?"checked":""} onchange="V.noE=this.checked?1:0;R()">من غير رقم إلكتروني</label>
+  <label class="chk"><input type="checkbox" ${V.draft?"checked":""} onchange="V.draft=this.checked?1:0;R()">المسودات</label>
+ </div></div>`;}
+function msg(){return V.msg?`<div class="msg">${V.msg}</div>`:"";}
+function kpis(r){return `<div class="kpis5">
+ <div class="kpi"><small>المستندات</small><b>${r.n}</b><i>${r.np} فاتورة · ${r.nr} مرتجع</i></div>
+ <div class="kpi k2"><small>المشتريات (قبل الضريبة)</small><b>${f(r.pur)}</b><i>${r.np} فاتورة</i></div>
+ <div class="kpi k3"><small>المرتجعات (قبل الضريبة)</small><b>${f(r.ret)}</b><i>${r.pur?(r.ret/r.pur*100).toFixed(1):0}% من المشتريات</i></div>
+ <div class="kpi k5"><small>ض.ق.م (صافي)</small><b>${f(r.vat)}</b><i>مدخلات</i></div>
+ <div class="kpi k4"><small>صافي المشتريات</small><b>${f(r.tot)}</b><i>شامل الضريبة · قبلها ${f(r.net)}</i></div></div>`;}
+function badge(x){return `<span class="dc ${x.dr?"DRAFT":x.t}">${x.no}</span>`;}
+function cell(k,l){const x=l.doc;switch(k){
+ case"d":return `<td class="n">${dd(x.d)}</td>`;case"no":return `<td>${badge(x)}</td>`;case"s":return `<td class="nm" style="min-width:170px">${x.s}</td>`;
+ case"it":return `<td class="nm" style="min-width:150px">${l.it}${x.t==="PRT"?`<span class="tag w">${x.rs}</span>`:""}</td>`;case"u":return `<td class="dim">${l.u}</td>`;
+ case"q":return `<td class="n ${l.q<0?"neg":""}">${fq(l.q)}</td>`;case"pr":return `<td class="n">${f(l.pr)}</td>`;case"dc":return `<td class="n">${fz(l.dc)}</td>`;
+ case"net":return `<td class="n">${ng(l.net)}</td>`;case"vat":return `<td class="n">${fz(l.vat)&&ng(l.vat)}</td>`;case"tot":return `<td class="n"><b>${ng(l.tot)}</b></td>`;
+ case"prj":return `<td class="dim">${x.prj||""}</td>`;case"k":return `<td><span class="tag ${x.k==="بيان"?"s":""}">${x.k}</span></td>`;case"p":return `<td><span class="tag ${x.p==="نقدي"?"c":""}">${x.p}</span></td>`;
+ case"e":return `<td class="dim n">${x.e||(x.k==="فاتورة"&&x.t==="PUR"?`<span class="tag w">⚠ مالهاش</span>`:"")}</td>`;
+ case"fc":return `<td class="dim n">${x.cur!=="EGP"?`${f(l.fc)} ${x.cur} × ${x.fx}`:""}</td>`;}}
+const MONEY=["dc","net","vat","tot"];
+function totRow(ls,cls,label){const ks=COLS.map(c=>c[0]).filter(k=>V.show.has(k));const first=ks.findIndex(k=>MONEY.includes(k)||k==="q");
+ const r={dc:0,net:0,vat:0,tot:0};ls.forEach(l=>MONEY.forEach(k=>r[k]+=l[k]));
+ return `<tr class="${cls}"><td colspan="${first}" style="text-align:right">${label}</td>${ks.slice(first).map(k=>MONEY.includes(k)?`<td class="n">${f(r[k])}</td>`:"<td></td>").join("")}</tr>`;}
+// النموذج 1: سطر لكل صنف
+function m1(){const ls=lines();const ks=COLS.map(c=>c[0]).filter(k=>V.show.has(k));
+ const body=ls.map((l,i)=>`<tr data-i class="${V.sel===i?"sel":""} ${l.doc.t==="PRT"?"rt":""} ${l.doc.dr?"dr":""}" onclick="V.sel=${i};R()" ondblclick="openDoc('${l.doc.no}')">${ks.map(k=>cell(k,l)).join("")}</tr>`).join("");
+ const pur=ls.filter(l=>l.doc.t==="PUR"),ret=ls.filter(l=>l.doc.t==="PRT");
+ return kpis(sum(ls))+`<div class="tblw" style="max-height:420px"><table class="tbl"><thead><tr>${ks.map(k=>`<th>${COLS.find(c=>c[0]===k)[1]}</th>`).join("")}</tr></thead><tbody>
+ ${body||`<tr><td colspan="${ks.length}">مفيش مشتريات بالفلاتر دي</td></tr>`}
+ ${ret.length?totRow(pur,"tt","إجمالي المشتريات")+totRow(ret,"tt","إجمالي المرتجعات"):""}${totRow(ls,"gt","صافي المشتريات — "+ls.length+" سطر")}</tbody></table></div>`;}
+// النموذج 2: فاتورة ورا فاتورة
+function m2(){const ds=docs();let h="";
+ ds.forEach(x=>{h+=`<tr class="dh ${x.t==="PRT"?"r":""}" ondblclick="openDoc('${x.no}')"><td colspan="7">${badge(x)} &nbsp;${dd(x.d)} — ${x.s}
+  <span class="x">${x.t==="PRT"?`مرتجع من ${x.ref} · السبب: ${x.rs}`:`رقم المورد: ${x.sn||"—"} · الإلكتروني: ${x.e||(x.k==="فاتورة"?"⚠ مالهاش":"—")}`} · ${x.k} · ${x.p}${x.prj?" · "+x.prj:""}${x.cur!=="EGP"?` · ${x.cur} × ${x.fx}`:""}</span></td></tr>`;
+  x.vl.forEach(l=>{h+=`<tr class="${x.dr?"dr":""}" ondblclick="openDoc('${x.no}')"><td class="nm">${l.it}</td><td class="dim">${l.u}</td><td class="n ${l.q<0?"neg":""}">${fq(l.q)}</td><td class="n">${f(l.pr)}</td><td class="n">${fz(l.dc)}</td><td class="n">${ng(l.net)}</td><td class="n">${fz(l.vat)&&ng(l.vat)}</td></tr>`;});
+  const s=x.vl.reduce((a,l)=>({net:a.net+l.net,vat:a.vat+l.vat,tot:a.tot+l.tot}),{net:0,vat:0,tot:0});
+  h+=`<tr class="ds"><td colspan="5" style="text-align:right">إجمالي ${x.t==="PRT"?"المرتجع":"الفاتورة"} = ${ng(s.tot)} (شامل الضريبة)</td><td class="n">${ng(s.net)}</td><td class="n">${fz(s.vat)&&ng(s.vat)}</td></tr><tr class="gap"><td colspan="7"></td></tr>`;});
+ const r=sum(ds.flatMap(x=>x.vl));
+ return kpis(r)+`<div class="tblw" style="max-height:440px"><table class="tbl"><thead><tr><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>الصافي</th><th>ض.ق.م</th></tr></thead><tbody>${h||`<tr><td colspan="7">مفيش مشتريات بالفلاتر دي</td></tr>`}
+ <tr class="gt"><td colspan="5" style="text-align:right">صافي المشتريات — ${r.n} مستند · الإجمالي شامل الضريبة ${f(r.tot)}</td><td class="n">${f(r.net)}</td><td class="n">${f(r.vat)}</td></tr></tbody></table></div>`;}
+// ملخص بالمورد (للنموذج 3)
+function bySup(ls){const m={};ls.forEach(l=>{const k=l.doc.s;m[k]=m[k]||{k,pur:0,ret:0,tot:0};l.doc.t==="PUR"?m[k].pur+=l.net:m[k].ret+=-l.net;m[k].tot+=l.tot;});return Object.values(m).sort((a,b)=>b.tot-a.tot);}
+function m3(){const ds=docs();const ls=ds.flatMap(x=>x.vl);
+ const rows=ds.map((x,i)=>{const s=x.vl.reduce((a,l)=>({net:a.net+l.net,vat:a.vat+l.vat,tot:a.tot+l.tot}),{net:0,vat:0,tot:0});
+  return `<tr data-i class="${V.sel===i?"sel":""} ${x.t==="PRT"?"rt":""} ${x.dr?"dr":""}" onclick="V.sel=${i};R()" ondblclick="openDoc('${x.no}')"><td class="n">${dd(x.d)}</td><td>${badge(x)}</td><td class="nm" style="min-width:160px">${x.s}</td>
+   <td class="dim">${x.t==="PRT"?"من "+x.ref:(x.sn||"")}</td><td class="dim n">${x.e||(x.k==="فاتورة"&&x.t==="PUR"?`<span class="tag w">⚠ مالهاش</span>`:"")}</td><td><span class="tag ${x.k==="بيان"?"s":""}">${x.k}</span><span class="tag ${x.p==="نقدي"?"c":""}">${x.p}</span></td><td class="dim">${x.prj}</td>
+   <td>${x.vl.length}</td><td class="n">${ng(s.net)}</td><td class="n">${fz(s.vat)&&ng(s.vat)}</td><td class="n"><b>${ng(s.tot)}</b>${x.cur!=="EGP"?`<span class="fc">${f(x.vl.reduce((a,l)=>a+l.fc,0))} ${x.cur}</span>`:""}</td></tr>`;}).join("");
+ const r=sum(ls),bs=bySup(ls);
+ return kpis(r)+`<div class="row"><div class="grow"><div class="tblw" style="max-height:430px"><table class="tbl"><thead><tr><th>التاريخ</th><th>المستند</th><th>المورد</th><th>رقم المورد / الأصل</th><th>الرقم الإلكتروني</th><th>النوع</th><th>أمر التوريد</th><th>أصناف</th><th>الصافي</th><th>ض.ق.م</th><th>الإجمالي</th></tr></thead><tbody>${rows||`<tr><td colspan="11">مفيش مشتريات بالفلاتر دي</td></tr>`}
+  <tr class="gt"><td colspan="8" style="text-align:right">صافي المشتريات — ${r.n} مستند</td><td class="n">${f(r.net)}</td><td class="n">${f(r.vat)}</td><td class="n">${f(r.tot)}</td></tr></tbody></table></div></div>
+  <div class="side"><div class="pane"><h4>🏭 ملخص بالمورد<span>دبل كليك = فلتر</span></h4><table class="mini"><tr><th>المورد</th><th class="n">مشتريات</th><th class="n">مرتجع</th><th class="n">الصافي</th></tr>
+  ${bs.map(b=>`<tr data-i ondblclick="V.sup='${b.k}';R()"><td>${b.k}</td><td class="n">${fz(b.pur)}</td><td class="n" style="color:#B91C1C">${fz(b.ret)}</td><td class="n"><b>${f(b.tot)}</b></td></tr>`).join("")}
+  <tr class="tt"><td>الإجمالي</td><td class="n">${f(r.pur)}</td><td class="n">${f(r.ret)}</td><td class="n">${f(r.tot)}</td></tr></table>
+  <div style="color:#64748B;font-size:11.5px;font-weight:700;margin-top:6px">مشتريات / مرتجع قبل الضريبة · الصافي شامل الضريبة</div></div></div></div>`;}
+// النموذج 4: تجميع
+const GRP=[["s","المورد"],["it","الصنف"],["cat","فئة الصنف"],["m","الشهر"],["prj","أمر التوريد"]];
+function gkey(l){return V.grp==="s"?l.doc.s:V.grp==="it"?l.it:V.grp==="cat"?l.cat:V.grp==="m"?MON[l.doc.d.slice(5,7)]+" "+l.doc.d.slice(0,4):(l.doc.prj||"(من غير أمر توريد)");}
+function groups(ls){const m={};ls.forEach(l=>{const k=gkey(l);m[k]=m[k]||{k,ls:[],docs:new Set(),q:0,pur:0,ret:0,net:0,vat:0,tot:0};const g=m[k];g.ls.push(l);g.docs.add(l.doc.no);g.q+=l.q;l.doc.t==="PUR"?g.pur+=l.net:g.ret+=-l.net;g.net+=l.net;g.vat+=l.vat;g.tot+=l.tot;});
+ return Object.values(m).sort((a,b)=>V.grp==="m"?(a.ls[0].doc.d<b.ls[0].doc.d?-1:1):b.net-a.net);}
+function m4(){const ls=lines(),gs=groups(ls),r=sum(ls),mx=Math.max(...gs.map(g=>g.net),1);let h="";
+ gs.forEach((g,i)=>{h+=`<tr><td class="tg" onclick="V.open['${g.k}']=!V.open['${g.k}'];R()">${V.open[g.k]?"▾":"▸"}</td><td class="nm"><b>${g.k}</b></td><td>${g.docs.size}</td>${V.grp==="it"?`<td class="n">${fq(g.q)} ${g.ls[0].u}</td>`:""}
+  <td class="n">${fz(g.pur)}</td><td class="n neg">${fz(-g.ret)}</td><td class="n"><b>${f(g.net)}</b></td><td class="n">${f(g.vat)}</td><td class="n">${f(g.tot)}</td><td><div class="bar"><i style="width:${Math.max(0,g.net/mx*100)}%"></i></div><small>${r.net?(g.net/r.net*100).toFixed(1):0}%</small></td></tr>`;
+  if(V.open[g.k])g.ls.forEach(l=>{h+=`<tr class="sub ${l.doc.t==="PRT"?"rt":""}" ondblclick="openDoc('${l.doc.no}')"><td></td><td class="nm" style="padding-right:28px">${dd(l.doc.d)} · ${badge(l.doc)} ${V.grp==="it"?l.doc.s:l.it}</td><td></td>${V.grp==="it"?`<td class="n">${fq(l.q)}</td>`:""}<td class="n">${l.net>0?f(l.net):""}</td><td class="n neg">${l.net<0?f(l.net):""}</td><td class="n">${ng(l.net)}</td><td class="n">${fz(l.vat)&&ng(l.vat)}</td><td class="n">${ng(l.tot)}</td><td></td></tr>`;});});
+ return `<div class="flt" style="padding:0 4px">${rad("التجميع بـ","grp",GRP)}<span class="btn w" style="height:30px" onclick="Object.assign(V.open,Object.fromEntries(groups(lines()).map(g=>[g.k,1])));R()">▾ فتح الكل</span><span class="btn w" style="height:30px" onclick="V.open={};R()">▸ قفل الكل</span></div>`+kpis(r)+
+ `<div class="tblw" style="max-height:420px"><table class="tbl"><thead><tr><th></th><th>${GRP.find(g=>g[0]===V.grp)[1]}</th><th>مستندات</th>${V.grp==="it"?"<th>الكمية</th>":""}<th>المشتريات</th><th>المرتجعات</th><th>الصافي (قبل الضريبة)</th><th>ض.ق.م</th><th>الإجمالي</th><th>النسبة</th></tr></thead><tbody>${h||`<tr><td colspan="10">مفيش مشتريات بالفلاتر دي</td></tr>`}
+ <tr class="gt"><td></td><td style="text-align:right">الإجمالي — ${gs.length} ${GRP.find(g=>g[0]===V.grp)[1]}</td><td>${r.n}</td>${V.grp==="it"?"<td></td>":""}<td class="n">${f(r.pur)}</td><td class="n">${f(-r.ret)}</td><td class="n">${f(r.net)}</td><td class="n">${f(r.vat)}</td><td class="n">${f(r.tot)}</td><td>100%</td></tr></tbody></table></div>`;}
+// النموذج 5: ملخص فوق + تفصيل تحت
+function m5(){const ls=lines(),r=sum(ls);const g=V.grp==="it"?"it":"s";const save=V.grp;V.grp=g;const gs=groups(ls);V.grp=save;
+ const cur=gs.find(x=>x.k===V.sel)||gs[0];const dl=cur?cur.ls:[];
+ return `<div class="flt" style="padding:0 4px">${rad("الملخص بـ","grp",[["s","المورد"],["it","الصنف"]])}</div>`+kpis(r)+`<div class="row">
+ <div class="pane" style="flex:1;min-width:0"><h4>${g==="s"?"🏭 الموردين":"📦 الأصناف"}<span>دوس على سطر يظهر تفصيله تحت</span></h4><div class="tblw" style="max-height:190px"><table class="tbl"><thead><tr><th>${g==="s"?"المورد":"الصنف"}</th><th>مستندات</th>${g==="it"?"<th>الكمية</th>":""}<th>المشتريات</th><th>المرتجعات</th><th>الصافي</th><th>الإجمالي</th></tr></thead><tbody>
+ ${gs.map(x=>`<tr data-i class="${cur&&x.k===cur.k?"sel":""}" onclick="V.sel='${x.k}';R()"><td class="nm"><b>${x.k}</b></td><td>${x.docs.size}</td>${g==="it"?`<td class="n">${fq(x.q)} ${x.ls[0].u}</td>`:""}<td class="n">${fz(x.pur)}</td><td class="n neg">${fz(-x.ret)}</td><td class="n"><b>${f(x.net)}</b></td><td class="n">${f(x.tot)}</td></tr>`).join("")}
+ <tr class="gt"><td style="text-align:right">الإجمالي</td><td>${r.n}</td>${g==="it"?"<td></td>":""}<td class="n">${f(r.pur)}</td><td class="n">${f(-r.ret)}</td><td class="n">${f(r.net)}</td><td class="n">${f(r.tot)}</td></tr></tbody></table></div></div></div>
+ <div class="pane"><h4>📄 تفصيل: ${cur?cur.k:"—"}<span>${dl.length} سطر · دبل كليك = يفتح المستند</span></h4><div class="tblw" style="max-height:210px"><table class="tbl"><thead><tr><th>التاريخ</th><th>المستند</th><th>${g==="s"?"الصنف":"المورد"}</th><th>الكمية</th><th>السعر</th><th>الصافي</th><th>ض.ق.م</th><th>الإجمالي</th><th>فاتورة / بيان</th><th>الرقم الإلكتروني</th></tr></thead><tbody>
+ ${dl.map(l=>`<tr class="${l.doc.t==="PRT"?"rt":""}" ondblclick="openDoc('${l.doc.no}')"><td class="n">${dd(l.doc.d)}</td><td>${badge(l.doc)}</td><td class="nm">${g==="s"?l.it:l.doc.s}</td><td class="n ${l.q<0?"neg":""}">${fq(l.q)} <span class="dim">${l.u}</span></td><td class="n">${f(l.pr)}</td><td class="n">${ng(l.net)}</td><td class="n">${fz(l.vat)&&ng(l.vat)}</td><td class="n"><b>${ng(l.tot)}</b></td><td><span class="tag ${l.doc.k==="بيان"?"s":""}">${l.doc.k}</span></td><td class="dim n">${l.doc.e||""}</td></tr>`).join("")}</tbody></table></div></div>`;}
+const M=[
+ {t:"سطر لكل صنف (زي الأكسس)",d:"جدول واحد: كل صنف في كل فاتورة أو مرتجع سطر — التاريخ · المستند · المورد · الصنف · الكمية · السعر · الصافي · الضريبة · الإجمالي — المرتجع بالسالب وأحمر وجنبه سببه. في الآخر: إجمالي المشتريات · إجمالي المرتجعات · الصافي. 5 كروت فوق · ⚙ الأعمدة (جرّبها: أمر التوريد · الرقم الإلكتروني · بالعملة…).",r:m1},
+ {t:"فاتورة ورا فاتورة",d:"كل مستند ليه رأس غامق (الرقم · التاريخ · المورد · رقم المورد · الرقم الإلكتروني · فاتورة / بيان · نقدي / آجل · أمر التوريد · العملة) وتحته أصنافه وبعدها إجماليه — المرتجع رأسه أحمر ومكتوب فيه الفاتورة الأصلية والسبب. زي شكل الفاتورة المطبوعة.",r:m2},
+ {t:"قايمة المستندات + ملخص بالمورد جنبها",d:"سطر لكل فاتورة أو مرتجع (من غير الأصناف): رقم المورد · الرقم الإلكتروني (⚠ لو مالهاش) · النوع · أمر التوريد · عدد الأصناف · الصافي · الضريبة · الإجمالي (والعملة الأجنبية تحته) — وعلى اليمين «ملخص بالمورد» (دبل كليك على مورد = يفلتر عليه).",r:m3},
+ {t:"تجميع (بالمورد · بالصنف · بالفئة · بالشهر · بأمر التوريد)",d:"اختار «التجميع بـ» ← سطر لكل مورد (أو صنف / فئة / شهر / أمر توريد): عدد المستندات · الكمية (في الصنف) · المشتريات · المرتجعات · الصافي · الضريبة · الإجمالي · نسبته من الكل بشريط — ودوس ▸ تنزل سطوره تحته.",r:m4},
+ {t:"ملخص فوق + تفصيل تحت",d:"فوق جدول صغير بالموردين (أو الأصناف) وإجمالي كل واحد — دوس على أي سطر يظهر تفصيله كامل في الجدول اللي تحت (كل فاتورة ومرتجع بأصنافه).",r:m5}];
+function R(){
+ document.getElementById("mnav").innerHTML=`<b>النماذج:</b>`+M.map((m,i)=>`<span class="${V.m===i+1?"on":""}" onclick="go(${i+1})">${i+1}</span>`).join("")+`<div class="go"><span onclick="go(V.m>1?V.m-1:5)">◂ اللي قبله</span><span onclick="go(V.m<5?V.m+1:1)">اللي بعده ▸</span></div>`;
+ const m=M[V.m-1];const body=m.r();
+ document.getElementById("stage").innerHTML=`<h2 class="mh"><i>${V.m}</i>${m.t}</h2><p class="md">${m.d}</p>
+  <div class="demo">🎛 جرّب: <span class="chip ${V.typ==="PRT"?"on":""}" onclick="V.typ=V.typ==='PRT'?'':'PRT';R()">المرتجعات بس</span>
+  <span class="chip ${V.sup==="شركة الدلتا للكابلات"?"on":""}" onclick="V.sup=V.sup?'':'شركة الدلتا للكابلات';V.sel=null;R()">مورد واحد: الدلتا</span>
+  <span class="chip ${V.item==="لمبة LED 18 وات"?"on":""}" onclick="V.item=V.item?'':'لمبة LED 18 وات';V.sel=null;R()">صنف واحد: لمبة LED</span>
+  <span class="chip ${V.noE?"on":""}" onclick="V.noE=V.noE?0:1;R()">من غير رقم إلكتروني</span>
+  <span class="chip ${V.draft?"on":""}" onclick="V.draft=V.draft?0:1;R()">+ المسودات</span>
+  <span class="chip ${V.per===3?"on":""}" onclick="V.per=V.per===3?0:3;R()">من أول السنة</span></div>
+  <div class="scr">${wbar()}<div class="body">${head()+tools()+filters()+msg()+body}</div></div>`;
+ V.msg="";}
+function go(n){V.m=n;V.sel=null;V.cm=0;V.grp=n===5?"s":V.grp;R();window.scrollTo({top:document.getElementById("mnav").offsetTop-60,behavior:"smooth"});}
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;if(e.key==="ArrowLeft")go(V.m<5?V.m+1:1);if(e.key==="ArrowRight")go(V.m>1?V.m-1:5);});
+R();
+</script>
+</body>
+</html>
