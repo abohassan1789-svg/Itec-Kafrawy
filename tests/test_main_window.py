@@ -77,7 +77,7 @@ def test_menu_tree_admin_sees_everything():
     inv = tree[4]
     assert not inv["coming_soon"] and inv["count"] == 8                 # «المخازن» ← المخازن + الوحدات والماركات + أنواع الأصناف + الأصناف + بضاعة أول المدة + التحويل بين المخازن + الجرد والتسويات + فروق التكلفة
     rep = tree[6]
-    assert not rep["coming_soon"] and rep["count"] == 9                 # «التقارير» ← خزينة · بنك · عميل إجمالي / تفصيلي · مورد إجمالي / تفصيلي · دفتر الأستاذ · تقرير المشتريات · تقرير المبيعات (المرحلة 12)
+    assert not rep["coming_soon"] and rep["count"] == 10                # «التقارير» ← خزينة · بنك · عميل إجمالي / تفصيلي · مورد إجمالي / تفصيلي · دفتر الأستاذ · تقرير المشتريات · تقرير المبيعات · تقرير سندات الصرف (المرحلة 12)
 
 
 def test_menu_tree_hides_what_user_cannot_view():

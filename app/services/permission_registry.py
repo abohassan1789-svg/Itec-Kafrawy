@@ -334,6 +334,12 @@ SECTIONS: tuple[Section, ...] = (
             Target("sales_report", "تقرير المبيعات", "Sales Report", kind="report", icon="📊",
                    actions=("view", "export")),
         ), icon="🛒"),
+        Group("الخزينة والسندات", (
+            # تقرير سندات الصرف (2026-12-11 — النموذج 1 «سطر لكل سند»): السندات بس (مفيش شيكات ولا فواتير نقدي) ·
+            # فلاتر المورد · صرف من · الخزنة / البنك · العملة · أمر التوريد · ☑ فيها دفعة مقدمة · «⚙ الأعمدة».
+            Target("payment_vouchers_report", "تقرير سندات الصرف", "Payment Vouchers Report", kind="report",
+                   icon="💸", actions=("view", "export")),
+        ), icon="🏦"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
         Group("الإعدادات العامة", (
