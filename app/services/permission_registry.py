@@ -323,6 +323,13 @@ SECTIONS: tuple[Section, ...] = (
             Target("general_ledger", "دفتر الأستاذ", "General Ledger", kind="report", icon="📒",
                    actions=("view", "export")),
         ), icon="📑"),
+        Group("المشتريات والمبيعات", (
+            # تقرير المشتريات (2026-12-11 — النموذج 1 «سطر لكل صنف» زي الأكسس): المرتجع في نفس التقرير بالسالب ·
+            # فلاتر المورد · الصنف · الفئة · المخزن · أمر التوريد · النوع · فاتورة / بيان · نقدي / آجل ·
+            # ☑ من غير رقم إلكتروني · «⚙ الأعمدة».
+            Target("purchases_report", "تقرير المشتريات", "Purchases Report", kind="report", icon="🧾",
+                   actions=("view", "export")),
+        ), icon="🛒"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
         Group("الإعدادات العامة", (
