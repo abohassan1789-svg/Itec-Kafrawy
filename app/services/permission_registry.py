@@ -329,6 +329,10 @@ SECTIONS: tuple[Section, ...] = (
             # ☑ من غير رقم إلكتروني · «⚙ الأعمدة».
             Target("purchases_report", "تقرير المشتريات", "Purchases Report", kind="report", icon="🧾",
                    actions=("view", "export")),
+            # تقرير المبيعات (2026-12-11 — «زي تقرير المشتريات»): العميل بدل المورد · المرتجع بالسالب · الصرف الوهمي
+            # المأثّر على الحسابات داخل والباقي بـ ☑ «الصرف الوهمي» (مش داخل في الصافي) · التكلفة والربح من «⚙ الأعمدة».
+            Target("sales_report", "تقرير المبيعات", "Sales Report", kind="report", icon="📊",
+                   actions=("view", "export")),
         ), icon="🛒"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
