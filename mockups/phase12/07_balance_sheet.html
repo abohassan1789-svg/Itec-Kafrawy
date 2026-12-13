@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نماذج الميزانية العمومية — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6330;--b:#2563EB;--bd:#1D4ED8;--r:#DC2626;--gr:#4B5563;
+ --bo:#D7DEE7;--cb:#E5E7EB;--bg:#F5F7FA;--sel:#E7F6EE;--tot:#E8F5EC;--totb:#BFE6CF;--tx:#111827}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;background:#DCE3EA;color:var(--tx);font-size:13px}
+.top{background:var(--gd);color:#fff;padding:12px 20px;position:sticky;top:0;z-index:20}
+.top h1{margin:0 0 3px;font-size:19px;font-weight:900}.top p{margin:0;font-size:13px;opacity:.92}
+.wrap{padding:16px;max-width:1560px;margin:auto}
+.note{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.75}
+.note ul,.qs ol{margin:4px 0 0;padding-right:20px}
+.qs{background:#EFF6FF;color:#1E3A8A;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}
+.qs li{margin-bottom:3px}
+.cmp{display:flex;gap:14px;align-items:stretch;margin-bottom:12px}
+.chg{flex:1;background:#fff;border:1px solid var(--cb);border-radius:8px;padding:10px 14px}
+.chg h4{margin:0 0 6px;color:var(--g);font-size:14px}
+.chg li{margin-bottom:5px;line-height:1.6;font-weight:700;font-size:12.5px}
+.mnav{position:sticky;top:54px;z-index:15;background:#fff;border:1px solid var(--cb);border-radius:10px;padding:8px 10px;margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.mnav b{color:var(--g);font-weight:900;margin-left:4px}
+.mnav span{cursor:pointer;border:1px solid var(--bo);border-radius:8px;padding:4px 11px;font-weight:800;background:#fff;color:#334155}
+.mnav span.on{background:var(--g);color:#fff;border-color:var(--g)}
+.mnav .go{margin-right:auto;display:flex;gap:6px}.mnav .go span{background:#F1F5F9}
+.mh{margin:0 0 4px;color:var(--g);font-size:19px;font-weight:900}
+.mh i{font-style:normal;display:inline-block;background:var(--g);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;margin-left:6px}
+.md{color:#475569;font-size:13.5px;margin:0 0 8px}
+.demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FFFBEB;border:1px dashed #F59E0B;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12.5px;font-weight:800;color:#92400E}
+.chip{cursor:pointer;border:1px dashed #B45309;border-radius:12px;padding:2px 10px;background:#fff}
+.chip.on{background:#B45309;color:#fff;border-style:solid}
+.scr{background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.15)}
+.wbar{height:30px;background:#fff;border-bottom:1px solid var(--cb);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px}
+.wbar .x{margin-right:auto;color:#64748B;letter-spacing:10px}
+.body{padding:6px 12px 10px;display:flex;flex-direction:column;gap:8px}
+.hdr{display:flex;align-items:flex-start;gap:12px;padding:4px 4px 0}
+.ttl{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:#1F2D3D}
+.ttl .ic{color:var(--g);font-size:22px}
+.sub{color:#6B7280;font-size:12px;font-weight:700}
+.meta{margin-right:auto;color:#6B7280;font-size:12px;font-weight:700;line-height:1.6;text-align:left}
+.tbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 4px 6px;border-bottom:1px solid var(--cb)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:34px;padding:3px 10px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid;cursor:pointer;white-space:nowrap;user-select:none}
+.btn.g{background:var(--g);color:#fff;border-color:var(--g)}
+.btn.b{background:var(--b);color:#fff;border-color:var(--b)}
+.btn.w{background:#fff;color:#374151;border-color:var(--bo)}
+.card{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px 12px;box-shadow:0 2px 14px rgba(15,23,42,.09);min-width:0}
+.flt{display:flex;gap:12px 16px;align-items:flex-end;flex-wrap:wrap}
+.fl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl>label{font-size:12px;font-weight:700;color:#111827}
+.in,.sl{height:30px;border:1px solid var(--bo);border-radius:6px;background:#fff;padding:1px 8px;color:#111827;font:inherit;font-size:12px;font-weight:700;width:100%;outline:none}
+.lkw{display:flex;gap:5px;align-items:center}.lkw .sl{flex:1}
+.lkb{width:30px;height:30px;flex-shrink:0;border-radius:6px;background:var(--g);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.pc{display:flex;gap:4px;flex-wrap:wrap}
+.pc span{cursor:pointer;border:1px solid var(--bo);border-radius:14px;padding:3px 10px;font-weight:800;font-size:11.5px;background:#fff;color:#475569}
+.pc span.on{background:var(--sel);border-color:var(--g);color:var(--g)}
+.rad{display:inline-flex;border:1px solid var(--bo);border-radius:8px;overflow:hidden;height:30px}
+.rad span{padding:5px 10px;font-weight:800;font-size:11.5px;cursor:pointer;background:#fff;color:#475569;border-left:1px solid var(--bo)}
+.rad span:last-child{border-left:none}.rad span.on{background:var(--sel);color:var(--g)}
+.chk{display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:12px;cursor:pointer;user-select:none;height:30px}
+.chk input{accent-color:var(--g);width:15px;height:15px}
+.tblw{border:1px solid var(--cb);border-radius:8px;overflow:auto;background:#fff;max-height:520px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-weight:700}
+.tbl th{background:var(--g);color:#fff;font-size:12px;font-weight:800;padding:9px 8px;text-align:center;position:sticky;top:0;z-index:1;white-space:nowrap}
+.tbl td{padding:7px 8px;border-bottom:1px solid #EEF1F4;color:#374151;text-align:center;white-space:nowrap}
+.tbl td.nm{text-align:right;white-space:normal;min-width:260px}
+.tbl td.n{direction:ltr;font-variant-numeric:tabular-nums}
+.tbl td.neg{color:#B91C1C}.tbl td.pos{color:#087443}
+.tbl td.pct{color:#64748B;font-size:12px}
+.tbl tr.sec td{background:#F1F5F9;color:#1F2D3D;font-weight:900;text-align:right;border-top:2px solid #CBD5E1}
+.tbl tr.grp td{font-weight:900;color:#1F2D3D}
+.tbl tr.grp td.nm{cursor:pointer}
+.tbl tr.acc td{background:#FCFDFE;font-weight:600;font-size:12.5px;color:#475569}
+.tbl tr.acc td.nm{padding-right:34px;cursor:pointer}
+.tbl tr.acc:hover td{background:var(--sel)}
+.tbl tr.st td{background:var(--tot);color:var(--g);font-weight:900;border-top:2px solid var(--totb)}
+.tbl tr.net td{background:#0F172A;color:#fff;font-weight:900;font-size:14px}
+.tbl tr.net.loss td{background:#7F1D1D}
+.cd{color:#94A3B8;font-size:11px;font-weight:800;margin-left:6px}
+.tg{display:inline-block;width:16px;color:var(--g)}
+.up{color:#087443}.dn{color:#B91C1C}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:10px 14px;box-shadow:0 2px 10px rgba(15,23,42,.07);border-top:4px solid #2563EB}
+.kpi small{display:block;color:#6B7280;font-weight:800;font-size:12px}
+.kpi b{display:block;font-size:20px;font-weight:900;direction:ltr;text-align:right;margin:2px 0}
+.kpi i{font-style:normal;color:#64748B;font-size:11.5px;font-weight:700}
+.kpi.k2{border-top-color:#16A34A}.kpi.k2 b{color:#087443}
+.kpi.k3{border-top-color:#DC2626}.kpi.k3 b{color:#B91C1C}
+.kpi.k4{border-top-color:var(--g);background:var(--tot)}.kpi.k4 b{color:var(--g)}
+.kpi.k4.loss{border-top-color:#7F1D1D;background:#FEF2F2}.kpi.k4.loss b{color:#7F1D1D}
+.fx{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#F8FAFC;border:1px dashed #94A3B8;border-radius:8px;padding:7px 12px;font-weight:800;font-size:12.5px;color:#334155}
+.fx b{direction:ltr;display:inline-block}
+.fx .t{color:var(--g)}
+.row{display:flex;gap:12px;align-items:stretch}.row>.grow{flex:1;min-width:0}
+.side{width:340px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.pane{background:#fff;border:1px solid var(--cb);border-radius:12px;padding:8px 12px}
+.pane h4{margin:0 0 6px;color:var(--g);font-size:13.5px;font-weight:900;display:flex;justify-content:space-between}
+.pane h4 span{color:#64748B;font-size:11.5px;font-weight:800}
+.wf{display:flex;align-items:flex-end;gap:10px;height:240px;padding:10px 8px 0;border-bottom:2px solid #CBD5E1;position:relative}
+.wf .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
+.wf .c i{display:block;width:70%;border-radius:4px 4px 0 0;position:absolute;bottom:0}
+.wf .c b{position:absolute;font-size:11.5px;font-weight:900;direction:ltr;white-space:nowrap}
+.wf.lb{height:auto;border:none;padding:4px 8px 0;align-items:flex-start}.wf.lb span{flex:1;text-align:center;font-size:11.5px;font-weight:800;color:#475569}
+.mini{width:100%;border-collapse:collapse;font-size:12.5px;font-weight:700}
+.mini td{padding:6px 5px;border-bottom:1px solid #EEF1F4}
+.mini td.n{text-align:left;direction:ltr}
+.bar{height:8px;border-radius:4px;background:#E2E8F0;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:#DC2626}
+.tacc{display:grid;grid-template-columns:1fr 1fr;border:2px solid #1F2D3D;border-radius:6px;overflow:hidden;background:#fff}
+.tacc .hd{grid-column:1/3;background:#1F2D3D;color:#fff;text-align:center;font-weight:900;padding:7px;font-size:14px}
+.tacc .sd{padding:0}
+.tacc .sd:first-of-type{border-left:2px solid #1F2D3D}
+.tacc .sh{background:#F1F5F9;text-align:center;font-weight:900;padding:5px;border-bottom:1px solid #CBD5E1}
+.tacc table{width:100%;border-collapse:collapse;font-weight:700;font-size:12.5px}
+.tacc td{padding:6px 10px;border-bottom:1px solid #EEF1F4}
+.tacc td.n{text-align:left;direction:ltr;width:130px}
+.tacc tr.bal td{color:var(--g);font-weight:900;background:var(--tot)}
+.tacc tr.sum td{border-top:2px double #1F2D3D;font-weight:900;background:#F8FAFC}
+.msg{border-radius:8px;padding:6px 12px;font-weight:800;font-size:12.5px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE}
+.kpi.k5{border-top-color:#7C3AED}.kpi.k5 b{color:#6D28D9}
+.okb{display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-radius:8px;padding:7px 12px;font-weight:800;font-size:12.5px;background:var(--tot);border:1px solid var(--totb);color:var(--g)}
+.okb.bad{background:#FEF2F2;border-color:#FECACA;color:#B91C1C}
+.okb b{direction:ltr;display:inline-block}
+.rat{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.rat div{background:#fff;border:1px solid var(--cb);border-radius:10px;padding:6px 10px}
+.rat small{display:block;color:#6B7280;font-weight:800;font-size:11.5px}
+.rat b{display:block;font-size:16px;font-weight:900;direction:ltr;text-align:right}
+.rat i{font-style:normal;font-size:11px;font-weight:700;color:#64748B}
+.tbl tr.big td{background:#1F2D3D;color:#fff;font-weight:900;font-size:14px}
+.tbl tr.part td{background:#DCFCE7;color:#065F46;font-weight:900;text-align:right;font-size:14px;border-top:3px solid #86EFAC}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two .tblw{max-height:none}
+.stk{display:flex;gap:30px;justify-content:center;align-items:flex-end;height:280px;padding:10px}
+.stk .col{width:150px;display:flex;flex-direction:column-reverse;height:100%;border-radius:6px;overflow:hidden;border:1px solid #CBD5E1}
+.stk .col i{display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:900;font-size:11.5px;text-align:center;line-height:1.3}
+.stk .cap{text-align:center;font-weight:900;margin-top:6px}
+.gauge{height:10px;border-radius:5px;background:#E2E8F0;overflow:hidden;margin-top:4px}.gauge i{display:block;height:100%}
+.wc td.nm{min-width:320px}
+.tbl tr.minus td.nm{color:#B91C1C}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>📈 المرحلة 12 «التقارير» — القوائم المالية: 🏛 الميزانية العمومية (المركز المالي) — 5 نماذج</h1>
+  <p>شاشة لوحدها في «📈 التقارير ← 📑 القوائم المالية» بعد «📊 قائمة الدخل» · من دفتر اليومية بس (القيود المرحّلة) · المبالغ بالجنيه · كل البيانات هنا وهمية</p>
+</div>
+<div class="wrap">
+
+<div class="note"><b>الفكرة:</b>
+<ul>
+<li><b>في الأكسس:</b> مكانتش فيه ميزانية عمومية.</li>
+<li><b>عندنا:</b> <b>رصيد كل حساب أصول وخصوم وحقوق ملكية في تاريخ معيّن</b> من دفتر اليومية (زي الميزان ودفتر الأستاذ بالظبط) — والرصيد لازم = رصيده في ميزان المراجعة لنفس التاريخ.</li>
+<li><b>الترتيب من الدليل</b> (بالتصنيف مش بأكواد ثابتة): <b>الأصول المتداولة</b> (النقدية · البنوك · العملاء · أوراق القبض · المخزون · ضرايب لينا · العهد) + <b>الأصول غير المتداولة</b> (الأصول الثابتة − مجمع الإهلاك) = <b>إجمالي الأصول</b> — <b>الخصوم المتداولة</b> (الموردين · أوراق الدفع · الضرايب المستحقة · الدفعات المقدمة) + <b>طويلة الأجل</b> + <b>حقوق الملكية</b> (رأس المال · جاري الشركاء · الأرباح المحتجزة · <b>صافي ربح السنة الحالية من «قائمة الدخل»</b>) = <b>إجمالي الخصوم وحقوق الملكية</b>.</li>
+<li><b>لازم الجانبين يتساووا</b> (الأصول = الخصوم + حقوق الملكية) — وشريط أخضر ✔ بيأكّد، ولو فيه فرق بيطلع أحمر بالفرق.</li>
+</ul></div>
+
+<div class="cmp">
+  <div class="chg"><h4>المشترك في كل النماذج</h4><ul>
+    <li>✅ <b>في تاريخ:</b> آخر الشهر ده افتراضياً + «النهارده · آخر الشهر اللي فات · آخر السنة اللي فاتت».</li>
+    <li>✅ <b>مستوى التفصيل:</b> الأقسام · الحسابات الرئيسية (▸ تفتح الفرعي) · كل الحسابات — والحسابات اللي رصيدها صفر مابتظهرش.</li>
+    <li>✅ <b>مجمع الإهلاك بالسالب تحت الأصول الثابتة</b> وجاري الشركاء المدين (مسحوبات) بالسالب تحت حقوق الملكية — بين قوسين.</li>
+  </ul></div>
+  <div class="chg"><h4>&nbsp;</h4><ul>
+    <li>✅ <b>دبل كليك على أي حساب = يفتح «📒 دفتر الأستاذ»</b> للحساب ده من أول السنة لحد التاريخ · وعلى «صافي ربح السنة» = يفتح «📊 قائمة الدخل».</li>
+    <li>✅ 4 كروت (الأصول · الخصوم · حقوق الملكية · رأس المال العامل) + <b>النسب المالية</b> (التداول · السريعة · المديونية · الملكية).</li>
+    <li>✅ 📤 إكسل · ⚙ الأعمدة · 🖨 الطباعة في آخر المرحلة · صلاحية لوحدها (عرض · تصدير).</li>
+  </ul></div>
+</div>
+
+<div class="qs"><b>أسئلة محتاج ردك عليها (مع اختيار النموذج) — وجنب كل سؤال اقتراحي ✍:</b>
+<ol>
+<li><b>رقم النموذج</b> (1–5)؟ ✍ النموذج 1 «القايمة الرأسية» — ومعاها ☑ «مقارنة بآخر السنة اللي فاتت» بتضيف عمودين (الفرق · التغيّر) من النموذج 2.</li>
+<li><b>التاريخ الافتراضي:</b> آخر الشهر ده (زي قائمة الدخل) ولا النهارده؟ ✍ آخر الشهر ده.</li>
+<li><b>صافي ربح السنة اللي لسه ماتقفلتش:</b> سطر لوحده في حقوق الملكية «صافي ربح السنة الحالية (من أول السنة)» = نفس رقم «قائمة الدخل» · وأرباح سنين قبل كده لسه ماتقفلتش بتتحط على «الأرباح المحتجزة» (زي الميزان)؟ ✍ أيوه.</li>
+<li><b>قيد إقفال السنة:</b> لو التاريخ = آخر يوم في سنة مقفولة — الميزانية <b>من غير قيد الإقفال</b> (ربح السنة يفضل سطر لوحده زي الميزان وقائمة الدخل) ولا بعده (الربح يبان جوه المحتجزة)؟ ✍ من غير قيد الإقفال + ☑ «بعد الإقفال» زي ميزان المراجعة — والإجمالي واحد في الحالتين.</li>
+<li><b>الأرصدة العكسية</b> (عميل دائن / مورد مدين): الحساب بيظهر بصافيه زي الدفتر (كل العملاء في «1103» رصيد واحد)؟ ✍ أيوه بالصافي — وفصل العملاء الدائنين في الخصوم يبقى تحسين بعدين لو احتجته.</li>
+<li><b>المتداول وغير المتداول:</b> من «التصنيف» في شجرة الحسابات (متداول / غير متداول) — مش من الكود؟ ✍ أيوه (لو حساب متصنّف غلط يتصلّح من «شجرة الحسابات»).</li>
+<li><b>النسب المالية:</b> شريط تحت القايمة (التداول · السريعة · النقدية · المديونية · الملكية)؟ ✍ أيوه في كل النماذج — والنموذج 4 بيعرضها بالتفصيل.</li>
+<li><b>مكانها:</b> «📑 القوائم المالية» بعد «📊 قائمة الدخل» · صلاحية لوحدها (عرض · تصدير)؟ ✍ أيوه — ومفيش فلتر مركز تكلفة ولا أمر توريد (الميزانية للشركة كلها).</li>
+</ol></div>
+
+<div class="mnav" id="mnav"></div>
+<div id="stage"></div>
+</div>
+
+<script>
+const f=n=>(Math.round(n*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const f0=n=>Math.round(n).toLocaleString("en-US");
+const fp=n=>Math.abs(n)<0.005?"—":(n<0?"("+f(-n)+")":f(n));
+// الحسابات الفرعية (أرقام وهمية): كود · اسم · المجموعة · الرصيد آخر الشهر ده (بإشارة العرض) · نسبة آخر الشهر اللي فات · نسبة آخر السنة اللي فاتت
+const A=[
+ ["110101","الخزينة الرئيسية","1101",152300,.9,.7],["110102","خزينة النثريات","1101",33100,1.1,.8],
+ ["110201","البنك الأهلي — جاري","1102",980500,.85,.6],["110202","بنك مصر — جاري","1102",266300,1.05,.9],
+ ["1103","العملاء","1103",2315600,.9,.8],["1104","أوراق القبض (شيكات)","1104",420000,1.2,.7],
+ ["1108","شيكات تحت التحصيل","1108",95000,.5,0],["1105","المخزون","1105",3180250,1.02,.85],
+ ["110601","ض.ق.م — مدخلات","1106",118900,.9,1.1],["110602","خصم من المنبع (لينا)","1106",23400,1,.6],
+ ["1107","عهد الموظفين","1107",18500,1.3,.5],
+ ["1201","أجهزة وحاسبات","1201",245000,1,.9],["1202","سيارات","1202",1350000,1,1],
+ ["1203","أثاث ومفروشات","1203",186000,1,.8],["1204","عدد وأجهزة قياس","1204",92000,1,1],
+ ["120902","مجمع إهلاك الأجهزة والحاسبات","1209",-98000,.97,.75],["120903","مجمع إهلاك السيارات","1209",-405000,.96,.7],
+ ["120904","مجمع إهلاك الأثاث","1209",-74400,.97,.75],["120905","مجمع إهلاك العدد والأجهزة","1209",-35000,.97,.7],
+ ["2101","الموردين","2101",2486300,.92,.75],["2102","أوراق الدفع (شيكات)","2102",615000,1.1,.6],
+ ["2103","ض.ق.م — مخرجات","2103",203700,.8,1.2],["2104","خصم من المنبع (مستحق)","2104",12450,.9,1],
+ ["2105","دفعات مقدمة من العملاء","2105",340000,1,.4],
+ ["2201","قرض البنك الأهلي (5 سنين)","2201",900000,1.02,1.2],
+ ["31","رأس المال","31",2000000,1,1],["32","جاري الشركاء","32",-150000,.9,.3],["33","الأرباح المحتجزة","33",1050000,1,.55]];
+// المجموعات: كود ← [اسم، القسم]
+const G={"1101":["النقدية بالخزائن","ca"],"1102":["البنوك","ca"],"1103":["العملاء","ca"],"1104":["أوراق القبض (شيكات)","ca"],
+ "1108":["شيكات تحت التحصيل","ca"],"1105":["المخزون","ca"],"1106":["ضرايب لينا","ca"],"1107":["عهد الموظفين","ca"],
+ "1201":["أجهزة وحاسبات","nca"],"1202":["سيارات","nca"],"1203":["أثاث ومفروشات","nca"],"1204":["عدد وأجهزة قياس","nca"],"1209":["مجمع الإهلاك","nca"],
+ "2101":["الموردين","cl"],"2102":["أوراق الدفع (شيكات)","cl"],"2103":["ض.ق.م — مخرجات","cl"],"2104":["خصم من المنبع (مستحق)","cl"],"2105":["دفعات مقدمة من العملاء","cl"],
+ "2201":["قرض البنك الأهلي (5 سنين)","ncl"],"31":["رأس المال","eq"],"32":["جاري الشركاء","eq"],"33":["الأرباح المحتجزة","eq"]};
+const SN={ca:"الأصول المتداولة",nca:"الأصول غير المتداولة (الثابتة)",cl:"الخصوم المتداولة",ncl:"الخصوم طويلة الأجل",eq:"حقوق الملكية"};
+const DT=[["آخر الشهر ده","31/12/2026",0,"صافي ربح السنة الحالية 2026 (من أول السنة)"],["آخر الشهر اللي فات","30/11/2026",1,"صافي ربح السنة الحالية 2026 (من أول السنة)"],["آخر السنة اللي فاتت","31/12/2025",2,"صافي ربح سنة 2025"]];
+const V={m:1,dt:0,lvl:2,pct:1,open:{},msg:""};
+function calc(d){if(d===undefined)d=V.dt;const k=DT[d][2];
+ const acc={};A.forEach(a=>acc[a[0]]=a[3]*[1,a[4],a[5]][k]);
+ const g={};Object.keys(G).forEach(c=>g[c]=A.filter(a=>a[2]===c).reduce((s,a)=>s+acc[a[0]],0));
+ const s={};Object.keys(SN).forEach(x=>s[x]=Object.keys(G).filter(c=>G[c][1]===x).reduce((t,c)=>t+g[c],0));
+ const t={ca:s.ca,nca:s.nca,assets:s.ca+s.nca,cl:s.cl,ncl:s.ncl,liab:s.cl+s.ncl};
+ t.np=t.assets-t.liab-s.eq;s.eq+=t.np;t.eq=s.eq;t.le=t.liab+t.eq;t.wc=t.ca-t.cl;
+ t.inv=g["1105"];t.cash=g["1101"]+g["1102"];return {acc,g,s,t,np:DT[d][3]};}
+function pc(v,b){return b?(v/b*100).toFixed(1)+"%":"";}
+function cls(v){return v<-0.004?"neg":"";}
+function say(t){V.msg=t;R();}
+function gl(code,name){say("↗ هيفتح «📒 دفتر الأستاذ» للحساب "+code+" "+name+" من 01/01 لحد "+DT[V.dt][1]);}
+function isx(){say("↗ هيفتح «📊 قائمة الدخل» من أول السنة لحد "+DT[V.dt][1]);}
+function wbar(){return `<div class="wbar">🏛 <b>الميزانية العمومية</b> <span class="sub">📈 التقارير ← القوائم المالية</span><span class="x">— ▢ ✕</span></div>`;}
+function head(){return `<div class="hdr"><div><div class="ttl"><span class="ic">🏛</span>الميزانية العمومية (قائمة المركز المالي)</div>
+ <div class="sub">في ${DT[V.dt][1]} · القيود المرحّلة بس (من غير قيد الإقفال) · المبالغ بالجنيه · = ميزان المراجعة لنفس التاريخ</div></div>
+ <div class="meta">المستخدم: منى · 13/12/2026 10:15</div></div>`;}
+function tools(){return `<div class="tbar"><span class="btn g">عرض ▶</span><span class="btn b">📤 تصدير إكسل</span><span class="btn w">⚙ الأعمدة</span><span class="btn w">↻ تحديث</span><span class="btn w">✕ خروج</span></div>`;}
+function filters(){return `<div class="card"><div class="flt">
+ <div class="fl" style="width:130px"><label>في تاريخ</label><input class="in" value="${DT[V.dt][1]}"></div>
+ <div class="fl"><label>تواريخ سريعة</label><div class="pc"><span>النهارده</span>${DT.map((d,i)=>`<span class="${V.dt===i?"on":""}" onclick="V.dt=${i};R()">${d[0]}</span>`).join("")}</div></div>
+ <div class="fl"><label>مستوى التفصيل</label><div class="rad">${[[1,"الأقسام"],[2,"الحسابات الرئيسية"],[3,"كل الحسابات"]].map(([v,t])=>`<span class="${V.lvl===v?"on":""}" onclick="V.lvl=${v};V.open={};R()">${t}</span>`).join("")}</div></div>
+ <label class="chk"><input type="checkbox" ${V.pct?"checked":""} onchange="V.pct=this.checked?1:0;R()"> % من إجمالي الأصول</label>
+ <label class="chk"><input type="checkbox"> بعد الإقفال</label>
+ </div></div>`;}
+function msg(){return V.msg?`<div class="msg">${V.msg}</div>`:"";}
+function kpis(c){const t=c.t;return `<div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+ <div class="kpi"><small>إجمالي الأصول</small><b>${f(t.assets)}</b><i>متداولة ${f(t.ca)} · ثابتة ${f(t.nca)}</i></div>
+ <div class="kpi k3"><small>إجمالي الخصوم</small><b>${f(t.liab)}</b><i>${pc(t.liab,t.assets)} من الأصول · متداولة ${f(t.cl)}</i></div>
+ <div class="kpi k2"><small>حقوق الملكية</small><b>${f(t.eq)}</b><i>${pc(t.eq,t.assets)} من الأصول · منها ربح السنة ${f(t.np)}</i></div>
+ <div class="kpi k5"><small>رأس المال العامل</small><b>${fp(t.wc)}</b><i>متداولة − خصوم متداولة · نسبة التداول ${(t.ca/t.cl).toFixed(2)}</i></div></div>`;}
+function okb(c){const t=c.t,d=t.assets-t.le;return `<div class="okb ${Math.abs(d)>0.004?"bad":""}">⚖ الأصول <b>${f(t.assets)}</b> = الخصوم <b>${f(t.liab)}</b> + حقوق الملكية <b>${f(t.eq)}</b> ${Math.abs(d)>0.004?"✖ فرق "+f(d):"✔ متوازنة"} <span class="sub">· = ميزان المراجعة في ${DT[V.dt][1]}</span></div>`;}
+function ratios(c){const t=c.t;const r=[["نسبة التداول",(t.ca/t.cl).toFixed(2),"الأصول المتداولة ÷ الخصوم المتداولة"],["النسبة السريعة",((t.ca-t.inv)/t.cl).toFixed(2),"(المتداولة − المخزون) ÷ الخصوم المتداولة"],
+ ["النسبة النقدية",(t.cash/t.cl).toFixed(2),"(الخزائن + البنوك) ÷ الخصوم المتداولة"],["نسبة المديونية",pc(t.liab,t.assets),"الخصوم ÷ الأصول"],["نسبة الملكية",pc(t.eq,t.assets),"حقوق الملكية ÷ الأصول"]];
+ return `<div class="rat">${r.map(x=>`<div><small>${x[0]}</small><b>${x[1]}</b><i>${x[2]}</i></div>`).join("")}</div>`;}
+// صفوف قسم واحد: cols = [{c}...] · extra = خلايا زيادة
+function secRows(sec,cols,extra,ncol){let h="";const base=cols[0].c.t.assets,n=cols.length;
+ const cell=v=>`<td class="n ${cls(v)}">${fp(v)}</td>`;const pcell=v=>V.pct?`<td class="n pct">${pc(v,base)}</td>`:"";
+ if(V.lvl>1)h+=`<tr class="sec"><td colspan="${ncol}">${SN[sec]}</td></tr>`;
+ if(V.lvl>1){Object.keys(G).filter(k=>G[k][1]===sec).forEach(k=>{const kids=A.filter(a=>a[2]===k&&a[0]!==k);const open=V.lvl===3||V.open[k];
+   const v0=cols[0].c.g[k];
+   h+=`<tr class="grp" ${kids.length?"":`ondblclick="gl('${k}','${G[k][0]}')"`}><td class="nm" onclick="V.open['${k}']=!V.open['${k}'];R()"><span class="tg">${kids.length&&V.lvl===2?(open?"▾":"▸"):""}</span><span class="cd">${k}</span>${G[k][0]}</td>${cols.map(x=>cell(x.c.g[k])).join("")}${pcell(v0)}${extra?extra(cols.map(x=>x.c.g[k])):""}</tr>`;
+   if(open)kids.forEach(a=>{h+=`<tr class="acc" ondblclick="gl('${a[0]}','${a[1]}')"><td class="nm"><span class="cd">${a[0]}</span>${a[1]}</td>${cols.map(x=>cell(x.c.acc[a[0]])).join("")}${pcell(cols[0].c.acc[a[0]])}${extra?extra(cols.map(x=>x.c.acc[a[0]])):""}</tr>`;});});
+  if(sec==="eq")h+=`<tr class="grp" ondblclick="isx()" style="cursor:pointer"><td class="nm"><span class="tg"></span><span class="cd">📊</span>${cols[0].c.np}</td>${cols.map(x=>cell(x.c.t.np)).join("")}${pcell(cols[0].c.t.np)}${extra?extra(cols.map(x=>x.c.t.np)):""}</tr>`;}
+ const v0=cols[0].c.s[sec];
+ h+=`<tr class="st"><td class="nm">إجمالي ${SN[sec]}</td>${cols.map(x=>`<td class="n">${fp(x.c.s[sec])}</td>`).join("")}${V.pct?`<td class="n">${pc(v0,base)}</td>`:""}${extra?extra(cols.map(x=>x.c.s[sec])):""}</tr>`;
+ return h;}
+function totRow(cls_,txt,key,cols,extra){const base=cols[0].c.t.assets;return `<tr class="${cls_}"><td class="nm">${txt}</td>${cols.map(x=>`<td class="n">${fp(x.c.t[key])}</td>`).join("")}${V.pct?`<td class="n">${pc(cols[0].c.t[key],base)}</td>`:""}${extra?extra(cols.map(x=>x.c.t[key])):""}</tr>`;}
+function stmt(cols,extra){const ncol=1+cols.length+(V.pct?1:0)+(extra?2:0);
+ return `<tr class="part"><td colspan="${ncol}">🏦 الأصول</td></tr>`+secRows("ca",cols,extra,ncol)+secRows("nca",cols,extra,ncol)+totRow("big","إجمالي الأصول","assets",cols,extra)+
+ `<tr class="part"><td colspan="${ncol}">📄 الخصوم وحقوق الملكية</td></tr>`+secRows("cl",cols,extra,ncol)+secRows("ncl",cols,extra,ncol)+totRow("st","إجمالي الخصوم","liab",cols,extra)+
+ secRows("eq",cols,extra,ncol)+totRow("big","إجمالي الخصوم وحقوق الملكية","le",cols,extra);}
+// النموذج 1: القايمة الرأسية
+function m1(){const c=calc();
+ return kpis(c)+okb(c)+`<div class="tblw"><table class="tbl"><thead><tr><th style="text-align:right">البند</th><th>في ${DT[V.dt][1]}</th>${V.pct?"<th>% من إجمالي الأصول</th>":""}</tr></thead><tbody>${stmt([{c}])}</tbody></table></div>`+ratios(c);}
+// النموذج 2: مقارنة تاريخين
+function m2(){const c=calc(),p=calc(2),same=V.dt===2;const pp=same?calc(2):p;
+ const extra=vs=>{const d=vs[0]-vs[1];const ch=Math.abs(vs[1])>0.004?d/Math.abs(vs[1])*100:null;
+  return `<td class="n ${cls(d)}">${fp(d)}</td><td class="n ${d>0.004?"up":d<-0.004?"dn":""}">${ch===null?"جديد":(ch>0?"▲ ":"▼ ")+Math.abs(ch).toFixed(1)+"%"}</td>`;};
+ return `<div class="sub" style="padding:0 4px">بيقارن بـ <b>آخر السنة اللي فاتت (31/12/2025)</b> — الفرق = الحركة في السنة · ▲ زاد · ▼ قلّ</div>`+kpis(c)+okb(c)+
+ `<div class="tblw"><table class="tbl"><thead><tr><th style="text-align:right">البند</th><th>في ${DT[V.dt][1]}</th><th>في 31/12/2025</th>${V.pct?"<th>%</th>":""}<th>الفرق</th><th>التغيّر</th></tr></thead><tbody>${stmt([{c},{c:pp}],extra)}</tbody></table></div>`+ratios(c);}
+// النموذج 3: جنب بعض (الأصول يمين · الخصوم وحقوق الملكية شمال)
+function m3(){const c=calc(),t=c.t;const save=V.pct;V.pct=0;
+ const side=(secs,tk,tt)=>{let h="";secs.forEach(s=>{h+=secRows(s,[{c}],null,2);if(s==="ncl")h+=totRow("st","إجمالي الخصوم","liab",[{c}]);});return h+totRow("big",tt,tk,[{c}]);};
+ const R1=side(["ca","nca"],"assets","إجمالي الأصول"),L1=side(["cl","ncl","eq"],"le","إجمالي الخصوم وحقوق الملكية");V.pct=save;
+ return kpis(c)+`<div class="two"><div class="tblw"><table class="tbl"><thead><tr><th style="text-align:right">🏦 الأصول</th><th>في ${DT[V.dt][1]}</th></tr></thead><tbody>${R1}</tbody></table></div>
+ <div class="tblw"><table class="tbl"><thead><tr><th style="text-align:right">📄 الخصوم وحقوق الملكية</th><th>في ${DT[V.dt][1]}</th></tr></thead><tbody>${L1}</tbody></table></div></div>`+okb(c)+ratios(c);}
+// النموذج 4: لوحة + تركيب الأصول والتمويل + النسب بالتفصيل
+function m4(){const c=calc(),t=c.t,g=c.g;const A_=t.assets;
+ const seg=(v,col,txt)=>`<i style="height:${v/A_*100}%;background:${col}">${txt}<br>${f0(v)}<br>${pc(v,A_)}</i>`;
+ const items=[["المخزون",g["1105"]],["العملاء",g["1103"]],["البنوك",g["1102"]],["الأصول الثابتة (بالصافي)",t.nca],["أوراق القبض والشيكات",g["1104"]+g["1108"]],["النقدية بالخزائن",g["1101"]]].sort((x,y)=>y[1]-x[1]);
+ const gauge=(v,good,txt,max)=>`<tr><td>${txt}</td><td class="n"><b>${v.toFixed?v.toFixed(2):v}</b></td><td style="width:180px"><div class="gauge"><i style="width:${Math.min(100,v/max*100)}%;background:${good?"#16A34A":"#DC2626"}"></i></div></td><td style="color:${good?"#087443":"#B91C1C"};font-size:11.5px">${good?"✔ كويس":"⚠ راجعها"}</td></tr>`;
+ return kpis(c)+okb(c)+`<div class="row"><div class="pane grow"><h4>🧱 تركيب الأصول ← ومين بيموّلها<span>دبل كليك على أي جزء = الحسابات بتاعته</span></h4>
+ <div class="stk"><div><div class="col" style="height:250px">${seg(t.ca,"#2563EB","متداولة")}${seg(t.nca,"#64748B","ثابتة")}</div><div class="cap">الأصول</div></div>
+ <div><div class="col" style="height:250px">${seg(t.eq,"#137A38","حقوق الملكية")}${seg(t.ncl,"#B45309","طويلة الأجل")}${seg(t.cl,"#DC2626","خصوم متداولة")}</div><div class="cap">التمويل</div></div></div></div>
+ <div class="side" style="width:420px"><div class="pane"><h4>📐 النسب المالية<span>الأخضر = في الحدود المريحة</span></h4><table class="mini">
+ ${gauge(t.ca/t.cl,t.ca/t.cl>=1.5,"نسبة التداول (≥ 1.5)",3)}${gauge((t.ca-t.inv)/t.cl,(t.ca-t.inv)/t.cl>=1,"النسبة السريعة (≥ 1)",2)}${gauge(t.cash/t.cl,t.cash/t.cl>=.2,"النسبة النقدية (≥ 0.2)",1)}
+ ${gauge(t.liab/t.eq,t.liab/t.eq<=1.5,"الخصوم ÷ حقوق الملكية (≤ 1.5)",3)}<tr><td>رأس المال العامل</td><td class="n" colspan="3"><b>${f(t.wc)}</b></td></tr></table></div>
+ <div class="pane"><h4>🔝 أكبر بنود الأصول<span>دبل كليك = دفتر الأستاذ</span></h4><table class="mini">${items.map(([n,v])=>`<tr style="cursor:pointer" ondblclick="say('↗ هيفتح الحسابات بتاعة «${n}»')"><td>${n}</td><td><div class="bar"><i style="width:${v/items[0][1]*100}%;background:#2563EB"></i></div></td><td class="n">${f0(v)}</td></tr>`).join("")}</table></div></div></div>`;}
+// النموذج 5: رأس المال العامل ← صافي الأصول = حقوق الملكية (الشكل التحليلي)
+function m5(){const c=calc(),t=c.t;const save=V.pct;V.pct=0;
+ const row=(txt,v,cl="")=>`<tr class="${cl}"><td class="nm">${txt}</td><td class="n ${cls(v)}">${fp(v)}</td></tr>`;
+ let h=secRows("ca",[{c}],null,2)+`<tr class="sec"><td colspan="2">يخصم: ${SN.cl}</td></tr>`;
+ h+=Object.keys(G).filter(k=>G[k][1]==="cl").map(k=>`<tr class="grp minus" ondblclick="gl('${k}','${G[k][0]}')"><td class="nm"><span class="tg"></span><span class="cd">${k}</span>${G[k][0]}</td><td class="n neg">${fp(-c.g[k])}</td></tr>`).join("");
+ h+=row("= رأس المال العامل (المتداولة − الخصوم المتداولة)",t.wc,"st")+secRows("nca",[{c}],null,2)+row("= إجمالي الاستثمار (رأس المال العامل + الأصول الثابتة)",t.wc+t.nca,"st");
+ h+=`<tr class="sec"><td colspan="2">يخصم: ${SN.ncl}</td></tr>`+row("قرض البنك الأهلي (5 سنين)",-t.ncl)+row("= صافي الأصول",t.assets-t.liab,"big");
+ h+=`<tr class="part"><td colspan="2">💼 بتتموّل من</td></tr>`+secRows("eq",[{c}],null,2).replace("إجمالي حقوق الملكية","= إجمالي حقوق الملكية (= صافي الأصول ✔)");V.pct=save;
+ return kpis(c)+`<div class="tblw wc"><table class="tbl"><thead><tr><th style="text-align:right">البند</th><th>في ${DT[V.dt][1]}</th></tr></thead><tbody>${h}</tbody></table></div>`+okb(c)+ratios(c);}
+const M=[
+ {t:"القايمة الرأسية (عمود واحد + النسبة)",d:"من فوق لتحت: الأصول المتداولة + غير المتداولة = إجمالي الأصول ← الخصوم المتداولة + طويلة الأجل = إجمالي الخصوم ← حقوق الملكية (ومعاها صافي ربح السنة) ← إجمالي الخصوم وحقوق الملكية · كل حساب رئيسي يفتح ▸ على الفرعي · جنب كل رقم نسبته من إجمالي الأصول · شريط «متوازنة ✔» والنسب المالية.",r:m1},
+ {t:"مقارنة تاريخين (التاريخ ده · آخر السنة اللي فاتت · الفرق · التغيّر %)",d:"نفس القايمة بعمودين: التاريخ المختار وآخر السنة اللي فاتت — والفرق (حركة السنة) ونسبة التغيّر ▲▼.",r:m2},
+ {t:"جنب بعض (الأصول يمين · الخصوم وحقوق الملكية شمال)",d:"الشكل التقليدي: جدولين جنب بعض وكل جانب بإجماليه في الآخر — والإجماليين لازم يبقوا زي بعض.",r:m3},
+ {t:"لوحة: تركيب الأصول والتمويل + النسب المالية",d:"الكروت + عمودين ملوّنين (الأصول متداولة / ثابتة ← قصادها مين بيموّلها: خصوم متداولة · طويلة · حقوق ملكية) + النسب المالية بمؤشر أخضر / أحمر + أكبر بنود الأصول.",r:m4},
+ {t:"الشكل التحليلي: رأس المال العامل ← صافي الأصول = حقوق الملكية",d:"الشكل اللي في القوائم المنشورة: الأصول المتداولة − الخصوم المتداولة = رأس المال العامل + الأصول الثابتة = إجمالي الاستثمار − الخصوم طويلة الأجل = صافي الأصول ← «بتتموّل من» حقوق الملكية (ولازم يساوي صافي الأصول).",r:m5}];
+function R(){
+ document.getElementById("mnav").innerHTML=`<b>النماذج:</b>`+M.map((m,i)=>`<span class="${V.m===i+1?"on":""}" onclick="go(${i+1})">${i+1}</span>`).join("")+`<div class="go"><span onclick="go(V.m>1?V.m-1:5)">◂ اللي قبله</span><span onclick="go(V.m<5?V.m+1:1)">اللي بعده ▸</span></div>`;
+ const m=M[V.m-1];const body=m.r();
+ document.getElementById("stage").innerHTML=`<h2 class="mh"><i>${V.m}</i>${m.t}</h2><p class="md">${m.d}</p>
+  <div class="demo">🎛 جرّب: <span class="chip ${V.dt===1?"on":""}" onclick="V.dt=V.dt===1?0:1;R()">آخر الشهر اللي فات</span>
+  <span class="chip ${V.dt===2?"on":""}" onclick="V.dt=V.dt===2?0:2;R()">آخر السنة اللي فاتت (2025)</span>
+  <span class="chip ${V.lvl===3?"on":""}" onclick="V.lvl=V.lvl===3?2:3;V.open={};R()">كل الحسابات</span>
+  <span class="chip ${V.lvl===1?"on":""}" onclick="V.lvl=V.lvl===1?2:1;V.open={};R()">الأقسام بس</span></div>
+  <div class="scr">${wbar()}<div class="body">${head()+tools()+filters()+msg()+body}</div></div>`;
+ V.msg="";}
+function go(n){V.m=n;R();window.scrollTo({top:document.getElementById("mnav").offsetTop-60,behavior:"smooth"});}
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;if(e.key==="ArrowLeft")go(V.m<5?V.m+1:1);if(e.key==="ArrowRight")go(V.m>1?V.m-1:5);});
+R();
+</script>
+</body>
+</html>
