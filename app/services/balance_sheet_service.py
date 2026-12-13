@@ -62,6 +62,21 @@ def section_of(account: dict) -> str | None:
     return None
 
 
+def roles_up(account: dict, by_id: dict[int, dict]) -> set[str]:
+    """أدوار الحساب وكل آبائه، بنفس تعريف النقدية في القائمتين."""
+    roles = set()
+    while account is not None:
+        if account.get("role_code"):
+            roles.add(account["role_code"])
+        account = by_id.get(account["parent_id"])
+    return roles
+
+
+def is_cash_account(account: dict, by_id: dict[int, dict]) -> bool:
+    return (account["is_leaf"] and section_of(account) == "ca"
+            and bool(roles_up(account, by_id) & CASH_ROLES))
+
+
 def pct(value: Decimal | None, base: Decimal) -> Decimal | None:
     """النسبة من إجمالي الأصول (``None`` لو الأصول صفر)."""
     if value is None or abs(base) < CENT:
@@ -157,14 +172,6 @@ def build(accounts: list[dict], sums: list[dict], retained: dict | None = None) 
         else:
             orphan_carried = carried
 
-    def roles_up(a: dict) -> set[str]:
-        out, cur = set(), a
-        while cur is not None:
-            if cur.get("role_code"):
-                out.add(cur["role_code"])
-            cur = by_id.get(int(cur["parent_id"])) if cur["parent_id"] is not None else None
-        return out
-
     def group_of(a: dict) -> dict:
         depth = GROUP_LEVEL.get(a["account_type"], 2)
         cur = a
@@ -182,9 +189,9 @@ def build(accounts: list[dict], sums: list[dict], retained: dict | None = None) 
         amount = raw if a["account_type"] == "asset" else -raw
         if abs(amount) < CENT:
             continue
-        roles = roles_up(a)
+        roles = roles_up(a, by_id)
         leaves.append({"a": a, "id": aid, "section": section, "group": int(group_of(a)["id"]), "amount": amount,
-                       "cash": bool(roles & CASH_ROLES), "inventory": bool(roles & INVENTORY_ROLES),
+                       "cash": is_cash_account(a, by_id), "inventory": bool(roles & INVENTORY_ROLES),
                        # أرباح سنين لسه ماتقفلتش جوه رصيد المحتجزة (للتلميح على السطر)
                        "carried": carried if aid == retained_id and abs(carried) >= CENT else ZERO})
 

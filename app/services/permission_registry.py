@@ -359,6 +359,8 @@ SECTIONS: tuple[Section, ...] = (
             # الإقفال · مطابقة لميزان المراجعة · النسب المالية · مفيش فلتر مركز تكلفة ولا أمر توريد.
             Target("balance_sheet", "الميزانية العمومية", "Balance Sheet", kind="report", icon="🏛",
                    actions=("view", "export")),
+            Target("cash_flow", "قائمة التدفقات النقدية", "Cash Flow Statement", kind="report", icon="💧",
+                   actions=("view", "export")),
         ), icon="📑"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(

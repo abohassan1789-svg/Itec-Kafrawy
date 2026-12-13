@@ -621,6 +621,8 @@ class JournalEntriesScreen(BaseScreen):
 
     def fill_form(self, record: dict) -> None:
         number = record.get("entry_no") or f"مسودة {record.get('draft_no')} — الرقم الرسمي بيتاخد مع الترحيل"
+        if record.get("source_type") not in (None, "manual"):
+            number = record.get("source_no") or record.get("label") or f"#{record['id']}"
         self.number_edit.setText(number)
         self.date_edit.setDate(_qdate(record["entry_date"]))
         self.description.setText(record.get("description") or "")
