@@ -394,6 +394,20 @@ class IncomeStatementScreen(ColumnChooserMixin, BaseScreen):
         self.open_groups.symmetric_difference_update({key})
         self.refresh_list()
 
+    def show_period(self, date_from: dt.date, date_to: dt.date, cost_center_id: int | None = None,
+                    project_id: int | None = None) -> None:
+        """يفتح القايمة على فترة معيّنة (من «🏛 الميزانية العمومية» بالدبل كليك على صافي ربح السنة)."""
+        self._ready, ready = False, self._ready
+        try:
+            self.from_edit.setDate(_qdate(date_from))
+            self.to_edit.setDate(_qdate(date_to))
+            for edit, value in ((self.cc_edit, cost_center_id), (self.project_edit, project_id)):
+                edit.set_value(int(value) if value else ALL_ID)
+        finally:
+            self._ready = ready
+        self._mark_period_chip()
+        self.run()
+
     def filters(self) -> dict[str, Any]:
         pick = lambda edit: None if edit.currentData() in (None, ALL_ID) else int(edit.currentData())  # noqa: E731
         return {"date_from": _pydate(self.from_edit.date()), "date_to": _pydate(self.to_edit.date()),

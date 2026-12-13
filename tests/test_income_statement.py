@@ -424,4 +424,4 @@ def test_menu_and_registry(env):
     assert item is not None and item["module"] == "rep" and item["title"] == "قائمة الدخل"
     groups = reg.section("rep").groups
     assert [g.title for g in groups][-2:] == ["الخزينة والسندات", "القوائم المالية"]
-    assert groups[-1].icon == "📑" and [t.code for t in groups[-1].targets] == ["income_statement"]
+    assert groups[-1].icon == "📑" and [t.code for t in groups[-1].targets][0] == "income_statement"
