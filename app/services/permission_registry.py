@@ -339,6 +339,10 @@ SECTIONS: tuple[Section, ...] = (
             # فلاتر المورد · صرف من · الخزنة / البنك · العملة · أمر التوريد · ☑ فيها دفعة مقدمة · «⚙ الأعمدة».
             Target("payment_vouchers_report", "تقرير سندات الصرف", "Payment Vouchers Report", kind="report",
                    icon="💸", actions=("view", "export")),
+            # تقرير سندات القبض (2026-12-13 — «زي تصميم تقرير سندات الصرف»): العميل بدل المورد · «قبض في» بدل «صرف من»
+            # · السندات بس (مفيش شيكات عملاء ولا فواتير بيع نقدي) · فرق العملة الموجب = مكسب.
+            Target("receipt_vouchers_report", "تقرير سندات القبض", "Receipt Vouchers Report", kind="report",
+                   icon="💰", actions=("view", "export")),
         ), icon="🏦"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
