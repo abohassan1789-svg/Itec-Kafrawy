@@ -421,6 +421,6 @@ def test_menu_and_registry(env):
     assert "balance_sheet" in SCREEN_FACTORIES
     item = nav.find_item(nav.menu_tree(SESSION.can), "balance_sheet")
     assert item is not None and item["module"] == "rep" and item["title"] == "الميزانية العمومية"
-    group = reg.section("rep").groups[-1]
+    group = reg.section("rep").groups[-2]
     assert group.title == "القوائم المالية" and [t.code for t in group.targets] == [
         "income_statement", "balance_sheet", "cash_flow", "equity_statement", "trial_balance_report"]
