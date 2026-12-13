@@ -313,6 +313,12 @@ def _receipt_vouchers_report() -> QWidget:
     return ReceiptReportScreen()
 
 
+def _expenses_report() -> QWidget:
+    from app.ui.screens.expense_report_screen import ExpenseReportScreen
+
+    return ExpenseReportScreen()
+
+
 def _general_ledger() -> QWidget:
     from app.ui.screens.general_ledger_screen import GeneralLedgerScreen
 
@@ -405,6 +411,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "sales_report": _sales_report,
     "payment_vouchers_report": _payment_vouchers_report,
     "receipt_vouchers_report": _receipt_vouchers_report,
+    "expenses_report": _expenses_report,
     "customer_groups": _customer_groups,
     "customers": _customers,
     "projects": _projects,

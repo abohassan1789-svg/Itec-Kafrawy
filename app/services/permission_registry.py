@@ -343,6 +343,10 @@ SECTIONS: tuple[Section, ...] = (
             # · السندات بس (مفيش شيكات عملاء ولا فواتير بيع نقدي) · فرق العملة الموجب = مكسب.
             Target("receipt_vouchers_report", "تقرير سندات القبض", "Receipt Vouchers Report", kind="report",
                    icon="💰", actions=("view", "export")),
+            # تقرير المصروفات (2026-12-13 — «زي تصميم تقرير السندات»): سطر لكل مصروف · النوع بدل المورد (الرئيسي
+            # بيجيب اللي تحته) · صرف من · الخزنة / البنك · العملة · أمر التوريد · ☑ عليها ض.ق.م · «⚙ الأعمدة».
+            Target("expenses_report", "تقرير المصروفات", "Expenses Report", kind="report",
+                   icon="💳", actions=("view", "export")),
         ), icon="🏦"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
