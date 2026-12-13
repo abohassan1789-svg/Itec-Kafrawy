@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قائمة التغيرات في حقوق الملكية — A-H CODE</title>
+<style>
+:root{--g:#137a38;--deep:#0f6330;--ink:#132747;--tx:#182334;--mut:#526276;--line:#d9e1e9;--mint:#e5f7eb;--pos:#076832;--neg:#ad1928;--blue:#19569a;--shadow:0 2px 5px #1228430b,0 4px 12px #12284307}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:var(--tx);font:600 15px/1.45 Cairo,"Segoe UI",Tahoma,Arial,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button,select,input[type=checkbox],label:has(input){cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:transparent;padding:0;border:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4286dd;outline-offset:2px}
+svg{width:1.23em;height:1.23em;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0;vertical-align:middle}
+.frame{width:min(100% - 40px,1540px);margin:auto}
+header{background:var(--deep);color:white}
+header .frame,.head,.spread,.verify,dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header .frame{height:43px;font-size:17px;font-weight:750}
+header b[dir]{font:800 18px "Segoe UI",sans-serif;letter-spacing:.2px}
+main{padding:12px 0 22px}
+.paper,nav,.metric,.verify,.filters,dialog{border-radius:10px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+nav{display:grid;grid-template-columns:repeat(6,1fr);padding:3px;gap:2px}
+nav button{min-height:40px;border-radius:7px;font-size:clamp(13px,1.15vw,18px);font-weight:750;gap:10px;position:relative;padding:4px}
+nav button:not(:first-child):before{content:'';height:55%;width:1px;background:var(--line);position:absolute;right:-1px}
+nav b{font:700 1em "Segoe UI",sans-serif}
+nav button:hover,.control:hover,.clear:hover{background:#edf5ef}
+nav button[aria-selected=true]{background:var(--g);color:white}
+.head{margin:16px 0}
+h1,h2,p{margin:0}
+h1{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:clamp(23px,2vw,32px);line-height:1.3;font-weight:800}
+h1 svg{color:var(--g);width:1.08em}
+.sub{color:var(--mut);font-size:14px;margin-top:3px}
+.actions,.group,.line,.filters,.verify span,.metric label,small.note{display:flex;align-items:center;gap:10px}
+.actions small{color:var(--mut);border-left:1px solid #bcc7d4;padding-left:16px;margin-left:6px;font-size:14px}
+.control,select,.clear{border:1px solid #b8c5d3;border-radius:7px;background:white;padding:5px 12px;min-height:34px}
+.control{box-shadow:var(--shadow);font-weight:700}
+.filters{padding:10px 16px;gap:12px 22px;flex-wrap:wrap;font-size:14px}
+.group{flex-wrap:wrap}
+.group+ .group{border-right:1px solid var(--line);padding-right:22px}
+select{min-width:140px;padding-inline-end:6px}
+input[type=checkbox]{accent-color:var(--g);width:17px;height:17px;margin:0}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.metric{--tone:var(--ink);border-top:4px solid var(--tone);padding:10px 15px 12px;position:relative;text-align:center}
+.metric svg{position:absolute;right:15px;top:16px;font-size:22px;color:var(--tone)}
+.metric label{justify-content:center;font-weight:700}
+.metric strong{font:800 clamp(21px,1.8vw,30px)/1.25 "Segoe UI",Arial,sans-serif;color:var(--tone);margin-top:3px;display:block}
+.metric.in{--tone:var(--pos)}.metric.out{--tone:var(--neg)}.metric.end{background:var(--mint);--tone:var(--pos)}
+.paper{overflow:hidden;min-width:0}
+.scroller{overflow:auto}
+table{width:100%;border-spacing:0;line-height:1.3;font-size:15px;font-variant-numeric:tabular-nums;text-align:center}
+td,th{padding:5px 16px;white-space:nowrap}
+th{text-align:center;font-weight:700}
+thead th,.titlebar{background:var(--g);color:white;padding:9px 16px;font-size:16px}
+tbody td,tbody th{border-bottom:1px solid #e4e9ef}
+tr>:first-child{text-align:right}
+tbody .label{font-weight:600}
+tbody tr:not(.section):hover{background:#f1faf4}
+td bdi,.num{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.faint{color:#798899}
+.section{background:#e0e8f1;color:var(--ink);font-size:16px}
+.section th,.section td{padding-block:6px}
+.section button{font-weight:750}
+.label button,.section button{display:flex;width:100%;justify-content:flex-start;text-align:right}
+.label button:hover,.browse:hover{text-decoration:underline;text-underline-offset:4px;color:var(--blue)}
+.label svg,.section svg{color:#304762}
+.indent{padding-right:50px}
+tfoot{background:var(--ink);color:white;font-size:17px}
+tfoot td,tfoot th{padding-block:10px}
+tfoot .neg,tfoot .pos,tfoot .faint,.titlebar .neg,.titlebar .pos{color:inherit}
+.verify{margin-top:14px;padding:12px 18px;background:var(--mint);border-color:#b9e2c7;color:#0a5829;font-size:15px;flex-wrap:wrap}
+.verify .num{font-size:17px}
+.verify .line{gap:18px}
+.verify.bad{color:var(--neg);background:#fff1ef}
+.browse{color:var(--blue);font-variant-numeric:tabular-nums;font-weight:700}
+dialog{width:min(850px,94vw);padding:0;overflow:hidden;color:var(--tx);border:0}
+dialog::backdrop{background:#10253b70}
+dialog header{padding:12px 16px}
+dialog .scroller{max-height:60vh}
+dialog table{min-width:550px}
+dialog h2{font-size:18px}
+dialog p{padding:12px 16px;color:var(--mut)}
+dialog .clear{color:var(--ink);padding:4px 7px}
+dialog th,dialog td{padding:10px}
+.hint{font-size:13px;color:var(--mut);margin:10px 0 0;display:flex;align-items:center;gap:6px}
+#view{min-width:0}
+@media(max-width:1050px){
+.frame{width:calc(100% - 24px)}.metric svg{font-size:17px;top:13px;right:10px}
+.metric{padding:9px 6px}.metric label{font-size:14px}.group+.group{padding-right:12px}.filters{gap:10px 12px}
+
+}
+@media(max-width:820px){
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+nav{grid-template-columns:repeat(3,1fr);gap:4px}nav button{background:#f1f5f9;min-height:34px}
+nav button:before{display:none}.actions small{border:0;padding:0;margin:0;font-size:12px}.actions{flex-direction:column;gap:4px}
+.group+.group{padding:0;border:0}.filters{justify-content:space-between;padding:10px 12px}
+.verify .line{gap:7px;flex-wrap:wrap}.verify,.verify .num{font-size:14px}.verify{padding:10px 12px}
+}
+@media(max-width:580px){
+.frame{width:calc(100% - 16px)}.head{margin:12px 0}h1{font-size:19px;gap:4px}.sub{font-size:12px}.control{font-size:12px;padding:4px 8px;min-height:28px}
+header .frame,header b[dir]{font-size:14px;height:35px;line-height:35px}
+nav button{font-size:12px;gap:4px;line-height:1.3}
+.group{justify-content:space-between;width:100%;font-size:13px}.filters{gap:8px}select{min-height:30px;padding:3px 8px}.group:has(input){justify-content:flex-start}
+td,th,thead th,tfoot td,tfoot th{padding:7px 6px;font-size:12px}
+.section td,.section th,.section button{font-size:13px}
+.metric svg{font-size:14px;right:7px;top:11px}.metric label{font-size:12px}.metric strong{font-size:19px}
+.indent{padding-right:15px}.label button,.section button{gap:4px;white-space:normal}
+.label svg{display:none}
+.verify{justify-content:center;gap:6px}.verify .line{justify-content:center}
+}
+
+.actions small{background:var(--mint);color:var(--pos);padding:4px 12px;border:0;border-radius:7px}
+.metric:first-child{--tone:#1675cd}.metric:nth-child(2){--tone:#8043bf}.metric:nth-child(3){--tone:#c8880b}
+.metric strong{color:var(--ink)}.metric strong.pos,.metric.end strong{color:var(--pos)}.metric strong.neg{color:var(--neg)}
+.metric label{padding-inline:24px}
+.group:has(input:disabled){cursor:default;color:var(--mut)}
+td,th,.section th,.section td{padding-block:10px}
+tr>:not(:first-child){border-right:1px solid #e7ebf1}
+thead tr>:not(:first-child),tfoot tr>:not(:first-child){border-color:#ffffff30}
+tbody tr.total>*{background:var(--mint);color:var(--pos);font-weight:800}
+tfoot th,tfoot td{padding-block:13px}
+tbody tr:not(.section,.total)>:last-child{background:#edf3fa80}
+td:last-child .num{font-weight:800}
+.label button{font-weight:700}
+.label button svg{color:var(--blue);width:16px}
+.key{color:var(--mut);font-size:13px;margin-right:8px}
+.panel{padding:15px 18px}
+.panel h2,.paneltitle{font-size:16px;color:var(--ink);margin:0 0 12px}
+.paneltitle{margin-top:17px;display:flex;gap:10px;align-items:center}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.band{display:flex;height:24px;overflow:hidden;border-radius:5px;margin:12px 0;background:#e8edf3}
+.band i{background:var(--tone)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px}
+.legend span:before{content:'';display:inline-block;background:var(--tone);width:9px;height:9px;margin-left:5px;border-radius:2px}
+.panel .num{font-size:18px;color:var(--ink)}
+.titlebar{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.titlebar .num{color:white}
+.journal td,.journal th,.monthly td,.monthly th{padding:8px 12px}
+.monthbar{display:grid;grid-template-columns:1fr 1fr;align-items:center;width:120px;height:18px;margin:auto;position:relative;direction:ltr}
+.monthbar:before{content:'';position:absolute;height:18px;background:#8fa2b6;width:1px;left:50%}
+.monthbar i{background:var(--g);height:9px;grid-column:2;border-radius:0 3px 3px 0}
+.monthbar i.minus{background:#c64351;grid-column:1;justify-self:end;border-radius:3px 0 0 3px}
+.focus{color:var(--blue);background:#eaf3ff;border-right:3px solid #397bc9;margin-top:12px;padding:9px 14px;border-radius:5px;font-size:14px}
+#closing{margin:0 0 12px}
+#details .scroller{overflow:auto}
+dialog{width:min(1120px,96vw)}
+.dialog-close{color:var(--ink)}
+td .tag{font-size:13px;color:var(--mut)}
+.scroller{overscroll-behavior-inline:contain}
+#view .scroller.has-scroll:before{content:"مرّر الجدول أفقيًا لعرض باقي الأعمدة";display:block;position:sticky;right:0;font-size:12px;padding:6px 10px;text-align:center;color:var(--mut)}
+#view .has-scroll tr>:first-child{position:sticky;right:0;z-index:1;box-shadow:-1px 0 var(--line);background:white}
+#view .has-scroll thead th:first-child{background:var(--g)}
+#view .has-scroll tfoot th:first-child{background:var(--ink)}
+#view .has-scroll tr.section th:first-child{background:#e0e8f1}
+#view .has-scroll tr.total th:first-child{background:var(--mint)}
+@media(max-width:1100px){.metric label{padding:0 22px}.metric svg{right:9px;font-size:16px}}
+@media(max-width:820px){
+ .pair{grid-template-columns:1fr}.head{gap:6px}.group select{min-width:128px}
+ .metric label{padding:0 19px}td,th,.section td,.section th,.journal td,.journal th,.monthly td,.monthly th{padding:9px 10px}
+ .hint{align-items:start}.actions small{white-space:nowrap}
+}
+@media(max-width:580px){
+ .metric label{padding:0 15px 0 0;font-size:12px}.metric svg{right:6px;font-size:12px}
+ .group{gap:5px}h1{font-size:18px}.actions small{padding:3px 7px}.sub{line-height:1.5}
+ .scroller th:first-child,.label button{white-space:normal;min-width:105px;max-width:130px}
+ .journal th:first-child,.monthly th:first-child{min-width:80px}
+ .scroller td{min-width:84px}.paneltitle,.panel h2{font-size:14px}.key{display:none}
+ .verify .line{gap:6px}.verify .num{font-size:13px}.hint,.focus{font-size:12px}
+}
+.ownership{table-layout:fixed}
+.ownership>thead th:first-child{width:34%}
+.ownership .parent th,.ownership .parent td{padding:11px 18px;font-size:16px}
+.ownership .parent th{white-space:normal}
+.ownership .parent th button{font-weight:750;gap:9px;text-align:right}
+.ownership button[aria-expanded] svg{width:19px;color:var(--g)}
+.ownership tr.expanded>*{background:#e4f3ea!important;color:var(--deep)}
+.ownership .nest>td{padding:10px 22px 14px;background:#f1f6fa!important;white-space:normal}
+.nest .scroller{border:1px solid #cddce6;border-radius:8px;background:white}
+.nest thead th{background:#e1eaf3;color:var(--ink);font-size:14px}
+.nest th,.nest td{padding:9px 13px;font-size:14px}
+.nest tr.owner-row{cursor:pointer}
+.nest tr.owner-row:hover>*{background:#edf7ff}
+.nest .total td,.nest .total th{background:#eaf5ee;color:var(--deep)}
+.nest .browse{gap:5px}
+.nest .browse svg{width:14px}
+.nest .explain{font-weight:600;text-align:right;color:var(--mut);font-size:13px;margin:0 0 8px}
+.side{display:inline-flex;gap:7px;align-items:center;justify-content:center;color:var(--pos)}
+.side.due{color:var(--neg)}
+.side small{border-radius:5px;padding:1px 7px;background:#dff5e9;font-weight:750;font-size:13px}
+.side.due small{background:#fde7e9}
+.holding{direction:ltr;display:inline-flex;align-items:center;gap:10px;font-weight:700;color:var(--ink)}
+.holding span{width:72px;height:7px;background:#e3eaf1;border-radius:5px;overflow:hidden}
+.holding i{display:block;background:#137a38;height:100%}
+.account-note{padding:11px 16px;background:#f1f6fa;color:var(--mut);font-size:14px}
+.account-note strong{color:var(--ink)}
+.account-note .side{margin-inline:4px}
+#details .account-note{white-space:normal}
+#details .side small{padding-inline:6px}
+#details .scroller{max-height:55vh}
+#view .nest .has-scroll thead th:first-child{background:#e1eaf3}
+@media(max-width:980px){
+ nav button{gap:4px}
+ .ownership .nest>td{padding:8px}
+ .nest td,.nest th{padding:9px 8px}
+ .holding span{display:none}
+}
+@media(max-width:680px){
+ .ownership .parent th,.ownership .parent td,.ownership>thead th,.ownership>tfoot :is(th,td){font-size:12px;padding:9px 3px;white-space:normal}
+ .ownership>thead th:first-child{width:33%}
+ .ownership .parent th button{font-size:12px;gap:2px}
+ .ownership .parent th button svg{width:13px}
+ .nest .detail-grid table,.nest .detail-grid tbody{display:block}
+ .detail-grid thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ .nest .detail-grid tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .nest .detail-grid tr>*{min-width:0;max-width:none;font-size:12px;padding:6px 2px}
+ .nest .detail-grid th{grid-column:span 2;background:#eef5fb;padding-right:9px;display:flex;align-items:center}
+ .detail-grid td:last-child{grid-column:3;grid-row:1}
+ .nest .detail-grid td:before{content:attr(data-label);display:block;font-size:11px;color:var(--mut);font-weight:600}
+ .nest .detail-grid .total th{background:var(--mint)}
+ .nest .detail-grid .total td:not(:last-child){display:none}
+ .nest .detail-grid .total td:before{display:none}
+ .nest .detail-grid .holding span{display:none}
+ .nest .detail-grid .owner-row td:nth-child(5):not(:last-child){grid-column:span 2}
+ #detail-0 .detail-grid .total td:last-child{display:none}
+ #detail-0 .detail-grid .total td:nth-last-child(2){display:table-cell}
+ #detail-0 .detail-grid .total td:nth-last-child(2):before{display:none}
+ .nest .detail-grid td:last-child .side small{font-size:11px;padding:1px 3px}
+ .nest .side{gap:4px}
+ .nest .explain{font-size:12px}
+ .ownership>tbody>.parent .num,.ownership>tfoot .num{font-size:clamp(10px,3vw,13px)}
+}
+@media(max-width:470px){nav{grid-template-columns:repeat(2,1fr)}}
+header .return-link{color:white;font-size:13px;font-weight:600;text-underline-offset:4px}
+header .frame .line{gap:18px}
+header .return-link:focus-visible{outline:2px solid white;outline-offset:3px}
+.head{margin-top:4px}
+nav{margin-bottom:12px}
+nav.tabs{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px;gap:4px}
+nav.tabs button{gap:9px;font-size:16px;font-weight:750;min-height:42px}
+nav.tabs button:before{display:none}
+nav.tabs button[aria-selected=true]{color:white;background:var(--g)}
+nav.tabs button[aria-selected=false]{color:var(--mut)}
+nav.tabs svg{width:20px;height:20px}
+@media(max-width:580px){
+ header .frame .line{gap:8px}
+ header .return-link{font-size:11px}
+ nav.tabs button{font-size:13px;gap:4px;min-height:36px}
+ nav.tabs svg{width:15px;height:15px}
+}
+@media(max-width:360px){nav.tabs svg{display:none}header .frame b[dir]{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="frame"><div class="line"><b>معاينة التقارير</b><a class="return-link" href="#model-1">النماذج الستة</a></div><b dir="ltr">A-H CODE</b></div></header>
+<main class="frame">
+<div class="head">
+<div><h1><i data-icon="Landmark"></i>قائمة التغيرات في حقوق الملكية</h1><p class="sub">السنة المالية 2026 · بالجنيه المصري</p></div>
+<div class="actions"><small>بيانات تجريبية</small><button class="control" id="export" title="تصدير الجدول الظاهر بصيغة CSV">تصدير <i data-icon="Share"></i></button></div>
+</div>
+<nav aria-label="عرض حقوق الملكية" role="tablist"></nav>
+<div class="filters" id="filters"></div>
+<section class="metrics" aria-label="ملخص حقوق الملكية"></section>
+<p id="closing" class="focus" role="status" hidden></p>
+<section id="view" role="tabpanel" tabindex="0"></section>
+<div class="verify" role="status"></div>
+<p class="hint"></p>
+</main>
+<dialog aria-labelledby="heading"><header><h2 id="heading"></h2><button class="clear" aria-label="إغلاق" onclick="this.closest('dialog').close()"><i data-icon="X"></i></button></header><div id="details"></div></dialog>
+<script>
+'use strict';
+/*
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+// Lucide SVG paths, embedded for offline use.
+const icons={
+  "Droplet": "<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\"/>",
+  "Share": "<path d=\"M12 2v13\"/><path d=\"m16 6-4-4-4 4\"/><path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/>",
+  "X": "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>",
+  "Settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  "ChartNoAxesColumnIncreasing": "<path d=\"M5 21v-6\"/><path d=\"M12 21V9\"/><path d=\"M19 21V3\"/>",
+  "Landmark": "<path d=\"M10 18v-7\"/><path d=\"M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z\"/><path d=\"M14 18v-7\"/><path d=\"M18 18v-7\"/><path d=\"M3 22h18\"/><path d=\"M6 18v-7\"/>",
+  "UsersRound": "<path d=\"M18 21a8 8 0 0 0-16 0\"/><circle cx=\"10\" cy=\"8\" r=\"5\"/><path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\"/>",
+  "Truck": "<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/><path d=\"M15 18H9\"/><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/>",
+  "ReceiptText": "<path d=\"M13 16H8\"/><path d=\"M14 8H8\"/><path d=\"M16 12H8\"/><path d=\"M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z\"/>",
+  "Boxes": "<path d=\"M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z\"/><path d=\"m7 16.5-4.74-2.85\"/><path d=\"m7 16.5 5-3\"/><path d=\"M7 16.5v5.17\"/><path d=\"M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z\"/><path d=\"m17 16.5-5-3\"/><path d=\"m17 16.5 4.74-2.85\"/><path d=\"M17 16.5v5.17\"/><path d=\"M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z\"/><path d=\"M12 8 7.26 5.15\"/><path d=\"m12 8 4.74-2.85\"/><path d=\"M12 13.5V8\"/>",
+  "Tag": "<path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\"/><circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>",
+  "Banknote": "<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M6 12h.01M18 12h.01\"/>",
+  "CreditCard": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>",
+  "Coins": "<path d=\"M13.744 17.736a6 6 0 1 1-7.48-7.48\"/><path d=\"M15 6h1v4\"/><path d=\"m6.134 14.768.866-.5 2 3.464\"/><circle cx=\"16\" cy=\"8\" r=\"6\"/>",
+  "CalendarDays": "<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/>",
+  "Layers": "<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/>",
+  "Wallet": "<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>",
+  "ArrowLeftRight": "<path d=\"M8 3 4 7l4 4\"/><path d=\"M4 7h16\"/><path d=\"m16 21 4-4-4-4\"/><path d=\"M20 17H4\"/>",
+  "HandCoins": "<path d=\"M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17\"/><path d=\"m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 16 6 6\"/><circle cx=\"16\" cy=\"9\" r=\"2.9\"/><circle cx=\"6\" cy=\"5\" r=\"3\"/>",
+  "CircleCheck": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>",
+  "CircleAlert": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/>",
+  "ChevronLeft": "<path d=\"m15 18-6-6 6-6\"/>",
+  "ChevronDown": "<path d=\"m6 9 6 6 6-6\"/>",
+  "ArrowDownLeft": "<path d=\"M17 7 7 17\"/><path d=\"M17 17H7V7\"/>",
+  "ArrowUpRight": "<path d=\"M7 7h10v10\"/><path d=\"M7 17 17 7\"/>",
+  "Info": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>"
+};
+const $=s=>document.querySelector(s);
+const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
+document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
+const table=(cols,html,total,cls='')=>'<div class="scroller '+cls+'"><table><thead><tr>'+cols.map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody>'+(total?'<tfoot>'+total+'</tfoot>':'')+'</table></div>';
+const row=(label,cells,css='',extra='')=>'<tr class="'+css+'"><th scope="row" class="'+extra+'">'+label+'</th>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
+const choose=(key,title,mark,options,value)=>'<label class="group"><span class="line">'+icon(mark)+title+'</span><select id="'+key+'">'+options.map(([v,s])=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+s+'</option>').join('')+'</select></label>';
+const views=['مصفوفة التغيّرات','أرصدة البنود','المقارنة الشهرية','حسابات الشركاء','تفاصيل القيود','القائمة وأرصدة الشركاء'];
+const headings=['رأس المال','جاري الشركاء','أرباح محتجزة','نتيجة السنة'];
+const names=['زيادة رأس المال نقدًا','إيداعات الشركاء','مسحوبات الشركاء','تحويل الجاري لرأس المال','توزيع الأرباح على الجاري','صافي ربح الفترة','إقفال نتيجة السنة'];
+const months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const periods=['السنة كاملة','الربع الأول','الربع الثاني','الربع الثالث','الربع الرابع'];
+const partners=['الشريك الأول','الشريك الثاني'];
+const colors=['#1a66ae','#784bb8','#159468','#d5971c'];
+const opts=arr=>arr.map((title,i)=>[i,title]);
+const state={view:0,gallery:false,period:0,closed:false,summary:0,partner:0,scope:0,interval:0,expanded:[false,true],debitExample:false};
+const selectedTabs=[
+ {view:0,label:'مصفوفة التغيّرات',hash:'matrix',icon:'Layers'},
+ {view:5,label:'تفاصيل الشركاء',hash:'partners',icon:'UsersRound'}
+];
+const galleryTabs=views.map((label,view)=>({view,label,hash:'model-'+(view+1)}));
+const tabs=()=>state.gallery?galleryTabs:selectedTabs;
+const activeTitle=()=>tabs().find(t=>t.view===state.view).label;
+const money=v=>Math.abs(v).toLocaleString('en-US');
+const num=(v,style='signed')=>v==null?'<span class="faint">—</span>':
+ `<bdi dir="ltr" class="num ${style==='plain'?'':v<0?'neg':v>0?'pos':''}">${v<0?'('+money(v)+')':(style==='net'&&v>0?'+':'')+money(v)}</bdi>`;
+const sum=values=>values.reduce((a,b)=>a+b,0);
+const total=lines=>headings.map((_,i)=>sum(lines.map(x=>x.v[i])));
+const add=(a,b)=>a.map((v,i)=>v+b[i]);
+const paper=html=>`<div class="paper">${html}</div>`;
+const blank=v=>num(v||null);
+const button=(key,id,text)=>`<button data-${key}="${id}" class="browse">${text}${icon('ChevronLeft')}</button>`;
+const pad=v=>String(v).padStart(2,'0');
+// بيانات تجريبية مستقلة. ترتيب الأرقام في كل حركة هو نفس ترتيب بنود حقوق الملكية.
+const initial=[900000,120000,180000,0];
+const partnerInitial=[[540000,80000],[360000,40000]];
+const controlsTotal=[1435000,1325000,1325000,1410000,1435000];
+const amounts=[12,10,18,20,-15,-10,14,21,10,16,19,25];
+const records=[
+ [1,4,0,0,80,'PC-001'],[1,16,1,1,35,'PD-001'],[2,9,2,0,30,'PW-001'],
+ [3,20,3,0,25,'PC-002'],[4,2,1,0,25,'PD-002'],[5,8,2,1,20,'PW-002'],
+ [6,18,4,0,54,'PF-001'],[6,18,4,1,36,'PF-001'],
+ [8,15,0,1,40,'PC-003'],[9,5,3,1,15,'PC-004'],[11,19,2,0,35,'PW-003'],
+ ...amounts.map((a,i)=>[i+1,new Date(2026,i+1,0).getDate(),5,-1,a,'IS-'+pad(i+1)]),
+ [12,31,6,-1,sum(amounts),'YC-001']
+].map(([m,d,k,p,n,ref])=>{
+ const a=n*1000;
+ const v=[[a,0,0,0],[0,a,0,0],[0,-a,0,0],[a,-a,0,0],[0,a,-a,0],[0,0,0,a],[0,0,a,-a]][k];
+ return {m,d,k,p,ref,v,net:sum(v),date:`${pad(d)}/${pad(m)}/2026`,
+    name:k===5?(a<0?'خسارة ':'ربح ')+months[m-1]:names[k]};
+}).sort((a,b)=>a.m-b.m||a.d-b.d||a.k-b.k);
+function periodData(){
+ const first=state.period?3*state.period-2:1,last=state.period?first+2:12;
+ const before=records.filter(x=>x.m<first);
+ const open=add(initial,total(before));
+ const lines=records.filter(x=>x.m>=first&&x.m<=last&&(x.k!==6||state.closed));
+ const changes=total(lines),end=add(open,changes);
+ const profit=sum(lines.filter(x=>x.k===5).map(x=>x.net));
+ const external=sum(lines.filter(x=>x.k<3).map(x=>x.net));
+ return {first,last,before,open,lines,changes,end,profit,external};
+}
+function filters(d){
+ let html=choose('period','الفترة','CalendarDays',opts(periods),state.period);
+ if(state.view===0)html+=choose('summary','العرض','Layers',opts(['كل الحركات','الملخص']),state.summary);
+ if(state.view===2&&state.period===0)html+=choose('interval','التجميع','Layers',opts(['شهر بشهر','ربع سنوي']),state.interval);
+ if(state.view===3)html+=choose('partner','الشريك','UsersRound',opts(['كل الشركاء',...partners]),state.partner);
+ if(state.view===4)html+=choose('scope','الحركات','Layers',opts(['كل الحركات','معاملات الشركاء','تحويلات داخلية','نتيجة النشاط']),state.scope);
+ if(state.view===5)html+=choose('expand','تفاصيل الشركاء','Layers',opts(['الإجمالي فقط','رأس المال','الجاري','رأس المال والجاري']),Number(state.expanded[0])+2*Number(state.expanded[1]));
+ html+=`<label class="group"><input id="closed" type="checkbox" ${state.closed?'checked':''} ${d.last!==12?'disabled':''}>بعد الإقفال${d.last!==12?' (نهاية السنة فقط)':''}</label>`;
+ if(state.view===5)html+='<label class="group"><input type="checkbox" id="debitExample" '+(state.debitExample?'checked':'')+'>مثال لرصيد مدين</label>';
+ $('#filters').innerHTML=html;
+}
+function shell(d){
+ const nav=$('nav'),link=$('.return-link');
+ nav.classList.toggle('tabs',!state.gallery);
+ nav.setAttribute('aria-label',state.gallery?'اختيار نموذج العرض':'عرض حقوق الملكية');
+ link.textContent=state.gallery?'العودة للتبويبين':'النماذج الستة';
+ link.href=state.gallery?(state.view===5?'#partners':'#matrix'):'#model-'+(state.view+1);
+ nav.innerHTML=tabs().map(t=>{
+   const selected=t.view===state.view;
+   const mark=state.gallery?`<b>${t.view+1}</b>`:icon(t.icon);
+   return `<button id="tab-${t.view}" role="tab" aria-controls="view" aria-selected="${selected}" tabindex="${selected?0:-1}" data-view="${t.view}" data-route="${t.hash}">${mark}${t.label}</button>`;
+ }).join('');
+ $('#view').setAttribute('aria-labelledby','tab-'+state.view);
+ filters(d);
+ $('.sub').textContent=`${months[d.first-1]} – ${months[d.last-1]} 2026 · بالجنيه المصري`;
+ const cards=[['رصيد أول المدة',sum(d.open),'Coins'],['صافي معاملات الشركاء',d.external,'UsersRound'],
+  [d.profit<0?'صافي خسارة الفترة':'صافي ربح الفترة',d.profit,'ChartNoAxesColumnIncreasing'],['رصيد آخر المدة',sum(d.end),'Landmark']];
+ $('.metrics').innerHTML=cards.map(([label,value,mark],i)=>`<div class="metric ${i===3?'end':''}">${icon(mark)}<label>${label}</label><strong dir="ltr" class="${i===0?'':value<0?'neg':'pos'}">${value<0?'('+money(value)+')':(i>0&&i<3&&value>0?'+':'')+money(value)}</strong></div>`).join('');
+ const ok=sum(d.end)===controlsTotal[state.period]&&sum(d.open)+d.external+d.profit===sum(d.end);
+ const verify=$('.verify');
+ verify.classList.toggle('bad',!ok);
+ verify.innerHTML=`<span>${icon(ok?'CircleCheck':'CircleAlert')}${ok?'مطابق للميزانية التجريبية':'فرق في المطابقة'}</span><span>صافي التغيّر ${num(sum(d.changes),'net')}</span>
+ <bdi dir="ltr" class="num">${money(sum(d.open))} ${sum(d.changes)<0?'−':'+'} ${money(sum(d.changes))} = ${money(sum(d.end))}</bdi>`;
+}
+const bandRow=(label,v,cls='')=>row(label,[...v.map(x=>num(x,'plain')),num(sum(v),'plain')],cls);
+function matrix(d){
+ let body=bandRow('رصيد أول المدة',d.open,'section');
+ const sections=state.summary?[[0,1,2],[3,4],[5],[6]]:names.map((_,k)=>[k]);
+ for(const section of sections){
+   const lines=d.lines.filter(x=>section.includes(x.k));
+   if(!lines.length)continue;
+   const v=total(lines);
+   const label=section.length>1?(section[0]===0?'صافي معاملات الشركاء':'تحويلات داخلية'):
+     section[0]===5&&d.profit<0?'صافي خسارة الفترة':names[section[0]];
+   body+=row(button('group',section.join('-'),label),[...v.map(blank),num(sum(v))],'','label');
+ }
+ body+=row('صافي التغيّر',[...d.changes.map(v=>num(v)),num(sum(d.changes))],'total');
+ return paper(table(['البيان',...headings,'الإجمالي'],body,bandRow('رصيد آخر المدة',d.end)));
+}
+function composition(title,v){
+ const all=sum(v);
+ const label=headings.map((h,i)=>[h,v[i],colors[i]]).filter(([,n])=>n!==0);
+ return `<div class="paper panel"><div class="spread"><h2>${title}</h2>${num(all,'plain')}</div>
+ <div class="band">${label.map(([h,n,c])=>`<i style="--tone:${c};width:${100*n/all}%" title="${h} ${money(n)}"></i>`).join('')}</div>
+ <div class="legend">${label.map(([h,n,c])=>`<span style="--tone:${c}">${h} <bdi dir="ltr">${(100*n/all).toFixed(1)}%</bdi></span>`).join('')}</div></div>`;
+}
+function balances(d){
+ const increases=total(d.lines.map(x=>({v:x.v.map(v=>Math.max(0,v))})));
+ const decreases=total(d.lines.map(x=>({v:x.v.map(v=>Math.min(0,v))})));
+ const cells=(a,b,c,e)=>[num(a,'plain'),blank(b),blank(c),num(b+c),num(e,'plain')];
+ const body=headings.map((label,i)=>row(button('account',i,label),
+   cells(d.open[i],increases[i],decreases[i],d.end[i]),'','label')).join('');
+ return paper(table(['البند','أول المدة','الزيادات','النقص','صافي التغيّر','آخر المدة'],body,
+  row('حقوق الملكية',cells(sum(d.open),sum(increases),sum(decreases),sum(d.end)))))+
+  `<div class="pair">${composition('تكوين حقوق الملكية أول المدة',d.open)}${composition('تكوين حقوق الملكية آخر المدة',d.end)}</div>`;
+}
+function monthly(d){
+ const step=state.interval&&state.period===0?3:1;
+ const ranges=[];
+ for(let m=d.first;m<=d.last;m+=step){
+   const lines=d.lines.filter(x=>x.m>=m&&x.m<m+step);
+   const result=sum(lines.filter(x=>x.k===5).map(x=>x.net));
+   const net=sum(total(lines));
+   ranges.push({m,label:step===1?months[m-1]:periods[1+(m-1)/3],result,net,external:net-result});
+ }
+ const peak=Math.max(1,...ranges.map(r=>Math.abs(r.net)));
+ let balance=sum(d.open);
+ const body=ranges.map(r=>{
+   const open=balance;balance+=r.net;
+   const bar=`<div class="monthbar" aria-hidden="true"><i class="${r.net<0?'minus':''}" style="width:${100*Math.abs(r.net)/peak}%"></i></div>`;
+   return row(button('month',r.m+'-'+step,r.label),[num(open,'plain'),blank(r.external),num(r.result),num(r.net,'net'),bar,num(balance,'plain')],'','label');
+ }).join('');
+ return paper(table(['الفترة','أول المدة','صافي معاملات الشركاء','الربح أو الخسارة','صافي التغيّر','اتجاه التغيّر','آخر المدة'],body,
+  row('إجمالي الفترة',[num(sum(d.open)),num(d.external),num(d.profit),num(sum(d.changes),'net'),'',num(balance)]),'monthly'));
+}
+function partnerBalances(d,alternate=false){
+ return partners.map((name,p)=>{
+   const prior=total(d.before.filter(x=>x.p===p));
+   const open=add(partnerInitial[p],prior);
+   // مثال توضيحي يغيّر توزيع رصيد أول السنة فقط. يظل مجموع الجاري 120 ألفًا.
+   if(alternate)open[1]+=p===0?-75000:75000;
+   const own=d.lines.filter(x=>x.p===p),movement=total(own);
+   const end=add(open,movement);
+   return {name,p,open,movement,end,own};
+ });
+}
+function currentBalance(value){
+ if(!value)return num(0,'plain');
+ return `<span class="side ${value<0?'due':''}">${num(value)} <small>${value<0?'عليه':'له'}</small></span>`;
+}
+function proportion(amount,capital){
+ if(!capital)return num(null);
+ const share=(amount*100/capital).toFixed(2);
+ return `<bdi class="holding" dir="ltr"><span><i style="width:${share}%"></i></span>${share}%</bdi>`;
+}
+function breakdown(d,people,kind){
+ const current=kind===1;
+ const columns=current?['الشريك','أول المدة','إيداعات','مسحوبات','أرباح موزّعة','تحويل لرأس المال','آخر المدة']:
+   ['الشريك','أول المدة','زيادة نقدية','تحويل من الجاري','آخر المدة','نسبة المساهمة'];
+ const cells=person=>{
+   const amount=k=>blank(sum(person.own.filter(x=>x.k===k).map(x=>x.v[kind])));
+   if(current)return [num(person.open[1],'plain'),amount(1),amount(2),amount(4),amount(3),currentBalance(person.end[1])];
+   return [num(person.open[0],'plain'),amount(0),amount(3),num(person.end[0],'plain'),proportion(person.end[0],d.end[0])];
+ };
+ const body=people.map(person=>row(button('statement',`${kind}-${person.p}`,person.name),cells(person),'owner-row')).join('');
+ const all={own:people.flatMap(person=>person.own),open:[],end:[]};
+ for(const key of ['open','end'])all[key][kind]=sum(people.map(person=>person[key][kind]));
+ const foot=cells(all);
+ if(current)foot[foot.length-1]=num(all.end[1],'plain');
+ const caption=current?'إجمالي الجاري':'إجمالي رأس المال';
+ const explanation=current?'اضغط على اسم الشريك لفتح كشف الجاري. المبالغ بين قوسين بتخصم من الرصيد.':
+   'نسبة المساهمة محسوبة من رأس مال كل شريك في آخر المدة. اضغط على اسمه لمراجعة حركات رأس المال.';
+ const content=table(columns,body+row(caption,foot,'total'),'','detail-grid');
+ return `<tr class="nest" id="detail-${kind}"><td colspan="4"><p class="explain">${explanation}</p>`+content+'</td></tr>';
+}
+function combined(d){
+ const people=partnerBalances(d,state.debitExample);
+ const values=i=>[num(d.open[i],'plain'),num(d.changes[i],'net'),num(d.end[i],'plain')];
+ let body='';
+ for(let i=0;i<2;i++){
+   const expanded=state.expanded[i];
+   const label=`<button data-expand="${i}" aria-expanded="${expanded}" ${expanded?`aria-controls="detail-${i}"`:''}>${icon(expanded?'ChevronDown':'ChevronLeft')}${headings[i]}</button>`;
+   body+=row(label,values(i),'parent'+(expanded?' expanded':''));
+   if(expanded)body+=breakdown(d,people,i);
+ }
+ body+=row(button('account',2,'الأرباح المحتجزة'),values(2),'parent');
+ body+=row(button('account',3,'نتيجة السنة'),values(3),'parent');
+ const grand=row('إجمالي حقوق الملكية',[num(sum(d.open)),num(sum(d.changes),'net'),num(sum(d.end))]);
+ const grid=`<table class="ownership"><thead><tr>${['البيان','أول المدة','صافي الحركة','آخر المدة'].map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${body}</tbody><tfoot>${grand}</tfoot></table>`;
+ const note=state.debitExample?'<div class="account-note">في المثال المدين، رصيد الجاري أول السنة 5,000 جنيه للشريك الأول و115,000 للثاني. إجمالي الشركة ثابت.</div>':'';
+ return paper(note+grid);
+}
+function openStatement(key,d){
+ const [kind,p]=key.split('-').map(Number);
+ const person=partnerBalances(d,state.debitExample)[p];
+ const current=kind===1;
+ const label=current?'كشف جاري':'كشف رأس مال';
+ const format=current?currentBalance:v=>num(v,'plain');
+ let running=person.open[kind];
+ const lines=person.own.filter(x=>x.v[kind]!==0);
+ const values=lines.map(x=>x.v[kind]);
+ const plus=sum(values.filter(x=>x>0)),minus=-sum(values.filter(x=>x<0));
+ let body=row('أول المدة',['','','','',format(running)],'section');
+ for(const x of lines){
+   const amount=x.v[kind];
+   running+=amount;
+   body+=row(`<bdi>${x.date}</bdi>`,[`<bdi>${x.ref}</bdi>`,x.name,
+     amount>0?num(amount):num(null),amount<0?num(amount):num(null),format(running)]);
+ }
+ if(!lines.length)body+='<tr><td colspan="6">مفيش حركات في الفترة المختارة.</td></tr>';
+ const footer=row('آخر المدة',['','',num(plus),num(-minus),num(running,'plain')]);
+ $('#heading').textContent=label+' '+person.name;
+ $('#details').innerHTML=`<div class="account-note">${periods[state.period]} 2026 · بالجنيه المصري &nbsp; | &nbsp; <strong>رصيد آخر المدة</strong> ${format(running)}</div>`+
+   table(['التاريخ','المستند','البيان','زيادة','نقص','الرصيد بعد الحركة'],body,footer,'statement-grid');
+ $('dialog').showModal();
+}
+function partnerView(d){
+ const lanes=partnerBalances(d).filter(x=>!state.partner||state.partner===x.p+1);
+ const summary=lanes.map(x=>row(button('owner',x.p,x.name),
+    [num(x.open[0],'plain'),num(x.movement[0]),num(x.end[0],'plain'),num(x.open[1],'plain'),num(x.movement[1]),num(x.end[1],'plain')],'','label')).join('');
+ const sums=key=>sum(lanes.map(x=>x[key[0]][key[1]]));
+ const footer=row('إجمالي المعروض',[['open',0],['movement',0],['end',0],['open',1],['movement',1],['end',1]].map(k=>num(sums(k))));
+ const info=`<div class="focus">أرصدة رأس المال والجاري تخص الشركاء المختارين. الأرباح المحتجزة ونتيجة السنة تخص الشركة بالكامل.</div>`;
+ return paper(table(['الشريك','رأس المال أول المدة','تغيّر رأس المال','رأس المال آخر المدة','الجاري أول المدة','تغيّر الجاري','الجاري آخر المدة'],summary,footer))+
+ `<h2 class="paneltitle">${icon('UsersRound')}حركات كل شريك</h2><div class="${lanes.length===2?'pair':''}">`+
+ lanes.map(({name,p,own})=>`<section class="paper"><div class="titlebar">${name}</div>`+
+ table(['الحركة','رأس المال','الجاري'],[0,1,2,3,4].map(k=>{
+   const amounts=total(own.filter(x=>x.k===k));
+   return row(names[k],[blank(amounts[0]),blank(amounts[1])]);
+ }).join(''),row('صافي الحركة',total(own).slice(0,2).map(v=>num(v))))+'</section>').join('')+'</div>'+info;
+}
+function journal(d){
+ let running=sum(d.open);
+ const rows=[];
+ d.lines.forEach((x,index)=>{
+   running+=x.net;
+   if(![true,x.k<=2,[3,4,6].includes(x.k),x.k===5][state.scope])return;
+   rows.push({x,index,running});
+ });
+ const current=total(rows.map(r=>r.x));
+ const body=rows.map(({x,index,running})=>row('<bdi>'+x.date+'</bdi>',
+   [button('entry',index,x.k===5?'نتيجة '+months[x.m-1]:'<bdi>'+x.ref+'</bdi>'),
+    x.name,partners[x.p]||'—',num(x.net),num(running,'plain')])).join('');
+ return paper(table(['التاريخ','المصدر','البيان','الشريك','أثر الحركة','رصيد الشركة بعد الحركة'],
+   body||'<tr><td colspan="6">لا توجد حركات من النوع ده في الفترة المختارة.</td></tr>',
+   row('إجمالي المعروض',[rows.length+' سطر','','',num(sum(current),'net'),'']),'journal'))+
+   '<div class="focus">الفلتر يغيّر الصفوف المعروضة فقط. الرصيد يشمل كل الحركات، ونتيجة كل شهر محسوبة من قائمة الدخل.</div>';
+}
+const tips=[
+ 'اضغط على أي بند لمراجعة الحركات. التحويل بين بنود الملكية يغيّر توزيع الرصيد وإجماليه يفضل ثابت.',
+ 'اضغط على اسم الحساب لمراجعة الزيادات والنقص، بما فيها التحويلات الداخلية.',
+ 'اضغط على الفترة لمراجعة حركاتها. اختار السنة كاملة للتبديل بين الشهور والأرباع.',
+ 'اضغط على اسم الشريك لعرض مصادر تغيّر رصيده. البطاقات في الأعلى تخص الشركة بالكامل.',
+ 'اضغط على المصدر لمراجعة أثره. توزيع الأرباح يظهر بسطر مستقل لكل شريك في نفس المستند.',
+ 'افتح رأس المال أو الجاري بالسهم. تفاصيل الشركاء داخلة في رصيد كل بند ومحسوبة مرة واحدة.'
+];
+function updateOverflow(){
+ document.querySelectorAll('#view .scroller').forEach(el=>{
+   el.classList.remove('has-scroll');
+   if(el.scrollWidth>el.clientWidth+1)el.classList.add('has-scroll');
+ });
+}
+function render(focus){
+ const d=periodData();
+ shell(d);
+ $('#closing').hidden=!state.closed;
+ $('#closing').textContent=state.closed
+   ? 'بعد الإقفال التجريبي انتقل ربح السنة بالكامل ('+money(sum(amounts)*1000)+' جنيه) إلى الأرباح المحتجزة، وأصبح رصيدها '+money(d.end[2])+' جنيه. إجمالي حقوق الملكية ثابت.'
+   : '';
+ $('#view').innerHTML=[matrix,balances,monthly,partnerView,journal,combined][state.view](d);
+ for(const t of document.querySelectorAll('.detail-grid table')){
+   for(const cell of t.querySelectorAll('tbody td'))cell.dataset.label=t.rows[0].cells[cell.cellIndex].textContent;
+ }
+ $('.hint').innerHTML=icon('Info')+tips[state.view];
+ updateOverflow();
+ if(focus)$(focus)?.focus({preventScroll:true});
+}
+function reveal(a){
+ const d=periodData();
+ if(a.statement!=null)return openStatement(a.statement,d);
+ if(a.expand!=null){
+   const i=Number(a.expand);
+   state.expanded[i]=!state.expanded[i];
+   render('[data-expand="'+i+'"]');
+   return;
+ }
+ let lines=d.lines,title,note='الأرقام بتوضح أثر كل حركة على بنود حقوق الملكية بالجنيه.';
+ if(a.group!=null){
+    const keys=a.group.split('-').map(Number);
+    lines=lines.filter(x=>keys.includes(x.k));
+    title=keys.length===1?names[keys[0]]:keys[0]===0?'صافي معاملات الشركاء':'التحويلات الداخلية';
+    if(keys[0]===5&&d.profit<0)title='صافي خسارة الفترة';
+    if(keys[0]===4)note='نصيب كل شريك بيزيد في الجاري ويقل من الأرباح المحتجزة بنفس المبلغ.';
+    if(keys[0]===6)note='إقفال تجريبي ينقل نتيجة السنة للمحتجز، وإجمالي حقوق الملكية يفضل ثابت.';
+ }else if(a.account!=null){
+    const i=Number(a.account);
+    lines=lines.filter(x=>x.v[i]!==0);
+    title=headings[i];
+    note=`رصيد أول المدة ${money(d.open[i])} جنيه، ورصيد آخر المدة ${money(d.end[i])} جنيه.`;
+ }else if(a.month){
+    const [m,step]=a.month.split('-').map(Number);
+    lines=lines.filter(x=>x.m>=m&&x.m<m+step);
+    title=step===1?months[m-1]:periods[1+(m-1)/3];
+ }else if(a.owner!=null){
+    lines=lines.filter(x=>x.p===Number(a.owner));
+    title=partners[Number(a.owner)];
+    note='نصيب الشريك من التوزيع ينتقل من أرباح الشركة المحتجزة إلى حسابه الجاري.';
+ }else if(a.entry!=null){
+    const line=lines[Number(a.entry)];
+    lines=lines.filter(x=>x.ref===line.ref);
+    title=line.k===5?line.name:line.name+' · '+line.ref;
+    if(line.k===5)note='صافي نتيجة الشهر من قائمة الدخل التجريبية، من غير قيد الإقفال.';
+ }else return;
+ $('#heading').textContent=title;
+ const body=lines.map(x=>row(`<bdi>${x.date}</bdi>`,[`${x.name}${x.p>=0?' · '+partners[x.p]:''}`,
+    x.k===5?'قائمة الدخل':'<bdi>'+x.ref+'</bdi>',...x.v.map(blank),num(x.net)])).join('');
+ const v=total(lines);
+ $('#details').innerHTML='<p>'+note+'</p>'+(body?table(['التاريخ','الحركة','المصدر',...headings,'الأثر'],body,
+    row('الإجمالي',['','',...v.map(n=>num(n)),num(sum(v))])):'<p>لا توجد حركات خلال الفترة.</p>');
+ $('dialog').showModal();
+}
+function route(){
+ const match=location.hash.match(/^#model-([1-6])$/);
+ const next=match?Number(match[1])-1:location.hash==='#partners'?5:0;
+ if(next!==state.view||Boolean(match)!==state.gallery){
+   $('dialog').close();
+   state.gallery=Boolean(match);
+   state.view=next;
+   render('[data-view="'+next+'"]');
+ }
+}
+window.addEventListener('hashchange',route);
+window.addEventListener('resize',updateOverflow);
+$('nav').addEventListener('click',e=>{
+ const tab=e.target.closest('button');
+ if(tab){location.hash=tab.dataset.route;route();}
+});
+$('nav').addEventListener('keydown',e=>{
+ const list=tabs(),i=list.findIndex(t=>t.view===state.view);
+ const index={ArrowLeft:(i+1)%list.length,ArrowRight:(i-1+list.length)%list.length,Home:0,End:list.length-1}[e.key];
+ if(index==null)return;
+ e.preventDefault();
+ location.hash=list[index].hash;
+ route();
+});
+$('#filters').addEventListener('change',e=>{
+ const input=e.target;
+ if(input.id==='expand')state.expanded=[Boolean(input.value&1),Boolean(input.value&2)];
+ else state[input.id]=input.type==='checkbox'?input.checked:Number(input.value);
+ if(state.period>0&&state.period<4)state.closed=false;
+ render('#'+input.id);
+});
+$('#view').addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(b)reveal(b.dataset);
+});
+$('#view').addEventListener('dblclick',e=>{
+ if(e.target.closest('button'))return;
+ const trigger=e.target.closest('tr.owner-row')?.querySelector('[data-statement]');
+ if(trigger)reveal(trigger.dataset);
+});
+$('#export').addEventListener('click',()=>{
+ const d=periodData();
+ const lines=[['قائمة التغيرات في حقوق الملكية',activeTitle(),periods[state.period],'2026',state.closed?'بعد الإقفال':'قبل الإقفال','بيانات تجريبية بالجنيه المصري'],
+    Array.from(document.querySelectorAll('#filters select'),s=>s.selectedOptions[0].textContent),
+    ['رصيد أول المدة','صافي معاملات الشركاء','نتيجة الفترة','رصيد آخر المدة'],
+    [sum(d.open),d.external,d.profit,sum(d.end)],[]];
+ const clean=cell=>{
+   const balance=cell.querySelector('.side bdi');
+   if(balance)return balance.textContent.replace(/,/g,'').replace('(','-').replace(')','');
+   const s=cell.textContent.trim().replace(/\s+/g,' ');
+   if(!/^\(?\+?[\d,]+\)?$/.test(s))return s;
+   return s.replace(/,/g,'').replace('(','-').replace(')','').replace('+','');
+ };
+ if(state.view===5&&state.debitExample)lines.push(['مثال لرصيد مدين'],[]);
+ for(const t of document.querySelectorAll('#view table')){
+   const section=t.closest('.nest');
+   if(section)lines.push([section.id==='detail-1'?'تفاصيل جاري الشركاء':'تفاصيل رأس المال']);
+   const title=t.closest('.paper').querySelector('.titlebar');
+   if(title)lines.push([title.textContent]);
+   const visible=Array.from(t.rows[0].cells,(c,i)=>c.textContent==='اتجاه التغيّر'?-1:i);
+   for(const tr of t.rows){
+     if(tr.classList.contains('nest'))continue;
+     const fields=Array.from(tr.cells).filter((_,i)=>visible[i]!==-1).map(clean);
+     if(section?.id==='detail-1')fields.push(tr===t.rows[0]?'حالة الرصيد':tr.querySelector('.side small')?.textContent||'');
+     lines.push(fields);
+   }
+   lines.push([]);
+ }
+ const text=lines.map(r=>r.map(s=>'"'+String(s).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const link=document.createElement('a');
+ link.download=`حقوق الملكية - ${activeTitle()} - ${periods[state.period]} 2026.csv`;
+ link.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/csv;charset=utf-8'}));
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+});
+route();render();
+</script>
+</body>
+</html>

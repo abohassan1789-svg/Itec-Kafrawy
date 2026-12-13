@@ -361,6 +361,8 @@ SECTIONS: tuple[Section, ...] = (
                    actions=("view", "export")),
             Target("cash_flow", "قائمة التدفقات النقدية", "Cash Flow Statement", kind="report", icon="💧",
                    actions=("view", "export")),
+            Target("equity_statement", "قائمة التغيرات في حقوق الملكية", "Statement of Changes in Equity",
+                   kind="report", icon="🤝", actions=("view", "export")),
         ), icon="📑"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
