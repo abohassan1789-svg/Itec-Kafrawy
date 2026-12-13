@@ -18,7 +18,7 @@
 - خطة التنفيذ: 104 بند خلص من 137 — [docs/plan/خطة_التنفيذ.pdf](docs/plan/خطة_التنفيذ.pdf).
 
 ## ▶️ الخطوة الجاية
-المستخدم يجرّب «💳 تقرير المصروفات» و«💰 تقرير سندات القبض» على بياناته (اللقطات `expenses_report*.png` و`receipt_vouchers_report*.png` في [docs/screenshots/](docs/screenshots/)) ← **«📊 قائمة الدخل»: النموذج 1 اتعتمد (2026-12-13) — التنفيذ في سيشن جديدة** (القرارات في [decisions.md](docs/status/decisions.md) — Grep «قائمة الدخل») — القايمة في [decisions.md](docs/status/decisions.md) — Grep «القايمة (بالترتيب)» · وأي تقرير جديد ياخد «⚙ الأعمدة» من `ColumnChooserMixin`
+المستخدم يجرّب «💳 تقرير المصروفات» و«💰 تقرير سندات القبض» على بياناته (اللقطات `expenses_report*.png` و`receipt_vouchers_report*.png` في [docs/screenshots/](docs/screenshots/)) ← **«📊 قائمة الدخل»: النموذج 1 اتعتمد (2026-12-13) — التنفيذ في سيشن جديدة** (القرارات: Grep «قائمة الدخل» في decisions.md) — القايمة في [decisions.md](docs/status/decisions.md) — Grep «القايمة (بالترتيب)» · وأي تقرير جديد ياخد «⚙ الأعمدة» من `ColumnChooserMixin`
 
 ---
 
