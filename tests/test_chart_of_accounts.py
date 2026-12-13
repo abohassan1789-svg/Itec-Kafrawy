@@ -88,7 +88,7 @@ def test_seeded_chart_shape(env):
         "ORDER BY role_code, length(code)")}
     assert roles["customers"] == "1103" and roles["suppliers"] == "2101" and roles["vat_in"] == "110601"
     assert roles["vat_out"] == "2103" and roles["partner"] == "32" and roles["cash"] == "1101"
-    assert db.fetch_value("SELECT count(*) FROM acc.account_roles") == 30           # 23 + 5 من 0012 + شيكات تحت التحصيل (0038) + بضاعة المخزن الوهمي (0046)
+    assert db.fetch_value("SELECT count(*) FROM acc.account_roles") == 31           # 23 + 5 من 0012 + شيكات تحت التحصيل (0038) + بضاعة المخزن الوهمي (0046) + ضريبة الدخل (0073)
     assert row(db, "1103")["party_kind"] == "customer" and row(db, "2101")["party_kind"] == "supplier"
     assert row(db, "1103")["is_system"] and row(db, "1")["is_system"] and not row(db, "110101")["is_system"]
     assert row(db, "1209")["nature"] == "cr" and row(db, "42")["nature"] == "dr"            # مجمع إهلاك / مردودات

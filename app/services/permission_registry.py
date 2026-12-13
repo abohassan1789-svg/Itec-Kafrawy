@@ -348,6 +348,13 @@ SECTIONS: tuple[Section, ...] = (
             Target("expenses_report", "تقرير المصروفات", "Expenses Report", kind="report",
                    icon="💳", actions=("view", "export")),
         ), icon="🏦"),
+        Group("القوائم المالية", (
+            # قائمة الدخل (2026-12-13 — النموذج 1 «القايمة الكلاسيكية»): صافي المبيعات ← مجمل الربح ← ربح التشغيل ←
+            # صافي الربح (قبل الضرايب) من التصنيف في الدليل · من دفتر اليومية من غير قيد الإقفال (= ميزان المراجعة) ·
+            # فلاتر مركز التكلفة وأمر التوريد · مستوى التفصيل · % من صافي المبيعات · فروق العملة المحققة وغير المحققة.
+            Target("income_statement", "قائمة الدخل", "Income Statement", kind="report", icon="📊",
+                   actions=("view", "export")),
+        ), icon="📑"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
         Group("الإعدادات العامة", (

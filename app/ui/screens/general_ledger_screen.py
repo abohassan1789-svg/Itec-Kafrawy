@@ -425,6 +425,24 @@ class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
         self._fill_accounts(MULTI_ID)
         self.run()
 
+    def show_account(self, account_id: int, date_from: dt.date, date_to: dt.date,
+                     cost_center_id: int | None = None, project_id: int | None = None) -> None:
+        """يفتح الدفتر على حساب واحد بفترة وفلاتر معيّنة (من «📊 قائمة الدخل» بالدبل كليك) — المرحّل بس."""
+        self._ready, ready = False, self._ready
+        try:
+            self._multi_ids = []
+            self._fill_accounts(int(account_id))
+            self.account_edit.set_value(int(account_id))
+            self.from_edit.setDate(_qdate(date_from))
+            self.to_edit.setDate(_qdate(date_to))
+            for edit, value in ((self.cc_edit, cost_center_id), (self.project_edit, project_id)):
+                edit.set_value(int(value) if value else ALL_ID)
+            self.drafts_check.setChecked(False)
+        finally:
+            self._ready = ready
+        self._mark_period_chip()
+        self.run()
+
     def _lookup(self, title: str, rows: list[dict], edit: LookupEdit) -> None:
         from app.ui.dialogs.lookup_dialog import LookupDialog
 
