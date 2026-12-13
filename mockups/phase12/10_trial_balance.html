@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ميزان المراجعة — A-H CODE</title>
+<style>
+:root{--g:#137a38;--deep:#0f6330;--ink:#132747;--tx:#182334;--mut:#526276;--line:#d9e1e9;--mint:#e5f7eb;--pos:#076832;--neg:#ad1928;--blue:#19569a;--shadow:0 2px 5px #1228430b,0 4px 12px #12284307}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:var(--tx);font:600 15px/1.45 Cairo,"Segoe UI",Tahoma,Arial,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button,select,input[type=checkbox],label:has(input){cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:transparent;padding:0;border:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4286dd;outline-offset:2px}
+svg{width:1.23em;height:1.23em;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0;vertical-align:middle}
+.frame{width:min(100% - 40px,1540px);margin:auto}
+header{background:var(--deep);color:white}
+header .frame,.head,.spread,.verify,dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header .frame{height:43px;font-size:17px;font-weight:750}
+header b[dir]{font:800 18px "Segoe UI",sans-serif;letter-spacing:.2px}
+main{padding:12px 0 22px}
+.paper,nav,.metric,.verify,.filters,dialog{border-radius:10px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+nav{display:grid;grid-template-columns:repeat(6,1fr);padding:3px;gap:2px}
+nav button{min-height:40px;border-radius:7px;font-size:clamp(13px,1.15vw,18px);font-weight:750;gap:10px;position:relative;padding:4px}
+nav button:not(:first-child):before{content:'';height:55%;width:1px;background:var(--line);position:absolute;right:-1px}
+nav b{font:700 1em "Segoe UI",sans-serif}
+nav button:hover,.control:hover,.clear:hover{background:#edf5ef}
+nav button[aria-selected=true]{background:var(--g);color:white}
+.head{margin:16px 0}
+h1,h2,p{margin:0}
+h1{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:clamp(23px,2vw,32px);line-height:1.3;font-weight:800}
+h1 svg{color:var(--g);width:1.08em}
+.sub{color:var(--mut);font-size:14px;margin-top:3px}
+.actions,.group,.line,.filters,.verify span,.metric label,small.note{display:flex;align-items:center;gap:10px}
+.actions small{color:var(--mut);border-left:1px solid #bcc7d4;padding-left:16px;margin-left:6px;font-size:14px}
+.control,select,.clear{border:1px solid #b8c5d3;border-radius:7px;background:white;padding:5px 12px;min-height:34px}
+.control{box-shadow:var(--shadow);font-weight:700}
+.filters{padding:10px 16px;gap:12px 22px;flex-wrap:wrap;font-size:14px}
+.group{flex-wrap:wrap}
+.group+ .group{border-right:1px solid var(--line);padding-right:22px}
+select{min-width:140px;padding-inline-end:6px}
+input[type=checkbox]{accent-color:var(--g);width:17px;height:17px;margin:0}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.metric{--tone:var(--ink);border-top:4px solid var(--tone);padding:10px 15px 12px;position:relative;text-align:center}
+.metric svg{position:absolute;right:15px;top:16px;font-size:22px;color:var(--tone)}
+.metric label{justify-content:center;font-weight:700}
+.metric strong{font:800 clamp(21px,1.8vw,30px)/1.25 "Segoe UI",Arial,sans-serif;color:var(--tone);margin-top:3px;display:block}
+.metric.in{--tone:var(--pos)}.metric.out{--tone:var(--neg)}.metric.end{background:var(--mint);--tone:var(--pos)}
+.paper{overflow:hidden;min-width:0}
+.scroller{overflow:auto}
+table{width:100%;border-spacing:0;line-height:1.3;font-size:15px;font-variant-numeric:tabular-nums;text-align:center}
+td,th{padding:5px 16px;white-space:nowrap}
+th{text-align:center;font-weight:700}
+thead th,.titlebar{background:var(--g);color:white;padding:9px 16px;font-size:16px}
+tbody td,tbody th{border-bottom:1px solid #e4e9ef}
+tr>:first-child{text-align:right}
+tbody .label{font-weight:600}
+tbody tr:not(.section):hover{background:#f1faf4}
+td bdi,.num{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.faint{color:#798899}
+.section{background:#e0e8f1;color:var(--ink);font-size:16px}
+.section th,.section td{padding-block:6px}
+.section button{font-weight:750}
+.label button,.section button{display:flex;width:100%;justify-content:flex-start;text-align:right}
+.label button:hover,.browse:hover{text-decoration:underline;text-underline-offset:4px;color:var(--blue)}
+.label svg,.section svg{color:#304762}
+.indent{padding-right:50px}
+tfoot{background:var(--ink);color:white;font-size:17px}
+tfoot td,tfoot th{padding-block:10px}
+tfoot .neg,tfoot .pos,tfoot .faint,.titlebar .neg,.titlebar .pos{color:inherit}
+.verify{margin-top:14px;padding:12px 18px;background:var(--mint);border-color:#b9e2c7;color:#0a5829;font-size:15px;flex-wrap:wrap}
+.verify .num{font-size:17px}
+.verify .line{gap:18px}
+.verify.bad{color:var(--neg);background:#fff1ef}
+.browse{color:var(--blue);font-variant-numeric:tabular-nums;font-weight:700}
+dialog{width:min(850px,94vw);padding:0;overflow:hidden;color:var(--tx);border:0}
+dialog::backdrop{background:#10253b70}
+dialog header{padding:12px 16px}
+dialog .scroller{max-height:60vh}
+dialog table{min-width:550px}
+dialog h2{font-size:18px}
+dialog p{padding:12px 16px;color:var(--mut)}
+dialog .clear{color:var(--ink);padding:4px 7px}
+dialog th,dialog td{padding:10px}
+.hint{font-size:13px;color:var(--mut);margin:10px 0 0;display:flex;align-items:center;gap:6px}
+#view{min-width:0}
+@media(max-width:1050px){
+.frame{width:calc(100% - 24px)}.metric svg{font-size:17px;top:13px;right:10px}
+.metric{padding:9px 6px}.metric label{font-size:14px}.group+.group{padding-right:12px}.filters{gap:10px 12px}
+
+}
+@media(max-width:820px){
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+nav{grid-template-columns:repeat(3,1fr);gap:4px}nav button{background:#f1f5f9;min-height:34px}
+nav button:before{display:none}.actions small{border:0;padding:0;margin:0;font-size:12px}.actions{flex-direction:column;gap:4px}
+.group+.group{padding:0;border:0}.filters{justify-content:space-between;padding:10px 12px}
+.verify .line{gap:7px;flex-wrap:wrap}.verify,.verify .num{font-size:14px}.verify{padding:10px 12px}
+}
+@media(max-width:580px){
+.frame{width:calc(100% - 16px)}.head{margin:12px 0}h1{font-size:19px;gap:4px}.sub{font-size:12px}.control{font-size:12px;padding:4px 8px;min-height:28px}
+header .frame,header b[dir]{font-size:14px;height:35px;line-height:35px}
+nav button{font-size:12px;gap:4px;line-height:1.3}
+.group{justify-content:space-between;width:100%;font-size:13px}.filters{gap:8px}select{min-height:30px;padding:3px 8px}.group:has(input){justify-content:flex-start}
+td,th,thead th,tfoot td,tfoot th{padding:7px 6px;font-size:12px}
+.section td,.section th,.section button{font-size:13px}
+}
+nav{grid-template-columns:repeat(5,1fr);margin-bottom:12px}
+nav b{font-size:14px;border:1px solid currentColor;border-radius:50%;width:23px;line-height:21px}
+nav button{font-size:16px}
+h1{font-size:26px}.head{margin:12px 0}
+.filters{gap:12px 20px}.filters label{display:flex;align-items:center;gap:8px}
+input[type=search]{border:1px solid #b8c5d3;padding:6px 10px;border-radius:7px;width:205px;min-width:0}
+.metrics{margin:12px 0}.metric strong{text-align:center;font-size:24px}.metric{padding:8px}
+table{font-size:14px}td,th,thead th,tfoot td,tfoot th{padding:7px 10px}
+thead th{font-size:15px;border-left:1px solid #ffffff42}
+thead tr:nth-child(2) th{background:#e4f3ea;color:#115731;text-align:center;font-size:14px;padding:5px}
+td{font-variant-numeric:tabular-nums;font-family:"Segoe UI",Tahoma,sans-serif}
+td:first-child,th:first-child{font-family:inherit}
+td.pair{border-right:1px solid #d8e2ec}
+td.fin{background:#137a3809;font-weight:800}
+tfoot{font-size:15px}.browse{display:flex;align-items:center;gap:12px;width:100%}
+.browse bdi{font-size:13px;color:#596d85;min-width:44px;text-align:right}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.titlebar{display:flex;align-items:center;justify-content:space-between;font-size:16px}
+.titlebar.alt{background:#284872}
+tr.pick td{background:#dbf3e4;border-color:#adcfbe}
+tr[data-id]{cursor:pointer}
+.mini{background:#edf4fa;color:#264569;padding:9px 15px;display:flex;gap:10px;justify-content:space-between}
+.collapse{margin-right:auto;color:#16599c;font-weight:bold}
+.verify{margin-top:12px}.tag{font-size:13px;color:#61728d}.branch{padding-right:24px}
+dialog{width:min(850px,96vw)}dialog header{padding:12px 18px}dialog h2{font-size:17px}
+#view{min-height:120px}.head .actions{flex-wrap:wrap}
+@media(max-width:1040px){.split{grid-template-columns:1fr}nav button{font-size:14px;gap:4px}nav b{display:none}.metric svg{display:none}}
+@media(max-width:800px){nav{grid-template-columns:repeat(2,1fr)}nav button:last-child{grid-column:1/-1}.metrics{grid-template-columns:1fr 1fr}.metric strong{font-size:19px}.head{flex-wrap:wrap;gap:10px}.actions small{display:none}.filters label{justify-content:space-between;width:100%}.filters>*{max-width:100%}input[type=search]{width:100%}.verify{font-size:13px}.head h1{font-size:22px}.titlebar{font-size:14px}}
+[hidden]{display:none!important}.hint{flex-wrap:wrap}.hint .browse{width:auto}
+.branch td:first-child{padding-right:32px}
+#treeTools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);width:100%}
+#treeTools .levels{display:flex;gap:4px;flex-wrap:wrap}
+#treeTools button{padding:6px 14px;border:1px solid #bccbd9;border-radius:6px;background:white;color:var(--ink);font-weight:700}
+#treeTools button[aria-pressed=true]{background:var(--g);color:white;border-color:var(--g)}
+#treeTools button:hover{box-shadow:inset 0 0 0 1px var(--g)}
+#treeTools #customers{color:var(--g);background:var(--mint);border-color:#add5b8}
+#treeTools .collapse{margin-right:auto}
+.tree .section button{justify-content:flex-start;gap:8px}
+.tree td:first-child{padding-right:calc(12px + var(--indent,0)*22px)}
+.tree .section button bdi{color:#536983;font-weight:600;font-size:13px}
+.tree .section{font-size:15px;font-weight:800}
+.tree tr.nested td{background:#eef4fa}
+.tree tr.party td{background:#f1fbf5}
+.tree tr.party td:first-child{border-right:3px solid var(--g)}
+.tree tr.party button{font-weight:600}
+.tree tr.client td{background:#d9f0e3;color:#075a30}
+.tree tr.section button:hover{text-decoration:underline}
+.tree .browse{gap:8px}
+.tree table{min-width:905px}
+@media(max-width:800px){#treeTools{padding:10px 0;gap:8px}#treeTools button{padding:6px 9px}#treeTools .levels{width:100%}}
+</style></head>
+<body>
+<header><div class="frame"><span>القوائم المالية  /  معاينة التقارير</span><b dir="ltr">A-H CODE</b></div></header>
+<main class="frame">
+<div class="head"><div><h1><span id="mark"></span>ميزان المراجعة</h1><p class="sub"></p></div>
+<div class="actions"><small>بيانات تجريبية بالجنيه المصري</small><button class="control" id="reset">إعادة ضبط</button><button class="control" id="export">تصدير CSV</button></div></div>
+<nav aria-label="نماذج ميزان المراجعة"></nav>
+<div class="filters">
+<label>الفترة<select id="period"><option value="0">السنة كاملة</option><option value="1">الربع الأول</option><option value="2">الربع الثاني</option><option value="3">الربع الثالث</option><option value="4">الربع الرابع</option></select></label>
+<label>نوع الحساب<select id="type"><option value="">كل الحسابات</option></select></label>
+<input type="search" id="search" placeholder="بحث بالكود أو اسم الحساب" aria-label="بحث بالكود أو اسم الحساب">
+<label><input id="zero" type="checkbox">إظهار الحسابات الصفرية</label>
+<label><input id="closed" type="checkbox">بعد الإقفال</label>
+<div id="treeTools" hidden>
+<strong>المستوى من الدليل</strong>
+<div class="levels" role="group" aria-label="مستوى الحسابات">
+<button data-level="1">١ الرئيسي</button><button data-level="2">٢ الثاني</button>
+<button data-level="3">٣ الثالث</button><button data-level="4">٤ الرابع</button></div>
+<button id="customers">تفاصيل العملاء</button>
+<button class="collapse">فتح الكل</button><button id="fold">رجوع للمستوى</button>
+</div>
+</div>
+<section class="metrics"></section>
+<section id="view"></section>
+<div class="verify" role="status"></div>
+<p class="hint"></p>
+</main>
+<dialog aria-labelledby="heading"><header><h2 id="heading"></h2><button class="clear" aria-label="إغلاق">إغلاق</button></header><div id="detail"></div></dialog>
+<script>
+const icons={
+  "Droplet": "<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\"/>",
+  "Share": "<path d=\"M12 2v13\"/><path d=\"m16 6-4-4-4 4\"/><path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/>",
+  "X": "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>",
+  "Settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  "ChartNoAxesColumnIncreasing": "<path d=\"M5 21v-6\"/><path d=\"M12 21V9\"/><path d=\"M19 21V3\"/>",
+  "Landmark": "<path d=\"M10 18v-7\"/><path d=\"M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z\"/><path d=\"M14 18v-7\"/><path d=\"M18 18v-7\"/><path d=\"M3 22h18\"/><path d=\"M6 18v-7\"/>",
+  "UsersRound": "<path d=\"M18 21a8 8 0 0 0-16 0\"/><circle cx=\"10\" cy=\"8\" r=\"5\"/><path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\"/>",
+  "Truck": "<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/><path d=\"M15 18H9\"/><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/>",
+  "ReceiptText": "<path d=\"M13 16H8\"/><path d=\"M14 8H8\"/><path d=\"M16 12H8\"/><path d=\"M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z\"/>",
+  "Boxes": "<path d=\"M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z\"/><path d=\"m7 16.5-4.74-2.85\"/><path d=\"m7 16.5 5-3\"/><path d=\"M7 16.5v5.17\"/><path d=\"M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z\"/><path d=\"m17 16.5-5-3\"/><path d=\"m17 16.5 4.74-2.85\"/><path d=\"M17 16.5v5.17\"/><path d=\"M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z\"/><path d=\"M12 8 7.26 5.15\"/><path d=\"m12 8 4.74-2.85\"/><path d=\"M12 13.5V8\"/>",
+  "Tag": "<path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\"/><circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>",
+  "Banknote": "<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M6 12h.01M18 12h.01\"/>",
+  "CreditCard": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>",
+  "Coins": "<path d=\"M13.744 17.736a6 6 0 1 1-7.48-7.48\"/><path d=\"M15 6h1v4\"/><path d=\"m6.134 14.768.866-.5 2 3.464\"/><circle cx=\"16\" cy=\"8\" r=\"6\"/>",
+  "CalendarDays": "<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/>",
+  "Layers": "<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/>",
+  "Wallet": "<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>",
+  "ArrowLeftRight": "<path d=\"M8 3 4 7l4 4\"/><path d=\"M4 7h16\"/><path d=\"m16 21 4-4-4-4\"/><path d=\"M20 17H4\"/>",
+  "HandCoins": "<path d=\"M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17\"/><path d=\"m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 16 6 6\"/><circle cx=\"16\" cy=\"9\" r=\"2.9\"/><circle cx=\"6\" cy=\"5\" r=\"3\"/>",
+  "CircleCheck": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>",
+  "CircleAlert": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/>",
+  "ChevronLeft": "<path d=\"m15 18-6-6 6-6\"/>",
+  "ChevronDown": "<path d=\"m6 9 6 6 6-6\"/>",
+  "ArrowDownLeft": "<path d=\"M17 7 7 17\"/><path d=\"M17 17H7V7\"/>",
+  "ArrowUpRight": "<path d=\"M7 7h10v10\"/><path d=\"M7 17 17 7\"/>",
+  "Info": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>"
+};
+const $=s=>document.querySelector(s);
+const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
+const titles=['الميزان الكامل','شجرة الحسابات','مدين ودائن','مقارنة الأرصدة','الميزان والكشف'];
+const types=['الأصول','الخصوم','حقوق الملكية','الإيرادات','المصروفات'];
+const accounts=[
+ [110101,'الخزينة الرئيسية',50000],[110102,'خزينة النثريات',5000],[110201,'البنك الرئيسي',150000],[110202,'بنك تاني',30000],[1103,'العملاء',95000],
+ [1105,'المخزون',230000],[1201,'أجهزة وحاسبات',340000],[1202,'السيارات',0],
+ [2101,'الموردون',-130000],[2201,'قروض طويلة الأجل',-110000],[31,'رأس المال',-500000],
+ [33,'الأرباح المحتجزة',-160000],[4101,'المبيعات',0],[5101,'تكلفة المبيعات',0],
+ [5202,'مصروفات إدارية',0],[5203,'مصروفات نقل',0]
+].map(([id,name,start])=>({id,name,start,type:Number(String(id)[0])}));
+// حساب العميل التحليلي تابع لحساب الرقابة ولا يغيّر رقم المستوى في الدليل.
+const clients=[
+ {id:'C001',name:'شركة النور',start:45000},
+ {id:'C002',name:'شركة الأفق',start:32000},
+ {id:'C003',name:'شركة الصفوة',start:18000}
+];
+const parents=[
+ ...types.map((name,i)=>[i+1,name,null]),
+ [11,'الأصول المتداولة',1],[12,'الأصول الثابتة',1],[21,'الخصوم المتداولة',2],[22,'الخصوم طويلة الأجل',2],
+ [41,'المبيعات',4],[51,'تكلفة المبيعات',5],[52,'المصروفات التشغيلية',5],
+ [1101,'النقدية بالخزائن',11],[1102,'البنوك',11]
+];
+const chart=new Map(parents.map(([id,name,parent])=>[id,{id,name,parent}]));
+const parentOf={110101:1101,110102:1101,110201:1102,110202:1102,1103:11,1105:11,1201:12,1202:12,2101:21,2201:22,31:3,33:3,4101:41,5101:51,5202:52,5203:52};
+for(const a of accounts)chart.set(a.id,{...a,parent:parentOf[a.id]});
+function pathOf(id){
+ const path=[];
+ for(let node=chart.get(id);node;node=chart.get(node.parent))path.unshift(node);
+ return path;
+}
+const ledger=[];
+function post(q,date,text,dr,cr,value,client=null){
+ ledger.push({q,date,text,dr,cr,value,client,no:'JV-'+String(ledger.length+1).padStart(3,'0')});
+}
+for(let q=1;q<=4;q++){
+ const m=(q-1)*3+1, day=(d,i)=>String(d).padStart(2,'0')+'/'+String(m+i).padStart(2,'0')+'/2026';
+ post(q,day(3,0),'مشتريات آجلة',1105,2101,28000+3000*q);
+ for(const [i,c] of clients.entries()){
+   post(q,day(9,0),'بيع آجل · '+c.name,1103,4101,[30000+q*2000,20000+q*2000,15000+q*1000][i],c.id);
+ }
+ post(q,day(9,0),'تكلفة البضاعة المباعة',5101,1105,39000+q*3000);
+ for(const [i,c] of clients.entries()){
+   post(q,day(16,0),'تحصيل من عميل · '+c.name,110201,1103,[24000+q*2000,16000+q*2000,11000+q*1000][i],c.id);
+ }
+ post(q,day(5,1),'سداد لمورد',2101,110201,30000+q*2000);
+ post(q,day(18,1),'تغذية الخزينة',110101,110201,12000);
+ post(q,day(2,2),'مصروفات إدارية',5202,110101,8000+500*q);
+ post(q,day(20,2),'نقل وشحن',5203,110101,2000+250*q);
+}
+const closing=accounts.filter(a=>a.type>=4).map(a=>{
+ const value=ledger.filter(l=>l.dr===a.id||l.cr===a.id).reduce((v,l)=>v+l.value,0);
+ return {q:4,date:'31/12/2026',text:'إقفال '+a.name,dr:a.type===4?a.id:33,cr:a.type===4?33:a.id,value,no:'YC-001'};
+});
+const money=v=>Math.abs(v).toLocaleString('en-US'), signed=v=>v<0?'('+money(v)+')':money(v);
+const side=v=>v>0?'مدين':v<0?'دائن':'متوازن';
+const amount=v=>`<bdi dir="ltr" class="${!v?'faint':v<0?'neg':''}">${v?signed(v):'—'}</bdi>`;
+const sums=rows=>rows.reduce((acc,r)=>acc.map((n,i)=>n+r.val[i]),Array(8).fill(0));
+const pairs=['أول المدة','حركة الفترة','المجاميع','آخر المدة'];
+const name=a=>`<button class="browse" data-open="${a.id}"><bdi>${a.id}</bdi>${a.name}</button>`;
+const row=(label,vals,cls='',id='')=>`<tr class="${cls}" ${id?'data-id="'+id+'"':''}><td>${label}</td>${vals.map((v,i)=>`<td class="${i%2?'':'pair'} ${i>=vals.length-2?'fin':''}">${typeof v==='number'?amount(v):v}</td>`).join('')}</tr>`;
+const paper=(t,title='',alt=false)=>`<div class="paper">${title?`<div class="titlebar ${alt?'alt':''}">${title}</div>`:''}<div class="scroller">${t}</div></div>`;
+const table=(cols,body,foot='')=>`<table><thead>${Array.isArray(cols)?'<tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>':cols}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
+let model=1,chosen=110101,visible=[],level=2,expanded=new Set([11,1103]),parties=[];
+function clientRows(q){
+ return clients.map(c=>{
+   const a=calc({...c,id:1103},q,false,ledger.filter(l=>l.client===c.id));
+   return {...a,id:c.id,lines:a.lines.map(l=>({...l,dr:l.dr===1103?c.id:l.dr,cr:l.cr===1103?c.id:l.cr}))};
+ });
+}
+function calc(a,q,close,source=ledger){
+ const entries=(close?[...source,...closing]:source).filter(l=>l.dr===a.id||l.cr===a.id);
+ const diff=l=>l.dr===a.id?l.value:-l.value;
+ const prev=a.start+entries.filter(l=>l.q<q).reduce((s,l)=>s+diff(l),0);
+ const lines=entries.filter(l=>!q||l.q===q);
+ const total=k=>lines.reduce((s,l)=>s+(l[k]===a.id?l.value:0),0);
+ const d=total('dr'),c=total('cr'),end=prev+d-c,p=Math.max(prev,0),n=Math.max(-prev,0);
+ return {...a,prev,end,lines,val:[p,n,d,c,p+d,n+c,Math.max(end,0),Math.max(-end,0)]};
+}
+function matrix(rows,tree){
+ const idx=tree?[0,1,3]:[0,1,2,3], pick=vals=>idx.flatMap(i=>vals.slice(i*2,i*2+2));
+ const head=`<tr><th rowspan="2">كود الحساب  /  اسم الحساب</th>${idx.map(i=>'<th colspan="2">'+pairs[i]+'</th>').join('')}</tr><tr>${'<th>مدين</th><th>دائن</th>'.repeat(idx.length)}</tr>`;
+ const leaf=a=>row(name(a),pick(a.val),tree?'branch':'',a.id);
+ let body=rows.map(leaf).join('');
+ if(tree){
+   // نبدأ من المستوى المختار ونحتفظ بالفروع اللي بتنتهي قبله.
+   const roots=new Map(),children=new Map(),balances=new Map();
+   for(const a of rows){
+     const path=pathOf(a.id),root=path[Math.min(level,path.length)-1];
+     roots.set(root.id,root);
+     for(const node of path){
+       if(!balances.has(node.id))balances.set(node.id,[]);
+       balances.get(node.id).push(a);
+       if(!children.has(node.parent))children.set(node.parent,new Map());
+       children.get(node.parent).set(node.id,node);
+     }
+   }
+   function indent(html,depth){return html.replace('<tr ',`<tr style="--indent:${depth}" `)}
+   function render(node,depth){
+     const nested=children.get(node.id),clientsNode=node.id===1103;
+     if(!nested&&!clientsNode)return indent(leaf(balances.get(node.id)[0]),depth);
+     const open=expanded.has(node.id);
+     const label=`<button data-group="${node.id}" aria-expanded="${open}">${icon(open?'ChevronDown':'ChevronLeft')}<bdi>${node.id}</bdi>${node.name}${clientsNode?' ('+parties.length+')':''}</button>`;
+     let html=indent(row(label,pick(sums(balances.get(node.id))),'section '+(clientsNode?'client':depth?'nested':'')),depth);
+     if(open){
+       if(clientsNode)html+=parties.map(c=>indent(row(name(c),pick(c.val),'party',c.id),depth+1)).join('');
+       else html+=Array.from(nested.values(),child=>render(child,depth+1)).join('');
+     }
+     return html;
+   }
+   body=Array.from(roots.values(),node=>render(node,0)).join('');
+ }
+ return paper(table(head,body,row('الإجمالي',pick(sums(rows)))));
+}
+function sides(rows){
+ return '<div class="split">'+[6,7].map((i,j)=>{
+   const group=rows.filter(a=>a.val[i]);
+   return paper(table(['الحساب','الرصيد'],group.map(a=>row(name(a),[a.val[i]],'',a.id)).join(''),row('الإجمالي',[sums(group)[i]])),
+   (j?'الأرصدة الدائنة':'الأرصدة المدينة')+'<span>'+group.length+' حساب</span>',j);
+ }).join('')+'</div>'+ (rows.some(a=>!a.end)?'<p class="hint">حسابات رصيدها صفر  '+rows.filter(a=>!a.end).map(a=>name(a)).join('')+'</p>':'');
+}
+function comparison(rows){
+ const total=sums(rows);
+ const change=v=>`<bdi dir="ltr" class="${v>0?'pos':v<0?'neg':'faint'}">${v>0?'+':''}${v?v.toLocaleString('en-US'):'—'}</bdi>`;
+ const body=rows.map(a=>{
+   const delta=Math.abs(a.end)-Math.abs(a.prev);
+   return row(name(a),[Math.abs(a.prev),side(a.prev),Math.abs(a.end),side(a.end),change(delta),a.prev?change(Math.round(1000*delta/Math.abs(a.prev))/10):'—'],'',a.id);
+ }).join('');
+ return paper(table(['الحساب','أول المدة','طبيعة السابق','آخر المدة','طبيعة الحالي','تغيّر القيمة','التغيّر %'],body,
+ row('إجمالي المدين',[total[0],'',total[6],'',change(total[6]-total[0]),''])+row('إجمالي الدائن',[total[1],'',total[7],'',change(total[7]-total[1]),''])));
+}
+function statement(a){
+ let bal=a.prev;
+ const balance=()=>amount(Math.abs(bal))+' '+(bal?side(bal):'');
+ const body=row('أول المدة',['','','',balance()],'section')+a.lines.map(l=>{
+   const d=l.dr===a.id?l.value:0,c=l.cr===a.id?l.value:0;
+   bal+=d-c;
+   return row('<bdi>'+l.date+'</bdi>',[l.text,d,c,balance()]);
+ }).join('');
+ return table(['التاريخ','البيان','مدين','دائن','الرصيد'],body,row('آخر المدة',['',a.val[2],a.val[3],balance()]));
+}
+function split(rows){
+ const a=rows.find(r=>r.id===chosen)||rows[0];
+ chosen=a.id;
+ return '<div class="split">'+paper(table(['الحساب','مدين','دائن'],rows.map(r=>row(name(r),r.val.slice(6),r===a?'pick':'',r.id)).join(''),row('الإجمالي',sums(rows).slice(6))),'أرصدة آخر المدة')+paper(statement(a),'كشف حساب  '+a.name+'  '+a.id,true)+'</div>';
+}
+function draw(){
+ const q=Number($('#period').value),type=Number($('#type').value),search=$('#search').value.trim();
+ $('#closed').disabled=q>0&&q<4;
+ if($('#closed').disabled)$('#closed').checked=false;
+ const close=$('#closed').checked;
+ $('.sub').textContent=['يناير – ديسمبر','يناير – مارس','أبريل – يونيو','يوليو – سبتمبر','أكتوبر – ديسمبر'][q]+' ٢٠٢٦  ·  '+(close?'بعد الإقفال':'قبل الإقفال');
+ const all=accounts.map(a=>calc(a,q,close));
+ parties=clientRows(q);
+ const match=a=>(a.id+' '+a.name).includes(search);
+ const clientMatch=search&&parties.some(match);
+ if(model===1&&clientMatch&&document.activeElement===$('#search'))pathOf(1103).forEach(n=>expanded.add(n.id));
+ visible=all.filter(a=>(!type||a.type===type)&&(!search||match(a)||(model===1&&(pathOf(a.id).some(match)||(a.id===1103&&clientMatch))))&&($('#zero').checked||a.val.some(Boolean)));
+ const t=sums(visible),control=sums(all);
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-selected',String(model===i)));
+ $('#treeTools').hidden=model!==1;
+ document.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(level===Number(b.dataset.level))));
+ $('#view').classList.toggle('tree',model===1);
+ $('.metrics').innerHTML=['حركة مدينة','حركة دائنة','رصيد مدين آخر المدة','رصيد دائن آخر المدة'].map((label,i)=>
+ `<div class="metric ${i>1?'end':''}">${icon(['ArrowDownLeft','ArrowUpRight','Wallet','Coins'][i])}<label>${label}</label><strong dir="ltr">${money(t[[2,3,6,7][i]])}</strong></div>`).join('');
+ $('#view').innerHTML=!visible.length?'<div class="paper" style="text-align:center;padding:38px">مفيش حسابات مطابقة. جرّب تغيير البحث أو الفلاتر.</div>':
+ [()=>matrix(visible,false),()=>matrix(visible,true),()=>sides(visible),()=>comparison(visible),()=>split(visible)][model]();
+ const ok=control.every((n,i)=>i%2||n===control[i+1]);
+ $('.verify').classList.toggle('bad',!ok);
+ $('.verify').innerHTML=`<span>${icon(ok?'CircleCheck':'CircleAlert')}${ok?'ميزان الشركة متوازن':'فرق في ميزان الشركة'}</span><span>فرق آخر المدة للشركة  <bdi>${money(control[6]-control[7])}</bdi></span><span>الحسابات الفرعية  ${visible.length} ${type||search?'  ·  صافي المعروض '+money(t[6]-t[7])+' '+side(t[6]-t[7]):''}</span>`;
+ $('.hint').textContent=['اضغط على اسم الحساب لفتح كشف حركته خلال الفترة.','اختار مستوى وافتح أي بند بالسهم. الفروع اللي بتنتهي قبل المستوى بتفضل ظاهرة، وتفاصيل العملاء مش بتتجمع مرتين.','التقسيم حسب الرصيد النهائي لكل حساب. اضغط على الاسم لمراجعة حركته.','التغيّر محسوب على قيمة الرصيد من غير الإشارة. لو رصيد البداية صفر، النسبة مش متاحة.','اختار حساب من الميزان عشان تراجع حركته ورصيده التراكمي في نفس الشاشة.'][model];
+}
+$('#mark').innerHTML=icon('Landmark');
+$('#export').insertAdjacentHTML('afterbegin',icon('Share'));
+$('#type').insertAdjacentHTML('beforeend',types.map((t,i)=>`<option value="${i+1}">${t}</option>`).join(''));
+$('nav').innerHTML=titles.map((t,i)=>`<button data-model="${i}"><b>${i+1}</b>${t}</button>`).join('');
+$('nav').onclick=e=>{
+ const b=e.target.closest('button');
+ if(b){model=+b.dataset.model;history.replaceState(null,'','#model-'+(model+1));draw()}
+};
+function route(){model=/^#model-[1-5]$/.test(location.hash)?Number(location.hash.slice(-1))-1:1;draw()}
+window.onhashchange=route;
+$('.filters').oninput=draw;
+$('.levels').onclick=e=>{
+ const b=e.target.closest('button');
+ if(b){level=Number(b.dataset.level);expanded.clear();draw()}
+};
+$('.collapse').onclick=()=>{expanded=new Set([...parents.map(p=>p[0]),1103]);draw()};
+$('#fold').onclick=()=>{expanded.clear();draw()};
+$('#customers').onclick=()=>{
+ $('#search').value='';
+ if($('#type').value!=='1')$('#type').value='';
+ pathOf(1103).forEach(n=>expanded.add(n.id));
+ draw();
+ $('[data-group="1103"]')?.scrollIntoView({block:'nearest'});
+};
+$('#reset').onclick=()=>{
+ $('#type').value=$('#search').value='';
+ $('#period').value='0';$('#closed').checked=$('#zero').checked=false;
+ level=2;expanded.clear();chosen=110101;draw();
+};
+$('#view').onclick=e=>{
+ const group=e.target.closest('[data-group]');
+ if(group){const k=+group.dataset.group;expanded.has(k)?expanded.delete(k):expanded.add(k);draw();return}
+ const raw=e.target.closest('[data-id]')?.dataset.id||e.target.closest('[data-open]')?.dataset.open;
+ const id=Number(raw)||raw;
+ const a=[...visible,...parties].find(r=>r.id===id);
+ if(!a)return;
+ chosen=id;
+ if(model===4){draw();return}
+ $('#heading').textContent='كشف حساب  '+a.name+'  '+a.id;
+ $('#detail').innerHTML='<p>'+$('.sub').textContent+'</p><div class="scroller">'+statement(a)+'</div>';
+ $('dialog').showModal();
+};
+$('.clear').onclick=()=>$('dialog').close();
+$('#export').onclick=()=>{
+ const lines=[['ميزان المراجعة',titles[model],$('.sub').textContent,'بيانات تجريبية بالجنيه المصري']];
+ if(model===1)lines.push(['المستوى '+level,'الإجمالي محسوب من الحسابات الفرعية مرة واحدة']);
+ for(const t of document.querySelectorAll('#view table')){
+   const title=t.closest('.paper')?.querySelector('.titlebar');
+   if(title)lines.push([title.textContent]);
+   for(const tr of t.rows){
+     const line=Array.from(tr.cells).flatMap(c=>[c.innerText.trim().replace(/(?<=\d),(?=\d)/g,''),...Array(c.colSpan-1).fill('')]);
+     if(tr.rowIndex===1&&t.rows[0].cells[0].rowSpan===2)line.unshift('');
+     lines.push(line);
+   }
+   lines.push([]);
+ }
+ const blob=new Blob(['\ufeff',lines.map(line=>line.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(blob);link.download='ميزان المراجعة - '+titles[model]+'.csv';link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+route();
+</script></body></html>

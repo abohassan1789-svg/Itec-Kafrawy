@@ -363,6 +363,8 @@ SECTIONS: tuple[Section, ...] = (
                    actions=("view", "export")),
             Target("equity_statement", "قائمة التغيرات في حقوق الملكية", "Statement of Changes in Equity",
                    kind="report", icon="🤝", actions=("view", "export")),
+            Target("trial_balance_report", "ميزان المراجعة (تقرير)", "Trial Balance Report",
+                   kind="report", icon="⚖️", actions=("view", "export")),
         ), icon="📑"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(

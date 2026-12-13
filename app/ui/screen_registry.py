@@ -331,6 +331,12 @@ def _balance_sheet() -> QWidget:
     return BalanceSheetScreen()
 
 
+def _trial_balance_report() -> QWidget:
+    from app.ui.screens.trial_balance_report_screen import TrialBalanceReportScreen
+
+    return TrialBalanceReportScreen()
+
+
 def _equity_statement() -> QWidget:
     from app.ui.screens.equity_statement_screen import EquityStatementScreen
 
@@ -440,6 +446,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "balance_sheet": _balance_sheet,
     "cash_flow": _cash_flow,
     "equity_statement": _equity_statement,
+    "trial_balance_report": _trial_balance_report,
     "customer_groups": _customer_groups,
     "customers": _customers,
     "projects": _projects,
