@@ -80,12 +80,14 @@ def test_item_lookup_and_excel(qapp, env, tmp_path, monkeypatch):
     monkeypatch.setattr(messages, "show_error", lambda _p, _t, exc: errors.append(str(exc)))
     monkeypatch.setattr(messages, "info", lambda *args: None)
     monkeypatch.setattr(ui, "PAGE_SIZE", 1)
-    class TestLookup(ui.LookupDialog):
+    from app.ui.screens import stock_report_base
+
+    class TestLookup(stock_report_base.LookupDialog):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             self.setAttribute(Qt.WA_DontShowOnScreen)
 
-    monkeypatch.setattr(ui, "LookupDialog", TestLookup)
+    monkeypatch.setattr(stock_report_base, "LookupDialog", TestLookup)
     screen = ui.WarehouseReportScreen(svc, today=D5)
     try:
         screen.setAttribute(Qt.WA_DontShowOnScreen)
