@@ -34,13 +34,12 @@ class ItemMovementScreen(StockReportBase):
     TITLE = "حركة الصنف"
     ICON = "📋"
     LIST_TITLE = "كارت الصنف · مراجعة المستند"
-    SINGLE_ITEM = True
-    COLUMNS = [("movement_date", "التاريخ"), ("source_no", "المستند"), ("activity", "الحركة"),
+    COLUMNS = [("item", "الصنف / الوحدة"), ("movement_date", "التاريخ"), ("source_no", "المستند"), ("activity", "الحركة"),
                ("warehouse", "المخزن"), ("kind", "النوع"), ("before", "الرصيد السابق"),
                ("received", "وارد"), ("issued", "منصرف"), ("balance", "الرصيد التراكمي")]
-    DEFAULT_COLUMNS = ("movement_date", "source_no", "activity", "warehouse", "received", "issued", "balance")
-    MONEY_START = 5
-    LOCKED_COLUMNS = ("source_no", "balance")
+    DEFAULT_COLUMNS = ("item", "movement_date", "source_no", "activity", "warehouse", "received", "issued", "balance")
+    MONEY_START = 6
+    LOCKED_COLUMNS = ("item", "source_no", "balance")
 
     def __init__(self, service=None, parent=None, prefs=None, today=None):
         self.position = 0
@@ -69,7 +68,7 @@ class ItemMovementScreen(StockReportBase):
         layout.insertWidget(index, split, 1)
 
     def _document(self, i, column):
-        if self.COLUMNS[column][0] != "source_no" or self.table.rows[i].get("summary"):
+        if self.COLUMNS[column][0] != "source_no" or self.table.rows[i].get("summary") or self.table.rows[i].get("idle"):
             return
         dialog = QDialog(self)
         dialog.setWindowTitle("مراجعة المستند · حركة الصنف")
@@ -96,10 +95,6 @@ class ItemMovementScreen(StockReportBase):
 
     def _load(self, page, position):
         filters = self.filters()
-        if not filters["item_id"]:
-            self._clear_result()
-            self.count_label.setText("اختار صنف من عدسة البحث أو اضغط F1")
-            return
         try:
             self.result = self.service.report(**filters, page=page, page_size=PAGE_SIZE)
         except Exception as exc:
@@ -120,7 +115,7 @@ class ItemMovementScreen(StockReportBase):
         elif n >= len(self.result["rows"]):
             self._load(self.page + 1, 0)
         else:
-            self.table.setCurrentCell(n + 1, self.anchor_col())
+            self.table.setCurrentCell(self.line_indices[n], self.anchor_col())
 
     def _on_selection(self):
         if not self._ready or not self.result:
@@ -129,7 +124,7 @@ class ItemMovementScreen(StockReportBase):
         if not row or row.get("summary"):
             self.review.clear()
             return
-        self.position = self.table.selected_index() - 1
+        self.position = self.line_indices.index(self.table.selected_index())
         n = (self.page - 1) * PAGE_SIZE + self.position + 1
         self.review.show_line(row, self.result, n)
         if self.popup is not None:
@@ -137,11 +132,29 @@ class ItemMovementScreen(StockReportBase):
 
     format_cell = staticmethod(format_movement)
 
+    def auto_hidden_columns(self):
+        return {"item"} if self.result and self.result["scope"]["item"] else set()
+
     @staticmethod
     def _rows(res):
-        return [dict(summary=True, source_no="أول المدة", balance=res["opening"]), *res["rows"],
-                dict(summary=True, source_no="آخر المدة", received=res["received"], issued=res["issued"],
-                     balance=res["ending"])]
+        def opening(item, name=""):
+            return dict(summary="opening", item=name, source_no="أول المدة", balance=item["opening"])
+
+        def closing(item, name=""):
+            return dict(summary="closing", item=name, source_no="آخر المدة", received=item["received"],
+                        issued=item["issued"], balance=item["ending"])
+
+        if res["scope"]["item"]:
+            return [opening(res), *res["rows"], closing(res)]
+        rows = []
+        for line in res["rows"]:
+            totals = line["item_totals"]
+            if not line["idle"] and line["seq"] == 1:
+                rows.append(opening(totals, line["item"]))
+            rows.append(line)
+            if line["seq"] == totals["count"]:
+                rows.append(closing(totals, line["item"]))
+        return rows
 
     def refresh_list(self):
         if not self._ready or not self.result:
@@ -153,20 +166,22 @@ class ItemMovementScreen(StockReportBase):
         t = self.table
         with QSignalBlocker(t):
             t.set_rows(self._rows(res))
+            self.line_indices = [i for i, row in enumerate(t.rows) if not row.get("summary")]
             header = t.horizontalHeader()
             header.setStretchLastSection(False)
             for j, (key, _) in enumerate(self.COLUMNS):
                 if t.isColumnHidden(j):
                     continue
                 header.setSectionResizeMode(j, QHeaderView.Stretch if key == "warehouse" else QHeaderView.Interactive)
-                t.setColumnWidth(j, max(80, min(175, t.sizeHintForColumn(j) + 12), header.sectionSizeHint(j)))
+                preferred = min(245 if key == "item" else 175, t.sizeHintForColumn(j) + 12)
+                t.setColumnWidth(j, max(80, preferred, header.sectionSizeHint(j)))
             for i, row in enumerate(t.rows):
                 for j, (key, _) in enumerate(self.COLUMNS):
                     cell = t.item(i, j)
                     bg, fg = "white", NAVY
                     if row.get("summary"):
                         cell.setFlags(Qt.ItemIsEnabled)
-                        bg, fg = ("#E0E8F1", NAVY) if i == 0 else (NAVY, "white")
+                        bg, fg = ("#E0E8F1", NAVY) if row["summary"] == "opening" else (NAVY, "white")
                     elif key == "source_no":
                         fg = "#1559A2"
                     elif key in ("received", "issued"):
@@ -181,7 +196,7 @@ class ItemMovementScreen(StockReportBase):
                         font.setBold(True)
                         cell.setFont(font)
             if res["rows"]:
-                t.setCurrentCell(self.position + 1, self.anchor_col())
+                t.setCurrentCell(self.line_indices[self.position], self.anchor_col())
         if res["rows"]:
             self._on_selection()
         else:
@@ -189,8 +204,13 @@ class ItemMovementScreen(StockReportBase):
             if self.popup is not None:
                 self.popup.clear()
         for key, label in self.cards.items():
-            label.setText(f"{ltr(qty(res[key]))} {res['unit']}")
+            values = [f"{ltr(qty(t[key]))} {t['unit']}" for t in res["totals"]]
+            label.setToolTip("\n".join(values))
+            text = "  ·  ".join(values) or "—"
+            label.setText(text if len(text) < 28 else f"حسب الوحدة ({len(values)})")
         count = f"{res['count']:,} حركة" if res["count"] else "مفيش حركة في الفترة دي"
+        if not res["scope"]["item"]:
+            count = f"{res['item_count']:,} صنف    •    {count}"
         self.count_label.setText(f"{count}    •    صفحة {self.page} من {res['pages']}    •    الأرصدة والإجماليات للفترة كلها")
         self.count_label.setStyleSheet(f"color:{GREEN};font-weight:bold;padding:5px;")
 
@@ -288,10 +308,22 @@ class MovementPanel(QFrame):
         self.next_line.setEnabled(False)
 
     def show_line(self, row, result, n):
-        count = result["count"]
+        count = result["line_count"]
         self.counter.setText(f"{n:,} من {count:,}")
         self.prev_line.setEnabled(n > 1)
         self.next_line.setEnabled(n < count)
+        self.detail["name"].setText(row["name"])
+        if row["idle"]:
+            self.headline.setText("بدون حركة")
+            self.detail["other"].hide()
+            self.captions["other"].hide()
+            self.captions["quantity"].setText("الكمية")
+            for key in ("movement_date", "warehouse", "kind", "quantity"):
+                self.detail[key].setText("—")
+            for key in ("before", "balance"):
+                self.detail[key].setText(qty(row[key]))
+            self.equation.setText(f"الرصيد ثابت · {qty(row['balance'])} {row['unit']}")
+            return
         self.headline.setText(f"{row['activity']}   ·   {ltr(row['source_no'])}")
         incoming = row["qty"] > 0
         sign, color = ("+", GREEN) if incoming else ("−", RED)
@@ -303,9 +335,8 @@ class MovementPanel(QFrame):
         self.captions["other"].setText("من مخزن" if incoming else "إلى مخزن")
         if other:
             self.detail["other"].setText(f"{other} · {row['other_kind']}")
-        self.detail["name"].setText(result["name"])
         for key in ("movement_date", "warehouse", "kind", "before", "balance"):
             self.detail[key].setText(format_movement(key, row[key], row))
         amount = qty(abs(row["qty"]))
-        self.detail["quantity"].setText(f"{amount} {result['unit']}")
+        self.detail["quantity"].setText(f"{amount} {row['unit']}")
         self.equation.setText(ltr(f"{qty(row['before'])} {sign} {amount} = {qty(row['balance'])}"))

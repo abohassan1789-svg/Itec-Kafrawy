@@ -67,6 +67,43 @@ def test_order_paging_and_no_movements(env):
     assert svc.report(D2, D1, item_id=it)["ending"] == 14
 
 
+def test_all_items_default_and_paging(env):
+    populate(env)
+    svc = movement_service(env)
+    result = svc.report(D1, D5, page_size=None)
+    assert result["scope"]["item"] is None and result["item_count"] == 2
+    assert result["count"] == 13
+    for it in (env["item"], env["item2"]):
+        single = svc.report(D1, D5, item_id=it)
+        lines = [r for r in result["rows"] if r["item_id"] == it]
+        assert lines == single["rows"]
+        assert lines[0]["before"] == single["opening"]
+        assert lines[-1]["balance"] == single["ending"]
+    paged = svc.report(D1, D5, item_id=None, page_size=4, page=4)
+    assert paged["rows"] == result["rows"][12:]
+    assert paged["rows"][0]["before"] == 0
+    no_moves = svc.report(D5, D5, warehouse_id=env["virtual"])
+    assert no_moves["count"] == 0
+    assert sorted(r["balance"] for r in no_moves["rows"]) == [0, 2]
+    assert all(r["idle"] for r in no_moves["rows"])
+
+
+def test_all_units_separate(env):
+    db = env["db"]
+    third = db.fetch_value(
+        "INSERT INTO inv.items (seq, name, unit_id, tax_code_id, is_service) VALUES "
+        "((SELECT max(seq)+1 FROM inv.items),'صنف بالمتر',"
+        "(SELECT id FROM inv.units WHERE NOT is_default ORDER BY id LIMIT 1),"
+        "(SELECT id FROM acc.tax_codes WHERE code='VAT14'), false) RETURNING id")
+    buy(env, 9, 4, 8, D1, it=third)
+    buy(env, 10, 7, 10, D1)
+    svc = movement_service(env)
+    result = svc.report(D1, D5)
+    assert sorted(t["ending"] for t in result["totals"]) == [4, 7]
+    assert result["item_count"] == 3
+    assert result["count"] == 2
+
+
 def test_permission_and_opening(env):
     svc = movement_service(env)
     it = env["item"]
@@ -74,7 +111,7 @@ def test_permission_and_opening(env):
     earlier = svc.report(D1 - dt.timedelta(days=1), D1, item_id=it)
     assert earlier["opening"] == 0 and earlier["rows"][0]["balance"] == 7
     assert svc.report(D1, D1, item_id=it)["opening"] == 7
-    for options in (dict(item_id=None), dict(item_id=it, stock_kind="bad"), dict(item_id=-1)):
+    for options in (dict(item_id=it, stock_kind="bad"), dict(item_id=-1)):
         with pytest.raises(BusinessError):
             svc.report(D1, D5, **options)
     SESSION.start({"id": 1, "username": "clerk"}, {"rep.warehouse_report.view"})
@@ -100,7 +137,15 @@ def test_screen_and_export(qapp, env, monkeypatch, tmp_path):
         screen.resize(1350, 780)
         screen.show()
         qapp.processEvents()
+        assert screen.item_edit.currentData() == 0 and screen.result["item_count"] == 2
+        assert "item" in screen.shown_keys()
+        path_all = tmp_path / "all.xlsx"
+        monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: (str(path_all), ""))
+        screen.export_excel()
+        cells = [str(line[0]) for line in load_workbook(path_all).active.values]
+        assert any("كابل نحاس" in c for c in cells) and any("مفتاح" in c for c in cells)
         screen.item_edit.set_value(env["item"])
+        assert "item" not in screen.shown_keys()
         assert not errors and screen.result["count"] > 2
         assert screen.review.detail["balance"].text() == "130"
         dialogs = []
@@ -136,6 +181,14 @@ def test_screen_and_export(qapp, env, monkeypatch, tmp_path):
         screen.from_edit.setDate(QDate(D4.year, D4.month, D4.day))
         assert not screen.result["count"] and not screen.review.prev_line.isEnabled()
         assert screen.review.detail["balance"].text() == "—"
+        screen.reset()
+        assert screen.item_edit.currentData() == 0 and screen.result["count"] == 13
+        screen._page(5)
+        screen.review.next_line.click()
+        screen.review.next_line.click()
+        assert screen.review.detail["name"].text() == "مفتاح"
+        screen.review.prev_line.click()
+        assert screen.review.detail["name"].text() == "كابل نحاس"
         SESSION.start({"id": 1, "username": "clerk"}, {"rep.item_movement.view"})
         monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *args: pytest.fail("export denied"))
         screen.export_excel()

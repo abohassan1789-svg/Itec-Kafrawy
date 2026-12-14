@@ -1,6 +1,7 @@
 """قراءة كميات دفتر المخزون بالوحدات الأساسية."""
 from app.database.db import Database, get_db
 
+_WAREHOUSES = "SELECT id,name_ar AS name,is_virtual FROM inv.warehouses ORDER BY seq,id"
 _SCOPE = """
     FROM inv.stock_movements m
     WHERE m.movement_date <= %(end)s
@@ -23,7 +24,7 @@ class WarehouseReportRepository:
             "JOIN inv.units u ON u.id=i.unit_id WHERE NOT i.is_service ORDER BY i.code")
 
     def warehouses(self):
-        return self.db.fetch_all("SELECT id,name_ar AS name,is_virtual FROM inv.warehouses ORDER BY seq")
+        return self.db.fetch_all(_WAREHOUSES)
 
     def totals(self, scope):
         return self.db.fetch_all(f"""

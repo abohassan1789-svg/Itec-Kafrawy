@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حركة التحويلات بين المخازن — A-H CODE</title>
+<style>
+:root{--g:#137a38;--deep:#0f6330;--ink:#132747;--tx:#182334;--mut:#526276;--line:#d9e1e9;--mint:#e5f7eb;--pos:#076832;--neg:#ad1928;--blue:#19569a;--shadow:0 2px 5px #1228430b,0 4px 12px #12284307}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:var(--tx);font:600 15px/1.45 Cairo,"Segoe UI",Tahoma,Arial,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button,select,input[type=checkbox],label:has(input){cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:transparent;padding:0;border:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4286dd;outline-offset:2px}
+svg{width:1.23em;height:1.23em;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0;vertical-align:middle}
+.frame{width:min(100% - 40px,1540px);margin:auto}
+header{background:var(--deep);color:white}
+header .frame,.head,.spread,.verify,dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header .frame{height:43px;font-size:17px;font-weight:750}
+header b[dir]{font:800 18px "Segoe UI",sans-serif;letter-spacing:.2px}
+main{padding:12px 0 22px}
+.paper,nav,.metric,.verify,.filters,dialog{border-radius:10px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+nav{display:grid;grid-template-columns:repeat(6,1fr);padding:3px;gap:2px}
+nav button{min-height:40px;border-radius:7px;font-size:clamp(13px,1.15vw,18px);font-weight:750;gap:10px;position:relative;padding:4px}
+nav button:not(:first-child):before{content:'';height:55%;width:1px;background:var(--line);position:absolute;right:-1px}
+nav b{font:700 1em "Segoe UI",sans-serif}
+nav button:hover,.control:hover,.clear:hover{background:#edf5ef}
+nav button[aria-selected=true]{background:var(--g);color:white}
+.head{margin:16px 0}
+h1,h2,p{margin:0}
+h1{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:clamp(23px,2vw,32px);line-height:1.3;font-weight:800}
+h1 svg{color:var(--g);width:1.08em}
+.sub{color:var(--mut);font-size:14px;margin-top:3px}
+.actions,.group,.line,.filters,.verify span,.metric label,small.note{display:flex;align-items:center;gap:10px}
+.actions small{color:var(--mut);border-left:1px solid #bcc7d4;padding-left:16px;margin-left:6px;font-size:14px}
+.control,select,.clear{border:1px solid #b8c5d3;border-radius:7px;background:white;padding:5px 12px;min-height:34px}
+.control{box-shadow:var(--shadow);font-weight:700}
+.filters{padding:10px 16px;gap:12px 22px;flex-wrap:wrap;font-size:14px}
+.group{flex-wrap:wrap}
+.group+ .group{border-right:1px solid var(--line);padding-right:22px}
+select{min-width:140px;padding-inline-end:6px}
+input[type=checkbox]{accent-color:var(--g);width:17px;height:17px;margin:0}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.metric{--tone:var(--ink);border-top:4px solid var(--tone);padding:10px 15px 12px;position:relative;text-align:center}
+.metric svg{position:absolute;right:15px;top:16px;font-size:22px;color:var(--tone)}
+.metric label{justify-content:center;font-weight:700}
+.metric strong{font:800 clamp(21px,1.8vw,30px)/1.25 "Segoe UI",Arial,sans-serif;color:var(--tone);margin-top:3px;display:block}
+.metric.in{--tone:var(--pos)}.metric.out{--tone:var(--neg)}.metric.end{background:var(--mint);--tone:var(--pos)}
+.paper{overflow:hidden;min-width:0}
+.scroller{overflow:auto}
+table{width:100%;border-spacing:0;line-height:1.3;font-size:15px;font-variant-numeric:tabular-nums;text-align:center}
+td,th{padding:5px 16px;white-space:nowrap}
+th{text-align:center;font-weight:700}
+thead th,.titlebar{background:var(--g);color:white;padding:9px 16px;font-size:16px}
+tbody td,tbody th{border-bottom:1px solid #e4e9ef}
+tr>:first-child{text-align:right}
+tbody .label{font-weight:600}
+tbody tr:not(.section):hover{background:#f1faf4}
+td bdi,.num{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.faint{color:#798899}
+.section{background:#e0e8f1;color:var(--ink);font-size:16px}
+.section th,.section td{padding-block:6px}
+.section button{font-weight:750}
+.label button,.section button{display:flex;width:100%;justify-content:flex-start;text-align:right}
+.label button:hover,.browse:hover{text-decoration:underline;text-underline-offset:4px;color:var(--blue)}
+.label svg,.section svg{color:#304762}
+.indent{padding-right:50px}
+tfoot{background:var(--ink);color:white;font-size:17px}
+tfoot td,tfoot th{padding-block:10px}
+tfoot .neg,tfoot .pos,tfoot .faint,.titlebar .neg,.titlebar .pos{color:inherit}
+.verify{margin-top:14px;padding:12px 18px;background:var(--mint);border-color:#b9e2c7;color:#0a5829;font-size:15px;flex-wrap:wrap}
+.verify .num{font-size:17px}
+.verify .line{gap:18px}
+.verify.bad{color:var(--neg);background:#fff1ef}
+.browse{color:var(--blue);font-variant-numeric:tabular-nums;font-weight:700}
+dialog{width:min(850px,94vw);padding:0;overflow:hidden;color:var(--tx);border:0}
+dialog::backdrop{background:#10253b70}
+dialog header{padding:12px 16px}
+dialog .scroller{max-height:60vh}
+dialog table{min-width:550px}
+dialog h2{font-size:18px}
+dialog p{padding:12px 16px;color:var(--mut)}
+dialog .clear{color:var(--ink);padding:4px 7px}
+dialog th,dialog td{padding:10px}
+.hint{font-size:13px;color:var(--mut);margin:10px 0 0;display:flex;align-items:center;gap:6px}
+#view{min-width:0}
+@media(max-width:1050px){
+.frame{width:calc(100% - 24px)}.metric svg{font-size:17px;top:13px;right:10px}
+.metric{padding:9px 6px}.metric label{font-size:14px}.group+.group{padding-right:12px}.filters{gap:10px 12px}
+
+}
+@media(max-width:820px){
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+nav{grid-template-columns:repeat(3,1fr);gap:4px}nav button{background:#f1f5f9;min-height:34px}
+nav button:before{display:none}.actions small{border:0;padding:0;margin:0;font-size:12px}.actions{flex-direction:column;gap:4px}
+.group+.group{padding:0;border:0}.filters{justify-content:space-between;padding:10px 12px}
+.verify .line{gap:7px;flex-wrap:wrap}.verify,.verify .num{font-size:14px}.verify{padding:10px 12px}
+}
+@media(max-width:580px){
+.frame{width:calc(100% - 16px)}.head{margin:12px 0}h1{font-size:19px;gap:4px}.sub{font-size:12px}.control{font-size:12px;padding:4px 8px;min-height:28px}
+header .frame,header b[dir]{font-size:14px;height:35px;line-height:35px}
+nav button{font-size:12px;gap:4px;line-height:1.3}
+.group{justify-content:space-between;width:100%;font-size:13px}.filters{gap:8px}select{min-height:30px;padding:3px 8px}.group:has(input){justify-content:flex-start}
+td,th,thead th,tfoot td,tfoot th{padding:7px 6px;font-size:12px}
+.section td,.section th,.section button{font-size:13px}
+}
+nav{grid-template-columns:repeat(5,1fr);margin-bottom:12px}
+nav b{font-size:14px;border:1px solid currentColor;border-radius:50%;width:23px;line-height:21px}
+nav button{font-size:16px}
+h1{font-size:26px}.head{margin:12px 0}
+.filters{gap:12px 20px}.filters label{display:flex;align-items:center;gap:8px}
+input[type=search]{border:1px solid #b8c5d3;padding:6px 10px;border-radius:7px;width:205px;min-width:0}
+.metrics{margin:12px 0}.metric strong{text-align:center;font-size:24px}.metric{padding:8px}
+table{font-size:14px}td,th,thead th,tfoot td,tfoot th{padding:7px 10px}
+thead th{font-size:15px;border-left:1px solid #ffffff42}
+thead tr:nth-child(2) th{background:#e4f3ea;color:#115731;text-align:center;font-size:14px;padding:5px}
+td{font-variant-numeric:tabular-nums;font-family:"Segoe UI",Tahoma,sans-serif}
+td:first-child,th:first-child{font-family:inherit}
+td.pair{border-right:1px solid #d8e2ec}
+td.fin{background:#137a3809;font-weight:800}
+tfoot{font-size:15px}.browse{display:flex;align-items:center;gap:12px;width:100%}
+.browse bdi{font-size:13px;color:#596d85;min-width:44px;text-align:right}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.titlebar{display:flex;align-items:center;justify-content:space-between;font-size:16px}
+.titlebar.alt{background:#284872}
+tr.pick td{background:#dbf3e4;border-color:#adcfbe}
+tr[data-id]{cursor:pointer}
+.mini{background:#edf4fa;color:#264569;padding:9px 15px;display:flex;gap:10px;justify-content:space-between}
+.collapse{margin-right:auto;color:#16599c;font-weight:bold}
+.verify{margin-top:12px}.tag{font-size:13px;color:#61728d}.branch{padding-right:24px}
+dialog{width:min(850px,96vw)}dialog header{padding:12px 18px}dialog h2{font-size:17px}
+#view{min-height:120px}.head .actions{flex-wrap:wrap}
+@media(max-width:1040px){.split{grid-template-columns:1fr}nav button{font-size:14px;gap:4px}nav b{display:none}.metric svg{display:none}}
+@media(max-width:800px){nav{grid-template-columns:repeat(2,1fr)}nav button:last-child{grid-column:1/-1}.metrics{grid-template-columns:1fr 1fr}.metric strong{font-size:19px}.head{flex-wrap:wrap;gap:10px}.actions small{display:none}.filters label{justify-content:space-between;width:100%}.filters>*{max-width:100%}input[type=search]{width:100%}.verify{font-size:13px}.head h1{font-size:22px}.titlebar{font-size:14px}}
+[hidden]{display:none!important}
+.filters{gap:10px 16px;padding:12px}
+.filters label{flex:1 0 auto}
+.filters select{min-width:105px;flex:1}
+.filters input[type=date]{font:600 14px "Segoe UI";padding:5px 6px;border:1px solid #b8c5d3;border-radius:6px;color:var(--ink);min-height:34px}
+.range{display:flex;align-items:center;gap:8px}
+#reset{color:var(--blue);font-size:14px}
+.actions .control{color:var(--g);border-color:#93baa2}
+.metric strong{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:22px}
+.metric small{font-size:13px;font-weight:600}
+.metric svg{font-size:18px}
+thead th,td,th,tfoot td,tfoot th{padding:8px 9px}
+thead th{font-size:14px}thead tr:nth-child(2) th{font-size:13px;padding:7px 6px}
+thead .minus,.titlebar.minus{background:#8b3940}
+thead tr:nth-child(2) .minus{background:#fbebeb;color:#842a34}
+thead .bal{background:#213d5c}
+td{height:40px}
+td.open,td.end{background:#f3f7fb;font-weight:750;color:#163859}
+td.end{background:#e5f6eb;color:#076832}
+td.in{color:#086038}td.out{color:#96343b}
+td.zero{color:#8795a4;font-weight:500}
+tfoot tr+tr td{border-top:1px solid #415474}
+td:first-child{padding-inline-start:14px}
+.browse{gap:8px;color:#134d87}
+.browse bdi{font-size:12px;font-weight:600;min-width:42px}
+tr[data-line]:hover td{background:#e9f6ef}
+tr[data-line]{cursor:pointer}
+tr.selected td{background:#dcf2e3}
+tr.selected td:first-child{box-shadow:inset -4px 0 var(--g)}
+.section button{justify-content:flex-start;gap:6px}
+.section td:first-child{font-size:15px}
+.child td:first-child{padding-inline-start:37px}
+.table-head{display:flex;justify-content:space-between;align-items:center;padding:10px 15px;font-size:15px;color:var(--ink);background:white;gap:12px}
+.table-head small{color:var(--mut);font-size:13px}
+.table-head button{color:var(--blue);font-weight:700}
+th:first-child{text-align:right}
+thead tr:nth-child(2) th:first-child{text-align:center}
+.table-head,.verify{flex-wrap:wrap}
+.verify .line{direction:ltr;font-family:"Segoe UI";font-size:17px;gap:6px}
+.verify span{gap:6px}
+.titlebar{padding:10px 14px;font-size:15px}
+.scroller{overflow:auto}
+.empty{padding:44px 15px;text-align:center;color:var(--mut)}
+.hint{font-size:14px;margin:10px 2px;align-items:flex-start;line-height:1.65}
+dialog{width:min(970px,96vw)}
+dialog .scroller{max-height:54vh}
+dialog header{background:var(--deep);color:white}
+dialog .clear{background:white}
+dialog .titlebar{background:#ebf2f9;color:var(--ink)}
+dialog p{font-size:14px}
+dialog .verify{margin:12px}
+@media(max-width:1100px){.metric strong{font-size:18px;gap:8px}.filters{gap:10px}.split{grid-template-columns:1fr}}
+@media(max-width:800px){.range{width:100%;justify-content:space-between;flex-wrap:wrap}.filters label{min-width:0}.filters select{max-width:70%}.metric strong{font-size:17px}.metric small{font-size:12px}.head .actions{flex-direction:row}.head{gap:8px}.metric label{font-size:13px}.table-head{padding:9px}.metric{padding:6px 4px}td{font-size:13px}.verify .line{font-size:14px}.metric strong{gap:4px 9px}.scroller{max-height:none}dialog .scroller{max-height:57vh}.hint{font-size:13px}nav button{font-size:14px}.head h1{font-size:21px}.sub{font-size:13px}.verify{gap:10px}}
+#itemSearch{background:var(--g);color:white;min-width:36px;height:35px;border-radius:6px}
+#itemSearch:hover,#lookupChoose:hover{background:var(--deep)}
+.itemGroup{display:flex;flex:2;align-items:center;gap:6px}
+#itemLookup{width:min(720px,95vw);padding:0}
+#itemLookup input{width:100%;margin:0}
+#itemLookup .lookupBody{padding:12px;background:#f4f7fa}
+#itemLookup .scroller{background:white;min-height:185px;max-height:45vh;margin:10px 0}
+#itemLookup table{min-width:0}
+#itemLookup td:nth-child(2){text-align:right}
+#itemLookup tr[data-item]{cursor:pointer}
+#itemLookup tr[aria-selected=true] td{color:var(--g);background:#dcf3e5}
+#lookupChoose{background:var(--g);color:white;padding:8px 20px;border-radius:6px}
+#lookupChoose:disabled{opacity:.5}
+#itemLookup footer{display:flex;align-items:center;justify-content:space-between}
+@media(max-width:800px){.itemGroup{width:100%;flex:1 0 100%}.itemGroup label{flex:1;min-width:0}}
+#view .titlebar span{display:flex;align-items:center;gap:6px}
+#view .table-head button{font-size:14px}
+#view th,#view td{padding:10px 14px;font-size:15px}
+#view th:first-child{min-width:194px}
+#view .selected td{background:#ddf5e6}
+#view .selected td:first-child{box-shadow:inset -4px 0 var(--g)}
+#view td.end{background:#e2f5e9;color:#075a33}
+#view th.end{background:var(--ink);color:white}
+#view .balanceSplit{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;align-items:start}
+.balanceSplit>*{min-width:0}
+#view tbody tr[data-id]:hover td{background:#edf8f2}
+#view .section td{background:#e2edf6!important}
+#view .section button{justify-content:flex-start}
+#view .browse{min-height:22px}
+#view tfoot td{font-weight:700}
+.metrics .metric strong{gap:3px 12px;flex-wrap:wrap}
+.metric strong span{white-space:nowrap}
+#detail .scroller{max-height:55vh}
+#detail .mini{flex-wrap:wrap}
+@media(max-width:1060px){#view .balanceSplit{grid-template-columns:1fr}#view td,#view th{padding:8px;font-size:14px}}
+@media(max-width:800px){#view td,#view th{font-size:13px}.legend{gap:8px}.filters input[type=date]{width:65%}.metric strong{font-size:17px}.metric small{font-size:12px}}
+nav button[aria-selected=true]{background:var(--g);color:white}
+.filters{display:grid;grid-template-columns:1fr 1fr 1.15fr auto 1.15fr;gap:10px 14px;align-items:center}
+.filters label,.filters select,.itemGroup{width:100%;min-width:0}
+.filters input[type=date],.filters select{min-width:0;flex:1;width:0}
+.filters .itemGroup{grid-column:span 2}
+.filters .itemGroup label{flex:1;min-width:0}
+.filters .group{grid-column:span 2;display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap}
+.filters .routeSelect{width:auto}
+.filters .group button{padding:5px 11px;background:#eef4fa;border:1px solid #d9e3ef;border-radius:6px;font-size:13px;color:#294969;white-space:nowrap}
+.filters .group button.active{color:white;background:#24486d}
+#swap{border:1px solid var(--line);border-radius:6px;width:36px;height:34px;color:var(--deep);background:#f1f8f4}
+#reset{justify-self:end;white-space:nowrap}
+#export:disabled{opacity:.45;cursor:default}
+.metric strong{font-size:21px;gap:4px 12px}
+.metric:last-child label{padding-inline:18px}
+.metric svg{right:12px;font-size:18px}
+.metric strong span,.totals span{white-space:nowrap}
+#view th,#view td{padding:9px 12px}
+#view th:first-child{min-width:0}
+#view tbody tr[data-doc]:hover td,#view tbody tr[data-item-id]:hover td{background:#eef9f3}
+#view .selected td{background:#e0f5e8}
+#view tbody tr[data-doc],#view tr[data-item-id]{cursor:pointer}
+#view .lineTable td:nth-child(7),.item{text-align:right}
+#view .lineTable td:nth-child(7){white-space:normal;min-width:170px}
+.item bdi{color:#62778c;margin-left:10px;font-size:12px}
+.doc{color:#16589a;direction:ltr;font:bold 14px "Segoe UI",sans-serif}
+.doc:hover,.link:hover{text-decoration:underline}
+.link{color:var(--blue);font-weight:700}
+.totals{display:inline-flex;gap:7px 13px;flex-wrap:wrap;justify-content:center}
+.totals small{font-size:13px}
+#view .origin{background:#2c527c;color:white}
+#view .destination{background:#137a38;color:white}
+#view .type{font-size:13px}
+#view td.type{color:var(--mut);background:#f4f7fb}
+#view .to{border-inline-start:1px solid #dbe4eb}
+#view .route-kind,.route-kind{color:#9a5211}
+#view .route-virtual,.route-virtual{color:#673d9a}
+.route-wh{color:#12653a}
+#view .documentHead td:first-child{min-width:180px}
+.expand{width:100%;justify-content:flex-start;color:#214d7a;font-weight:750}
+#view .subline td{background:#f6f9fc;font-size:14px;padding-block:7px}
+#view .subline td:first-child{padding-right:36px}
+.subline .item{text-align:right}
+tfoot td{font-weight:700}
+#view .matrix th,#view .matrix td{text-align:center;border-left:1px solid #dce5ed}
+#view .matrix td{padding:0}
+#view .matrix .rowname{text-align:right;padding:15px;background:#ecf2f8;color:var(--ink)}
+#view .matrix .matrixTotal{background:#edf8f1;padding:10px}
+.matrix button{padding:18px;width:100%;min-height:84px;flex-direction:column;color:#125333;gap:6px}
+.matrix button:hover{box-shadow:inset 0 0 0 2px var(--g);background:#d7f1e1}
+.matrix .same button{background:#fff5e2;color:#815018}
+.matrix small{font-size:13px}
+.matrix button>strong{font-size:18px}
+.matrix tfoot td{padding:14px!important}
+.legend{display:flex;align-items:center;gap:18px;flex-wrap:wrap;color:var(--mut);font-size:14px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:2px}
+.track{display:flex;height:13px;border-radius:4px;overflow:hidden;min-width:130px;background:#e7edf3}
+.track i{height:100%;display:block}
+#view td.share{width:22%}
+#view .reviewGrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:12px}
+#view .reviewGrid td,#view .reviewGrid th{font-size:14px;padding:10px 9px}
+#view .reviewGrid .paper:first-child .scroller{max-height:480px}
+#view .reviewGrid thead th{position:sticky;top:0;z-index:1}
+#view .reviewGrid .paper:first-child tr{scroll-margin-top:44px}
+.reviewGrid .titlebar button{background:white;color:#24486d;border-radius:5px;padding:4px 11px;font-size:13px}
+.reviewGrid .pager{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:10px 13px;color:var(--mut);font-size:14px}
+.pager button:disabled{opacity:.35}
+.route{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:18px;text-align:center;background:#f7fafc}
+.route div{display:grid;gap:3px;color:#2b4f77}
+.route div:last-child{color:var(--deep)}
+.route span{font-size:13px;font-weight:600}
+.route b{font-size:18px}
+.route em{font-style:normal;font-weight:700}
+.route .arrow{font-size:29px;color:#718299}
+.route .arrow svg{width:1.2em;height:1em}
+.notes{padding:12px 15px;font-size:14px;color:var(--mut)}
+.notes strong{color:var(--ink)}
+#detail{overflow:auto;max-height:75vh}
+#detail table{min-width:0}
+#detail .scroller{max-height:none}
+#detail th:first-child{min-width:120px}
+#detail .item{white-space:normal;min-width:148px}
+#detail .mini{align-items:center;flex-wrap:wrap}
+#detail .doc{font-size:14px}
+#detail .lineTable td{font-size:13px;padding:7px}
+#detail .lineTable td:nth-child(7){white-space:normal}
+.table-head small{font-weight:600}
+@media(min-width:951px){
+ .filters .group button{padding:5px clamp(3px,.45vw,9px);font-size:12px}
+ .filters .routeSelect{margin-inline-end:8px}
+}
+@media(max-width:1160px){
+ .metric svg{display:none}
+ .metric strong{font-size:18px}
+ .filters{gap:8px}
+ #view td,#view th{font-size:14px;padding:8px}
+ #view .reviewGrid{grid-template-columns:1fr}
+ .filters .group button{padding:5px 4px}
+ .filters .group{gap:4px}
+ .filters .routeSelect{margin-inline-end:36px}
+}
+@media(max-width:950px){
+ .filters .routeSelect{margin-inline-end:0}
+ .filters{grid-template-columns:1fr auto 1fr}
+ .filters .dateStart{grid-column:span 2}
+ .filters .group{justify-content:flex-start;grid-column:span 2}
+ .filters .itemGroup{grid-column:span 2}
+ .filters .group button{flex:1}
+ .filters label select,.filters label input[type=date]{max-width:none}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:800px){
+ .head .actions{flex-direction:row}
+ .head .actions small{display:block}
+ .filters label{gap:5px;font-size:13px}
+ .filters .itemGroup{grid-column:1/-1}
+ .filters .routeSelect{grid-column:1/-1}
+ #view .table-head{align-items:start;gap:7px}
+ .filters select,.filters input[type=date]{font-size:13px;padding-inline:3px}
+ .filters .group{gap:4px}
+ .filters .group button{font-size:12px;padding:5px}
+ .metric{padding-inline:2px}
+ .metric strong{font-size:16px;gap:3px 6px}
+ .metric:last-child label{padding:0}
+ .metric label{font-size:13px}
+ .frame{width:calc(100% - 16px)}
+ .route{gap:5px;padding:12px 5px}
+ .route b{font-size:15px}
+ .titlebar{gap:6px;flex-wrap:wrap}
+ .reviewGrid .titlebar button{padding:4px}
+ #view .reviewGrid td,#view .reviewGrid th,#view td,#view th{font-size:13px;padding:8px 7px}
+ .reviewGrid .item,#detail .item{white-space:normal}
+ .item bdi{display:block;margin:0}
+ .legend{gap:9px;font-size:12px}
+ .verify{gap:8px}
+ #detail td,#detail th{font-size:13px;padding:8px 5px}
+ .head h1{font-size:20px}
+ header .frame{font-size:13px}
+ nav b{display:block}
+}
+@media(max-width:510px){
+ #view .reviewGrid .paper:first-child td,#view .reviewGrid .paper:first-child th{font-size:12px;white-space:normal;padding:7px 4px}
+ #view .reviewGrid .paper:first-child .doc{font-size:12px;white-space:nowrap}
+ #view .reviewGrid .paper:first-child .scroller{max-height:285px}
+ #view .reviewGrid .paper:first-child tr{scroll-margin-top:50px}
+ #view .reviewGrid .paper:first-child td:nth-child(2){white-space:nowrap}
+ .filters{padding:9px 7px;gap:9px 5px}
+ .filters .dateStart,.filters .dateEnd,.filters .source,.filters .target{display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+ .filters .source,.filters .target{align-self:stretch}
+ .filters input[type=date],.filters select{width:100%}
+ .filters .itemGroup select,.filters .routeSelect select{width:0}
+ #swap{align-self:end;width:31px}
+ .filters .group button{font-size:11px;padding:6px 3px}
+ .filters .group{grid-column:1/-1}
+ #reset{grid-column:1/-1;justify-self:center}
+ .metric strong span{display:block}
+ .table-head{font-size:14px}
+ .matrix button{padding:10px}
+}
+
+</style></head><body>
+<header><div class="frame"><span>تقارير المخزون  /  معاينة التقارير</span><b dir="ltr">A-H CODE</b></div></header>
+<main class="frame">
+<div class="head"><div><h1><span id="mark"></span>حركة التحويلات بين المخازن</h1><p class="sub"></p></div>
+<div class="actions"><small>بيانات تجريبية</small><button class="control" id="export">تصدير CSV</button></div></div>
+<nav aria-label="نماذج حركة التحويلات"></nav>
+<div class="filters">
+<label class="dateStart">من تاريخ<input type="date" id="from" min="2026-01-01" max="2026-12-31" value="2026-12-01"></label>
+<label class="dateEnd">إلى تاريخ<input type="date" id="to" min="2026-01-01" max="2026-12-31" value="2026-12-31"></label>
+<label class="source">من مخزن<select id="source"><option value="">كل المخازن</option></select></label>
+<button id="swap" title="تبديل المخزنين" aria-label="تبديل المخزنين"></button>
+<label class="target">إلى مخزن<select id="target"><option value="">كل المخازن</option></select></label>
+<div class="itemGroup"><label>الصنف<select id="item"><option value="">كل الأصناف</option></select></label>
+<button type="button" id="itemSearch" title="بحث الأصناف (F1)" aria-label="بحث الأصناف"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button></div>
+<label class="routeSelect">التحويل<select id="route"><option value="">كل التحويلات</option><option value="wh">بين مخزنين حقيقيين</option><option value="kind">تغيير النوع بنفس المخزن</option><option value="virtual">من أو إلى الوهمي</option></select></label>
+<div class="group"><button data-period="month">الشهر الحالي</button><button data-period="quarter">الربع الحالي</button><button data-period="year">من أول السنة</button><button id="reset">إعادة ضبط</button></div>
+</div>
+<section class="metrics" aria-label="إجماليات الكميات"></section>
+<section id="view"></section>
+<div class="verify" role="status"></div>
+<p class="hint"></p>
+</main>
+<dialog aria-labelledby="heading"><header><h2 id="heading"></h2><button class="clear" aria-label="إغلاق">إغلاق</button></header><div id="detail"></div></dialog>
+<dialog id="itemLookup" aria-labelledby="lookupTitle">
+<header><h2 id="lookupTitle">بحث الأصناف</h2><button class="clear" id="lookupCancel">إغلاق</button></header>
+<div class="lookupBody"><input type="search" id="query" autofocus placeholder="ابحث بكود الصنف أو اسمه…" aria-label="كود الصنف أو اسمه">
+<div class="scroller"><table><thead><tr><th>الكود</th><th>الصنف</th><th>الوحدة</th></tr></thead><tbody id="matches"></tbody></table></div>
+<footer><span id="lookupCount"></span><button id="lookupChoose">اختيار</button></footer></div></dialog>
+<script>
+const icons={
+  "Droplet": "<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\"/>",
+  "Share": "<path d=\"M12 2v13\"/><path d=\"m16 6-4-4-4 4\"/><path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/>",
+  "X": "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>",
+  "Settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  "ChartNoAxesColumnIncreasing": "<path d=\"M5 21v-6\"/><path d=\"M12 21V9\"/><path d=\"M19 21V3\"/>",
+  "Landmark": "<path d=\"M10 18v-7\"/><path d=\"M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z\"/><path d=\"M14 18v-7\"/><path d=\"M18 18v-7\"/><path d=\"M3 22h18\"/><path d=\"M6 18v-7\"/>",
+  "UsersRound": "<path d=\"M18 21a8 8 0 0 0-16 0\"/><circle cx=\"10\" cy=\"8\" r=\"5\"/><path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\"/>",
+  "Truck": "<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/><path d=\"M15 18H9\"/><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/>",
+  "ReceiptText": "<path d=\"M13 16H8\"/><path d=\"M14 8H8\"/><path d=\"M16 12H8\"/><path d=\"M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z\"/>",
+  "Boxes": "<path d=\"M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z\"/><path d=\"m7 16.5-4.74-2.85\"/><path d=\"m7 16.5 5-3\"/><path d=\"M7 16.5v5.17\"/><path d=\"M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z\"/><path d=\"m17 16.5-5-3\"/><path d=\"m17 16.5 4.74-2.85\"/><path d=\"M17 16.5v5.17\"/><path d=\"M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z\"/><path d=\"M12 8 7.26 5.15\"/><path d=\"m12 8 4.74-2.85\"/><path d=\"M12 13.5V8\"/>",
+  "Tag": "<path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\"/><circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>",
+  "Banknote": "<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M6 12h.01M18 12h.01\"/>",
+  "CreditCard": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>",
+  "Coins": "<path d=\"M13.744 17.736a6 6 0 1 1-7.48-7.48\"/><path d=\"M15 6h1v4\"/><path d=\"m6.134 14.768.866-.5 2 3.464\"/><circle cx=\"16\" cy=\"8\" r=\"6\"/>",
+  "CalendarDays": "<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/>",
+  "Layers": "<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/>",
+  "Wallet": "<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>",
+  "ArrowLeftRight": "<path d=\"M8 3 4 7l4 4\"/><path d=\"M4 7h16\"/><path d=\"m16 21 4-4-4-4\"/><path d=\"M20 17H4\"/>",
+  "HandCoins": "<path d=\"M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17\"/><path d=\"m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 16 6 6\"/><circle cx=\"16\" cy=\"9\" r=\"2.9\"/><circle cx=\"6\" cy=\"5\" r=\"3\"/>",
+  "CircleCheck": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>",
+  "CircleAlert": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/>",
+  "ChevronLeft": "<path d=\"m15 18-6-6 6-6\"/>",
+  "ChevronDown": "<path d=\"m6 9 6 6 6-6\"/>",
+  "ArrowDownLeft": "<path d=\"M17 7 7 17\"/><path d=\"M17 17H7V7\"/>",
+  "ArrowUpRight": "<path d=\"M7 7h10v10\"/><path d=\"M7 17 17 7\"/>",
+  "Info": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>"
+};
+const $=s=>document.querySelector(s);
+const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
+const warehouses=['المخزن الرئيسي','مخزن الفرع','المخزن الوهمي'];
+const items=['قاطع أحادي 32 أمبير','قاطع ثلاثي 63 أمبير','كشاف ليد 50 وات','مفتاح مزدوج','بريزة أرضي','علبة توزيع 12 خط','كابل نحاس ٢٫٥ مم²','كابل نحاس ٤ مم²']
+  .map((name,i)=>({i,name,code:String(1001+i),unit:i<6?'قطعة':'متر'}));
+const kinds=['فاتورة','بيان'], units=['قطعة','متر'];
+const pad=x=>String(x).padStart(2,'0');
+const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:6});
+const date=d=>d.split('-').reverse().join('/');
+const number=v=>`<bdi dir="ltr">${fmt(v)}</bdi>`;
+const qty=v=>v?number(v):'—';
+const day=(m,d)=>`2026-${pad(m)}-${pad(d)}`;
+const table=(h,b,f='')=>`<div class="scroller"><table><thead>${h}</thead><tbody>${b}</tbody><tfoot>${f}</tfoot></table></div>`;
+const paper=(inside,caption='',cls='')=>`<section class="paper ${cls}">${caption}${inside}</section>`;
+const cap=(title,action='')=>`<div class="table-head"><span>${title}</span>${action}</div>`;
+const band=(label,cls='',right='')=>`<div class="titlebar ${cls}"><span>${label}</span>${right}</div>`;
+const titles=['تفاصيل الحركة','حسب التحويل','من مخزن إلى مخزن','حسب الصنف','مراجعة المستند'];
+$('#mark').innerHTML=icon('ArrowLeftRight');
+$('#swap').innerHTML=icon('ArrowLeftRight');
+for(const key of ['source','target'])warehouses.forEach((name,i)=>$('#'+key).add(new Option(name,i)));
+$('#export').insertAdjacentHTML('afterbegin',icon('Share'));
+items.forEach(a=>$('#item').add(new Option(a.code+' · '+a.name,a.i)));
+$('nav').innerHTML=titles.map((t,i)=>`<button data-model="${i}"><b>${i+1}</b>${t}</button>`).join('');
+let matches=[],cursor=0;
+function lookupRows(){
+ const q=$('#query').value.trim().toLowerCase();
+ matches=[{i:'',name:'كل الأصناف',code:'—',unit:''},...items].filter(a=>(a.code+' '+a.name+' '+a.unit).toLowerCase().includes(q));
+ cursor=0;
+ $('#matches').innerHTML=matches.map((a,i)=>`<tr data-item="${i}" aria-selected="${!i}"><td>${a.code}</td><td>${a.name}</td><td>${a.unit}</td></tr>`).join('')||'<tr><td colspan="3">مفيش أصناف مطابقة</td></tr>';
+ $('#lookupChoose').disabled=!matches.length;
+ $('#lookupCount').textContent='عدد النتائج: '+matches.length;
+}
+function searchItem(){
+ $('#query').value='';lookupRows();$('#itemLookup').showModal();$('#query').focus();
+}
+function highlight(i){
+ if(!matches.length)return;
+ cursor=Math.max(0,Math.min(i,matches.length-1));
+ document.querySelectorAll('#matches [data-item]').forEach((r,n)=>r.setAttribute('aria-selected',String(n===cursor)));
+ $('#matches').rows[cursor].scrollIntoView({block:'nearest'});
+}
+function chooseItem(){
+ if(!matches.length)return;
+ $('#item').value=String(matches[cursor].i);$('#itemLookup').close();resetView();
+}
+$('#itemSearch').onclick=searchItem;
+$('#query').oninput=lookupRows;
+$('#lookupCancel').onclick=()=>$('#itemLookup').close();
+$('#lookupChoose').onclick=chooseItem;
+$('#matches').onclick=e=>{const r=e.target.closest('[data-item]');if(r)highlight(+r.dataset.item)};
+$('#matches').ondblclick=e=>{if(e.target.closest('[data-item]'))chooseItem()};
+$('#query').onkeydown=e=>{
+ if(e.key==='Enter'){e.preventDefault();chooseItem()}
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();highlight(cursor+(e.key==='ArrowDown'?1:-1))}
+};
+document.addEventListener('keydown',e=>{if(e.key==='F1'&&!document.querySelector('dialog[open]')){e.preventDefault();searchItem()}});
+const arrow='<svg viewBox="0 0 30 20" aria-hidden="true"><path d="M28 10H2M10 2l-8 8 8 8"/></svg>';
+const routes={wh:'بين مخزنين حقيقيين',kind:'تغيير النوع بنفس المخزن',virtual:'من أو إلى الوهمي'};
+const colors={wh:'#137a38',kind:'#bf741b',virtual:'#7850a3'};
+const periods={month:'2026-12-01',quarter:'2026-10-01',year:'2026-01-01'};
+const docs=[];
+// مستندات تجريبية مرحّلة، كل سطر له طرفان بنفس الكمية الأساسية.
+for(let month=1;month<=12;month++){
+ const x=month%4;
+ function add(d,src,dst,fk,tk,note,details){
+  const id=docs.length+1;
+  const route=src===2||dst===2?'virtual':src===dst?'kind':'wh';
+  const lines=details.map(([i,q,factor=1])=>({...items[i],id,q:q*factor,entered:q,
+   entryUnit:factor===1?items[i].unit:'لفة',factor}));
+  docs.push({id,ref:`TR-2026-${String(id).padStart(5,'0')}`,date:day(month,d),src,dst,
+   fk:kinds[fk],tk:kinds[tk],route,note,lines});
+ }
+ add(2,0,1,0,0,'تجهيز طلبات الفرع',[[0,15+x],[2,10],[6,2,100]]);
+ add(4,1,0,1,1,'رد فائض الفرع',[[3,8+x],[4,12]]);
+ add(6,0,0,0,1,'تغيير نوع الرصيد داخل المخزن الرئيسي',[[1,6+x],[4,20]]);
+ add(8,0,2,1,1,'نقل بضاعة للمخزن الوهمي',[[5,4],[7,32.5+x]]);
+ add(10,1,1,1,0,'تغيير النوع في الفرع',[[0,9+x],[6,45.75]]);
+ add(13,2,0,1,1,'رد بضاعة للمخزن الرئيسي',[[5,2],[7,10+x]]);
+ add(16,0,1,1,0,'تغذية الفرع مع تغيير النوع',[[1,7],[2,11+x],[7,1,100]]);
+ add(19,1,2,0,0,'نقل من الفرع للمخزن الوهمي',[[2,3+x],[3,6]]);
+ add(22,2,1,0,0,'رد كمية للفرع',[[2,2]]);
+ add(25,1,0,0,0,'إعادة توزيع الكابلات',[[6,52.5+x],[7,24.25]]);
+ add(28,0,1,0,0,'تجهيز احتياجات الفرع لنهاية الشهر',[[0,24+x],[4,12],[6,1,100]]);
+}
+const byId=id=>docs[id-1];
+const countUnique=(list,key)=>new Set(list.map(r=>r[key])).size;
+const sum=list=>list.reduce((n,r)=>n+r.q,0);
+const totals=list=>units.flatMap(unit=>{
+ const subset=list.filter(r=>r.unit===unit);
+ return subset.length?[{unit,q:sum(subset)}]:[];
+});
+const amounts=list=>`<span class="totals">${totals(list).map(r=>`<span>${number(r.q)} <small>${r.unit}</small></span>`).join('')}</span>`;
+const ref=d=>`<button class="doc" data-open="${d.id}">${d.ref}</button>`;
+const itemName=r=>`<bdi>${r.code}</bdi>${r.name}`;
+const th=(s,c='')=>`<th class="${c}">${s}</th>`;
+const td=(s,c='')=>`<td class="${c}">${s}</td>`;
+const headerRow=labels=>'<tr>'+labels.map(x=>Array.isArray(x)?th(...x):th(x)).join('')+'</tr>';
+const footer=(list,n)=>totals(list).map(t=>`<tr><td colspan="${n-2}">الإجمالي</td>${td(t.unit)}${td(number(t.q))}</tr>`).join('');
+const routeName=d=>`<span class="route-${d.route}">${routes[d.route]}</span>`;
+const sides=d=>td(warehouses[d.src])+td(d.fk,'type')+td(warehouses[d.dst],'to')+td(d.tk,'type');
+const sideLabels=[['من مخزن','origin'],['النوع','origin'],['إلى مخزن','destination'],['النوع','destination']];
+const dialog=$('dialog');
+let model=0,filtered=[],lines=[],current=0;
+const expanded=new Set();
+function lineSheet(list){
+ const header=headerRow(['التاريخ','رقم التحويل',...sideLabels,'كود الصنف / الاسم','الوحدة',['الكمية','end']]);
+ const body=list.map(r=>{
+  const d=byId(r.id);
+  return `<tr data-doc="${d.id}">${td(date(d.date))}${td(ref(d))}${sides(d)}${td(itemName(r),'item')}${td(r.unit)}${td(number(r.q),'end')}</tr>`;
+ }).join('');
+ return `<div class="lineTable">${table(header,body,footer(list,9))}</div>`;
+}
+function ledger(){return paper(lineSheet(lines),cap('تفاصيل الأصناف المحوّلة','<small>مرتبة من الأحدث للأقدم</small>'))}
+function documents(){
+ const header=headerRow(['رقم التحويل','التاريخ',...sideLabels,'عدد الأصناف',['الكمية المحوّلة','end']]);
+ const body=filtered.map(d=>{
+  const open=expanded.has(d.id);
+  const toggle=`<button class="expand" data-expand="${d.id}" aria-expanded="${open}" aria-label="أصناف ${d.ref}">${icon(open?'ChevronDown':'ChevronLeft')}<bdi>${d.ref}</bdi></button>`;
+  const row=`<tr class="documentHead" data-doc="${d.id}">${td(toggle)}${td(date(d.date))}${sides(d)}${td(d.lines.length)}${td(amounts(d.lines),'end')}</tr>`;
+  if(!open)return row;
+  return row+d.lines.map((r,i)=>`<tr class="subline" data-doc="${d.id}"><td colspan="4" class="item">${itemName(r)}</td><td colspan="3">${i===0?`<button class="link" data-open="${d.id}">فتح المستند</button>`:''}</td>${td(amounts([r]))}</tr>`).join('');
+ }).join('');
+ const all=expanded.size===filtered.length;
+ return paper(table(header,body,`<tr><td colspan="7">إجمالي التحويلات المعروضة</td>${td(amounts(lines))}</tr>`),
+  cap('كل تحويل في سطر',`<button id="toggle">${all?'طي الكل':'فتح الكل'}</button>`));
+}
+function matching(src,dst){
+ return lines.filter(r=>(src==null||byId(r.id).src===src)&&(dst==null||byId(r.id).dst===dst));
+}
+function matrix(){
+ const sources=warehouses.map((_,i)=>i).filter(i=>matching(i,null).length);
+ const targets=warehouses.map((_,i)=>i).filter(i=>matching(null,i).length);
+ const header=headerRow([['من ↓  /  إلى ←','origin'],...targets.map(i=>warehouses[i]),['إجمالي الصادر','end']]);
+ const body=sources.map(i=>{
+  const cells=targets.map(j=>{
+   const list=matching(i,j);
+   if(!list.length)return td('—','faint');
+   const count=countUnique(list,'id');
+   const title=`من ${warehouses[i]} إلى ${warehouses[j]}`;
+   return td(`<button data-pair="${i},${j}" aria-label="${title}" title="${title}"><strong>${amounts(list)}</strong><small>${count} تحويل${i===j?' · تغيير النوع':''}</small></button>`,i===j?'same':'');
+  }).join('');
+  return `<tr>${td(warehouses[i],'rowname')}${cells}${td(amounts(matching(i,null)),'matrixTotal')}</tr>`;
+ }).join('');
+ const foot=`<tr>${td('إجمالي الوارد')}${targets.map(j=>td(amounts(matching(null,j)))).join('')}${td(amounts(lines))}</tr>`;
+ return paper(table(header,body,foot),cap('المخزن المرسل في الصف والمستلم في العمود','<small>الخانات الصفراء لتغيير النوع داخل المخزن</small>'),'matrix');
+}
+function grouped(){
+ const header=headerRow(['كود الصنف / الاسم','المستندات','بين مخزنين','تغيير النوع','مع الوهمي','توزيع الكمية','الوحدة',['الإجمالي','end']]);
+ const body=items.map(a=>{
+  const list=lines.filter(r=>r.i===a.i);
+  if(!list.length)return '';
+  const q=sum(list),values=Object.keys(routes).map(route=>({route,v:sum(list.filter(r=>byId(r.id).route===route))}));
+  const track=values.filter(x=>x.v).map(({route,v})=>`<i title="${routes[route]} · ${fmt(v)} ${a.unit} · ${(100*v/q).toFixed(1)}%" style="width:${100*v/q}%;background:${colors[route]}"></i>`).join('');
+  return `<tr data-item-id="${a.i}">${td(`<button class="browse">${itemName(a)}</button>`,'item')}${td(countUnique(list,'id'))}${values.map(x=>td(qty(x.v),'route-'+x.route)).join('')}${td(`<div class="track">${track}</div>`,'share')}${td(a.unit)}${td(number(q),'end')}</tr>`;
+ }).join('');
+ const legend=Object.keys(routes).map(key=>`<span><i style="background:${colors[key]}"></i>${routes[key]}</span>`).join('');
+ const foot=totals(lines).map(t=>{
+  const list=lines.filter(r=>r.unit===t.unit);
+  return `<tr>${td('الإجمالي')}${td(countUnique(list,'id'))}${Object.keys(routes).map(k=>td(qty(sum(list.filter(r=>byId(r.id).route===k))))).join('')}${td('')}${td(t.unit)}${td(number(t.q))}</tr>`;
+ }).join('');
+ return paper(table(header,body,foot),cap('إجماليات كل صنف',`<div class="legend">${legend}</div>`));
+}
+function detail(d){
+ const side=(label,w,k)=>`<div><span>${label}</span><b>${warehouses[w]}</b><em>${k}</em></div>`;
+ const route=`<div class="route">${side('من مخزن',d.src,d.fk)}<span class="arrow">${arrow}</span>${side('إلى مخزن',d.dst,d.tk)}</div>`;
+ const head=headerRow(['الصنف','كمية المستند','المعامل','الوحدة',['الكمية الأساسية','end']]);
+ const body=d.lines.map(r=>`<tr>${td(itemName(r),'item')}${td(`${number(r.entered)} ${r.entryUnit}`)}${td(number(r.factor))}${td(r.unit)}${td(number(r.q),'end')}</tr>`).join('');
+ const partial=d.lines.length<byId(d.id).lines.length;
+ const summary=`<div class="mini"><span>${date(d.date)}</span>${routeName(d)}<span>${partial?'الصنف المختار فقط':'مرحّل'}</span></div>`;
+ return route+summary+table(head,body,footer(d.lines,5))+`<div class="notes"><strong>البيان</strong>  ${d.note}</div>`;
+}
+function review(){
+ const index=Math.max(0,filtered.findIndex(d=>d.id===current)),d=filtered[index];
+ current=d.id;
+ const header=headerRow(['رقم التحويل','التاريخ','من مخزن','إلى مخزن','الأصناف']);
+ const body=filtered.map(x=>`<tr data-doc="${x.id}" class="${x.id===current?'selected':''}">${td(`<button class="doc" data-pick="${x.id}">${x.ref}</button>`)}${td(date(x.date))}${td(warehouses[x.src])}${td(warehouses[x.dst])}${td(x.lines.length)}</tr>`).join('');
+ const bar=band(`<bdi>${d.ref}</bdi>`,'alt',`<button data-open="${d.id}">المستند بالكامل</button>`);
+ const pager=`<div class="pager"><button class="control" data-step="-1" ${index===0?'disabled':''}>السابق</button><span>تحويل ${index+1} من ${filtered.length}</span><button class="control" data-step="1" ${index===filtered.length-1?'disabled':''}>التالي</button></div>`;
+ return `<div class="reviewGrid">${paper(table(header,body),cap('التحويلات المرحّلة','<small>اختار تحويل لمراجعته</small>'))}${paper(detail(d)+pager,bar)}</div>`;
+}
+const hints=['اضغط على رقم التحويل لعرض المستند بالكامل.','افتح السهم لمراجعة الأصناف المطابقة، أو اضغط على السطر لعرض المستند بالكامل.',
+ 'اضغط على كمية في الجدول عشان تراجع التحويلات بين المخزنين. الصادر والوارد طرفين لنفس الكمية.',
+ 'مرّر على اللون لعرض الكمية والنسبة، أو اضغط على الصنف لمراجعة تحويلاته.',
+ 'السابق والتالي بيتنقلوا بين التحويلات المطابقة. تفاصيل المستند بالكامل بتشمل كل أصنافه.'];
+function draw(){
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-selected',String(i===model)));
+ const [start,end,src,dst,id,route]=['from','to','source','target','item','route'].map(key=>$('#'+key).value);
+ const valid=start&&end&&start<=end&&$('#from').validity.valid&&$('#to').validity.valid;
+ document.querySelectorAll('[data-period]').forEach(b=>b.classList.toggle('active',periods[b.dataset.period]===start&&end==='2026-12-31'));
+ filtered=valid?docs.filter(d=>d.date>=start&&d.date<=end&&(src===''||d.src===+src)&&(dst===''||d.dst===+dst)&&(!route||d.route===route))
+  .map(d=>({...d,lines:d.lines.filter(r=>id===''||r.i===+id)})).filter(d=>d.lines.length).reverse():[];
+ lines=filtered.flatMap(d=>d.lines);
+ $('.sub').textContent=['التحويلات المرحّلة',valid?date(start)+' — '+date(end):'سنة ٢٠٢٦',id===''?'كل الأصناف':items[+id].name].join(' · ');
+ $('.metrics').hidden=$('.verify').hidden=$('#export').disabled=!lines.length;
+ if(!lines.length){
+  $('#view').innerHTML=paper(`<p class="empty">${valid?'مفيش تحويلات مطابقة. غيّر الفلاتر أو اضغط إعادة ضبط.':'اختار فترة صحيحة في ٢٠٢٦. تاريخ البداية لازم يكون قبل النهاية أو نفس اليوم.'}</p>`);
+  $('.hint').textContent='';return;
+ }
+ const cards=[['عدد التحويلات',number(filtered.length),'ReceiptText'],['عدد الأصناف',number(countUnique(lines,'i')),'Tag'],
+  ['سطور التحويل',number(lines.length),'Layers'],['إجمالي الكمية المحوّلة',amounts(lines),'Boxes']];
+ $('.metrics').innerHTML=cards.map(([label,value,symbol],i)=>`<div class="metric ${i===3?'end':''}">${icon(symbol)}<label>${label}</label><strong>${value}</strong></div>`).join('');
+ $('#view').innerHTML=[ledger,documents,matrix,grouped,review][model]();
+ $('.verify').innerHTML=`<span>${icon('Info')}كل كمية محسوبة مرة واحدة بالوحدة الأساسية</span>`+Object.entries(routes).map(([key,name])=>`<span>${name} ${number(filtered.filter(d=>d.route===key).length)}</span>`).join('');
+ $('.hint').innerHTML=icon('Info')+'<span>'+hints[model]+'</span>';
+}
+function resetView(){
+ expanded.clear();current=0;draw();
+ if(filtered.length){expanded.add(filtered[0].id);if(model===1)draw()}
+}
+function route(){
+ model=/^#model-[1-5]$/.test(location.hash)?+location.hash.slice(-1)-1:0;
+ draw();
+}
+function show(title,html){
+ $('#heading').textContent=title;
+ $('#detail').innerHTML=html;
+ if(!dialog.open)dialog.showModal();
+ $('#detail').scrollTop=0;
+}
+function openDocument(id){
+ const doc=byId(id);
+ show('مستند التحويل بالكامل · '+doc.ref,detail(doc));
+}
+$('nav').onclick=e=>{
+ const b=e.target.closest('[data-model]');
+ if(b)location.hash='model-'+(+b.dataset.model+1);
+};
+window.onhashchange=route;
+$('.filters').onchange=resetView;
+$('#swap').onclick=()=>{
+ const a=$('#source'),b=$('#target');
+ [a.value,b.value]=[b.value,a.value];resetView();
+};
+for(const b of document.querySelectorAll('[data-period]')){
+ b.onclick=()=>{$('#from').value=periods[b.dataset.period];$('#to').value='2026-12-31';resetView()};
+}
+$('#reset').onclick=()=>{
+ for(const key of ['source','target','item','route'])$('#'+key).value='';
+ $('#from').value=periods.month;$('#to').value='2026-12-31';resetView();
+};
+function clickView(e){
+ const t=e.target.closest('button,tr[data-doc],tr[data-item-id]');
+ if(!t)return;
+ const {open,expand,pair,step,pick}=t.dataset;
+ if(open){openDocument(+open);return}
+ if(expand){
+  if(expanded.has(+expand))expanded.delete(+expand);else expanded.add(+expand);
+  draw();return;
+ }
+ if(t.id==='toggle'){
+  if(expanded.size===filtered.length)expanded.clear();else filtered.forEach(d=>expanded.add(d.id));
+  draw();return;
+ }
+ if(pair){
+  const [s,d]=pair.split(',').map(Number);
+  show(`من ${warehouses[s]} إلى ${warehouses[d]}`,lineSheet(matching(s,d)));return;
+ }
+ const item=t.closest('[data-item-id]');
+ if(item){
+  const i=+item.dataset.itemId;
+  show('تحويلات الصنف · '+items[i].name,lineSheet(lines.filter(r=>r.i===i)));return;
+ }
+ if(step){
+  const next=filtered[filtered.findIndex(d=>d.id===current)+Number(step)];
+  if(next)selectDocument(next.id);
+  return;
+ }
+ const id=Number(pick||t.closest('[data-doc]')?.dataset.doc);
+ if(id){
+  if(model===4&&!dialog.open)selectDocument(id);
+  else openDocument(id);
+ }
+}
+function selectDocument(id){
+ const position=$('.reviewGrid .scroller').scrollTop;
+ current=id;draw();
+ const list=$('.reviewGrid .scroller'),row=$('.reviewGrid .selected');
+ list.scrollTop=position;
+ const box=list.getBoundingClientRect(),rect=row.getBoundingClientRect();
+ const topEdge=box.top+list.querySelector('thead').offsetHeight;
+ if(rect.bottom>box.bottom)list.scrollTop+=rect.bottom-box.bottom;
+ if(rect.top<topEdge)list.scrollTop+=rect.top-topEdge;
+}
+$('#view').onclick=clickView;
+$('#detail').onclick=clickView;
+$('.clear').onclick=()=>dialog.close();
+$('#export').onclick=()=>{
+ if(!lines.length)return;
+ const csvRows=[['رقم التحويل','التاريخ','من مخزن','من نوع','إلى مخزن','إلى نوع','التحويل','كود الصنف','الصنف','كمية المستند','وحدة المستند','المعامل','الكمية الأساسية','الوحدة الأساسية','البيان'],
+  ...lines.map(r=>{
+   const d=byId(r.id);
+   return [d.ref,date(d.date),warehouses[d.src],d.fk,warehouses[d.dst],d.tk,routes[d.route],r.code,r.name,r.entered,r.entryUnit,r.factor,r.q,r.unit,d.note];
+  })];
+ const csv=csvRows.map(line=>line.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+ const link=document.createElement('a');link.href=url;link.download='حركة التحويلات - بيانات تجريبية.csv';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+resetView();route();
+</script></body></html>

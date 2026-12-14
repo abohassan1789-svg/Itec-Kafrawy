@@ -1,4 +1,4 @@
-"""حركة صنف واحد بالوحدة الأساسية ورصيد كل سطر."""
+"""حركة كل الأصناف أو صنف واحد بالوحدة الأساسية ورصيد كل سطر."""
 import datetime as dt
 
 from app.database.db import Database, get_db
@@ -19,11 +19,10 @@ class ItemMovementService:
         PermissionService.require(f"{self.PERM}.view")
         return self.repository.items(), self.repository.warehouses()
 
-    def report(self, date_from: dt.date, date_to: dt.date, *, item_id, warehouse_id=None,
+    def report(self, date_from: dt.date, date_to: dt.date, *, item_id=None, warehouse_id=None,
                stock_kind=None, real_only=False, page=1, page_size=100):
         PermissionService.require(f"{self.PERM}.view")
-        if not item_id:
-            raise BusinessError("اختار صنف لعرض حركته.")
+        item_id = item_id or None
         if stock_kind is not None and stock_kind not in KINDS:
             raise BusinessError("نوع المخزون غير معروف.")
         if page_size is not None and page_size < 1:
@@ -33,7 +32,26 @@ class ItemMovementService:
         result = self.repository.card(scope, page, page_size)
         if result is None:
             raise BusinessError("الصنف مش موجود أو مش صنف مخزني.")
+        items = {i["item_id"]: i for i in result.pop("items")}
+        if item_id is not None:
+            result.update(items[item_id])
+        else:
+            result["code"] = "كل الأصناف"
+        totals = {}
+        for item in items.values():
+            group = totals.setdefault(item["unit_id"], dict(unit=item["unit"]))
+            for key in ("opening", "received", "issued", "ending"):
+                group[key] = group.get(key, ZERO) + item[key]
+        result["totals"] = list(totals.values())
         for line in result["rows"]:
+            item = items[line["item_id"]]
+            line.update(item_totals=item, name=item["name"], unit=item["unit"], idle=line["id"] is None,
+                        item=f"{item['code']} · {item['name']} ({item['unit']})")
+            line["balance"] = item["opening"] + (line.pop("net") or ZERO)
+            if line["idle"]:
+                line.update(activity="بدون حركة", source_no="—", before=item["opening"],
+                            received=ZERO, issued=ZERO, qty=ZERO)
+                continue
             qty = line["qty"]
             key = movement_key(line["source_type"], qty > 0)
             line.update(before=line["balance"] - qty, activity=LABELS[key], kind=KINDS[line["stock_kind"]],

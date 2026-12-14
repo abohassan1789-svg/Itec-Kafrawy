@@ -77,7 +77,7 @@ def test_menu_tree_admin_sees_everything():
     inv = tree[4]
     assert not inv["coming_soon"] and inv["count"] == 8                 # «المخازن» ← المخازن + الوحدات والماركات + أنواع الأصناف + الأصناف + بضاعة أول المدة + التحويل بين المخازن + الجرد والتسويات + فروق التكلفة
     rep = tree[6]
-    assert not rep["coming_soon"] and rep["count"] == 19                # «التقارير» ← خزينة · بنك · عميل إجمالي / تفصيلي · مورد إجمالي / تفصيلي · دفتر الأستاذ · تقرير المشتريات · تقرير المبيعات · تقرير سندات الصرف · تقرير سندات القبض · تقرير المصروفات · قائمة الدخل · الميزانية العمومية · التدفقات النقدية · حقوق الملكية · ميزان المراجعة · تقرير المخزن · حركة الصنف (المرحلة 12)
+    assert not rep["coming_soon"] and rep["count"] == 22                # «التقارير» ← خزينة · بنك · عميل إجمالي / تفصيلي · مورد إجمالي / تفصيلي · دفتر الأستاذ · تقرير المشتريات · تقرير المبيعات · تقرير سندات الصرف · تقرير سندات القبض · تقرير المصروفات · قائمة الدخل · الميزانية العمومية · التدفقات النقدية · حقوق الملكية · ميزان المراجعة · تقرير المخزن · حركة الصنف · أرصدة الأصناف في كل المخازن · أرصدة مخزن · حركة التحويلات (المرحلة 12)
 
 
 def test_menu_tree_hides_what_user_cannot_view():
@@ -140,6 +140,19 @@ def test_open_screen_without_permission_is_refused(qapp, monkeypatch):
     w.close()
 
 
+def test_pending_close_message_is_cancelled_when_window_is_deleted(qapp, monkeypatch):
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    SESSION.start(ADMIN, set())
+    window = make_window(qapp, monkeypatch)
+    infos = window.infos
+    window.close()
+    window.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    qapp.processEvents()
+    assert not infos
+
+
 def test_close_button_is_blocked_and_logout_checks_editing(qapp, monkeypatch):
     SESSION.start(ADMIN, set())
     quit_calls = []
@@ -149,6 +162,7 @@ def test_close_button_is_blocked_and_logout_checks_editing(qapp, monkeypatch):
     w.close()                                      # ✕ / Alt+F4 ← ممنوع
     qapp.processEvents()
     assert w.isVisible()
+    assert "تسجيل الخروج" in w.infos[-1]
 
     w.open_screen("users")
     assert w.request_logout() is False             # فيه شاشة في «تعديل»

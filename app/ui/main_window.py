@@ -654,7 +654,7 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         if not self._quitting and not (app is not None and app.isSavingSession()):
             event.ignore()
-            QTimer.singleShot(0, lambda: _info(
+            QTimer.singleShot(0, self, lambda: _info(
                 self, LOGOUT_TEXT, f"عشان تقفل البرنامج دوس «{LOGOUT_TEXT}» آخر الشريط الأخضر."))
             return
         self.close_popup()

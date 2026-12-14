@@ -272,9 +272,10 @@ dialog[aria-labelledby=heading]{width:min(580px,95vw)}
 .chart text{font-size:13px;fill:#526276;stroke:none}
 .chart circle{cursor:pointer}
 .chart .table-head{flex-wrap:wrap;padding-bottom:2px}
-.chart #readout{color:#075c31;font-weight:700}
+.chart .readout{color:#075c31;font-weight:700}
 @media(max-width:1050px){#view .review{grid-template-columns:1fr}#view .review .scroller{max-height:40vh}#view .review aside{order:-1}.metric strong{font-size:21px}}
 @media(max-width:800px){#view td,#view th{font-size:13px;padding:6px 9px}#view .scroller{max-height:55vh}#itemLabel{display:block;font-size:15px}.head h1{flex-wrap:wrap}.metric strong{font-size:18px}.metric small{font-size:12px}.sub{font-size:13px}.actions .control{padding:4px 8px}.verify{font-size:13px}#view .table-head{font-size:14px}.stepper{font-size:14px}}
+.metric strong{flex-wrap:wrap;font-size:20px}.metric strong span{white-space:nowrap}#view h3{margin:14px 2px 6px;color:var(--ink)}
 </style></head><body>
 <header><div class="frame"><span>تقارير المخزون  /  معاينة التقارير</span><b dir="ltr">A-H CODE</b></div></header>
 <main class="frame">
@@ -284,7 +285,7 @@ dialog[aria-labelledby=heading]{width:min(580px,95vw)}
 <div class="filters">
 <div class="range">من <input type="date" id="from" aria-label="من تاريخ" min="2026-01-01" max="2026-12-31" value="2026-10-01"> إلى <input type="date" id="to" aria-label="إلى تاريخ" min="2026-01-01" max="2026-12-31" value="2026-12-31"></div>
 <label>المخزن<select id="warehouse"><option value="">كل المخازن</option><option value="real">المخازن الحقيقية</option></select></label>
-<div class="itemGroup"><label>الصنف<select id="item"></select></label>
+<div class="itemGroup"><label>الصنف<select id="item"><option value="">كل الأصناف</option></select></label>
 <button type="button" id="itemSearch" title="بحث الأصناف (F1)" aria-label="بحث الأصناف"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button></div>
 <label>النوع<select id="kind"><option value="">فاتورة وبيان</option><option>فاتورة</option><option>بيان</option></select></label>
 <button id="reset">إعادة ضبط</button>
@@ -398,7 +399,7 @@ $('nav').innerHTML=titles.map((t,i)=>`<button data-model="${i}"><b>${i+1}</b>${t
 let matches=[],cursor=0;
 function lookupRows(){
  const q=$('#query').value.trim().toLowerCase();
- matches=items.filter(a=>(a.code+' '+a.name+' '+a.unit).toLowerCase().includes(q));
+ matches=[{i:'',name:'كل الأصناف',code:'—',unit:''},...items].filter(a=>(a.code+' '+a.name+' '+a.unit).toLowerCase().includes(q));
  cursor=0;
  $('#matches').innerHTML=matches.map((a,i)=>`<tr data-item="${i}" aria-selected="${!i}"><td>${a.code}</td><td>${a.name}</td><td>${a.unit}</td></tr>`).join('')||'<tr><td colspan="3">مفيش أصناف مطابقة</td></tr>';
  $('#lookupChoose').disabled=!matches.length;
@@ -445,7 +446,18 @@ function readReport(){
  const from=$('#from').value,to=$('#to').value,w=$('#warehouse').value,i=Number($('#item').value),kind=$('#kind').value;
  if(!from||!to||from>to||!$('#from').validity.valid||!$('#to').validity.valid)return null;
  const ws=w===''?[0,1,2]:w==='real'?[0,1]:[Number(w)];
- return buildReport(i,ws,kind,from,to);
+ if($('#item').value!=='')return buildReport(i,ws,kind,from,to);
+ return allItems(ws,kind,from,to);
+}
+function allItems(ws,kind,from,to){
+ const cards=items.map(a=>buildReport(a.i,ws,kind,from,to));
+ const lines=cards.flatMap(a=>a.lines);
+ lines.forEach((e,n)=>e.n=n);
+ const totals=[...new Set(cards.map(a=>a.unit))].map(unit=>{
+  const group=cards.filter(a=>a.unit===unit);
+  return {unit,...Object.fromEntries(['open','in','out','end'].map(k=>[k,sum(group,a=>a[k])]))};
+ });
+ return {cards,lines,totals,ok:cards.every(a=>a.ok),ws,kind,from,to,code:'كل الأصناف'};
 }
 function buildReport(i,ws,kind,from,to){
  const r=calc(i,ws,kind,from,to);
@@ -485,7 +497,7 @@ function monthly(r){
   balance=after;
  }
  const foot=`<tr><td colspan="3">إجمالي الفترة</td>${[r.open,r.in,r.out,r.end].map(v=>`<td>${number(v)}</td>`).join('')}</tr>`;
- return wrap(cap('الحركة حسب الشهر',`<button id="expandAll" data-all="${all}">${all?'طيّ الكل':'فتح الكل'}</button>`)+table(['التاريخ','المستند','الحركة والمخزن','الرصيد السابق','وارد','منصرف','الرصيد التراكمي'],body,foot));
+ return wrap(cap('الحركة حسب الشهر',`<button class="expandAll" data-all="${all}">${all?'طيّ الكل':'فتح الكل'}</button>`)+table(['التاريخ','المستند','الحركة والمخزن','الرصيد السابق','وارد','منصرف','الرصيد التراكمي'],body,foot));
 }
 function warehouseCard(r){
  const cols=['التاريخ','المستند','الحركة والمخزن','وارد','منصرف',...r.ws.map(w=>warehouses[w]),'رصيد الاختيار'];
@@ -500,33 +512,43 @@ function description(e){
  const other=pair?`<div><dt>${e.q>0?'من مخزن':'إلى مخزن'}</dt><dd>${warehouses[pair.w]}</dd></div>`:'';
  const symbol=e.q>0?'+':'−';
  return `<div class="detail-head"><strong>${labels[e.key]}</strong><bdi>${e.ref}</bdi></div><dl>
- <div><dt>الصنف</dt><dd>${report.name}</dd></div>
+ <div><dt>الصنف</dt><dd>${items[e.i].name}</dd></div>
  <div><dt>التاريخ</dt><dd>${stamp(e.date)}</dd></div>
  <div><dt>المخزن</dt><dd>${warehouses[e.w]}</dd></div>${other}
  <div><dt>النوع</dt><dd>${e.kind}</dd></div>
  <div><dt>الرصيد السابق</dt><dd>${number(e.before)}</dd></div>
- <div><dt>${label(e)}</dt><dd class="${e.q>0?'in':'out'}">${number(Math.abs(e.q))} ${report.unit}</dd></div></dl>
- <div class="calc"><small>الرصيد بعد الحركة · ${report.unit}</small><bdi dir="ltr">${fmt(e.before)} ${symbol} ${fmt(Math.abs(e.q))} = ${fmt(e.balance)}</bdi></div>
+ <div><dt>${label(e)}</dt><dd class="${e.q>0?'in':'out'}">${number(Math.abs(e.q))} ${items[e.i].unit}</dd></div></dl>
+ <div class="calc"><small>الرصيد بعد الحركة · ${items[e.i].unit}</small><bdi dir="ltr">${fmt(e.before)} ${symbol} ${fmt(Math.abs(e.q))} = ${fmt(e.balance)}</bdi></div>
  <div class="stepper"><button data-step="-1" ${!e.n?'disabled':''}>السابق</button><small>حركة ${e.n+1} من ${report.lines.length}</small><button data-step="1" ${e.n===report.lines.length-1?'disabled':''}>التالي</button></div>`;
 }
+function multiCard(r){
+ const body=r.cards.map(c=>{
+  const lines=c.lines.map(e=>entry(e,`<td>${stamp(e.date)}</td><td>${doc(e)}</td><td>${movement(e)}</td><td>${warehouses[e.w]}</td>${inout(e)}<td class="running">${number(e.balance)}</td>`)).join('');
+  return `<tr class="section"><td colspan="4">${c.code} · ${c.name} · ${c.unit}</td><td colspan="2">أول المدة</td><td>${number(c.open)}</td></tr>`+
+    (lines||noEntries(7))+`<tr class="section"><td colspan="4">آخر المدة · ${c.name}</td><td>${qty(c.in)}</td><td>${qty(c.out)}</td><td>${number(c.end)}</td></tr>`;
+ }).join('');
+ return wrap(table(['التاريخ','المستند','الحركة','المخزن','وارد','منصرف','الرصيد'],body,''));
+}
 function review(r){
- return `<div class="review">${card(r,true)}<aside class="paper">${r.lines.length?description(r.lines[chosen]):'<p class="empty">مفيش مستندات في الفترة دي.</p>'}</aside></div>`;
+ return `<div class="review">${r.cards?multiCard(r):card(r,true)}<aside class="paper">${r.lines.length?description(r.lines[chosen]):'<p class="empty">مفيش مستندات في الفترة دي.</p>'}</aside></div>`;
 }
 function plot(r){
  if(!r.lines.length)return card(r);
+ const pointIndex=Math.max(0,r.lines.findIndex(e=>e.n===chosen));
  const values=[r.open,...r.lines.map(e=>e.balance)],hi=Math.max(...values),lo=Math.min(...values);
  const x=i=>75+1000*i/r.lines.length,y=v=>hi===lo?102:170-142*(v-lo)/(hi-lo);
  const path=values.map((v,i)=>i?`H${x(i)}V${y(v)}`:`M75 ${y(v)}`).join(' ');
  const grid=Array.from({length:hi===lo?1:5},(_,i)=>lo+(hi-lo)*i/4).map(v=>`<line x1="75" x2="1075" y1="${y(v)}" y2="${y(v)}" stroke="#dae4eb"/><text x="65" text-anchor="end" y="${y(v)+4}">${fmt(v)}</text>`).join('');
- const dots=r.lines.map((e,i)=>`<circle data-point="${i}" tabindex="0" role="button" aria-label="${e.ref} ${fmt(e.balance)}" cx="${x(i+1)}" cy="${y(e.balance)}" r="${i===chosen?7:4.5}" fill="${e.q>0?'#12804b':'#b63d48'}" stroke="white"><title>${date(e.date)} · ${e.ref} · ${fmt(e.balance)}</title></circle>`).join('');
+ const dots=r.lines.map((e,i)=>`<circle data-point="${e.n}" tabindex="0" role="button" aria-label="${e.ref} ${fmt(e.balance)}" cx="${x(i+1)}" cy="${y(e.balance)}" r="${i===pointIndex?7:4.5}" fill="${e.q>0?'#12804b':'#b63d48'}" stroke="white"><title>${date(e.date)} · ${e.ref} · ${fmt(e.balance)}</title></circle>`).join('');
  const ticks=r.lines.map((e,i)=>i%Math.ceil(r.lines.length/9)?'':`<text x="${x(i+1)}" y="195" text-anchor="middle">${date(e.date).slice(0,5)}</text>`).join('');
- const e=r.lines[chosen];
- return `<section class="paper chart">${cap('الرصيد بعد كل حركة · '+r.unit,`<span id="readout">${stamp(e.date)} · ${doc(e)} · ${labels[e.key]} · الرصيد ${number(e.balance)}</span>`)}
- <div class="over"><svg class="graph" dir="ltr" viewBox="0 0 1110 206" aria-label="منحنى الرصيد بترتيب الحركات">${grid}<path d="${path} V177 H75 Z" fill="#137a3810" stroke="none"/><path d="${path}" stroke="#285579" stroke-width="2"/><line x1="${x(chosen+1)}" x2="${x(chosen+1)}" y1="14" y2="175" stroke="#597488" stroke-dasharray="4 4"/>${ticks}${dots}</svg></div></section>`+card(r);
+ const e=r.lines[pointIndex];
+ return `<section class="paper chart">${cap('الرصيد بعد كل حركة · '+r.unit,`<span class="readout">${stamp(e.date)} · ${doc(e)} · ${labels[e.key]} · الرصيد ${number(e.balance)}</span>`)}
+ <div class="over"><svg class="graph" dir="ltr" viewBox="0 0 1110 206" aria-label="منحنى الرصيد بترتيب الحركات">${grid}<path d="${path} V177 H75 Z" fill="#137a3810" stroke="none"/><path d="${path}" stroke="#285579" stroke-width="2"/><line x1="${x(pointIndex+1)}" x2="${x(pointIndex+1)}" y1="14" y2="175" stroke="#597488" stroke-dasharray="4 4"/>${ticks}${dots}</svg></div></section>`+card(r);
 }
 function renderView(keep=false){
  const prev=$('#view .scroller')?.scrollTop||0;
- $('#view').innerHTML=[card,monthly,warehouseCard,plot,review][model](report);
+ const renderer=[card,monthly,warehouseCard,plot,review][model];
+ $('#view').innerHTML=report.cards&&model!==4?report.cards.map(c=>`<h3>${c.code} · ${c.name} · ${c.unit}</h3>`+renderer(c)).join(''):renderer(report);
  if(keep)$('#view .scroller').scrollTop=prev;
 }
 function draw(){
@@ -545,10 +567,11 @@ function draw(){
  chosen=Math.min(chosen,Math.max(0,r.lines.length-1));
  $('.sub').textContent=[txt('#warehouse'),txt('#kind'),'من '+date(r.from)+' إلى '+date(r.to)].join('  ·  ');
  $('.metrics').innerHTML=[['open','رصيد أول المدة','Boxes',''],['in','إجمالي الوارد','ArrowDownLeft','in'],['out','إجمالي المنصرف','ArrowUpRight','out'],['end','رصيد آخر المدة','Wallet','end']].map(([k,t,svg,cls])=>
-  `<div class="metric ${cls}">${icon(svg)}<label>${t}</label><strong>${number(r[k])} <small>${r.unit}</small></strong></div>`).join('');
+  `<div class="metric ${cls}">${icon(svg)}<label>${t}</label><strong>${(r.totals||[r]).map(t=>`<span>${number(t[k])} <small>${t.unit}</small></span>`).join(' ')}</strong></div>`).join('');
  renderView();
  $('.verify').classList.toggle('bad',!r.ok);
  $('.verify').innerHTML=`<span>${icon(r.ok?'CircleCheck':'CircleAlert')}${r.ok?'رصيد آخر المدة مطابق':'فرق في الرصيد'}</span><bdi class="line" dir="ltr">${fmt(r.open)} + ${fmt(r.in)} − ${fmt(r.out)} = ${fmt(r.end)}</bdi><span>${r.lines.length} حركة  ·  ${r.unit}</span>`;
+ if(r.cards)$('.verify').innerHTML=`<span>${icon(r.ok?'CircleCheck':'CircleAlert')}${r.ok?'أرصدة الأصناف مطابقة':'فرق في الأرصدة'}</span><span>${r.cards.length} أصناف · ${r.lines.length} حركة</span><span>الرصيد التراكمي مستقل لكل صنف</span>`;
  $('.hint').innerHTML=icon('Info')+'<span>'+[
  'اضغط على رقم المستند لمراجعة أثر الحركة. التحويل بين مخزنين ظاهرين له سطر خروج وبعده سطر دخول بنفس الكمية.',
  'افتح الشهر من السهم لمراجعة الحركات. الرصيد بيتكمّل من آخر الشهر السابق.',
@@ -559,7 +582,7 @@ function draw(){
 }
 function resetView(){chosen=0;firstMonth=true;draw()}
 function route(){
- model=/^#model-[1-5]$/.test(location.hash)?Number(location.hash.slice(-1))-1:0;
+ model=/^#model-[1-5]$/.test(location.hash)?Number(location.hash.slice(-1))-1:4;
  draw();
 }
 $('nav').onclick=e=>{
@@ -570,7 +593,7 @@ window.onhashchange=route;
 $('.filters').onchange=resetView;
 $('#reset').onclick=()=>{
  $('#from').value='2026-10-01';$('#to').value='2026-12-31';
- $('#warehouse').value=$('#kind').value='';$('#item').value='0';resetView();
+ $('#warehouse').value=$('#kind').value='';$('#item').value='';resetView();
 };
 const detailDialog=$('dialog[aria-labelledby=heading]');
 function showDetail(){
@@ -584,7 +607,7 @@ function selectLine(n,scroll){
  if(model===3||model===4){
   renderView(true);
   if(scroll){
-   const tr=$('#view .selected'),box=$('#view .scroller');
+   const tr=$('#view .selected'),box=tr.closest('.scroller');
    box.scrollTop=Math.max(0,tr.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop-box.clientHeight/2);
   }
  }
@@ -598,8 +621,8 @@ $('#view').onclick=e=>{
  if(month){
   const m=+month.dataset.month;
   expanded.has(m)?expanded.delete(m):expanded.add(m);renderView(true);
- }else if(e.target.closest('#expandAll')){
-  expanded=new Set($('#expandAll').dataset.all==='true'?[]:months.map((_,i)=>i+1));renderView();
+ }else if(e.target.closest('.expandAll')){
+  expanded=new Set($('.expandAll').dataset.all==='true'?[]:months.map((_,i)=>i+1));renderView();
  }else if(step)selectLine(chosen+Number(step.dataset.step),true);
  else if(point)selectLine(+point.dataset.point,true);
  else if(button||line){
@@ -615,11 +638,11 @@ $('#view').onkeydown=e=>{
 $('#export').onclick=()=>{
  const r=report;
  const ws=model===2?r.ws:[];
- const lines=[['حركة الصنف',titles[model],r.code,r.name,r.unit,$('.sub').textContent,'بيانات تجريبية'],
+ const lines=(report.cards||[report]).flatMap(r=>[['حركة الصنف',titles[model],r.code,r.name,r.unit,$('.sub').textContent,'بيانات تجريبية'],
   ['التاريخ','المستند','الحركة','المخزن','النوع','الرصيد السابق','وارد','منصرف',...ws.map(w=>warehouses[w]),'الرصيد التراكمي'],
   [date(r.from),'','أول المدة','','','','','',...ws.map((_,j)=>r.byWarehouse[j].open),r.open],
   ...r.lines.map(e=>[date(e.date),e.ref,labels[e.key],warehouses[e.w],e.kind,e.before,Math.max(0,e.q),Math.max(0,-e.q),...ws.map((_,j)=>e.stock[j]),e.balance]),
-  [date(r.to),'','آخر المدة','','','',r.in,r.out,...ws.map((_,j)=>r.byWarehouse[j].end),r.end]];
+  [date(r.to),'','آخر المدة','','','',r.in,r.out,...ws.map((_,j)=>r.byWarehouse[j].end),r.end]]);
  const csv=lines.map(line=>line.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
  const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
  const a=document.createElement('a');a.href=url;a.download='حركة الصنف - '+r.code+' - '+titles[model]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
