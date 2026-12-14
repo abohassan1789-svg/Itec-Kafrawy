@@ -377,6 +377,10 @@ SECTIONS: tuple[Section, ...] = (
                    kind="report", icon="🏬", actions=("view", "export")),
             Target("stock_transfer_report", "حركة التحويلات بين المخازن", "Stock Transfer Report",
                    kind="report", icon="⇄", actions=("view", "export")),
+            Target("stock_valuation", "تقييم المخزون", "Stock Valuation",
+                   kind="report", icon="📦", actions=("view", "export")),
+            Target("top_issued_items", "أعلى الأصناف صرفاً", "Top Issued Items",
+                   kind="report", icon="📦", actions=("view", "export")),
         ), icon="📦"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(

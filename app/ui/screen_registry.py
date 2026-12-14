@@ -349,6 +349,18 @@ def _warehouse_balances() -> QWidget:
     return WarehouseBalancesScreen()
 
 
+def _top_issued_items() -> QWidget:
+    from app.ui.screens.top_issued_items_screen import TopIssuedItemsScreen
+
+    return TopIssuedItemsScreen()
+
+
+def _stock_valuation() -> QWidget:
+    from app.ui.screens.stock_valuation_screen import StockValuationScreen
+
+    return StockValuationScreen()
+
+
 def _stock_transfer_report() -> QWidget:
     from app.ui.screens.stock_transfer_report_screen import StockTransferReportScreen
 
@@ -482,6 +494,8 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "item_warehouse_balances": _item_warehouse_balances,
     "warehouse_balances": _warehouse_balances,
     "stock_transfer_report": _stock_transfer_report,
+    "stock_valuation": _stock_valuation,
+    "top_issued_items": _top_issued_items,
     "customer_groups": _customer_groups,
     "customers": _customers,
     "projects": _projects,

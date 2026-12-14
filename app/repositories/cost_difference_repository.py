@@ -197,7 +197,7 @@ class CostDifferenceRepository:
             [reason, user_id, adjustment_id, expected_version, expected_version])
 
     # ---- المطابقة --------------------------------------------------------------------
-    def inventory_accounts_balance(self, ex: Executor | None = None) -> Decimal:
+    def inventory_accounts_balance(self, ex: Executor | None = None, *, through: date | None = None) -> Decimal:
         """رصيد حسابات المخزون (الافتراضي + حسابات أنواع الأصناف) من القيود المرحّلة."""
         return self._x(ex).fetch_value(
             """WITH accs AS (SELECT account_id FROM acc.default_accounts WHERE key = 'inventory' AND account_id IS NOT NULL
@@ -205,7 +205,8 @@ class CostDifferenceRepository:
                                     WHERE inventory_account_id IS NOT NULL)
                SELECT coalesce(sum(l.debit - l.credit), 0) FROM acc.journal_lines l
                  JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted'
-                WHERE l.account_id IN (SELECT account_id FROM accs)""")
+                WHERE l.account_id IN (SELECT account_id FROM accs)
+                  AND (%(day)s::date IS NULL OR e.entry_date <= %(day)s)""", {"day": through})
 
     def ledger_value(self, ex: Executor | None = None) -> Decimal:
         return self._x(ex).fetch_value("SELECT coalesce(sum(value), 0) FROM inv.item_costs")
