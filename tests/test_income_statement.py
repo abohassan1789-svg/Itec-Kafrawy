@@ -423,5 +423,7 @@ def test_menu_and_registry(env):
     item = nav.find_item(nav.menu_tree(SESSION.can), "income_statement")
     assert item is not None and item["module"] == "rep" and item["title"] == "قائمة الدخل"
     groups = reg.section("rep").groups
-    assert [g.title for g in groups][-3:] == ["الخزينة والسندات", "القوائم المالية", "تقارير المخزون"]
-    assert groups[-2].icon == "📑" and [t.code for t in groups[-2].targets][0] == "income_statement"
+    titles = [g.title for g in groups]
+    index = titles.index("القوائم المالية")
+    assert titles[index-1:index+3] == ["الخزينة والسندات", "القوائم المالية", "تقارير المخزون", "تقارير الأصول"]
+    assert groups[index].icon == "📑" and groups[index].targets[0].code == "income_statement"

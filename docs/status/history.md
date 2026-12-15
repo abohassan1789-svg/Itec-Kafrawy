@@ -5,6 +5,15 @@
 
 ## 📝 سجل التحديثات (الأحدث فوق)
 
+### 2026-12-15 — تقرير الإهلاك ✅
+- تنفيذ النموذج الأول «الفئات والأصول» في depreciation_report_repository وdepreciation_report_service وdepreciation_report_screen. تسجيل الشاشة وصلاحيات العرض والتصدير في screen_registry وpermission_registry. اختبار test_depreciation_report على PostgreSQL مؤقت، ومراجعة لقطات Qt وتصدير إكسل وCSV وتحديث اختبارات القائمة والأمان والخطة وPDF. من غير migration.
+
+### 2026-12-15 — معاينات تقرير الإهلاك
+- ٥ نماذج تفاعلية في mockups/phase12/18_depreciation_report.html ببيانات وهمية. مراجعة الحسابات لكل الفترات الـ٦٦ واختبار الفلاتر والتفاصيل والتصدير CSV والعرض على Edge. تحديث PROJECT_STATUS.md والقرارات وخطة التنفيذ HTML وPDF. لسه مستنيين اختيار التصميم، من غير تعديل البرنامج أو القاعدة.
+
+### 2026-12-15 — الأصناف الراكدة ✅
+- تنفيذ مباشر بالتصميم المعتمد لأعلى الأصناف صرفاً بطلب المستخدم. stagnant_items_repository وstagnant_items_service وstagnant_items_screen وسجل الشاشات والصلاحيات. مشاركة ترتيب الوحدات والفلاتر وأشرطة النسب وإكسل في ranked_stock_report_base مع top_issued_items_screen. اختبارات test_stagnant_items على PostgreSQL مؤقت ومراجعة لقطات Qt. تحديث الخطة وPDF من غير migration. تخطّي «الأصناف الأكثر مبيعاً» من غير تنفيذه.
+
 ### 2026-12-15 — أعلى الأصناف صرفاً ✅
 - تنفيذ النموذج الأول في top_issued_items_screen وtop_issued_items_service وtop_issued_items_repository بعد تقييم المخزون. تسجيل الشاشة وصلاحياتها، تفاصيل مستندات الصرف وتصدير إكسل. اختبارات test_top_issued_items على PostgreSQL مؤقت مع مقارنة بتقرير المخزن ومراجعة لقطات Qt وتحديث الخطة وPDF. من غير migration.
 

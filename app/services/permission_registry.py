@@ -381,7 +381,13 @@ SECTIONS: tuple[Section, ...] = (
                    kind="report", icon="📦", actions=("view", "export")),
             Target("top_issued_items", "أعلى الأصناف صرفاً", "Top Issued Items",
                    kind="report", icon="📦", actions=("view", "export")),
+            Target("stagnant_items", "الأصناف الراكدة", "Stagnant Items",
+                   kind="report", icon="📦", actions=("view", "export")),
         ), icon="📦"),
+        Group("تقارير الأصول", (
+            Target("depreciation_report", "تقرير الإهلاك", "Depreciation Report",
+                   kind="report", icon="📉", actions=("view", "export")),
+        ), icon="📉"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
         Group("الإعدادات العامة", (
