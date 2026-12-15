@@ -320,6 +320,8 @@ SECTIONS: tuple[Section, ...] = (
                    kind="report", icon="🏭", actions=("view", "export")),
             Target("debt_aging", "أعمار الديون", "Debt Aging", kind="report", icon="⏱",
                    actions=("view", "export")),
+            Target("control_reconciliation", "مطابقة حسابات الرقابة", "Control Account Reconciliation",
+                   kind="report", icon="⚖", actions=("view", "export")),
             # دفتر الأستاذ (2026-12-10 — النموذج 1 «حساب ورا حساب»): كل الدليل أو حساب / كذا حساب · مستوى التجميع
             # (الفرعي أو 1–4) · فلاتر مركز التكلفة وأمر التوريد والطرف · «⚙ الأعمدة» بتتحفظ للمستخدم.
             Target("general_ledger", "دفتر الأستاذ", "General Ledger", kind="report", icon="📒",

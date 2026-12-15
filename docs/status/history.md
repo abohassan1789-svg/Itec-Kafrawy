@@ -5,6 +5,12 @@
 
 ## 📝 سجل التحديثات (الأحدث فوق)
 
+### 2026-12-15 — مطابقة حسابات الرقابة ✅ النموذج الأول
+- تنفيذ ملخص الحسابات وتفاصيل الربط والقيود والتقييم والتصدير في control_reconciliation_repository وcontrol_reconciliation_service وcontrol_reconciliation_screen. مشاركة حسابات المخزون من cost_difference_repository وحساب التقييم من stock_valuation_repository وstock_valuation_service. تسجيل الشاشة والصلاحيات في screen_registry وpermission_registry. إضافة test_control_reconciliation وتحديث test_main_window وtest_security. نجح ٩٨٠ اختبار للمشروع. مراجعة لقطات Qt وإكسل وCSV والخطة وPDF، من غير migration.
+
+### 2026-12-15 — ٥ نماذج لتقارير المطابقة
+- رفع ربحية أمر التوريد على main في 10f1602 بعد ٩٧٣ اختبار ناجح. [معاينة المطابقة](../../mockups/phase12/21_control_reconciliation.html) بعينتين افتراضيتين. مراجعة الفروق والإشارات والتواريخ والربط والفلاتر وCSV والعرض على Chrome. تحديث الحالة والقرارات والخطة وPDF، مستنيين الاختيار قبل التنفيذ.
+
 ### 2026-12-15 — تكلفة وربحية أمر التوريد ✅ النموذج الأول
 - تنفيذ ملخص الأوامر والتفاصيل والتصدير في project_profitability_repository وproject_profitability_service وproject_profitability_screen. تسجيل الشاشة والصلاحيات في screen_registry وpermission_registry. إضافة test_project_profitability وتحديث test_main_window وtest_security. نجح ٩٧٣ اختبار للمشروع. مطابقة مع قائمة الدخل ومراجعة لقطات Qt وإكسل وCSV وتحديث الخطة وPDF. من غير migration.
 

@@ -14,6 +14,11 @@ from typing import Any
 
 from app.database.db import Database, Executor, get_db
 
+INVENTORY_ACCOUNTS = """
+    SELECT account_id FROM acc.default_accounts WHERE key = 'inventory' AND account_id IS NOT NULL
+    UNION SELECT inventory_account_id FROM inv.item_categories WHERE inventory_account_id IS NOT NULL
+"""
+
 # الطرف / الجهة لكل نوع مستند (من غير ما الشاشة تعرف جداول المستندات).
 _PARTY = """CASE d.source_type
     WHEN 'sales_invoice' THEN (SELECT c.name_ar FROM sales.sales_invoices x JOIN party.customers c ON c.id = x.customer_id
@@ -200,9 +205,7 @@ class CostDifferenceRepository:
     def inventory_accounts_balance(self, ex: Executor | None = None, *, through: date | None = None) -> Decimal:
         """رصيد حسابات المخزون (الافتراضي + حسابات أنواع الأصناف) من القيود المرحّلة."""
         return self._x(ex).fetch_value(
-            """WITH accs AS (SELECT account_id FROM acc.default_accounts WHERE key = 'inventory' AND account_id IS NOT NULL
-                             UNION SELECT inventory_account_id FROM inv.item_categories
-                                    WHERE inventory_account_id IS NOT NULL)
+            f"""WITH accs AS ({INVENTORY_ACCOUNTS})
                SELECT coalesce(sum(l.debit - l.credit), 0) FROM acc.journal_lines l
                  JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted'
                 WHERE l.account_id IN (SELECT account_id FROM accs)

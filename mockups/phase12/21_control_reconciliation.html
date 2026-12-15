@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مطابقة حسابات الرقابة — A-H CODE</title>
+<style>
+:root{--g:#137a38;--deep:#0f6330;--ink:#132747;--tx:#182334;--mut:#526276;--line:#d9e1e9;--mint:#e5f7eb;--pos:#076832;--neg:#ad1928;--blue:#19569a;--shadow:0 2px 5px #1228430b,0 4px 12px #12284307}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:var(--tx);font:600 15px/1.45 Cairo,"Segoe UI",Tahoma,Arial,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:transparent;padding:0;border:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4286dd;outline-offset:2px}
+svg{width:1.23em;height:1.23em;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0;vertical-align:middle}
+.frame{width:min(100% - 40px,1540px);margin:auto}
+header{background:var(--deep);color:white}
+header .frame,.head,.spread,.verify,dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header .frame{height:43px;font-size:17px;font-weight:750}
+header b[dir]{font:800 18px "Segoe UI",sans-serif;letter-spacing:.2px}
+main{padding:12px 0 22px}
+.paper,nav,.metric,.verify,.filters,dialog{border-radius:10px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);padding:3px;gap:2px}
+nav button{min-height:40px;border-radius:7px;font-size:clamp(13px,1.15vw,16px);font-weight:750;gap:10px;position:relative;padding:4px}
+nav button:not(:first-child):before{content:'';height:55%;width:1px;background:var(--line);position:absolute;right:-1px}
+nav b{font:700 1em "Segoe UI",sans-serif}
+nav button:hover,.control:hover,.clear:hover{background:#edf5ef}
+nav button[aria-selected=true]{background:var(--g);color:white}
+.head{margin:16px 0}
+h1,h2,p{margin:0}
+h1{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:clamp(23px,2vw,32px);line-height:1.3;font-weight:800}
+h1 svg{color:var(--g);width:1.08em}
+.sub{color:var(--mut);font-size:14px;margin-top:3px}
+.actions small{color:var(--mut);border-left:1px solid #bcc7d4;padding-left:16px;margin-left:6px;font-size:14px}
+.control,select,.clear{border:1px solid #b8c5d3;border-radius:7px;background:white;padding:5px 12px;min-height:34px}
+.control{box-shadow:var(--shadow);font-weight:700}
+.filters{padding:10px 16px;gap:12px 22px;flex-wrap:wrap;font-size:14px}
+select{min-width:140px;padding-inline-end:6px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.metric{--tone:var(--ink);border-top:4px solid var(--tone);padding:10px 15px 12px;position:relative;text-align:center}
+.metric label{justify-content:center;font-weight:700}
+.metric strong{font:800 clamp(21px,1.8vw,30px)/1.25 "Segoe UI",Arial,sans-serif;color:var(--tone);margin-top:3px;display:block}
+.paper{overflow:hidden;min-width:0}
+.scroller{overflow:auto}
+table{width:100%;border-spacing:0;line-height:1.3;font-size:15px;font-variant-numeric:tabular-nums;text-align:center}
+td,th{padding:9px 12px;white-space:nowrap}
+th{text-align:center;font-weight:700}
+tbody td,tbody th{border-bottom:1px solid #e4e9ef}
+tr>:first-child{text-align:right}
+td bdi,.num{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.faint{color:#798899}
+tfoot{background:var(--ink);color:white;font-size:17px}
+tfoot td,tfoot th{padding-block:10px}
+.verify{margin-top:14px;padding:12px 18px;background:var(--mint);border-color:#b9e2c7;color:#0a5829;font-size:15px;flex-wrap:wrap}
+dialog{width:min(850px,94vw);padding:0;overflow:hidden;color:var(--tx);border:0}
+dialog::backdrop{background:#10253b70}
+dialog header{padding:12px 16px}
+dialog .scroller{max-height:60vh}
+dialog table{min-width:550px}
+dialog h2{font-size:18px}
+dialog p{padding:12px 16px;color:var(--mut)}
+dialog .clear{color:var(--ink);padding:4px 7px}
+dialog th,dialog td{padding:10px}
+[hidden]{display:none!important}
+button,select{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+nav b{font-size:14px;border:1px solid;border-radius:50%;width:23px;line-height:21px}
+.actions,.filters label,.tools,.verify span{display:flex;align-items:center;gap:9px}
+.actions .control{color:var(--g);border-color:#93baa2;white-space:nowrap}
+.filters{display:grid;grid-template-columns:1fr 1fr 1.25fr 1.6fr auto;margin-top:12px;gap:12px;padding:12px}
+select,input{flex:1;min-width:0;width:100%;height:36px}
+input{border:1px solid #b8c5d3;border-radius:7px;padding:5px 10px}
+.tools{grid-column:1/-1;flex-wrap:wrap}
+.tools button{border:1px solid #c6d4df;padding:5px 12px;border-radius:7px}
+.tools button:hover,.tools button[aria-pressed=true]{background:#e7f7ec;color:#096332;border-color:#8bc5a2}
+.tools small{margin-inline-start:auto;color:var(--mut);font-size:13px}
+
+.metric{padding:8px}
+.metric strong{font-size:clamp(18px,1.6vw,24px)}
+.metric:last-child{background:var(--mint);--tone:var(--pos)}
+.spread{padding:10px 15px;color:var(--ink);flex-wrap:wrap}
+.spread small,.category,.note{font-size:13px;color:var(--mut)}
+.scroller{max-height:max(375px,calc(100vh - 485px))}
+thead th{background:var(--g);color:white;border-left:1px solid #ffffff38;padding-block:11px;position:sticky;top:0;z-index:2}
+thead th.end{background:#213d5c}
+tfoot td,tfoot th{position:sticky;bottom:0;background:var(--ink);font-size:15px;z-index:1}
+tbody tr:hover{background:#f1faf4}
+
+.filters{grid-template-columns:1fr 1.2fr 1.15fr 1.65fr auto}
+.filters label{white-space:nowrap;min-width:0}
+.tools small{margin:0}
+
+.metric:nth-child(2){--tone:var(--blue)}
+.metric:nth-child(3){--tone:var(--neg)}
+.link{color:var(--blue);font-weight:700}
+.link:hover{text-decoration:underline}
+td .link,tfoot button{display:block;width:100%}
+
+@media(min-width:901px) and (max-height:820px){
+ main{padding-top:2px}.head{margin:8px 0}.filters{margin-top:8px;padding-block:7px;row-gap:7px}
+ .metrics{margin:9px 0}.metric{padding:5px}.spread{padding-block:7px}
+ td,th{padding-block:7px}
+}
+tfoot .link:hover{color:#c2e9d1}
+.empty{text-align:center;padding:44px 10px;color:var(--mut)}
+.split{display:grid;grid-template-columns:minmax(320px,1fr) minmax(0,2.15fr);gap:12px;align-items:start}
+.pick{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 16px;text-align:right;border-top:1px solid var(--line);width:100%}
+.pick:hover,.pick[aria-pressed=true]{background:#ecf8ef}
+.pick[aria-pressed=true]{box-shadow:inset -4px 0 var(--g)}
+.pick small{color:var(--mut);text-align:left}
+.rail{align-self:center;height:10px;background:#e1e9ef;display:flex;border-radius:4px;overflow:hidden}
+.rail i{background:var(--color)}
+
+.sheet{background:#f1f6fa;padding:14px;display:flex;gap:16px;justify-content:space-around;flex-wrap:wrap}
+.sheet span{color:var(--mut);font-size:14px;text-align:center}
+.sheet bdi{display:block;color:var(--ink);font-size:17px}
+
+.help,details{color:var(--mut);font-size:14px;margin:10px 2px}
+summary{cursor:pointer;color:var(--blue);width:fit-content}
+details p{padding-top:5px}
+dialog{max-height:92vh;overflow:auto;width:min(1090px,96vw)}
+dialog header{position:sticky;top:0;z-index:4}
+dialog .scroller{max-height:48vh}
+dialog .sheet{justify-content:flex-start;gap:26px}
+.verify{font-size:14px;margin-top:10px;padding:9px 13px}
+.verify span{flex-wrap:wrap}
+@media(max-width:1100px){
+ .frame{width:calc(100% - 24px)}nav button{gap:5px}
+ .filters{grid-template-columns:1fr 1.1fr 1.1fr 1.2fr auto;gap:8px;padding:10px}
+ .filters label{gap:5px}td,th{padding:9px;font-size:14px}
+ .split{grid-template-columns:1fr}.choices{display:grid;grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:900px){
+ .filters,.metrics,nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ nav button:last-child,#reset{grid-column:1/-1}nav button:before{display:none}
+ nav button{background:#f1f5f9;min-height:35px}
+ .head .actions{flex-direction:column;gap:4px}.actions small{border:0;padding:0;margin:0;font-size:12px}
+ .filters label{font-size:13px}select,input{padding:4px;font-size:13px}
+ .tools{gap:5px}.tools button{padding:5px 7px;font-size:12px}
+
+ .scroller{max-height:60vh}.metrics{margin:10px 0}.metric{font-size:13px;padding:6px 3px}
+ .metric strong{font-size:17px}.head{margin:10px 0}h1{font-size:21px}
+ .sub,.control,.verify,.help{font-size:12px}.control{padding:4px 7px}
+ header .frame,header b[dir]{font-size:14px}.frame{width:calc(100% - 16px)}
+ .pick{padding:10px}.spread{font-size:14px;padding:9px}
+
+ .matrix tbody th{background:white}.matrix tfoot th{z-index:2}.matrix thead th:first-child{z-index:3}
+}
+@media(max-width:550px){
+ .choices{grid-template-columns:1fr}.filters label{display:grid;grid-template-columns:100%;gap:2px}
+ .sheet{gap:10px}.sheet bdi{font-size:15px}.actions{flex-shrink:0}
+}
+.filters{grid-template-columns:1.15fr 1.15fr 1.3fr 1.45fr auto}
+#reset{color:var(--blue)}
+.tools small{margin-inline-start:auto}
+.metric:nth-child(2){--tone:var(--pos)}
+.metric:last-child{--tone:var(--ink);background:#eff5fc}
+.ok,.ok .link{color:var(--pos)}
+.gap,.gap .link{color:var(--neg)}
+.review,.review .link{color:#955000}
+td.ok{background:#f0faf3}
+td.gap{background:#fff1f2}
+td.review{background:#fff7e3}
+.tag{display:inline-flex;align-items:center;gap:6px}
+.tag:before{content:"";border-radius:50%;background:currentColor;width:8px;height:8px}
+#view .spread select{width:auto;flex:none;max-width:100%}
+.choices{max-height:480px;overflow:auto}
+.pick{padding:10px 14px;gap:4px}
+.pick small:last-child{justify-self:end}
+.pick .num{text-align:left}
+.sheet{gap:10px}
+dialog .sheet{justify-content:space-around}
+dialog .sheet span{color:var(--mut)}
+.sheet .tag{display:block;margin-top:2px;font-size:16px}
+.sheet .tag:before{display:none}
+.split .scroller{max-height:335px}
+.paper p{padding:11px 14px;font-size:14px;color:var(--mut)}
+.facts{background:#f4f8fc;border-top:1px solid var(--line)}
+.verify.warn{background:#fff8e8;border-color:#f0d4a0;color:#784400}
+td,th{padding-inline:10px}
+.matrix th .link{justify-content:flex-start;text-align:right}
+.matrix th .num{font-size:13px;color:#4d6179;min-width:58px}
+tfoot .link{color:white}
+@media(min-width:941px) and (max-height:820px){
+ #view .scroller{max-height:max(295px,calc(100vh - 400px))}
+ #view th,#view td{padding-block:7px}
+ #view .pick{padding-block:6px}
+ #view .spread select{height:30px;min-height:30px;padding-block:1px}
+ .choices{max-height:365px}
+}
+@media(max-width:940px){
+ .filters{grid-template-columns:repeat(2,minmax(0,1fr))}#reset{grid-column:1/-1}
+ .tools small{margin:0}.choices{max-height:230px}
+ .actions{flex-shrink:0}
+}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}
+#only{height:16px;width:16px;vertical-align:middle;accent-color:var(--g)}
+@media(max-width:1040px){.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="frame"><span>تقارير الحسابات  /  معاينة التقارير</span><b dir="ltr">A-H CODE</b></div></header>
+<main class="frame">
+<div class="head">
+ <div><h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M11 9v11M6 14l1 1 2-3m4 2h5m-5 3h4"/></svg>مطابقة حسابات الرقابة</h1>
+ <p class="sub">الرصيد حتى نهاية اليوم · الفرق = التفصيلي − الأستاذ · بالجنيه المصري</p></div>
+ <div class="actions"><small>بيانات تجريبية</small><button class="control" id="export" title="ملخص الحسابات بعد الفلترة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m4-9-4-4-4 4M4 12v9h16v-9"/></svg>تصدير CSV</button></div>
+</div>
+<nav aria-label="نماذج المطابقة"></nav>
+<form class="filters">
+ <label>حتى<input type="date" id="day" value="2026-12-15" min="2026-07-01" max="2026-12-15" required></label>
+ <label>القسم<select id="group"><option value="">كل الأقسام</option><option>العملاء</option><option>الموردين</option><option>المخزون</option><option>الخزائن</option></select></label>
+ <label>الحالة<select id="status"><option value="">كل الحالات</option><option value="issues">محتاج مراجعة</option><option value="gap">فرق مالي</option><option value="review">تنبيه ربط</option><option value="ok">مطابق</option></select></label>
+ <label>بحث<input type="search" id="query" placeholder="رقم الحساب أو اسمه"></label>
+ <button type="reset" id="reset">إعادة ضبط</button>
+ <div class="tools"><button type="button" data-day="2026-12-15">١٥ ديسمبر</button><button type="button" data-day="2026-11-30">آخر نوفمبر</button><button type="button" data-day="2026-09-30">آخر سبتمبر</button>
+ <small>جرّب البيانات</small><button type="button" data-sample="issues">فروق افتراضية</button><button type="button" data-sample="clean">مطابقة كاملة</button></div>
+</form>
+<section class="metrics" aria-label="إجماليات النتائج"></section>
+<section id="view"></section>
+<div class="verify" role="status"></div>
+<p class="help">الفروق افتراضية لاختبار العرض. مطابقة الأطراف والخزائن بتراجع الربط داخل القيود. المخزون بيتقارن بتقييم مستقل لكل المخازن الحقيقية.</p>
+<details><summary>مصادر الأرصدة وافتراضات المعاينة</summary>
+<p>العينة من ١ يوليو لحد ١٥ ديسمبر ٢٠٢٦. الأرصدة تشمل الافتتاحي والقيود المرحّلة حتى نهاية اليوم بالجنيه. العميل والخزينة والمخزون مدين ناقص دائن، والمورد دائن ناقص مدين. الرصيد العكسي يفضل بالسالب.</p>
+<p>بنجمّع سطور العميل أو المورد على حساب القيد نفسه وبنقارنها بإجمالي الحساب. ده اختبار لاكتمال ربط الأطراف، ومش مقارنة بالفواتير المفتوحة. أمثلة السطور من غير طرف لاختبار أخطاء الربط حتى لو قواعد الترحيل الحالية بتمنعها.</p>
+<p>الخزائن حسب ربط حسابات النقدية بالخزائن المسجّلة. بنظهر الحسابات اللي عليها حركة حتى تاريخ التقرير، والحساب غير المربوط يظهر للمراجعة. المطابقة دي مش جرد نقدي فعلي. حسابات العينة وأرقامها افتراضية.</p>
+<p>تقييم المخزون = كمية كل صنف ونوع في المخازن الحقيقية × متوسط تكلفته، بالتقريب للقرش لكل سطر. العينة بتفترض متوسط ثابت لكل صنف ونوع. بنقارن إجمالي الشركة بحساب المخزون 1105 وأي حسابات فئات مرتبطة من غير تكرار. العينة فيها حساب مخزون واحد.</p>
+<p>مجموع الفروق المطلقة بيجمع مقدار فرق كل حساب بدون إشارته عشان الفروق العكسية ما تخفيش بعضها. «تنبيه ربط» معناه إن الصافي صفر لكن فيه سطور ناقصة الربط. التصدير لملخص الحسابات الظاهرة في تاريخ الفلتر.</p>
+</details>
+</main>
+<dialog aria-labelledby="heading"><header><h2 id="heading"></h2><button class="clear">إغلاق</button></header><div id="detail"></div></dialog>
+<script>
+'use strict';
+const $=selector=>document.querySelector(selector);
+const models=['ملخص الحسابات','التفصيلي والأستاذ','قائمة المراجعة','الفروق الشهرية','تتبّع الحركات'];
+const states={ok:'مطابق',review:'تنبيه ربط',gap:'فرق مالي'};
+const fmt=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=n=>`<bdi dir="ltr" class="num">${fmt.format(n/100)}</bdi>`;
+const date=d=>`<bdi dir="ltr">${d.split('-').reverse().join('/')}</bdi>`;
+const sum=(list,key)=>list.reduce((n,r)=>n+r[key],0);
+const absGap=list=>list.reduce((n,r)=>n+Math.abs(r.gap),0);
+const tag=r=>`<b class="tag ${r.state}">${states[r.state]}</b>`;
+const label=r=>`<bdi dir="ltr" class="num">${r.code}</bdi> ${r.name}`;
+const accounts=[
+ ['110301','العملاء','عملاء التوريدات','مدين'],
+ ['110302','العملاء','عملاء الخدمات','مدين'],
+ ['210101','الموردين','موردو الخامات','دائن'],
+ ['210102','الموردين','موردو الخدمات','دائن'],
+ ['1105','المخزون','مخزون الشركة','مدين'],
+ ['110101','الخزائن','الخزينة الرئيسية','مدين'],
+ ['110102','الخزائن','خزينة النثريات','مدين'],
+ ['110103','الخزائن','نقدية الفرع','مدين']
+].map(([code,group,name,side],id)=>({id,code,group,name,side,events:[]}));
+
+// الحركة بالقروش وبإشارة طبيعة الحساب. القيد هو المصدر الوحيد للأطراف والخزائن.
+function move(id,day,ref,entity,value,issue=''){
+ const ledger=Math.round(value*100);
+ accounts[id].events.push({day:'2026-'+day,ref,entity,ledger,detail:issue?0:ledger,issue});
+}
+move(0,'07-01','OP-001','مدارات للتوريدات',152000);
+move(0,'07-01','OP-002','مصانع الوادي',88000);
+move(0,'08-07','INV-018','مصانع الوادي',123500);
+move(0,'10-16','RV-042','مدارات للتوريدات',-47500);
+move(0,'11-11','JV-119','مصانع الوادي',-650.25,'طرف');
+move(1,'07-01','OP-003','الخليج للصيانة',66000);
+move(1,'08-10','RV-014','الخليج للصيانة',-75000);
+move(1,'10-01','INV-061','روافد للتجارة',92500);
+move(2,'07-01','OP-004','أفق للصناعة',180000);
+move(2,'09-08','PUR-032','دلتا للكابلات',68500);
+move(2,'11-22','PV-078','أفق للصناعة',-32100);
+move(2,'12-02','JV-135','دلتا للكابلات',650.25,'طرف');
+move(3,'07-01','OP-005','ورشة الروضة',28000);
+move(3,'09-12','JV-071','ورشة الروضة',900,'طرف');
+move(3,'10-04','JV-088','ورشة الروضة',-900,'طرف');
+move(3,'11-29','PUR-095','نور للنقل',13750);
+move(5,'07-01','OP-006','TRS-001 · الرئيسية',86000);
+move(5,'08-13','PV-015','TRS-001 · الرئيسية',-12000);
+move(5,'10-16','RV-042','TRS-001 · الرئيسية',47500);
+move(6,'07-01','OP-007','TRS-002 · النثريات',10000);
+move(6,'12-05','EXP-231','TRS-002 · النثريات',-1570.75);
+move(7,'12-15','JV-163','TRS-003 · الفرع',300,'خزينة');
+
+// متوسط ثابت في العينة، نفس الصنف والنوع له نفس السعر في كل المخازن.
+function stock(day,ref,warehouse,item,qty,unitCost,short=0){
+ const detail=qty*Math.round(unitCost*100);
+ accounts[4].events.push({day:'2026-'+day,ref,entity:warehouse+' · '+item,qty,unitCost,detail,
+  ledger:detail-Math.round(short*100),issue:short?'تقييم':''});
+}
+stock('07-01','ST-001','الرئيسي','كابلات / فاتورة',900,420);
+stock('07-01','ST-002','الفرع','لوحات / بيان',320,550);
+stock('08-07','OUT-018','الرئيسي','كابلات / فاتورة',-150,420);
+stock('09-08','IN-032','الفرع','كابلات / فاتورة',130,420);
+stock('11-27','IN-091','الرئيسي','قواطع / فاتورة',200,275.25,1250.50);
+stock('12-08','OUT-104','الفرع','لوحات / بيان',-35,550);
+
+let model=1,sample='issues',rows=[],focusId=0,targets=[],onlyIssues=false;
+function snapshot(account,day,mode=sample){
+ const events=account.events.filter(e=>e.day<=day).map(e=>{
+  if(mode==='clean')return {...e,ledger:e.issue==='تقييم'?e.detail:e.ledger,detail:e.issue==='تقييم'?e.detail:e.ledger,issue:''};
+  return {...e,entity:e.issue==='طرف'?'بدون طرف':e.issue==='خزينة'?'بدون خزينة':e.entity};
+ });
+ const detail=sum(events,'detail'),ledger=sum(events,'ledger'),gap=detail-ledger;
+ const issues=events.filter(e=>e.issue);
+ const state=gap?'gap':issues.length?'review':'ok';
+ return {...account,day,events,detail,ledger,gap,issues,state};
+}
+function reason(r){
+ if(r.state==='review')return 'سطور ناقصة الربط صافيها صفر';
+ if(r.issues.length)return {طرف:'قيد من غير طرف',خزينة:'حساب غير مربوط بخزينة',تقييم:'فرق بين التقييم والقيد'}[r.issues[0].issue];
+ if(!r.events.length)return 'بدون حركة';
+ return r.id===4?'التقييم مطابق':r.group==='الخزائن'?'الحساب مربوط':'كل السطور مربوطة';
+}
+function inspect(r,html){
+ return `<button class="link" data-open="${targets.push(r)-1}" title="عرض تفاصيل ${r.name}">${html}</button>`;
+}
+function table(head,body,foot='',cls=''){
+ return `<div class="scroller"><table class="${cls}"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+ <tbody>${body}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
+}
+function panel(title,hint,content){
+ return `<section class="paper"><div class="spread"><b>${title}</b>${hint}</div>${content}</section>`;
+}
+function sheet(r){
+ return `<div class="sheet"><span>الرصيد التفصيلي${money(r.detail)}</span><span>رصيد الأستاذ${money(r.ledger)}</span>
+ <span>الفرق${money(r.gap)}</span><span>الحالة${tag(r)}</span></div>`;
+}
+function summary(){
+ const body=rows.map(r=>`<tr><th>${inspect(r,label(r))}</th><td>${r.group}</td><td>${r.side}</td>
+ <td>${inspect(r,money(r.detail))}</td><td>${inspect(r,money(r.ledger))}</td><td class="${r.state}">${inspect(r,money(r.gap))}</td>
+ <td>${tag(r)}</td><td>${reason(r)}</td></tr>`).join('');
+ return panel('أرصدة الحسابات','<small>اضغط على الحساب أو المبلغ لمراجعة الحركات</small>',
+ table(['حساب الرقابة','القسم','الطبيعة','التفصيلي','الأستاذ','الفرق','الحالة','الملاحظة'],body,
+ `<th colspan="5">مجموع الفروق المطلقة</th><td>${money(absGap(rows))}</td><td colspan="2">${rows.filter(r=>r.state!=='ok').length} للمراجعة</td>`,'matrix'));
+}
+
+function balances(r){
+ const grouped=new Map();
+ for(const e of r.events){
+  if(e.issue==='طرف'||e.issue==='خزينة')continue;
+  const item=grouped.get(e.entity)||{entity:e.entity,detail:0,qty:0,cost:e.unitCost};
+  item.detail+=e.detail;
+  item.qty+=e.qty||0;
+  grouped.set(e.entity,item);
+ }
+ const stock=r.id===4;
+ const items=Array.from(grouped.values());
+ const title=stock?'المخزن · الصنف والنوع':r.group==='الخزائن'?'الخزينة':'الطرف';
+ return table([title,...(stock?['الكمية','المتوسط']:[]),'الرصيد'],items.map(e=>`<tr><th>${e.entity}</th>
+ ${stock?`<td>${e.qty}</td><td>${money(Math.round(e.cost*100))}</td>`:''}<td>${money(e.detail)}</td></tr>`).join('')||
+ `<tr><td colspan="${stock?4:2}">مفيش أرصدة مرتبطة</td></tr>`,
+ `<th colspan="${stock?3:1}">إجمالي التفصيلي</th><td>${money(r.detail)}</td>`);
+}
+function journal(r){
+ let debit=0,credit=0;
+ const body=r.events.map(e=>{
+  const signed=r.side==='مدين'?e.ledger:-e.ledger;
+  debit+=Math.max(0,signed);credit+=Math.max(0,-signed);
+  return `<tr><th>${e.ref}</th><td>${date(e.day)}</td><td>${signed>0?money(signed):'—'}</td><td>${signed<0?money(-signed):'—'}</td></tr>`;
+ }).join('');
+ return table(['المستند','التاريخ','مدين','دائن'],body,`<th colspan="2">إجمالي الحركة</th><td>${money(debit)}</td><td>${money(credit)}</td>`);
+}
+function selector(r){
+ return `<select id="choose" aria-label="الحساب">${rows.map(a=>`<option value="${a.id}" ${a.id===r.id?'selected':''}>${a.code} · ${a.name}</option>`).join('')}</select>`;
+}
+function selected(){
+ const r=rows.find(a=>a.id===focusId)||rows[0];
+ focusId=r.id;
+ return r;
+}
+function compare(){
+ const r=selected();
+ return panel('مقارنة الرصيدين · طبيعة الحساب '+r.side,selector(r),sheet(r))+
+ `<div class="pair">${panel('التفصيلي',`<small>${r.group}</small>`,balances(r))}
+ ${panel('حركة الأستاذ',inspect(r,'عرض المطابقة'),journal(r))}</div>`;
+}
+const actions={طرف:'راجع كود الطرف على سطر القيد',خزينة:'راجع ربط حساب النقدية بالخزينة',تقييم:'راجع متوسط التكلفة وقيمة قيد المخزون'};
+function exceptions(){
+ const list=rows.filter(r=>r.issues.length).sort((a,b)=>Math.abs(b.gap)-Math.abs(a.gap));
+ if(!list.length)return '<div class="paper empty">مفيش فروق أو تنبيهات ربط في الحسابات المعروضة.</div>';
+ const r=list.find(a=>a.id===focusId)||list[0];
+ focusId=r.id;
+ const choices=list.map(a=>`<button class="pick" data-select="${a.id}" aria-pressed="${a===r}"><span>${label(a)}</span>
+ <span class="${a.state}">${money(a.gap)}</span><small>${reason(a)}</small><small>${a.issues.length} حركة</small></button>`).join('');
+ const body=r.issues.map(e=>`<tr><th>${e.ref}</th><td>${date(e.day)}</td><td>${money(e.detail)}</td><td>${money(e.ledger)}</td>
+ <td class="gap">${money(e.detail-e.ledger)}</td></tr>`).join('');
+ return `<div class="split">${panel('حسابات محتاجة مراجعة','<small>الأكبر فرقًا أولًا</small>',`<div class="choices">${choices}</div>`)}
+ ${panel(label(r),inspect(r,'كل الحركات'),sheet(r)+table(['المستند','التاريخ','حركة التفصيلي','حركة الأستاذ','أثر الفرق'],body)+
+ `<p class="facts">${actions[r.issues[0].issue]} · ${reason(r)}</p>`)}</div>`;
+}
+function monthly(){
+ const days=['2026-07-31','2026-08-31','2026-09-30','2026-10-31','2026-11-30'].filter(d=>d<$('#day').value);
+ days.push($('#day').value);
+ const sets=days.map(d=>rows.map(r=>snapshot(accounts[r.id],d)));
+ const body=rows.map((r,i)=>`<tr><th>${inspect(r,label(r))}</th>${sets.map(set=>{
+  const a=set[i];
+  return a.events.length?`<td class="${a.state}">${inspect(a,money(a.gap))}${a.state==='review'?' ⚠':''}</td>`:'<td>—</td>';
+ }).join('')}</tr>`).join('');
+ return panel('فرق الرصيد في نهاية كل شهر','<small>حسب الحسابات الظاهرة حاليًا · آخر عمود في تاريخ التقرير · ⚠ تنبيه ربط</small>',
+ table(['حساب الرقابة',...days.map(date)],body,`<th>الفروق المطلقة</th>${sets.map(s=>`<td>${money(absGap(s))}</td>`).join('')}`,'matrix'));
+}
+function historyTable(r,only=false){
+ let total=0;
+ const body=r.events.map(e=>{
+  const diff=e.detail-e.ledger;
+  total+=diff;
+  if(only&&!diff)return '';
+  return `<tr><th>${date(e.day)}</th><td>${e.ref}</td><td>${e.entity}</td><td>${money(e.detail)}</td><td>${money(e.ledger)}</td>
+  <td class="${diff?'gap':''}">${money(diff)}</td><td class="${total?'gap':'ok'}">${money(total)}</td></tr>`;
+ }).join('');
+ if(!body)return '<p class="empty">مفيش حركات بتغيّر الفرق في الحساب ده.</p>';
+ return table(['التاريخ','المستند','البيان','حركة التفصيلي','حركة الأستاذ','تغيّر الفرق','الفرق التراكمي'],body,
+ only?'':`<th colspan="3">الرصيد حتى ${date(r.day)}</th><td>${money(r.detail)}</td><td>${money(r.ledger)}</td><td>—</td><td>${money(r.gap)}</td>`);
+}
+function historyView(){
+ const r=selected();
+ return panel('تتبّع الفرق من أول حركة',selector(r),sheet(r)+`<div class="spread"><label><input type="checkbox" id="only" ${onlyIssues?'checked':''}> الحركات اللي غيّرت الفرق فقط</label>${inspect(r,'تفاصيل الرصيد')}</div>`+historyTable(r,onlyIssues));
+}
+function show(r){
+ $('#heading').textContent=r.code+' · '+r.name+' | '+r.day.split('-').reverse().join('/');
+ $('#detail').innerHTML=sheet(r)+`<p>${reason(r)} · طبيعة الحساب ${r.side} · الحركات بإشارة الرصيد</p>`+historyTable(r)+
+ `<p>تكوين الرصيد التفصيلي</p>`+balances(r);
+ $('dialog').showModal();
+ $('dialog').scrollTop=0;
+}
+function normalize(s){return s.trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/[ً-ْ]/g,'')}
+function render(){
+ targets=[];
+ model=Number(location.hash.match(/^#model-([1-5])$/)?.[1]||1);
+ $('nav').innerHTML=models.map((m,i)=>`<button data-model="${i+1}" aria-selected="${i+1===model}"><b>${'١٢٣٤٥'[i]}</b>${m}</button>`).join('');
+ const day=$('#day').value,group=$('#group').value,state=$('#status').value,q=normalize($('#query').value);
+ const valid=$('#day').validity.valid;
+ for(const b of document.querySelectorAll('[data-day]'))b.setAttribute('aria-pressed',b.dataset.day===day);
+ for(const b of document.querySelectorAll('[data-sample]'))b.setAttribute('aria-pressed',b.dataset.sample===sample);
+ rows=valid?accounts.map(a=>snapshot(a,day)).filter(r=>r.events.length&&(!group||r.group===group)&&
+  (!state||r.state===state||(state==='issues'&&r.state!=='ok'))&&normalize([r.code,r.group,r.name].join(' ')).includes(q)):[];
+ const count=state=>rows.filter(r=>r.state===state).length;
+ const stats=[['الحسابات المعروضة',rows.length],['مطابق',count('ok')],['محتاج مراجعة',rows.length-count('ok')],['مجموع الفروق المطلقة',money(absGap(rows))]];
+ $('.metrics').innerHTML=stats.map(([k,v])=>`<div class="metric">${k}<strong>${v}</strong></div>`).join('');
+ $('#export').disabled=!rows.length;
+ $('#view').innerHTML=rows.length?[summary,compare,exceptions,monthly,historyView][model-1]():
+ `<p class="paper empty">${valid?'مفيش حسابات عليها حركة مطابقة للفلاتر.':'اختار تاريخ من ١ يوليو لحد ١٥ ديسمبر ٢٠٢٦.'}</p>`;
+ $('.verify').hidden=!rows.length;
+ $('.verify').classList.toggle('warn',count('ok')!==rows.length);
+ $('.verify').innerHTML=`<span>${count('ok')===rows.length?'كل الحسابات المعروضة مطابقة':`حسابات بفروق مالية ${count('gap')} · تنبيهات ربط بصافي صفر ${count('review')}`}</span>
+ <span>فروق موجبة ${money(sum(rows.filter(r=>r.gap>0),'gap'))} · فروق سالبة ${money(sum(rows.filter(r=>r.gap<0),'gap'))}</span>`;
+}
+function download(){
+ const data=[['حتى','العينة','القسم','الحساب','الاسم','الطبيعة','التفصيلي','الأستاذ','الفرق','الحالة','الملاحظة'],
+ ...rows.map(r=>[r.day,sample==='clean'?'مطابقة كاملة':'فروق افتراضية',r.group,r.code,r.name,r.side,
+ ...[r.detail,r.ledger,r.gap].map(n=>(n/100).toFixed(2)),states[r.state],reason(r)])];
+ const csv=data.map(line=>line.map(v=>`"${v}"`).join(',')).join('\r\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+ a.download=`reconciliation-${$('#day').value}.csv`;
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('form').onsubmit=e=>e.preventDefault();
+$('form').oninput=render;
+$('form').onreset=()=>{focusId=0;onlyIssues=false;sample='issues';setTimeout(render)};
+$('.tools').onclick=e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ if(b.dataset.day)$('#day').value=b.dataset.day;
+ if(b.dataset.sample)sample=b.dataset.sample;
+ render();
+};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)location.hash='model-'+b.dataset.model};
+window.onhashchange=render;
+$('#view').onclick=e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ if(b.dataset.open!==undefined)return show(targets[b.dataset.open]);
+ if(b.dataset.select!==undefined)focusId=Number(b.dataset.select);
+ render();
+};
+$('#view').onchange=e=>{
+ if(e.target.id==='choose')focusId=Number(e.target.value);
+ if(e.target.id==='only')onlyIssues=e.target.checked;
+ render();
+};
+$('dialog .clear').onclick=()=>$('dialog').close();
+$('#export').onclick=download;
+render();
+</script>
+</body>
+</html>

@@ -40,6 +40,10 @@ class StockValuationService:
         data = self.repository.valuation(scope, full)
         if data is None:
             raise BusinessError("اختار مخزن حقيقي للتقييم.")
+        return self.calculate(scope, data)
+
+    @staticmethod
+    def calculate(scope, data):
         rows, costs, accounts = data
         groups = {}
         totals = dict.fromkeys(KINDS, ZERO)
