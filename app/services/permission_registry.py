@@ -337,6 +337,8 @@ SECTIONS: tuple[Section, ...] = (
             # المأثّر على الحسابات داخل والباقي بـ ☑ «الصرف الوهمي» (مش داخل في الصافي) · التكلفة والربح من «⚙ الأعمدة».
             Target("sales_report", "تقرير المبيعات", "Sales Report", kind="report", icon="📊",
                    actions=("view", "export")),
+            Target("vat_return", "إقرار ضريبة القيمة المضافة", "Monthly VAT Return",
+                   kind="report", icon="🧾", actions=("view", "export")),
             Target("project_profitability", "تكلفة وربحية أمر التوريد", "Supply Order Profitability",
                    kind="report", icon="📈", actions=("view", "export")),
         ), icon="🛒"),
@@ -398,6 +400,11 @@ SECTIONS: tuple[Section, ...] = (
             Target("fx_revaluation_report", "كشف إعادة تقييم العملات", "FX Revaluation Report",
                    kind="report", icon="💱", actions=("view", "export")),
         ), icon="💱"),
+    )),
+    Section("dashboard", "لوحة المؤشرات", "Dashboard", "📊", groups=(
+        Group(None, (
+            Target("daily_summary", "ملخص اليوم", "Daily Summary", icon="📊", actions=("view",)),
+        )),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
         Group("الإعدادات العامة", (

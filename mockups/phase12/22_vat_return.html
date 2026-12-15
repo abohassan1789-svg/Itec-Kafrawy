@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إقرار ضريبة القيمة المضافة — A-H CODE</title>
+<style>
+:root{--g:#137a38;--deep:#0f6330;--ink:#132747;--tx:#182334;--mut:#526276;--line:#d9e1e9;--mint:#e5f7eb;--pos:#076832;--neg:#ad1928;--blue:#19569a;--shadow:0 2px 5px #1228430b,0 4px 12px #12284307}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:var(--tx);font:600 15px/1.45 Cairo,"Segoe UI",Tahoma,Arial,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:transparent;padding:0;border:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4286dd;outline-offset:2px}
+svg{width:1.23em;height:1.23em;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0;vertical-align:middle}
+.frame{width:min(100% - 40px,1540px);margin:auto}
+header{background:var(--deep);color:white}
+header .frame,.head,.spread,.verify,dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header .frame{height:43px;font-size:17px;font-weight:750}
+header b[dir]{font:800 18px "Segoe UI",sans-serif;letter-spacing:.2px}
+main{padding:12px 0 22px}
+.paper,nav,.metric,.verify,.filters,dialog{border-radius:10px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+nav{display:grid;grid-template-columns:repeat(6,1fr);padding:3px;gap:2px}
+nav button[data-model="combined"] b{width:auto;padding:0 7px;border-radius:12px}
+nav button{min-height:40px;border-radius:7px;font-size:clamp(13px,1.15vw,16px);font-weight:750;gap:10px;position:relative;padding:4px}
+nav button:not(:first-child):before{content:'';height:55%;width:1px;background:var(--line);position:absolute;right:-1px}
+nav b{font:700 1em "Segoe UI",sans-serif}
+nav button:hover,.control:hover,.clear:hover{background:#edf5ef}
+nav button[aria-pressed=true]{background:var(--g);color:white}
+.head{margin:16px 0}
+h1,h2,p{margin:0}
+h1{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:clamp(23px,2vw,32px);line-height:1.3;font-weight:800}
+h1 svg{color:var(--g);width:1.08em}
+.sub{color:var(--mut);font-size:14px;margin-top:3px}
+.actions small{color:var(--mut);border-left:1px solid #bcc7d4;padding-left:16px;margin-left:6px;font-size:14px}
+.control,select,.clear{border:1px solid #b8c5d3;border-radius:7px;background:white;padding:5px 12px;min-height:34px}
+.control{box-shadow:var(--shadow);font-weight:700}
+.filters{padding:10px 16px;gap:12px 22px;flex-wrap:wrap;font-size:14px}
+select{min-width:140px;padding-inline-end:6px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.metric{--tone:var(--ink);border-top:4px solid var(--tone);padding:10px 15px 12px;position:relative;text-align:center}
+.metric strong{font:800 clamp(21px,1.8vw,30px)/1.25 "Segoe UI",Arial,sans-serif;color:var(--tone);margin-top:3px;display:block}
+.paper{overflow:hidden;min-width:0}
+.scroller{overflow:auto}
+table{width:100%;border-spacing:0;line-height:1.3;font-size:15px;font-variant-numeric:tabular-nums;text-align:center}
+td,th{padding:9px 12px;white-space:nowrap}
+th{text-align:center;font-weight:700}
+tbody td,tbody th{border-bottom:1px solid #e4e9ef}
+tr>:first-child{text-align:right}
+td bdi,.num{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.neg{color:var(--neg)}
+tfoot{background:var(--ink);color:white;font-size:17px}
+tfoot td,tfoot th{padding-block:10px}
+.verify{margin-top:14px;padding:12px 18px;background:var(--mint);border-color:#b9e2c7;color:#0a5829;font-size:15px;flex-wrap:wrap}
+dialog{width:min(850px,94vw);padding:0;overflow:hidden;color:var(--tx);border:0}
+dialog::backdrop{background:#10253b70}
+dialog header{padding:12px 16px}
+dialog table{min-width:550px}
+dialog h2{font-size:18px}
+dialog p{padding:12px 16px;color:var(--mut)}
+dialog .clear{color:var(--ink);padding:4px 7px}
+dialog th,dialog td{padding:10px}
+button,select{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+nav b{font-size:14px;border:1px solid;border-radius:50%;width:23px;line-height:21px}
+.actions,.filters label,.tools,.verify span{display:flex;align-items:center;gap:9px}
+.actions .control{color:var(--g);border-color:#93baa2;white-space:nowrap}
+.filters{display:grid;grid-template-columns:minmax(190px,1fr) auto minmax(270px,1.4fr) auto auto;margin-top:12px;gap:12px;padding:12px}
+select,input{flex:1;min-width:0;width:100%;height:36px}
+input{border:1px solid #b8c5d3;border-radius:7px;padding:5px 10px}
+.spread{padding:10px 15px;color:var(--ink);flex-wrap:wrap}
+.spread small{font-size:13px;color:var(--mut)}
+.scroller{max-height:max(355px,calc(100vh - 420px))}
+thead th{background:var(--g);color:white;border-left:1px solid #ffffff38;padding-block:11px;position:sticky;top:0;z-index:2}
+tfoot td,tfoot th{position:sticky;bottom:0;background:var(--ink);font-size:15px;z-index:1}
+tbody tr:hover{background:#f1faf4}
+
+.filters label{white-space:nowrap;min-width:0}
+.link{color:var(--blue);font-weight:700}
+.link:hover{text-decoration:underline}
+@media(min-width:901px) and (max-height:820px){
+ main{padding-top:2px}.head{margin:8px 0}.filters{margin-top:8px;padding-block:7px;row-gap:7px}
+ .metrics{margin:9px 0}.metric{padding:5px}.spread{padding-block:7px}
+ td,th{padding-block:7px}
+}
+.empty{text-align:center;padding:44px 10px;color:var(--mut)}
+.sheet{background:#f1f6fa;padding:14px;display:flex;gap:16px;justify-content:space-around;flex-wrap:wrap}
+.sheet span{color:var(--mut);font-size:14px;text-align:center}
+.sheet bdi{display:block;color:var(--ink);font-size:17px}
+
+.help{color:var(--mut);font-size:14px;margin:10px 2px}
+dialog{max-height:92vh;overflow:auto;width:min(1090px,96vw)}
+dialog header{position:sticky;top:0;z-index:4}
+dialog .scroller{max-height:48vh}
+.verify{font-size:14px;margin-top:10px;padding:9px 13px}
+.verify span{flex-wrap:wrap}
+.filters button{white-space:nowrap}
+#reset{color:var(--blue)}
+.metric:nth-child(2){--tone:var(--pos)}
+.metric:nth-child(3){--tone:var(--blue)}
+.metric:last-child{background:#eff5fc}
+h2{font-size:17px}
+tr.subtotal{background:#ecf8ef;color:var(--pos)}
+tr.subtotal.input{background:#eff5fc;color:var(--blue)}
+tr.subtotal>*{font-weight:800}
+tr.selected{background:#e9f8ef;box-shadow:inset -4px 0 var(--g)}
+td .link{display:block;width:100%}
+.pair,.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.split{grid-template-columns:minmax(0,1.8fr) minmax(295px,1fr);align-items:start}
+.input thead th{background:#234463}
+.pair td,.pair th,.split td,.split th{padding-inline:8px}
+.pair tbody td,.pair tbody th{height:50px}
+.combined td,.combined th{padding-inline:5px;font-size:clamp(13px,1.06vw,15px)}
+.combined tbody td,.combined tbody th{height:41px}
+.combined .inactive{color:var(--mut);background:#f8fafc}
+.combined tfoot button{color:white}
+.combined td:last-child{font-weight:800}
+.combined tbody tr:not(.subtotal) td:last-child{background:#137a3808}
+.combined .input tbody tr:not(.subtotal) td:last-child{background:#19569a08}
+@media(min-width:981px) and (max-width:1250px){
+ nav button{gap:5px}
+ .combined.pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .combined.pair td,.combined.pair th{padding-inline:3px;font-size:13px}
+}
+.paper p{padding:11px 15px;color:var(--mut);font-size:14px}
+.sheet{gap:10px}
+.sheet span{flex:1}
+.sheet bdi{white-space:nowrap}
+.bar{height:8px;min-width:100px;background:#e9eef3;border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--g)}
+.bar i.credit{background:var(--blue)}
+.state{font-weight:700;color:var(--pos)}
+.state.credit{color:var(--blue)}
+.state.zero{color:var(--mut)}
+.verify .num{font-size:17px}
+#searchBar{display:flex;flex-wrap:wrap;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}
+#searchBar label{flex:1;display:flex;align-items:center;gap:8px;min-width:180px}
+dl{margin:0;padding:0 16px 12px}
+dl div{display:flex;justify-content:space-between;padding:9px 0;gap:5px;border-top:1px solid var(--line)}
+dt{color:var(--mut)}dd{margin:0;text-align:left}
+#info p{font-size:15px}
+#info p:last-child{padding-bottom:20px}
+#info{width:min(760px,95vw)}
+#check{color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1100px){
+ .frame{width:calc(100% - 24px)}nav button{gap:5px}
+ .filters{gap:8px;padding:10px}.filters label{gap:5px}
+ td,th,.pair td,.pair th{padding-inline:7px;font-size:14px}
+ .pair,.split{grid-template-columns:1fr}.pair tbody td,.pair tbody th{height:auto}
+ .split .scroller{max-height:290px}
+}
+@media(max-width:900px){
+ .filters,.metrics,nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .filters label:last-of-type{grid-column:1/-1}
+ nav button:before{display:none}nav button{background:#f1f5f9;min-height:35px}
+ .head .actions{flex-direction:column;gap:4px}.actions small{border:0;padding:0;margin:0;font-size:12px}
+ .filters label,.filters button{font-size:13px}select,input{padding:4px;font-size:13px}
+ .scroller{max-height:60vh}.metrics{margin:10px 0}.metric{font-size:13px;padding:6px 3px}
+ .metric strong{font-size:17px}.head{margin:10px 0}h1{font-size:21px}
+ .sub,.control,.verify,.help{font-size:12px}.control,.clear{padding:4px 7px}
+ header .frame,header b[dir]{font-size:14px}.frame{width:calc(100% - 16px)}
+ .spread,h2{font-size:15px}.spread{padding:9px}.sheet bdi{font-size:15px}
+ .actions{flex-shrink:0}.tools{gap:4px}.tools button{flex:1}
+ .verify span{gap:5px}.verify .num{font-size:14px}
+ .scroller tr>:first-child{position:sticky;right:0;background:white;z-index:1;box-shadow:-1px 0 var(--line)}
+ .scroller thead tr>:first-child{background:var(--g);z-index:3}
+ .input .scroller thead tr>:first-child,.scroller tfoot tr>:first-child{background:var(--ink);z-index:2}
+ .scroller tr.selected>:first-child{background:#e9f8ef}
+}
+@media(max-width:520px){
+ h1{font-size:18px}.filters label{display:grid;grid-template-columns:100%;gap:2px}
+ .tools{align-self:end}.tools .clear{height:36px}.tools button{padding-inline:3px}
+ .filters{padding:8px}.scroller tr>:first-child{font-size:13px}
+ .scroller tr>:first-child:not([colspan]){min-width:110px;max-width:135px;white-space:normal}
+ .scroller tr>[colspan]{right:auto}
+ .scroller bdi{white-space:nowrap}
+ #list th:first-child,dialog th:first-child{min-width:127px}
+ #view .paper .spread small{font-size:12px}
+ .scroller .empty{position:static}.sheet{padding:9px}
+}
+</style>
+</head>
+<body>
+<header><div class="frame"><span>تقارير الحسابات  /  معاينة التقارير</span><b dir="ltr">A-H CODE</b></div></header>
+<main class="frame">
+<div class="head">
+ <div><h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 14l6-7M9 7h.1M15 14h.1"/></svg>إقرار ضريبة القيمة المضافة</h1>
+ <p class="sub">صافي الشهر = ضريبة المخرجات − ضريبة المدخلات · بالجنيه المصري</p></div>
+ <div class="actions"><small>بيانات تجريبية</small><button class="control" id="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m4-9-4-4-4 4M4 12v9h16v-9"/></svg>تصدير CSV</button></div>
+</div>
+<nav aria-label="نماذج الإقرار"></nav>
+<div class="filters">
+ <label>الشهر<select id="month"></select></label>
+ <div class="tools"><button class="clear" id="prev">السابق</button><button class="clear" id="next">التالي</button></div>
+ <label>المصادر<select id="scope"><option value="all">كل المستندات</option><option value="trade">الفواتير والمرتجعات فقط</option></select></label>
+ <button class="clear" id="method">طريقة الحساب</button><button id="reset">إعادة ضبط</button>
+</div>
+<section class="metrics" aria-label="إجماليات الشهر"></section>
+<section id="view"></section>
+<div class="verify" id="equation" role="status"></div>
+<p class="help"></p>
+</main>
+<dialog id="info" aria-labelledby="methodTitle">
+ <header><h2 id="methodTitle">طريقة الحساب وافتراضات المعاينة</h2><button class="clear" data-close>إغلاق</button></header>
+ <p>الأمثلة وهمية من يونيو لنوفمبر ٢٠٢٦. كل شهر مستقل حسب تاريخ القيد المرحّل بالجنيه، من غير رصيد سابق أو ترحيل تلقائي أو سداد. دي معاينة داخلية لاختيار شكل التقرير.</p>
+ <p>المخرجات = دائن ناقص مدين على حساب ضريبة المبيعات، والمدخلات = مدين ناقص دائن على حساب ضريبة المشتريات. بناخد الضريبة المسجّلة مرة واحدة وبنعكس المرتجع في شهره. بنعرض الوعاء بعد الخصم من المستند. النسبة ١٤٪ في العينة، والصفري والمعفى منفصلين من غير ضريبة. خصم المنبع والبيانات من غير ضريبة والمسودات خارج العينة.</p>
+ <p>«كل المستندات» بتشمل الفواتير والمرتجعات، والصرف الوهمي المؤثر في الحسابات، وبيع الأصول، والمصروفات وشراء الأصول بضريبتهم كاملة كافتراض قابل للمراجعة. اختيار الفواتير والمرتجعات لوحدها بيعرض جزء من الشهر.</p>
+ <p>في العينة حساب المخرجات 2103 والمدخلات 110601. في البرنامج الحساب بيتحدد من كود الضريبة أو الحساب الافتراضي. المطابقة بتعرض حركة الحسابين بالكامل، بما فيها أي قيد يدوي للمراجعة خارج صافي المستندات.</p>
+ <p>البطاقات تخص الشهر المختار. البحث في المستندات بيغيّر القائمة وتصديرها بس. التصدير في مقارنة الشهور بيشمل الشهور الستة، وفي المطابقة بيشمل حركة الحسابين، وفي العرض المجمّع والنموذجين ١ و٢ بيشمل مستندات الشهر.</p>
+</dialog>
+<dialog id="details" aria-labelledby="detailTitle">
+ <header><h2 id="detailTitle"></h2><button class="clear" data-close>إغلاق</button></header>
+ <div id="content"></div>
+</dialog>
+<script>
+'use strict';
+const $ = sel => document.querySelector(sel);
+const months = ['يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر'];
+const models = ['ملخص الإقرار','المخرجات والمدخلات','مقارنة الشهور','مطابقة الدفتر','تفاصيل المستندات'];
+const types = {
+ INV:['فواتير البيع','مخرجات'], SRT:['مرتجعات البيع','مخرجات'],
+ FD:['الصرف الوهمي','مخرجات'], DSP:['بيع أصول','مخرجات'],
+ PUR:['فواتير الشراء','مدخلات'], PRT:['مرتجعات الشراء','مدخلات'],
+ EXP:['مصروفات','مدخلات'], FA:['شراء أصول','مدخلات']
+};
+const trade = ['INV','SRT','PUR','PRT'];
+const sides = ['مخرجات','مدخلات'];
+const accounts = ['2103','110601'];
+const period = m => months[m]+' 2026';
+const digits = n => String(n).padStart(2,'0');
+const fmt = cents => (cents/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const decimal = cents => (cents/100).toFixed(2);
+const num = cents => '<bdi class="num" dir="ltr">'+fmt(cents)+'</bdi>';
+const amount = cents => cents<0 ? '<span class="neg">'+num(cents)+'</span>' : num(cents);
+const sum = (rows,key) => rows.reduce((s,r)=>s+r[key],0);
+const label = n => n>0?'مستحق':n<0?'فائض مدخلات':'متعادل';
+const state = n => '<span class="state '+(n<0?'credit':n===0?'zero':'')+'">'+label(n)+'</span>';
+const net = rows => sum(rows,'credit')-sum(rows,'debit');
+const sideRows = (rows,s) => rows.filter(r=>r.side===s);
+const vat = rows => sum(rows,'tax');
+const data = [];
+// Rows represent distinct posted documents. Values passed in pounds, stored and summed in piastres.
+function add(m,day,type,party,base,code='VAT14'){
+ const isReturn = ['SRT','PRT'].includes(type);
+ const side = sides.indexOf(types[type][1]);
+ const value = Math.round(base*100)*(isReturn?-1:1);
+ const tax = code==='VAT14' ? Math.sign(value)*Math.floor((Math.abs(value)*14+50)/100) : 0;
+ const delta = side===0 ? tax : -tax;
+ const serial = data.filter(r=>r.type===type).length+1;
+ data.push({m,date:'2026-'+digits(m+6)+'-'+digits(day),type,party,code,side,
+  ref:type+'-2026-'+String(serial).padStart(isReturn?4:5,'0'),
+  value,tax,debit:Math.max(-delta,0),credit:Math.max(delta,0)});
+}
+// Month, two sales, sales return, two purchases, purchase return, expense,
+// accounting dispatch, asset sale, asset purchase, zero-rated sale, exempt purchase.
+[
+ [0, 92000,48000,5000, 51000,34000,4000, 6000, 0,0,0, 7000,3500],
+ [1, 110000,53000,3000, 78000,22000,2000, 4000, 10000,0,0, 0,5200],
+ [2, 80000,24000,4000, 60000,38000,3000, 5000, 0,0,0, 6500,0],
+ [3, 75000,31000,6000, 91000,29000,5000, 5000, 0,0,30000, 5500,4100],
+ [4, 164000,62000,8000, 95000,52000,7000, 3000, 12000,0,0, 11000,6100],
+ [5, 185000,80000.50,15000, 124000,36000,10000, 5000, 20000,10000,15000, 12000,8000]
+].forEach(([m,s1,s2,sr,p1,p2,pr,exp,fd,dsp,fa,zero,exempt])=>{
+ add(m,2,'INV','عميل التوريدات',s1);
+ add(m,4,'PUR','مورد الخامات',p1);
+ add(m,6,'EXP','صيانة دورية',exp);
+ if(fd) add(m,8,'FD','عميل المشروعات',fd);
+ add(m,10,'INV','عميل الخدمات',s2);
+ add(m,12,'PUR','مورد المعدات',p2);
+ if(zero) add(m,14,'INV','عميل التصدير',zero,'VAT0');
+ if(exempt) add(m,16,'PUR','مورد الخدمات',exempt,'EXEMPT');
+ if(fa) add(m,18,'FA','معدات تشغيل',fa);
+ if(dsp) add(m,20,'DSP','بيع معدات مستعملة',dsp);
+ add(m,23,'SRT','عميل التوريدات',sr);
+ add(m,25,'PRT','مورد الخامات',pr);
+});
+const manual = {m:5,date:'2026-11-27',type:'JV',ref:'JV-2026-00001',party:'تسوية يدوية للمراجعة',
+ side:1,code:'—',value:null,tax:25000,debit:25000,credit:0};
+let model, month=5, selected=null, drill=[], csv=[];
+const current = (m=month) => data.filter(r=>r.m===m && ($('#scope').value==='all'||trade.includes(r.type)));
+const title = r => r.type==='JV'?'قيد يدوي':types[r.type][0];
+function table(head,rows,foot=''){
+ return '<div class="scroller"><table><thead><tr>'+head.map(x=>'<th scope="col">'+x+'</th>').join('')+
+ '</tr></thead><tbody>'+rows+'</tbody>'+(foot?'<tfoot>'+foot+'</tfoot>':'')+'</table></div>';
+}
+function row(cells,cls=''){
+ return '<tr class="'+cls+'"><th scope="row">'+cells[0]+'</th>'+cells.slice(1).map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+}
+function paper(name,hint,body,cls=''){
+ return '<article class="paper '+cls+'"><div class="spread"><h2>'+name+'</h2><small>'+hint+'</small></div>'+body+'</article>';
+}
+function link(name,items,caption=name){
+ if(!items.length) return name;
+ const id=drill.push({caption,items})-1;
+ return '<button class="link" data-detail="'+id+'">'+name+'</button>';
+}
+function taxLine(name,part,cls='',combined=false){
+ const base=code=>amount(sum(part.filter(r=>r.code===code),'value'));
+ const cells=[link(name,part),part.length,base('VAT14'),base('VAT0'),base('EXEMPT')];
+ if(combined) cells.push(amount(sum(part,'value')));
+ cells.push(amount(vat(part)));
+ return row(cells,cls);
+}
+function summary(rows){
+ const body=sides.map((side,i)=>{
+  const items=sideRows(rows,i);
+  const regular=items.filter(r=>r.value>0);
+  const returns=items.filter(r=>r.value<0);
+  return taxLine(i?'المدخلات قبل المرتجعات':'المخرجات قبل المرتجعات',regular)
+   +taxLine(i?'مرتجعات الشراء':'مرتجعات البيع',returns)
+   +taxLine('صافي ال'+side,items,'subtotal '+(i?'input':''));
+ }).join('');
+ return paper('إقرار '+period(month),'اضغط على البند لمراجعة مستنداته',
+  table(['البيان','المستندات','خاضع ١٤٪ قبل الضريبة','صفري','معفى','ض.ق.م'],body,
+  '<tr><th colspan="5">'+($('#scope').value==='trade'?'صافي جزئي':'صافي الضريبة')+' · '+label(net(rows))+'</th><td>'+num(net(rows))+'</td></tr>'));
+}
+function combined(rows){
+ const headings=['المصدر','العدد','خاضع ١٤٪','صفري','معفى','قبل الضريبة','ض.ق.م'];
+ const panels=sides.map((side,i)=>{
+  const items=sideRows(rows,i);
+  const regular=items.filter(r=>r.value>0);
+  const returns=items.filter(r=>r.value<0);
+  const sources=i?['PUR','EXP','FA']:['INV','FD','DSP'];
+  const lines=sources.filter(type=>$('#scope').value==='all'||trade.includes(type)).map(type=>{
+   const part=regular.filter(r=>r.type===type);
+   return part.length?taxLine(types[type][0],part,'',true)
+    :row([types[type][0],0,'—','—','—','—','—'],'inactive');
+  });
+  if(lines.length>1) lines.push(taxLine('قبل المرتجعات',regular,'subtotal '+(i?'input':''),true));
+  lines.push(taxLine(i?'مرتجعات الشراء':'مرتجعات البيع',returns,'',true));
+  const total=taxLine('صافي ال'+side,items,'',true);
+  return paper('ضريبة ال'+side,'حساب '+accounts[i],table(headings,lines.join(''),total),i?'input':'');
+ }).join('');
+ return '<div class="pair combined">'+panels+'</div>';
+}
+function paired(rows){
+ return '<div class="pair">'+sides.map((side,i)=>{
+  const items=sideRows(rows,i);
+  const lines=Object.keys(types).map(type=>{
+   const part=items.filter(r=>r.type===type);
+   return part.length?row([link(types[type][0],part),part.length,amount(sum(part,'value')),amount(vat(part))]):'';
+  }).join('');
+  return paper('ضريبة ال'+side,'حساب '+accounts[i],
+   table(['المصدر','العدد','قبل الضريبة','ض.ق.م'],lines,row(['الإجمالي',items.length,num(sum(items,'value')),num(vat(items))]))+
+   '<p>قبل الضريبة شامل الصفري والمعفى. اضغط على المصدر لعرض المستندات.</p>',i?'input':'');
+ }).join('')+'</div>';
+}
+function comparison(){
+ const values=months.map((_,m)=>{
+  const rows=current(m);
+  return {rows,out:vat(sideRows(rows,0)),input:vat(sideRows(rows,1)),balance:net(rows)};
+ });
+ const max=Math.max(1,...values.map(v=>Math.abs(v.balance)));
+ csv=[['الشهر','المستندات','المخرجات','المدخلات','الصافي','الحالة']];
+ const body=values.map(({rows,out,input,balance},m)=>{
+  csv.push([period(m),rows.length,decimal(out),decimal(input),decimal(balance),label(balance)]);
+  const bar='<div class="bar" aria-hidden="true"><i class="'+(balance<0?'credit':'')+'" style="width:'+Math.abs(balance)*100/max+'%"></i></div>';
+  return row(['<button class="link" data-month="'+m+'">'+period(m)+'</button>',rows.length,num(out),num(input),
+   link(num(balance),rows,period(m)),bar,state(balance)],m===month?'selected':'');
+ }).join('');
+ return paper('مقارنة الشهور','اختار الشهر لتحديث البطاقات أو اضغط على الصافي لعرض المستندات',
+  table(['الشهر','العدد','المخرجات','المدخلات','الصافي','حجم الفرق','الحالة'],body)+
+  '<p>طول الشريط بيوضح حجم الفرق من غير الإشارة. كل شهر مستقل عن اللي قبله.</p>');
+}
+function reconciliation(rows){
+ const ledger=data.filter(r=>r.m===month && r.tax!==0);
+ if(month===manual.m) ledger.push(manual);
+ const head=['حساب الضريبة','مدين','دائن','حركة الدفتر','ضريبة المستندات','الفرق'];
+ csv=[head];
+ const lines=sides.map((side,i)=>{
+  const movements=sideRows(ledger,i);
+  const docs=sideRows(rows,i).filter(r=>r.tax!==0);
+  const book=net(movements)*(i?-1:1), tax=vat(docs), diff=book-tax;
+  const name=accounts[i]+' · '+side;
+  const dr=sum(movements,'debit'),cr=sum(movements,'credit');
+  csv.push([name,...[dr,cr,book,tax,diff].map(decimal)]);
+  return row([link(name,movements),num(dr),num(cr),num(book),link(num(tax),docs,'مستندات ال'+side),amount(diff)]);
+ }).join('');
+ const gap=net(ledger)-net(rows);
+ csv.push(['المخرجات − المدخلات','','',decimal(net(ledger)),decimal(net(rows)),decimal(gap)]);
+ const extras=ledger.filter(r=>!rows.includes(r));
+ const foot=row(['المخرجات − المدخلات','—','—',num(net(ledger)),num(net(rows)),num(gap)]);
+ let result=paper('مطابقة حركة الضريبة','الفرق = حركة الدفتر الكاملة − ضريبة المصادر المختارة',
+  table(head,lines,foot)+'<p>المخرجات دائن − مدين · المدخلات مدين − دائن · اضغط على الحساب لمراجعة سطور الضريبة.</p>');
+ if(!extras.length) return result+'<div class="verify">حركة الحسابين مطابقة للمستندات المختارة.</div>';
+ const other=extras.map(r=>row([link('<bdi>'+r.ref+'</bdi>',[r],r.ref),title(r),sides[r.side],
+  amount(net([r])),r.type==='JV'?'قيد يدوي للمراجعة':'خارج فلتر المصادر'])).join('');
+ return result+'<div style="margin-top:12px">'+paper('تفسير فرق الصافي','الأثر على الصافي بإشارة المخرجات ناقص المدخلات',
+  table(['المرجع','المصدر','الحساب','الأثر','السبب'],other,row(['مجموع الأثر','','',num(gap),''])))+'</div>';
+}
+function documentCSV(rows){
+ csv=[['التاريخ','المرجع','المصدر','الطرف أو البيان','الجانب','كود الضريبة','قبل الضريبة','ض.ق.م','الأثر على الصافي'],
+ ...rows.map(r=>[r.date,r.ref,title(r),r.party,sides[r.side],r.code,decimal(r.value),decimal(r.tax),decimal(net([r]))])];
+}
+function documents(){
+ return '<div class="split"><article class="paper"><div id="searchBar">'+
+ '<label>الجانب<select id="side"><option value="">الكل</option><option value="0">مخرجات</option><option value="1">مدخلات</option></select></label>'+
+ '<label>بحث<input id="query" type="search" placeholder="رقم أو طرف أو مصدر أو كود"></label>'+
+ '<button class="clear" id="clear">مسح</button></div><div id="list"></div></article><div id="inspector"></div></div>';
+}
+function showList(){
+ const q=$('#query').value.trim().toLowerCase();
+ const side=$('#side').value;
+ const rows=current().filter(r=>(!side||String(r.side)===side)&&
+  [r.ref,r.party,title(r),r.code].some(value=>value.toLowerCase().includes(q)));
+ documentCSV(rows);
+ $('#export').disabled=!rows.length;
+ if(!rows.includes(selected)) selected=rows[0];
+ const body=rows.map(r=>row(['<button class="link" data-ref="'+r.ref+'"><bdi>'+r.ref+'</bdi></button>',
+  r.party,sides[r.side],amount(r.tax),amount(net([r]))],selected===r?'selected':'')).join('');
+ $('#list').innerHTML=rows.length?table(['المرجع','الطرف أو البيان','الجانب','ض.ق.م','أثرها على الصافي'],body,
+  row(['المعروض فقط',rows.length,'','—',num(net(rows))])):'<p class="empty">مفيش مستندات مطابقة. جرّب تمسح البحث أو تغيّر الجانب.</p>';
+ const r=selected;
+ $('#inspector').innerHTML=!r?'':paper('<bdi>'+r.ref+'</bdi>',r.date,'<dl>'+
+  [['المصدر',title(r)],['الطرف أو البيان',r.party],['كود الضريبة',r.code],['قبل الضريبة',amount(r.value)],
+   ['الضريبة',amount(r.tax)],['بالضريبة',amount(r.value+r.tax)],
+   ['حساب الضريبة',r.tax?accounts[r.side]+' · '+(r.debit?'مدين':'دائن'):'بدون حركة ضريبية']]
+   .map(([key,val])=>'<div><dt>'+key+'</dt><dd>'+val+'</dd></div>').join('')+'</dl>'+
+   '<div class="sheet"><span>الأثر على صافي الشهر'+num(net([r]))+'</span></div>');
+}
+function openDetail({items,caption}){
+ const side=caption==='قبل المرتجعات'?'ال'+sides[items[0].side]+' ':'';
+ $('#detailTitle').textContent=side+caption+' · '+period(items[0].m);
+ const body=items.map(r=>row(['<bdi>'+r.ref+'</bdi>','<bdi>'+r.date+'</bdi>',r.party,
+  r.code,r.value===null?'—':amount(r.value),num(r.debit),num(r.credit),amount(net([r]))])).join('');
+ $('#content').innerHTML=table(['المرجع','التاريخ','الطرف أو البيان','الكود','قبل الضريبة','مدين ضريبة','دائن ضريبة','أثر الصافي'],body,
+  row(['الإجمالي',items.length,'','','',num(sum(items,'debit')),num(sum(items,'credit')),num(net(items))]))+
+ '<p>مدين ودائن لسطور الضريبة فقط. الأثر على الصافي = دائن − مدين. الصفري والمعفى من المستندات من غير حركة على حساب الضريبة.</p>';
+ $('#details').showModal();
+}
+function render(){
+ const rows=current(), out=vat(sideRows(rows,0)), input=vat(sideRows(rows,1)), balance=out-input;
+ const partial=$('#scope').value==='trade';
+ $('#month').value=month;
+ $('#prev').disabled=month===0;
+ $('#next').disabled=month===months.length-1;
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.model===(model===5?'combined':String(model+1))));
+ $('.metrics').innerHTML=[['مستندات '+period(month),rows.length],['ضريبة المخرجات',fmt(out)],['ضريبة المدخلات',fmt(input)],
+  [(partial?'صافي جزئي':'صافي الشهر')+' · '+label(balance),fmt(balance)]]
+ .map(([key,value])=>'<div class="metric">'+key+'<strong dir="ltr">'+value+'</strong></div>').join('');
+ drill=[];
+ documentCSV(rows);
+ $('#export').disabled=false;
+ $('#export').title='تصدير '+['مستندات الشهر','مستندات الشهر','مقارنة الشهور الستة','مطابقة الحسابين','المستندات المعروضة','مستندات الشهر'][model];
+ $('#view').innerHTML=[summary,paired,comparison,reconciliation,documents,combined][model](rows);
+ if(model===4) showList();
+ $('#equation').innerHTML='<span>'+(partial?'صافي الفواتير والمرتجعات':'صافي الضريبة')+' · '+period(month)+
+  '<bdi dir="ltr" class="num">'+fmt(out)+' − '+fmt(input)+' = '+fmt(balance)+'</bdi> جنيه</span>'+state(balance);
+ $('.help').innerHTML=(partial?'المعروض جزء من الشهر. ':'')+
+  (model===5?'اضغط على المصدر أو الصافي لعرض المستندات. ':'')+
+  (model===4?'البحث بيغيّر المعروض والتصدير بس. ':'')+
+  'كل شهر مستقل، من غير ترحيل رصيد سابق. '+(month===manual.m?
+  (model===3?'القيد اليدوي خارج صافي المستندات.':'<button id="check">فيه قيد يدوي خارج الصافي · راجع المطابقة</button>'):'');
+}
+function switchModel(){
+ const match=/^#model-([1-5])$/.exec(location.hash);
+ model=match?Number(match[1])-1:5;
+ render();
+}
+$('nav').innerHTML='<button data-model="combined"><b>١ + ٢</b>الإقرار المجمّع</button>'+
+ models.map((name,i)=>'<button data-model="'+(i+1)+'"><b>'+('١٢٣٤٥'[i])+'</b>'+name+'</button>').join('');
+$('#month').innerHTML=months.map((_,i)=>'<option value="'+i+'">'+period(i)+'</option>').join('');
+$('#month').onchange=e=>{month=Number(e.target.value);render()};
+$('#scope').onchange=render;
+$('#prev').onclick=()=>{month--;render()};
+$('#next').onclick=()=>{month++;render()};
+$('#reset').onclick=()=>{month=5;selected=null;$('#scope').value='all';render()};
+$('#method').onclick=()=>$('#info').showModal();
+document.addEventListener('input',e=>{if(e.target.matches('#query,#side')) showList()});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b) return;
+ const d=b.dataset;
+ if(d.model) location.hash=d.model==='combined'?'combined':'model-'+d.model;
+ if(d.month!==undefined){month=Number(d.month);render()}
+ if(d.detail!==undefined) openDetail(drill[d.detail]);
+ if(d.close!==undefined) b.closest('dialog').close();
+ if(b.id==='check') location.hash='model-4';
+ if(b.id==='clear'){$('#query').value='';$('#side').value='';showList()}
+ if(d.ref){
+  selected=current().find(r=>r.ref===d.ref);
+  const scroller=$('#list .scroller'),top=scroller.scrollTop,left=scroller.scrollLeft;
+  showList();
+  $('#list .scroller').scrollTo(left,top);
+  $('#list .selected button').focus({preventScroll:true});
+  if(matchMedia('(max-width:1100px)').matches) $('#inspector').scrollIntoView({block:'nearest'});
+ }
+});
+$('#export').onclick=()=>{
+ const content=csv.map(cols=>cols.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\uFEFF'+content],{type:'text/csv;charset=utf-8'}));
+ a.download='VAT-2026-'+(model===2?'06-11':digits(month+6))+'-'+$('#scope').value+'-'+(model===5?'combined':model+1)+'.csv';
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+window.addEventListener('hashchange',switchModel);
+switchModel();
+</script>
+</body>
+</html>
