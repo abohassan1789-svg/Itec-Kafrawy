@@ -409,6 +409,12 @@ def _cash_flow() -> QWidget:
     return CashFlowScreen()
 
 
+def _debt_aging() -> QWidget:
+    from app.ui.screens.debt_aging_screen import DebtAgingScreen
+
+    return DebtAgingScreen()
+
+
 def _general_ledger() -> QWidget:
     from app.ui.screens.general_ledger_screen import GeneralLedgerScreen
 
@@ -496,6 +502,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "customer_statement_detail": _customer_statement_detail,
     "supplier_statement": _supplier_statement,
     "supplier_statement_detail": _supplier_statement_detail,
+    "debt_aging": _debt_aging,
     "general_ledger": _general_ledger,
     "purchases_report": _purchases_report,
     "sales_report": _sales_report,

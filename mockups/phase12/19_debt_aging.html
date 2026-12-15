@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أعمار الديون — A-H CODE</title>
+<style>
+:root{--g:#137a38;--deep:#0f6330;--ink:#132747;--tx:#182334;--mut:#526276;--line:#d9e1e9;--mint:#e5f7eb;--pos:#076832;--neg:#ad1928;--blue:#19569a;--shadow:0 2px 5px #1228430b,0 4px 12px #12284307}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:var(--tx);font:600 15px/1.45 Cairo,"Segoe UI",Tahoma,Arial,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:transparent;padding:0;border:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4286dd;outline-offset:2px}
+svg{width:1.23em;height:1.23em;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0;vertical-align:middle}
+.frame{width:min(100% - 40px,1540px);margin:auto}
+header{background:var(--deep);color:white}
+header .frame,.head,.spread,.verify,dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header .frame{height:43px;font-size:17px;font-weight:750}
+header b[dir]{font:800 18px "Segoe UI",sans-serif;letter-spacing:.2px}
+main{padding:12px 0 22px}
+.paper,nav,.metric,.verify,.filters,dialog{border-radius:10px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);padding:3px;gap:2px}
+nav button{min-height:40px;border-radius:7px;font-size:clamp(13px,1.15vw,16px);font-weight:750;gap:10px;position:relative;padding:4px}
+nav button:not(:first-child):before{content:'';height:55%;width:1px;background:var(--line);position:absolute;right:-1px}
+nav b{font:700 1em "Segoe UI",sans-serif}
+nav button:hover,.control:hover,.clear:hover{background:#edf5ef}
+nav button[aria-selected=true]{background:var(--g);color:white}
+.head{margin:16px 0}
+h1,h2,p{margin:0}
+h1{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:clamp(23px,2vw,32px);line-height:1.3;font-weight:800}
+h1 svg{color:var(--g);width:1.08em}
+.sub{color:var(--mut);font-size:14px;margin-top:3px}
+.actions small{color:var(--mut);border-left:1px solid #bcc7d4;padding-left:16px;margin-left:6px;font-size:14px}
+.control,select,.clear{border:1px solid #b8c5d3;border-radius:7px;background:white;padding:5px 12px;min-height:34px}
+.control{box-shadow:var(--shadow);font-weight:700}
+.filters{padding:10px 16px;gap:12px 22px;flex-wrap:wrap;font-size:14px}
+select{min-width:140px;padding-inline-end:6px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.metric{--tone:var(--ink);border-top:4px solid var(--tone);padding:10px 15px 12px;position:relative;text-align:center}
+.metric label{justify-content:center;font-weight:700}
+.metric strong{font:800 clamp(21px,1.8vw,30px)/1.25 "Segoe UI",Arial,sans-serif;color:var(--tone);margin-top:3px;display:block}
+.paper{overflow:hidden;min-width:0}
+.scroller{overflow:auto}
+table{width:100%;border-spacing:0;line-height:1.3;font-size:15px;font-variant-numeric:tabular-nums;text-align:center}
+td,th{padding:9px 12px;white-space:nowrap}
+th{text-align:center;font-weight:700}
+tbody td,tbody th{border-bottom:1px solid #e4e9ef}
+tr>:first-child{text-align:right}
+td bdi,.num{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.faint{color:#798899}
+tfoot{background:var(--ink);color:white;font-size:17px}
+tfoot td,tfoot th{padding-block:10px}
+.verify{margin-top:14px;padding:12px 18px;background:var(--mint);border-color:#b9e2c7;color:#0a5829;font-size:15px;flex-wrap:wrap}
+dialog{width:min(850px,94vw);padding:0;overflow:hidden;color:var(--tx);border:0}
+dialog::backdrop{background:#10253b70}
+dialog header{padding:12px 16px}
+dialog .scroller{max-height:60vh}
+dialog table{min-width:550px}
+dialog h2{font-size:18px}
+dialog p{padding:12px 16px;color:var(--mut)}
+dialog .clear{color:var(--ink);padding:4px 7px}
+dialog th,dialog td{padding:10px}
+[hidden]{display:none!important}
+button,select{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+nav b{font-size:14px;border:1px solid;border-radius:50%;width:23px;line-height:21px}
+.actions,.filters label,.tools,.verify span{display:flex;align-items:center;gap:9px}
+.actions .control{color:var(--g);border-color:#93baa2;white-space:nowrap}
+.filters{display:grid;grid-template-columns:1fr 1fr 1.25fr 1.6fr auto;margin-top:12px;gap:12px;padding:12px}
+select,input{flex:1;min-width:0;width:100%;height:36px}
+input{border:1px solid #b8c5d3;border-radius:7px;padding:5px 10px}
+.tools{grid-column:1/-1;flex-wrap:wrap}
+.tools button{border:1px solid #c6d4df;padding:5px 12px;border-radius:7px}
+.tools button:hover,.tools button[aria-pressed=true]{background:#e7f7ec;color:#096332;border-color:#8bc5a2}
+.tools small{margin-inline-start:auto;color:var(--mut);font-size:13px}
+#reset,.spread button,.asset,.jump{color:var(--blue)}
+#reset:hover,.asset:hover,.jump:hover,.spread button:hover{text-decoration:underline}
+.metric{padding:8px}
+.metric strong{font-size:clamp(18px,1.6vw,24px)}
+.metric:last-child{background:var(--mint);--tone:var(--pos)}
+.spread{padding:10px 15px;color:var(--ink);flex-wrap:wrap}
+.spread small,.category,.note{font-size:13px;color:var(--mut)}
+.scroller{max-height:max(375px,calc(100vh - 485px))}
+thead th{background:var(--g);color:white;border-left:1px solid #ffffff38;padding-block:11px;position:sticky;top:0;z-index:2}
+thead th.end{background:#213d5c}
+tfoot td,tfoot th{position:sticky;bottom:0;background:var(--ink);font-size:15px;z-index:1}
+tbody tr:hover{background:#f1faf4}
+tbody td.end{background:#e5f6eb;color:#075a33}
+tbody td.charge{background:#eff5fc;color:#194b82}
+.filters{grid-template-columns:1fr 1.2fr 1.15fr 1.65fr auto}
+.filters label{white-space:nowrap;min-width:0}
+.tools small{margin:0}
+.tools #currency{margin-inline-start:auto;flex:0 1 155px}
+.metric:nth-child(2){--tone:var(--blue)}
+.metric:nth-child(3){--tone:var(--neg)}
+.link{color:var(--blue);font-weight:700}
+.link:hover{text-decoration:underline}
+td .link,tfoot button{display:block;width:100%}
+td.end .link,tfoot .link{color:inherit}
+tbody td.late .link{color:var(--neg)}
+@media(min-width:901px) and (max-height:820px){
+ main{padding-top:2px}.head{margin:8px 0}.filters{margin-top:8px;padding-block:7px;row-gap:7px}
+ .metrics{margin:9px 0}.metric{padding:5px}.spread{padding-block:7px}
+ td,th{padding-block:7px}
+}
+tfoot .link:hover{color:#c2e9d1}
+.empty{text-align:center;padding:44px 10px;color:var(--mut)}
+.split{display:grid;grid-template-columns:minmax(320px,1fr) minmax(0,2.15fr);gap:12px;align-items:start}
+.pick{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 16px;text-align:right;border-top:1px solid var(--line);width:100%}
+.pick:hover,.pick[aria-pressed=true]{background:#ecf8ef}
+.pick[aria-pressed=true]{box-shadow:inset -4px 0 var(--g)}
+.pick small{color:var(--mut);text-align:left}
+.rail{align-self:center;height:10px;background:#e1e9ef;display:flex;border-radius:4px;overflow:hidden}
+.rail i{background:var(--color)}
+.stack{min-width:180px;width:100%;height:17px}
+.stack button{height:100%;background:var(--color);border-inline-end:1px solid white}
+.stack button:hover{filter:brightness(.8)}
+.legend{display:flex;gap:14px;flex-wrap:wrap}
+.legend span:before{content:"";display:inline-block;width:10px;height:10px;background:var(--color);margin-left:5px;border-radius:2px}
+.sheet{background:#f1f6fa;padding:14px;display:flex;gap:16px;justify-content:space-around;flex-wrap:wrap}
+.sheet span{color:var(--mut);font-size:14px;text-align:center}
+.sheet bdi{display:block;color:var(--ink);font-size:17px}
+.sheet button:hover{text-decoration:underline}
+.help,details{color:var(--mut);font-size:14px;margin:10px 2px}
+summary{cursor:pointer;color:var(--blue);width:fit-content}
+details p{padding-top:5px}
+dialog{max-height:92vh;overflow:auto;width:min(1090px,96vw)}
+dialog header{position:sticky;top:0;z-index:4}
+dialog .scroller{max-height:48vh}
+dialog .sheet{justify-content:flex-start;gap:26px}
+.verify{font-size:14px;margin-top:10px;padding:9px 13px}
+.verify span{flex-wrap:wrap}
+@media(max-width:1100px){
+ .frame{width:calc(100% - 24px)}nav button{gap:5px}
+ .filters{grid-template-columns:1fr 1.1fr 1.1fr 1.2fr auto;gap:8px;padding:10px}
+ .filters label{gap:5px}td,th{padding:9px;font-size:14px}
+ .split{grid-template-columns:1fr}.choices{display:grid;grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:900px){
+ .filters,.metrics,nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ nav button:last-child,#reset{grid-column:1/-1}nav button:before{display:none}
+ nav button{background:#f1f5f9;min-height:35px}
+ .head .actions{flex-direction:column;gap:4px}.actions small{border:0;padding:0;margin:0;font-size:12px}
+ .tools{gap:5px}.tools button{padding:5px 7px;font-size:12px}
+ .tools #currency{margin:0}.filters label{font-size:13px}select,input{padding:4px;font-size:13px}
+ .scroller{max-height:60vh}.metrics{margin:10px 0}.metric{font-size:13px;padding:6px 3px}
+ .metric strong{font-size:17px}.head{margin:10px 0}h1{font-size:21px}
+ .sub,.control,.verify,.help{font-size:12px}.control{padding:4px 7px}
+ header .frame,header b[dir]{font-size:14px}.frame{width:calc(100% - 16px)}
+ .pick{padding:10px}.spread{font-size:14px;padding:9px}
+ .matrix tr>:first-child{position:sticky;right:0}
+ .matrix tbody th{background:white}.matrix tfoot th{z-index:2}.matrix thead th:first-child{z-index:3}
+}
+@media(max-width:550px){
+ .choices{grid-template-columns:1fr}.filters label{display:grid;grid-template-columns:100%;gap:2px}
+ .sheet{gap:10px}.sheet bdi{font-size:15px}.actions{flex-shrink:0}
+}
+</style>
+</head>
+<body>
+<header><div class="frame"><span>تقارير الحسابات  /  معاينة التقارير</span><b dir="ltr">A-H CODE</b></div></header>
+<main class="frame">
+<div class="head">
+ <div><h1><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>أعمار الديون</h1><p class="sub"></p></div>
+ <div class="actions"><small>بيانات تجريبية</small><button class="control" id="export" title="كل الفواتير المطابقة للفلاتر"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m4-9-4-4-4 4M4 12v9h16v-9"/></svg>تصدير CSV</button></div>
+</div>
+<nav aria-label="نماذج أعمار الديون"></nav>
+<form class="filters">
+ <label>الطرف<select id="kind"><option value="0">العملاء</option><option value="1">الموردين</option></select></label>
+ <label>في تاريخ<input type="date" id="at" value="2026-12-15" min="2026-01-01" max="2026-12-31" required></label>
+ <label>العمر من<select id="basis"><option value="due">الاستحقاق</option><option value="issued">الفاتورة</option></select></label>
+ <label>بحث<input type="search" id="search" placeholder="اسم الطرف أو رقم الفاتورة"></label>
+ <button type="reset" id="reset">إعادة ضبط</button>
+ <div class="tools"><small>العمر بالأيام</small><div class="tools" id="bands"></div>
+ <select aria-label="عملة الفاتورة" id="currency"><option value="EGP">جنيه مصري</option><option value="USD">دولار أمريكي</option></select></div>
+</form>
+<section class="metrics" aria-label="إجماليات النتائج"></section>
+<section id="view"></section>
+<div class="verify" role="status"></div>
+<p class="help"></p>
+<details><summary>افتراضات المعاينة وطريقة الحساب</summary>
+<p>العينة لسنة ٢٠٢٦. بنحسب الفواتير الآجلة المرحّلة المفتوحة بس، بعملة واحدة في كل مرة. المتبقي = إجمالي الفاتورة − المرتجع الآجل المربوط − التحصيل أو السداد الموزّع عليها، لحد تاريخ التقرير شامل اليوم نفسه.</p>
+<p>من الاستحقاق، اليوم نفسه عمره صفر واللي لسه ميعاده مجاش منفصل. من الفاتورة، كل المبالغ بتتوزّع من يوم الإصدار حتى لو استحقاقها لسه جاي. «مستحق حتى تاريخ التقرير» و«لم يستحق» دايمًا حسب الاستحقاق الفعلي في تاريخ التقرير.</p>
+<p>الدفعات المقدّمة غير الموزّعة والأرصدة الافتتاحية والقيود من غير فاتورة مش داخلة في العينة، عشان كده الإجمالي ممكن يختلف عن كشف الحساب. التصدير لكل النتائج بعد الفلاتر، حتى لو فاتح تفاصيل طرف أو شريحة.</p>
+</details>
+</main>
+<dialog aria-labelledby="heading"><header><h2 id="heading"></h2><button class="clear">إغلاق</button></header><div id="detail"></div></dialog>
+<script>
+'use strict';
+const $=selector=>document.querySelector(selector);
+const models=['جدول الأعمار','تفاصيل الفواتير','حسب الشريحة','أولوية المتابعة','بطاقة الطرف'];
+const colors=['#8195ae','#168447','#2674b4','#d28a18','#b52d3c'];
+const bands=['لم يستحق','٠ إلى ٣٠','٣١ إلى ٦٠','٦١ إلى ٩٠','أكتر من ٩٠'];
+const parties=[
+ ['مدارات للتوريدات','روّاد التعبئة','مصانع الوادي','واحة للتجارة','جسور للتوزيع','الصفوة للمشروعات'],
+ ['مخازن الروضة','أفق للصناعات','مصنع السهل','المنارة للورق','الندى للنقل','دلتا للتغليف']
+];
+const format=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=n=>`<bdi dir="ltr" class="num">${format.format(n/100)}</bdi>`;
+const date=d=>`<bdi dir="ltr">${d.split('-').reverse().join('/')}</bdi>`;
+const sum=(list,key='left')=>list.reduce((total,row)=>total+row[key],0);
+const shift=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10);
+const bucket=age=>age<0?0:age<=30?1:age<=60?2:age<=90?3:4;
+const invoices=[];
+// يوم الاستحقاق بالنسبة لـ 15 ديسمبر، مدة الائتمان، الإجمالي، المسدد، المرتجع.
+// المبالغ بتتخزن بالقروش. حركات العينة مربوطة بالفاتورة وفي نفس العملة.
+function sample(kind,party,age,terms,total,paid=0,returned=0,currency='EGP'){
+ const due=shift('2026-12-15',-age),issued=shift(due,-terms);
+ const id=(kind?'PUR':'SAL')+'-2026-'+String(101+invoices.length).padStart(5,'0');
+ const moves=[];
+ if(returned)moves.push({day:shift(issued,5),field:'returned',amount:Math.round(returned*100)});
+ if(paid)moves.push({day:shift(issued,12),field:'paid',amount:Math.round(paid*100)});
+ invoices.push({kind,party,id,name:parties[kind][party],currency,issued,due,total:Math.round(total*100),moves});
+}
+for(const kind of [0,1]){
+ const rows=[
+ [0,112,30,82000,12000,2500],[0,38,30,34500,4500],[0,-12,30,18500],
+ [1,91,45,45000,9000],[1,60,30,38000,5500,1500],[1,18,30,23600,7200],
+ [2,90,30,54000,8500],[2,0,30,26800,4000],[2,-1,30,18000,0,500],
+ [3,61,30,39000,9500],[3,31,45,18250.75,3250.25],[3,30,30,9700],
+ [4,1,30,34500,2000],[4,-25,45,10500],[5,15,30,21500,3500],[5,78,45,7600],
+ [4,50,30,5000,5000],[5,-40,30,8000],
+ [0,124,30,3200,500,0,'USD'],[2,70,30,1940,200,40,'USD'],[4,44,30,1780,0,80,'USD'],
+ [3,20,30,1200,100,0,'USD'],[1,-8,30,900,300,0,'USD']];
+ rows.forEach(([p,age,terms,total,paid,back,cur],i)=>
+   sample(kind,p,age,terms,total+(kind&&i!==16?(cur?175:1250)*(1+i%4):0),paid,back,cur));
+}
+
+let model,band=-1,focusBand=4,focusParty=0,rows=[],groups=[],scopes=[];
+const fromDue=()=>$('#basis').value==='due';
+const noun=()=>$('#kind').value==='0'?'العميل':'المورد';
+const payment=()=>$('#kind').value==='0'?'المحصّل':'المسدّد';
+const unit=()=>$('#currency').value==='EGP'?'ج.م':'دولار';
+const inside=(list,b)=>list.filter(r=>r.band===b);
+const normalize=s=>s.toLowerCase().replace(/[أإآ]/g,'ا').replace(/[ً-ْ]/g,'');
+function balances(){
+ const day=$('#at').value,basis=$('#basis').value,q=normalize($('#search').value.trim());
+ const result=[];
+ for(const inv of invoices){
+  if(inv.kind!==Number($('#kind').value)||inv.currency!==$('#currency').value||inv.issued>day)continue;
+  if(!normalize(inv.name+' '+inv.id).includes(q))continue;
+  const row={...inv,paid:0,returned:0,age:(Date.parse(day)-Date.parse(inv[basis]))/86400000};
+  for(const m of inv.moves)if(m.day<=day)row[m.field]+=m.amount;
+  row.left=inv.total-row.paid-row.returned;
+  row.band=bucket(row.age);
+  if(row.left>0&&(band===-1||row.band===band))result.push(row);
+ }
+ return result.sort((a,b)=>b.age-a.age||a.id.localeCompare(b.id));
+}
+function link(list,label){
+ if(!list.length)return '<span class="faint">—</span>';
+ return `<button class="link" data-scope="${scopes.push(list)-1}">${label??money(sum(list))}</button>`;
+}
+function table(head,body,foot='',cls=''){
+ return `<div class="scroller"><table class="${cls}"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+ <tbody>${body}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
+}
+function panel(title,hint,content){
+ return `<section class="paper"><div class="spread"><b>${title}</b><small>${hint}</small></div>${content}</section>`;
+}
+const ages=()=>bands.map((_,i)=>i).slice(fromDue()?0:1);
+function matrix(){
+ const cells=list=>ages().map(i=>`<td class="${i===4?'late':''}">${link(inside(list,i))}</td>`).join('')+`<td class="end">${link(list)}</td>`;
+ return panel('توزيع المتبقي على '+($('#kind').value==='0'?'العملاء':'الموردين'),'اضغط على أي مبلغ لمراجعة فواتيره',
+ table([noun(),'الفواتير',...ages().map(i=>bands[i]),'المتبقي'],
+ groups.map(g=>`<tr><th>${link(g.list,g.name)}</th><td>${g.list.length}</td>${cells(g.list)}</tr>`).join(''),
+ `<th>الإجمالي</th><td>${rows.length}</td>${cells(rows)}`,'matrix'));
+}
+const ageText=r=>r.age<0?`باقي ${-r.age} يوم`:r.age;
+function invoiceTable(list,mode='full'){
+ const full=mode==='full',dialog=mode==='dialog';
+ const head=[...(full?[noun()]:[]),'الفاتورة','الإصدار','الاستحقاق','العمر بالأيام',...(full?['الشريحة']:[]),'الإجمالي','المرتجع',payment(),'المتبقي'];
+ return table(head,list.map(r=>`<tr>${full?`<th>${r.name}</th>`:''}
+ <td>${dialog?r.id:link([r],r.id)}</td><td>${date(r.issued)}</td><td>${date(r.due)}</td>
+ <td class="${r.band===4?'neg':''}">${ageText(r)}</td>${full?`<td>${bands[r.band]}</td>`:''}
+ <td>${money(r.total)}</td><td>${money(r.returned)}</td><td>${money(r.paid)}</td><td class="end">${money(r.left)}</td></tr>`).join(''),
+ `<th colspan="${head.length-4}">الإجمالي (${list.length})</th>${['total','returned','paid','left'].map(k=>`<td>${money(sum(list,k))}</td>`).join('')}`);
+}
+function invoiceList(){
+ return panel('الفواتير المفتوحة','من الأقدم للأحدث حسب تاريخ '+(fromDue()?'الاستحقاق':'الفاتورة')+' · اضغط على رقم الفاتورة للحركات',invoiceTable(rows));
+}
+function pick(id,key,title,list,total,selected,color){
+ const ratio=sum(list)*100/total;
+ return `<button class="pick" data-${key}="${id}" aria-pressed="${selected}" ${list.length?'':'disabled'}>
+ <span>${title}</span>${money(sum(list))}<span class="rail"><i style="width:${ratio}%;--color:${color}"></i></span><small>${ratio.toFixed(1)}%</small></button>`;
+}
+function byBand(){
+ if(!inside(rows,focusBand).length)focusBand=rows[0].band;
+ const list=inside(rows,focusBand);
+ const options=ages().map(i=>pick(i,'slice',bands[i],inside(rows,i),sum(rows),i===focusBand,colors[i])).join('');
+ return `<div class="split">${panel('شرائح العمر','النسبة من إجمالي المتبقي',`<div class="choices">${options}</div>`)}
+ ${panel('شريحة '+bands[focusBand]+' · '+money(sum(list)),'اضغط على رقم الفاتورة للتفاصيل',
+ table([noun(),'الفاتورة','الاستحقاق','العمر بالأيام','المتبقي','من الشريحة'],
+ list.map(r=>`<tr><th>${r.name}</th><td>${link([r],r.id)}</td><td>${date(r.due)}</td><td>${ageText(r)}</td><td class="end">${money(r.left)}</td><td>${(r.left*100/sum(list)).toFixed(1)}%</td></tr>`).join(''),
+ `<th colspan="4">إجمالي الشريحة</th><td>${money(sum(list))}</td><td>100%</td>`))}</div>`;
+}
+function priority(){
+ const legend=ages().map(i=>`<span style="--color:${colors[i]}">${bands[i]}</span>`).join('');
+ const ranked=groups.slice().sort((a,b)=>sum(inside(b.list,4))-sum(inside(a.list,4))||b.list[0].age-a.list[0].age);
+ const bar=list=>ages().map(i=>{
+  const part=inside(list,i);
+  if(!part.length)return '';
+  const hint=bands[i]+' · '+format.format(sum(part)/100);
+  return `<button aria-label="${hint}" title="${hint}" data-scope="${scopes.push(part)-1}" style="width:${100*sum(part)/sum(list)}%;--color:${colors[i]}"></button>`;
+ }).join('');
+ return panel('الأكبر فوق ٩٠ يوم، ثم الأقدم',`<span class="legend">${legend}</span>`,
+ table(['الترتيب',noun(),'فاتورة أقدم رصيد','العمر بالأيام','نسب الشرائح لكل طرف','أكتر من ٩٠','المتبقي'],
+ ranked.map(({name,list},i)=>`<tr><td>${i+1}</td><th>${link(list,name)}</th><td>${link([list[0]],list[0].id)}</td><td>${ageText(list[0])}</td>
+ <td><div class="rail stack">${bar(list)}</div></td><td class="late">${link(inside(list,4))}</td><td class="end">${link(list)}</td></tr>`).join(''),
+ `<th colspan="5">الإجمالي</th><td>${money(sum(inside(rows,4)))}</td><td>${money(sum(rows))}</td>`));
+}
+function card(){
+ const selected=groups.find(g=>g.party===focusParty)||groups[0];
+ focusParty=selected.party;
+ const options=groups.map(g=>pick(g.party,'party',g.name,g.list,sum(rows),g===selected,'var(--g)')).join('');
+ const sheet=ages().map(i=>`<span>${bands[i]}${money(sum(inside(selected.list,i)))}</span>`).join('');
+ return `<div class="split">${panel('اختار '+noun(),'النسبة من الإجمالي',`<div class="choices">${options}</div>`)}
+ ${panel(selected.name,'المتبقي '+money(sum(selected.list))+' '+unit(),`<div class="sheet">${sheet}</div>`+invoiceTable(selected.list,'card'))}</div>`;
+}
+function show(list){
+ const names=[...new Set(list.map(r=>r.name))];
+ $('#heading').textContent=(names.length===1?names[0]:'كل الأطراف المطابقة')+' · '+format.format(sum(list)/100)+' '+unit();
+ const details=list.length===1?list[0].moves.filter(m=>m.day<=$('#at').value).map(m=>
+   `<span>${m.field==='paid'?payment():'مرتجع آجل'} ${date(m.day)}${money(m.amount)}</span>`).join(''):'';
+ const content=names.map(name=>`${names.length>1?`<p>${name}</p>`:''}${invoiceTable(list.filter(r=>r.name===name),'dialog')}`).join('');
+ $('#detail').innerHTML=`<p>في ${date($('#at').value)} · العمر من ${fromDue()?'الاستحقاق':'الفاتورة'} · ${list.length} فاتورة</p>${content}${details?`<div class="sheet">${details}</div>`:''}`;
+ $('dialog').showModal();
+ $('dialog').scrollTop=0;
+}
+
+function render(){
+ scopes=[];
+ model=Number(location.hash.match(/^#model-([1-5])$/)?.[1]||1);
+ $('nav').innerHTML=models.map((m,i)=>`<button data-model="${i+1}" aria-selected="${i+1===model}"><b>${'١٢٣٤٥'[i]}</b>${m}</button>`).join('');
+ if(!fromDue()&&band===0)band=-1;
+ $('#bands').innerHTML=[-1,...ages()].map(i=>`<button type="button" data-band="${i}" aria-pressed="${band===i}">${bands[i]||'الكل'}</button>`).join('');
+ $('.sub').textContent=($('#kind').value==='0'?'المتبقي على العملاء':'المتبقي للموردين')+' من الفواتير الآجلة المرحّلة · '+unit();
+ const valid=$('#at').validity.valid;
+ rows=valid?balances():[];
+ groups=[...new Set(rows.map(r=>r.party))].map(p=>{
+  const list=rows.filter(r=>r.party===p);
+  return {party:p,name:list[0].name,list};
+ }).sort((a,b)=>sum(b.list)-sum(a.list));
+ const future=sum(rows.filter(r=>r.due>$('#at').value)),total=sum(rows);
+ const metrics=[['مستحق حتى تاريخ التقرير',total-future],['لم يستحق',future],['عمر أكتر من ٩٠ يوم',sum(inside(rows,4))],['إجمالي المتبقي',total]];
+ $('.metrics').innerHTML=metrics.map(([label,n])=>`<div class="metric">${label}<strong dir="ltr">${format.format(n/100)}</strong></div>`).join('');
+ $('#export').disabled=!rows.length;
+ $('#view').innerHTML=rows.length?[matrix,invoiceList,byBand,priority,card][model-1]():
+ `<div class="paper empty">${valid?'مفيش فواتير مفتوحة مطابقة للفلاتر':'اختار تاريخ صحيح في سنة ٢٠٢٦'}</div>`;
+ $('.verify').hidden=!rows.length;
+ $('.verify').innerHTML=`<span>${groups.length} ${noun()==='العميل'?'عملاء':'موردين'} · ${rows.length} فاتورة</span>
+ <span>إجمالي الفواتير ${money(sum(rows,'total'))} − المرتجع ${money(sum(rows,'returned'))} − ${payment()} ${money(sum(rows,'paid'))} = ${money(total)} ${unit()}</span>`;
+ $('.help').textContent=fromDue()?'يوم الاستحقاق داخل شريحة ٠ إلى ٣٠. الدفعات غير الموزّعة خارج الحساب.':'العمر محسوب من الإصدار حتى لو الاستحقاق لسه جاي. «لم يستحق» جزء من الشرائح المعروضة.';
+}
+function download(){
+ const data=[[noun(),'الفاتورة','العملة','تاريخ التقرير','الإصدار','الاستحقاق','العمر من','الأيام','الشريحة','الإجمالي','المرتجع',payment(),'المتبقي'],
+ ...rows.map(r=>[r.name,r.id,r.currency,$('#at').value,r.issued,r.due,fromDue()?'الاستحقاق':'الفاتورة',r.age,bands[r.band],
+ ...[r.total,r.returned,r.paid,r.left].map(n=>(n/100).toFixed(2))])];
+ const csv=data.map(line=>line.map(v=>`"${v}"`).join(',')).join('\r\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+ a.download=`aging-${rows[0].kind?'suppliers':'customers'}-${rows[0].currency}-${$('#at').value}.csv`;
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('form').onsubmit=e=>e.preventDefault();
+$('form').oninput=render;
+$('form').onreset=()=>{band=-1;focusParty=0;focusBand=4;setTimeout(render)};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)location.hash='model-'+b.dataset.model};
+window.onhashchange=render;
+$('#bands').onclick=e=>{const b=e.target.closest('button');if(b){band=Number(b.dataset.band);render()}};
+$('#view').onclick=e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ if(b.dataset.scope!==undefined)return show(scopes[b.dataset.scope]);
+ if(b.dataset.slice!==undefined)focusBand=Number(b.dataset.slice);
+ if(b.dataset.party!==undefined)focusParty=Number(b.dataset.party);
+ render();
+};
+$('dialog .clear').onclick=()=>$('dialog').close();
+$('#export').onclick=download;
+render();
+</script>
+</body>
+</html>
