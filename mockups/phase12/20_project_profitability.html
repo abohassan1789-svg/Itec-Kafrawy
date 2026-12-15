@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تكلفة وربحية أمر التوريد — A-H CODE</title>
+<style>
+:root{--g:#137a38;--deep:#0f6330;--ink:#132747;--tx:#182334;--mut:#526276;--line:#d9e1e9;--mint:#e5f7eb;--pos:#076832;--neg:#ad1928;--blue:#19569a;--shadow:0 2px 5px #1228430b,0 4px 12px #12284307}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:var(--tx);font:600 15px/1.45 Cairo,"Segoe UI",Tahoma,Arial,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:transparent;padding:0;border:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4286dd;outline-offset:2px}
+svg{width:1.23em;height:1.23em;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0;vertical-align:middle}
+.frame{width:min(100% - 40px,1540px);margin:auto}
+header{background:var(--deep);color:white}
+header .frame,.head,.spread,.verify,dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header .frame{height:43px;font-size:17px;font-weight:750}
+header b[dir]{font:800 18px "Segoe UI",sans-serif;letter-spacing:.2px}
+main{padding:12px 0 22px}
+.paper,nav,.metric,.verify,.filters,dialog{border-radius:10px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);padding:3px;gap:2px}
+nav button{min-height:40px;border-radius:7px;font-size:clamp(13px,1.15vw,16px);font-weight:750;gap:10px;position:relative;padding:4px}
+nav button:not(:first-child):before{content:'';height:55%;width:1px;background:var(--line);position:absolute;right:-1px}
+nav b{font:700 1em "Segoe UI",sans-serif}
+nav button:hover,.control:hover,.clear:hover{background:#edf5ef}
+nav button[aria-selected=true]{background:var(--g);color:white}
+.head{margin:16px 0}
+h1,h2,p{margin:0}
+h1{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:clamp(23px,2vw,32px);line-height:1.3;font-weight:800}
+h1 svg{color:var(--g);width:1.08em}
+.sub{color:var(--mut);font-size:14px;margin-top:3px}
+.actions small{color:var(--mut);border-left:1px solid #bcc7d4;padding-left:16px;margin-left:6px;font-size:14px}
+.control,select,.clear{border:1px solid #b8c5d3;border-radius:7px;background:white;padding:5px 12px;min-height:34px}
+.control{box-shadow:var(--shadow);font-weight:700}
+.filters{padding:10px 16px;gap:12px 22px;flex-wrap:wrap;font-size:14px}
+select{min-width:140px;padding-inline-end:6px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.metric{--tone:var(--ink);border-top:4px solid var(--tone);padding:10px 15px 12px;position:relative;text-align:center}
+.metric label{justify-content:center;font-weight:700}
+.metric strong{font:800 clamp(21px,1.8vw,30px)/1.25 "Segoe UI",Arial,sans-serif;color:var(--tone);margin-top:3px;display:block}
+.paper{overflow:hidden;min-width:0}
+.scroller{overflow:auto}
+table{width:100%;border-spacing:0;line-height:1.3;font-size:15px;font-variant-numeric:tabular-nums;text-align:center}
+td,th{padding:9px 12px;white-space:nowrap}
+th{text-align:center;font-weight:700}
+tbody td,tbody th{border-bottom:1px solid #e4e9ef}
+tr>:first-child{text-align:right}
+td bdi,.num{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.faint{color:#798899}
+tfoot{background:var(--ink);color:white;font-size:17px}
+tfoot td,tfoot th{padding-block:10px}
+.verify{margin-top:14px;padding:12px 18px;background:var(--mint);border-color:#b9e2c7;color:#0a5829;font-size:15px;flex-wrap:wrap}
+dialog{width:min(850px,94vw);padding:0;overflow:hidden;color:var(--tx);border:0}
+dialog::backdrop{background:#10253b70}
+dialog header{padding:12px 16px}
+dialog .scroller{max-height:60vh}
+dialog table{min-width:550px}
+dialog h2{font-size:18px}
+dialog p{padding:12px 16px;color:var(--mut)}
+dialog .clear{color:var(--ink);padding:4px 7px}
+dialog th,dialog td{padding:10px}
+[hidden]{display:none!important}
+button,select{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+nav b{font-size:14px;border:1px solid;border-radius:50%;width:23px;line-height:21px}
+.actions,.filters label,.tools,.verify span{display:flex;align-items:center;gap:9px}
+.actions .control{color:var(--g);border-color:#93baa2;white-space:nowrap}
+.filters{display:grid;grid-template-columns:1fr 1fr 1.25fr 1.6fr auto;margin-top:12px;gap:12px;padding:12px}
+select,input{flex:1;min-width:0;width:100%;height:36px}
+input{border:1px solid #b8c5d3;border-radius:7px;padding:5px 10px}
+.tools{grid-column:1/-1;flex-wrap:wrap}
+.tools button{border:1px solid #c6d4df;padding:5px 12px;border-radius:7px}
+.tools button:hover,.tools button[aria-pressed=true]{background:#e7f7ec;color:#096332;border-color:#8bc5a2}
+.tools small{margin-inline-start:auto;color:var(--mut);font-size:13px}
+
+.metric{padding:8px}
+.metric strong{font-size:clamp(18px,1.6vw,24px)}
+.metric:last-child{background:var(--mint);--tone:var(--pos)}
+.spread{padding:10px 15px;color:var(--ink);flex-wrap:wrap}
+.spread small,.category,.note{font-size:13px;color:var(--mut)}
+.scroller{max-height:max(375px,calc(100vh - 485px))}
+thead th{background:var(--g);color:white;border-left:1px solid #ffffff38;padding-block:11px;position:sticky;top:0;z-index:2}
+thead th.end{background:#213d5c}
+tfoot td,tfoot th{position:sticky;bottom:0;background:var(--ink);font-size:15px;z-index:1}
+tbody tr:hover{background:#f1faf4}
+
+.filters{grid-template-columns:1fr 1.2fr 1.15fr 1.65fr auto}
+.filters label{white-space:nowrap;min-width:0}
+.tools small{margin:0}
+
+.metric:nth-child(2){--tone:var(--blue)}
+.metric:nth-child(3){--tone:var(--neg)}
+.link{color:var(--blue);font-weight:700}
+.link:hover{text-decoration:underline}
+td .link,tfoot button{display:block;width:100%}
+
+@media(min-width:901px) and (max-height:820px){
+ main{padding-top:2px}.head{margin:8px 0}.filters{margin-top:8px;padding-block:7px;row-gap:7px}
+ .metrics{margin:9px 0}.metric{padding:5px}.spread{padding-block:7px}
+ td,th{padding-block:7px}
+}
+tfoot .link:hover{color:#c2e9d1}
+.empty{text-align:center;padding:44px 10px;color:var(--mut)}
+.split{display:grid;grid-template-columns:minmax(320px,1fr) minmax(0,2.15fr);gap:12px;align-items:start}
+.pick{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 16px;text-align:right;border-top:1px solid var(--line);width:100%}
+.pick:hover,.pick[aria-pressed=true]{background:#ecf8ef}
+.pick[aria-pressed=true]{box-shadow:inset -4px 0 var(--g)}
+.pick small{color:var(--mut);text-align:left}
+.rail{align-self:center;height:10px;background:#e1e9ef;display:flex;border-radius:4px;overflow:hidden}
+.rail i{background:var(--color)}
+
+.sheet{background:#f1f6fa;padding:14px;display:flex;gap:16px;justify-content:space-around;flex-wrap:wrap}
+.sheet span{color:var(--mut);font-size:14px;text-align:center}
+.sheet bdi{display:block;color:var(--ink);font-size:17px}
+
+.help,details{color:var(--mut);font-size:14px;margin:10px 2px}
+summary{cursor:pointer;color:var(--blue);width:fit-content}
+details p{padding-top:5px}
+dialog{max-height:92vh;overflow:auto;width:min(1090px,96vw)}
+dialog header{position:sticky;top:0;z-index:4}
+dialog .scroller{max-height:48vh}
+dialog .sheet{justify-content:flex-start;gap:26px}
+.verify{font-size:14px;margin-top:10px;padding:9px 13px}
+.verify span{flex-wrap:wrap}
+@media(max-width:1100px){
+ .frame{width:calc(100% - 24px)}nav button{gap:5px}
+ .filters{grid-template-columns:1fr 1.1fr 1.1fr 1.2fr auto;gap:8px;padding:10px}
+ .filters label{gap:5px}td,th{padding:9px;font-size:14px}
+ .split{grid-template-columns:1fr}.choices{display:grid;grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:900px){
+ .filters,.metrics,nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ nav button:last-child,#reset{grid-column:1/-1}nav button:before{display:none}
+ nav button{background:#f1f5f9;min-height:35px}
+ .head .actions{flex-direction:column;gap:4px}.actions small{border:0;padding:0;margin:0;font-size:12px}
+ .filters label{font-size:13px}select,input{padding:4px;font-size:13px}
+ .tools{gap:5px}.tools button{padding:5px 7px;font-size:12px}
+
+ .scroller{max-height:60vh}.metrics{margin:10px 0}.metric{font-size:13px;padding:6px 3px}
+ .metric strong{font-size:17px}.head{margin:10px 0}h1{font-size:21px}
+ .sub,.control,.verify,.help{font-size:12px}.control{padding:4px 7px}
+ header .frame,header b[dir]{font-size:14px}.frame{width:calc(100% - 16px)}
+ .pick{padding:10px}.spread{font-size:14px;padding:9px}
+
+ .matrix tbody th{background:white}.matrix tfoot th{z-index:2}.matrix thead th:first-child{z-index:3}
+}
+@media(max-width:550px){
+ .choices{grid-template-columns:1fr}.filters label{display:grid;grid-template-columns:100%;gap:2px}
+ .sheet{gap:10px}.sheet bdi{font-size:15px}.actions{flex-shrink:0}
+}
+.filters{grid-template-columns:1fr 1fr 1.2fr 1.65fr auto}
+.metric:nth-child(3){--tone:var(--pos)}
+.metric.loss{--tone:var(--neg);background:#fff4f4}
+.tools #customer{margin-inline-start:auto;flex:0 1 208px}
+#periods{display:flex;gap:6px;flex-wrap:wrap}
+td,th{padding-inline:9px}
+tbody td.gain{background:#ebf8ef}
+tbody td.loss{background:#fff2f3}
+.gain,.gain .link{color:var(--pos)}
+.loss,.loss .link{color:var(--neg)}
+tfoot td,tfoot td .link{color:white!important}
+th .link{justify-content:flex-start;display:flex;gap:10px;text-align:right}
+th .link bdi{font-size:13px;color:#526276}
+th small{display:block;color:var(--mut);font-size:12px;font-weight:600;margin-top:3px}
+.choices{max-height:450px;overflow:auto}
+.pick bdi{align-self:center}
+.pick small{text-align:right}
+.pick .num{text-align:left}
+.rail{height:12px;min-width:105px}
+.matrix th,.matrix td{font-size:14px}
+#reset{color:var(--blue)}
+@media(min-width:941px) and (max-height:820px){
+ #view .scroller{max-height:calc(100vh - 421px);min-height:200px}
+ #view .matrix tbody tr>*{padding-block:2px}
+ #view .matrix th small{margin:0}
+ #view thead th,#view tfoot td,#view tfoot th{padding-block:8px}
+ #view .pick{padding-block:8px;gap:5px}
+ #view .spread select{height:30px;min-height:30px;padding-block:1px}
+}
+#view .matrix tbody td{padding-block:8px}
+#view .spread select{flex:none;width:auto}
+.sheet{gap:8px}
+dialog .sheet{justify-content:space-around;gap:10px}
+dialog .sheet span{font-size:13px}
+dialog .sheet bdi{font-size:16px}
+.breakdown td{text-align:center}
+.breakdown tbody tr:nth-last-child(2){background:#eef3f9}
+.breakdown .rail{max-width:275px;margin:auto}
+.breakdown td:last-child{width:35%}
+@media(max-width:940px){
+ .filters{grid-template-columns:repeat(2,minmax(0,1fr))}#reset{grid-column:1/-1}
+ .tools #customer{margin:0}h1{font-size:20px}
+
+ .choices{max-height:240px}
+}
+</style>
+</head>
+<body>
+<header><div class="frame"><span>تقارير الحسابات  /  معاينة التقارير</span><b dir="ltr">A-H CODE</b></div></header>
+<main class="frame">
+<div class="head">
+ <div><h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 15l5-6 4 3 6-8m-5 0h5v5"/></svg>تكلفة وربحية أمر التوريد</h1>
+ <p class="sub">حركة الفترة من القيود المرحّلة · بالجنيه المصري</p></div>
+ <div class="actions"><small>بيانات تجريبية</small><button class="control" id="export" title="ملخص كل الأوامر بعد الفلترة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m4-9-4-4-4 4M4 12v9h16v-9"/></svg>تصدير CSV</button></div>
+</div>
+<nav aria-label="نماذج التقرير"></nav>
+<form class="filters">
+ <label>من<input type="date" id="from" value="2026-07-01" min="2026-07-01" max="2026-12-15" required></label>
+ <label>لحد<input type="date" id="to" value="2026-12-15" min="2026-07-01" max="2026-12-15" required></label>
+ <label>الحالة<select id="status"><option value="">كل الحالات</option><option>جاري</option><option>مقفول</option><option>ملغي</option></select></label>
+ <label>بحث<input type="search" id="query" placeholder="رقم الأمر أو اسمه أو العميل"></label>
+ <button type="reset" id="reset">إعادة ضبط</button>
+ <div class="tools"><div id="periods"><button type="button" data-start="07">كل الفترة</button><button type="button" data-start="10">الربع الأخير</button><button type="button" data-start="12">ديسمبر</button></div>
+ <small>النتيجة</small><select aria-label="نتيجة الأمر" id="result" style="max-width:158px"><option value="">الكل</option><option value="1">رابح</option><option value="-1">خاسر</option><option value="0">تعادل</option></select>
+ <select aria-label="العميل" id="customer"><option value="">كل العملاء</option></select></div>
+</form>
+<section class="metrics" aria-label="إجماليات النتائج"></section>
+<section id="view"></section>
+<div class="verify" role="status"></div>
+<p class="help">المشتريات المباشرة للخدمات فقط. الموزّع هو نصيب الأمر من المصروف المشترك. الهامش بيتحسب من صافي الإيراد الموجب.</p>
+<details><summary>طريقة الحساب وافتراضات المعاينة</summary>
+<p>العينة من ١ يوليو لحد ١٥ ديسمبر ٢٠٢٦. بنعرض الأوامر اللي عليها حركة في الفترة، حسب تاريخ القيد شامل أول وآخر يوم. الحالة هي حالة الأمر الحالية. فلتر النتيجة بيختار الأوامر حسب ربح الفترة بالكامل.</p>
+<p>صافي الإيراد = المبيعات − المرتجعات − الخصم المسموح به. تكلفة المبيعات بعد عكس تكلفة المرتجع. بنخصم مشتريات الخدمات المباشرة مرة واحدة. شراء بضاعة للمخزون مش تكلفة إضافية وقت الشراء.</p>
+<p>المصروف المباشر متحمّل على أمر واحد. الموزّع هو نصيب الأمر من مصروف مشترك قبل ضريبة القيمة المضافة القابلة للخصم، من غير إعادة توزيع بعد الفلترة. قيود الإقفال والمبالغ من غير أمر خارج التقرير.</p>
+<p>ربح الفترة = صافي الإيراد − إجمالي التكلفة. هامش الإجمالي = إجمالي الربح ÷ إجمالي صافي الإيراد. الشرطة معناها إن الهامش غير محسوب أو مفيش حركة. التصدير لملخص كل الأوامر المطابقة.</p>
+</details>
+</main>
+<dialog aria-labelledby="heading"><header><h2 id="heading"></h2><button class="clear">إغلاق</button></header><div id="detail"></div></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const models=['ملخص الأوامر','بطاقة الأمر','تحليل التكلفة','الربح الشهري','تفاصيل القيود'];
+const titles={revenue:'صافي الإيراد',cogs:'تكلفة المبيعات',buy:'مشتريات مباشرة',direct:'مصروف مباشر',shared:'مصروف موزّع',cost:'إجمالي التكلفة',profit:'ربح الفترة',margin:'الهامش'};
+const costs=['cogs','buy','direct','shared'];
+const keys=['revenue',...costs,'cost','profit','margin'];
+const months=['يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const fmt=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const amount=n=>`<bdi dir="ltr" class="num">${fmt.format(n/100)}</bdi>`;
+const percent=n=>n==null?'—':`<bdi dir="ltr" class="num">${n.toFixed(2)}%</bdi>`;
+const date=s=>`<bdi dir="ltr">${s.split('-').reverse().join('/')}</bdi>`;
+const tone=n=>n<0?'loss':n>0?'gain':'';
+const name=p=>`<bdi dir="ltr">${p.code}</bdi> ${p.title}`;
+const orders=[
+ ['شبكة الفرع الرئيسي','مدارات للتوريدات','مقفول'],
+ ['تجهيز خط التعبئة','مصانع الوادي','جاري'],
+ ['إنارة المخزن','جسور للتوزيع','مقفول'],
+ ['تحديث لوحات التحكم','مصانع الوادي','جاري'],
+ ['كابلات مبنى الإدارة','الأفق للمقاولات','جاري'],
+ ['صيانة المحطة','مدارات للتوريدات','مقفول'],
+ ['أعمال المعاينة','بدون عميل','ملغي']
+].map(([title,customer,status],i)=>({title,customer,status,code:'Itec-0'+(41+i),id:i}));
+for(const c of new Set(orders.map(p=>p.customer)))$('#customer').add(new Option(c,c));
+
+// عينة سطور قائمة الدخل فقط. موجب = دائن، سالب = مدين. الحساب بالقروش.
+const ledger=[];
+let seq=0;
+function post(day,type,lines){
+ const serial=String(++seq).padStart(4,'0');
+ for(const [id,key,value,description] of lines){
+  ledger.push({id,key,day:'2026-'+day,month:Number(day.slice(0,2))-7,description,
+   entry:'JE-2026-'+serial,doc:type+'-2026-'+serial,net:Math.round(value*100)});
+ }
+}
+function sale(id,day,gross,cost,discount=0){
+ const entries=[[id,'revenue',gross,'إيراد مبيعات']];
+ if(cost)entries.push([id,'cogs',-cost,'تكلفة البضاعة المباعة']);
+ if(discount)entries.push([id,'revenue',-discount,'خصم مسموح به']);
+ post(day,'INV',entries);
+}
+function direct(id,day,value,label){post(day,'EXP',[[id,'direct',-value,label]])}
+function buy(id,day,value){post(day,'PUR',[[id,'buy',-value,'خدمات تركيب مباشرة']])}
+function split(day,value,shares){
+ if(shares.reduce((n,[,v])=>n+Math.round(v*100),0)!==Math.round(value*100))throw Error('توزيع غير متوازن');
+ post(day,'EXP',shares.map(([id,v])=>[id,'shared',-v,'نقل مشترك من إجمالي '+fmt.format(value)]));
+}
+direct(0,'07-01',3250,'نقل للموقع');
+sale(0,'07-14',158000,88500,2000);
+buy(0,'08-05',12800);
+sale(0,'09-23',96000,50400);
+post('10-04','SRT',[[0,'revenue',-12000,'مرتجع مبيعات'],[0,'cogs',6600,'عكس تكلفة المرتجع']]);
+sale(1,'08-08',135000,88500);
+direct(1,'09-02',9200,'عمالة بالموقع');
+buy(1,'10-10',21700);
+sale(1,'11-16',186000,114000,3000);
+sale(2,'07-22',94000,66000);
+buy(2,'08-15',8500);
+direct(2,'09-12',4600,'اختبارات وتسليم');
+sale(3,'09-18',84000,71500);
+buy(3,'10-14',16600);
+direct(3,'11-23',5200,'انتقالات فنيين');
+sale(4,'10-21',125000,77450.25,1250);
+direct(4,'12-15',3450.50,'توصيل للموقع');
+sale(5,'11-29',30000,0);
+buy(5,'12-06',22000);
+direct(5,'12-12',8000,'أجور صيانة');
+direct(6,'12-03',1750,'معاينة قبل الإلغاء');
+split('08-20',12000,[[0,4800],[1,4600],[2,2600]]);
+split('10-26',9100.50,[[0,3000],[3,4300],[4,1800.50]]);
+split('12-02',6400,[[1,3600],[4,2800]]);
+ledger.sort((a,b)=>a.day.localeCompare(b.day)||a.entry.localeCompare(b.entry));
+function totals(lines){
+ const t={revenue:0,cogs:0,buy:0,direct:0,shared:0};
+ for(const l of lines)t[l.key]+=l.key==='revenue'?l.net:-l.net;
+ t.cost=costs.reduce((v,k)=>v+t[k],0);
+ t.profit=t.revenue-t.cost;
+ t.margin=t.revenue>0?t.profit*100/t.revenue:null;
+ return t;
+}
+let rows=[],lines=[],scopes=[],selected=0,category='cogs',monthKey='profit',sortKey='profit',account='',model=1;
+function link(list,html,title='عرض سطور القيد'){
+ if(!list.length)return html;
+ return `<button class="link" data-open="${scopes.push(list)-1}" title="${title}">${html}</button>`;
+}
+function subset(list,key){
+ if(key==='cost')return list.filter(l=>costs.includes(l.key));
+ if(['profit','margin',''].includes(key))return list;
+ return list.filter(l=>l.key===key);
+}
+function table(head,body,foot='',cls=''){
+ return `<div class="scroller"><table class="${cls}"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+ <tbody>${body}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
+}
+function panel(title,hint,content){
+ return `<section class="paper"><div class="spread"><b>${title}</b>${hint}</div>${content}</section>`;
+}
+function menu(id,options,current,label){
+ return `<select id="${id}" aria-label="${label}">${options.map(([k,v])=>`<option value="${k}" ${current===k?'selected':''}>${v}</option>`).join('')}</select>`;
+}
+const heading=p=>`<th>${link(p.lines,name(p))}<small>${p.customer} · ${p.status}</small></th>`;
+function cell(t,k,list){
+ const v=t[k],matches=subset(list,k);
+ const cls=['profit','margin'].includes(k)?tone(v):'';
+ const text=k==='margin'?percent(v):matches.length?amount(v):'—';
+ return `<td class="${cls}">${v==null?text:link(matches,text)}</td>`;
+}
+function summary(){
+ const order=menu('sort',[['profit','الأعلى ربحًا'],['margin','الأعلى هامشًا'],['cost','الأعلى تكلفة'],['code','رقم الأمر']],sortKey,'ترتيب الأوامر');
+ const ranked=rows.slice().sort((a,b)=>sortKey==='code'?a.id-b.id:(b[sortKey]??-Infinity)-(a[sortKey]??-Infinity));
+ const cells=p=>keys.map(k=>cell(p,k,p.lines)).join('');
+ return panel('ربحية الأوامر · اضغط على المبلغ لمراجعة القيود',order,table(['أمر التوريد',...keys.map(k=>titles[k])],
+ ranked.map(p=>`<tr>${heading(p)}${cells(p)}</tr>`).join(''),`<th>الإجمالي</th>${cells({...totals(lines),lines})}`,'matrix'));
+}
+
+function card(){
+ const p=rows.find(r=>r.id===selected)||rows[0];
+ selected=p.id;
+ const choices=rows.map(r=>`<button class="pick" data-select="${r.id}" aria-pressed="${p===r}"><span>${name(r)}</span><span class="${tone(r.profit)}">${amount(r.profit)}</span><small>${r.customer}</small><small>${r.status}</small></button>`).join('');
+ const body=keys.filter(k=>k!=='margin').map(k=>`<tr><th>${titles[k]}</th>${cell(p,k,p.lines)}<td>${percent(p.revenue>0?p[k]*100/p.revenue:null)}</td></tr>`).join('');
+ return `<div class="split">${panel('اختار أمر التوريد','<small>ربح الفترة</small>',`<div class="choices">${choices}</div>`)}
+ ${panel(name(p),`<small>${p.customer} · ${p.status}</small>`,table(['البند','القيمة','من صافي الإيراد'],body,
+ `<th>هامش الربح</th><td>${percent(p.margin)}</td><td>${link(p.lines,'عرض القيود')}</td>`,'breakdown'))}</div>`;
+}
+function analysis(){
+ const kinds=['cost',...costs];
+ const total=totals(lines);
+ const choices=kinds.map((k,i)=>{
+  const ratio=total.cost>0?total[k]*100/total.cost:null;
+  const color=[ 'var(--ink)','var(--g)','var(--blue)','#c27811','#79559f'][i];
+  return `<button class="pick" data-kind="${k}" aria-pressed="${category===k}"><span>${titles[k]}</span>${amount(total[k])}
+   <span class="rail"><i style="width:${Math.max(0,Math.min(100,ratio))}%;--color:${color}"></i></span>${percent(ratio)}</button>`;
+ }).join('');
+ const ranked=rows.slice().sort((a,b)=>b[category]-a[category]);
+ const max=Math.max(1,...ranked.map(p=>Math.abs(p[category])));
+ const body=ranked.map(p=>`<tr>${heading(p)}${cell(p,category,p.lines)}
+ <td><div class="rail"><i style="width:${Math.abs(p[category])*100/max}%;--color:${p[category]<0?'var(--neg)':'var(--g)'}"></i></div></td>
+ <td>${percent(p.cost>0?100*p[category]/p.cost:null)}</td>${cell(p,'profit',p.lines)}</tr>`).join('');
+ return `<div class="split">${panel('اختار بند التكلفة','<small>من إجمالي التكلفة</small>',`<div class="choices">${choices}</div>`)}
+ ${panel(titles[category],'<small>الأحمر عكس تكلفة</small>',table(['أمر التوريد','قيمة البند','حجم البند','من تكلفة الأمر','ربح الفترة'],body,
+ `<th>الإجمالي</th>${cell(total,category,lines)}<td></td><td>${percent(total.cost>0?total[category]*100/total.cost:null)}</td>${cell(total,'profit',lines)}`))}</div>`;
+}
+function monthly(){
+ const first=Number($('#from').value.slice(5,7))-7,last=Number($('#to').value.slice(5,7))-7;
+ const keys=months.map((_,i)=>i).slice(first,last+1);
+ const cells=list=>[...keys,null].map(m=>{
+  const part=m===null?list:list.filter(l=>l.month===m);
+  return cell(totals(part),monthKey,part);
+ }).join('');
+ return panel('مقارنة الشهور · حسب تاريخ القيد',menu('monthly',[['profit','ربح الفترة'],['revenue','صافي الإيراد'],['cost','إجمالي التكلفة']],monthKey,'قيمة المقارنة'),
+ table(['أمر التوريد',...keys.map(i=>months[i]),'كل الفترة'],rows.map(p=>`<tr>${heading(p)}${cells(p.lines)}</tr>`).join(''),
+ `<th>الإجمالي</th>${cells(lines)}`,'matrix'));
+}
+function journal(list,interactive){
+ let debit=0,credit=0;
+ const body=list.map(l=>{
+  debit+=Math.max(0,-l.net);credit+=Math.max(0,l.net);
+  const id=`<bdi dir="ltr">${l.entry}</bdi>`;
+  return `<tr><th>${interactive?link(list.filter(r=>r.entry===l.entry),id,'بنود القيد المطابقة'):id}</th><td>${date(l.day)}</td>
+  <td>${orders[l.id].code}</td><td>${l.doc}</td><td>${l.description}</td>
+  <td>${l.net<0?amount(-l.net):'—'}</td><td>${l.net>0?amount(l.net):'—'}</td><td class="${tone(l.net)}">${amount(l.net)}</td></tr>`;
+ }).join('');
+ return table(['رقم القيد','التاريخ','الأمر','المستند','البيان','مدين','دائن','أثر الربح'],body,
+ `<th colspan="5">إجمالي السطور المعروضة</th><td>${amount(debit)}</td><td>${amount(credit)}</td><td>${amount(credit-debit)}</td>`);
+}
+function ledgerView(){
+ const options=[['','كل البنود'],...['revenue',...costs].map(k=>[k,titles[k]])];
+ const list=subset(lines,account);
+ return panel('سطور قائمة الدخل فقط · اضغط على رقم القيد لمراجعة السطور المطابقة',menu('account',options,account,'بند القيد'),
+ list.length?journal(list,true):'<p class="empty">مفيش حركة للبند ده في النتائج.</p>');
+}
+function show(list){
+ const ids=new Set(list.map(l=>l.id)),t=totals(list);
+ $('#heading').textContent=ids.size===1?'تفاصيل '+orders[list[0].id].code+' · '+orders[list[0].id].title:'تفاصيل المبلغ · '+ids.size+' أوامر';
+ $('#detail').innerHTML=`<div class="sheet">${['revenue',...costs,'profit'].map(k=>`<span>${k==='profit'?'أثر السطور على الربح':titles[k]}${amount(t[k])}</span>`).join('')}</div>
+ ${journal(list,false)}<p>السطور المؤثرة في المبلغ المختار فقط · الأثر على الربح = دائن − مدين. المبالغ بالجنيه.</p>`;
+ $('dialog').showModal();
+ $('dialog').scrollTop=0;
+}
+function normalize(s){return s.trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/[ً-ْ]/g,'')}
+function render(){
+ scopes=[];
+ model=Number(location.hash.match(/^#model-([1-5])$/)?.[1]||1);
+ $('nav').innerHTML=models.map((m,i)=>`<button data-model="${i+1}" aria-selected="${i+1===model}"><b>${'١٢٣٤٥'[i]}</b>${m}</button>`).join('');
+ const from=$('#from').value,to=$('#to').value,query=normalize($('#query').value);
+ const status=$('#status').value,customer=$('#customer').value,result=$('#result').value;
+ const valid=$('form').checkValidity()&&from<=to;
+ for(const b of document.querySelectorAll('[data-start]'))b.setAttribute('aria-pressed',from==='2026-'+b.dataset.start+'-01'&&to==='2026-12-15');
+ rows=[];
+ if(valid)for(const p of orders){
+  if((status&&p.status!==status)||(customer&&p.customer!==customer)||!normalize([p.code,p.title,p.customer].join(' ')).includes(query))continue;
+  const part=ledger.filter(l=>l.id===p.id&&l.day>=from&&l.day<=to);
+  const t=totals(part);
+  if(part.length&&(!result||Number(result)===Math.sign(t.profit)))rows.push({...p,...t,lines:part});
+ }
+ const ids=new Set(rows.map(r=>r.id));
+ lines=ledger.filter(l=>l.day>=from&&l.day<=to&&ids.has(l.id));
+ const t=totals(lines);
+ $('.metrics').innerHTML=['revenue','cost','profit','margin'].map(k=>`<div class="metric ${t[k]<0?'loss':''}">${titles[k]}<strong>${k==='margin'?percent(t[k]):amount(t[k])}</strong></div>`).join('');
+ $('#export').disabled=!rows.length;
+ $('#view').innerHTML=rows.length?[summary,card,analysis,monthly,ledgerView][model-1]():
+ `<p class="paper empty">${valid?'مفيش أوامر عليها حركة مطابقة للفلاتر.':'اختار فترة صحيحة من ١ يوليو لحد ١٥ ديسمبر ٢٠٢٦.'}</p>`;
+ $('.verify').hidden=!rows.length;
+ $('.verify').innerHTML=`<span>عدد الأوامر ${rows.length} · رابح ${rows.filter(p=>p.profit>0).length} · خاسر ${rows.filter(p=>p.profit<0).length} · تعادل ${rows.filter(p=>!p.profit).length}</span>
+ <span>صافي الإيراد ${amount(t.revenue)} − التكلفة ${amount(t.cost)} = الربح ${amount(t.profit)} ج.م</span>`;
+}
+function download(){
+ const data=[['من','لحد','رقم الأمر','الاسم','العميل','الحالة',...keys.map(k=>titles[k])],
+ ...rows.map(p=>[$('#from').value,$('#to').value,p.code,p.title,p.customer,p.status,...keys.map(k=>k==='margin'?(p.margin==null?'':p.margin.toFixed(2)+'%'):(p[k]/100).toFixed(2))])];
+ const csv=data.map(line=>line.map(v=>`"${v}"`).join(',')).join('\r\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+ a.download=`orders-${$('#from').value}-${$('#to').value}.csv`;
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('form').onsubmit=e=>e.preventDefault();
+$('form').oninput=render;
+$('form').onreset=()=>{selected=0;category='cogs';account='';monthKey='profit';sortKey='profit';setTimeout(render)};
+$('#periods').onclick=e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ $('#from').value='2026-'+b.dataset.start+'-01';
+ $('#to').value='2026-12-15';
+ render();
+};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)location.hash='model-'+b.dataset.model};
+window.onhashchange=render;
+$('#view').onclick=e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ if(b.dataset.open!==undefined)return show(scopes[b.dataset.open]);
+ if(b.dataset.select!==undefined)selected=Number(b.dataset.select);
+ if(b.dataset.kind)category=b.dataset.kind;
+ render();
+};
+$('#view').onchange=e=>{
+ if(e.target.id==='sort')sortKey=e.target.value;
+ if(e.target.id==='monthly')monthKey=e.target.value;
+ if(e.target.id==='account')account=e.target.value;
+ render();
+};
+$('dialog .clear').onclick=()=>$('dialog').close();
+$('#export').onclick=download;
+render();
+</script>
+</body>
+</html>

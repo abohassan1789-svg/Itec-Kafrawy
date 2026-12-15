@@ -5,6 +5,12 @@
 
 ## 📝 سجل التحديثات (الأحدث فوق)
 
+### 2026-12-15 — تكلفة وربحية أمر التوريد ✅ النموذج الأول
+- تنفيذ ملخص الأوامر والتفاصيل والتصدير في project_profitability_repository وproject_profitability_service وproject_profitability_screen. تسجيل الشاشة والصلاحيات في screen_registry وpermission_registry. إضافة test_project_profitability وتحديث test_main_window وtest_security. نجح ٩٧٣ اختبار للمشروع. مطابقة مع قائمة الدخل ومراجعة لقطات Qt وإكسل وCSV وتحديث الخطة وPDF. من غير migration.
+
+### 2026-12-15 — ٥ نماذج لتكلفة وربحية أمر التوريد
+- رفع أعمار الديون على main في bc8e449 بعد ٩٦٦ اختبار ناجح. [معاينة الأوامر](../../mockups/phase12/20_project_profitability.html) بعينة تجريبية مستقلة عن القاعدة. مراجعة ٣٠٠ فترة ومطابقة أثر القيود، والفلاتر والتفاصيل وCSV على Chrome وتحديث القرارات والخطة وPDF. الخطوة الجاية اختيار النموذج.
+
 ### 2026-12-15 — أعمار الديون ✅ النموذج الأول
 - تنفيذ جدول العملاء والموردين وتفاصيله في debt_aging_repository وdebt_aging_service وdebt_aging_screen، وتسجيله في permission_registry وscreen_registry. إضافة test_debt_aging وتحديث test_security وtest_main_window. مراجعة لقطات Qt والتصدير وإجماليات المستندات بقاعدة اختبار منفصلة. نجح ٩٦٦ اختبار للمشروع. تحديث خطة التنفيذ وPDF، من غير migration.
 

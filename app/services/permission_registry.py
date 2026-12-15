@@ -335,6 +335,8 @@ SECTIONS: tuple[Section, ...] = (
             # المأثّر على الحسابات داخل والباقي بـ ☑ «الصرف الوهمي» (مش داخل في الصافي) · التكلفة والربح من «⚙ الأعمدة».
             Target("sales_report", "تقرير المبيعات", "Sales Report", kind="report", icon="📊",
                    actions=("view", "export")),
+            Target("project_profitability", "تكلفة وربحية أمر التوريد", "Supply Order Profitability",
+                   kind="report", icon="📈", actions=("view", "export")),
         ), icon="🛒"),
         Group("الخزينة والسندات", (
             # تقرير سندات الصرف (2026-12-11 — النموذج 1 «سطر لكل سند»): السندات بس (مفيش شيكات ولا فواتير نقدي) ·
