@@ -5,6 +5,9 @@
 
 ## 📝 سجل التحديثات (الأحدث فوق)
 
+### 2026-12-15 — كشف إعادة تقييم العملات ✅
+- رفع الأصناف الراكدة والإهلاك على main في 366ad6d بعد ٩٥٠ اختبار ناجح. تنفيذ كشف العملات محليًا بطلب المستخدم بنفس تصميم تقييم المخزون من غير نماذج. fx_revaluation_report_repository وfx_revaluation_report_service وfx_revaluation_report_screen ومشاركة الجدول والمطابقة وتنسيق إكسل مع stock_valuation_screen في valuation_report_base. تسجيل الشاشة وصلاحياتها، اختبارات test_fx_revaluation_report والقائمة والأمان، مقارنة لقطات المخزون قبل وبعد على مقاسين وتحديث الخطة وPDF. من غير migration.
+
 ### 2026-12-15 — تقرير الإهلاك ✅
 - تنفيذ النموذج الأول «الفئات والأصول» في depreciation_report_repository وdepreciation_report_service وdepreciation_report_screen. تسجيل الشاشة وصلاحيات العرض والتصدير في screen_registry وpermission_registry. اختبار test_depreciation_report على PostgreSQL مؤقت، ومراجعة لقطات Qt وتصدير إكسل وCSV وتحديث اختبارات القائمة والأمان والخطة وPDF. من غير migration.
 

@@ -388,6 +388,10 @@ SECTIONS: tuple[Section, ...] = (
             Target("depreciation_report", "تقرير الإهلاك", "Depreciation Report",
                    kind="report", icon="📉", actions=("view", "export")),
         ), icon="📉"),
+        Group("تقارير العملات", (
+            Target("fx_revaluation_report", "كشف إعادة تقييم العملات", "FX Revaluation Report",
+                   kind="report", icon="💱", actions=("view", "export")),
+        ), icon="💱"),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
         Group("الإعدادات العامة", (
