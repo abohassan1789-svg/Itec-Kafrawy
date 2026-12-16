@@ -179,6 +179,18 @@ def render(data: dict) -> str:
                 f'<td class="st">{chip(it["status"], it.get("date", ""))}</td>'
                 "</tr>"
             )
+        rules = ph.get("report_rules")
+        if rules:
+            groups = []
+            for group in rules["groups"]:
+                points = "".join(f"<li>{rich(point)}</li>" for point in group["points"])
+                groups.append(f'<h3>{esc(group["title"])}</h3><ul>{points}</ul>')
+            sections.append(f"""
+<section class="report-rules" id="report-rules">
+  <h2>المرحلة {esc(ph["id"])} — {esc(rules["title"])}</h2>
+  <p>{rich(rules["intro"])}</p>
+  {''.join(groups)}
+</section>""")
         sections.append(f"""
 <section class="phase" style="--c:{color}">
   <table class="items">
@@ -314,6 +326,13 @@ def render(data: dict) -> str:
   .items .head-cell {{ padding: 0; border: none; text-align: right; font-weight: normal; }}
   .nw {{ white-space: nowrap; }}
   h2.details {{ break-before: page; }}
+  .report-rules {{ break-before: page; break-after: page; font-size: 10.5pt; line-height: 1.65; }}
+  .report-rules h2 {{ background: {GREEN_DARK}; color: #fff; padding: 12px 16px; margin: 0; }}
+  .report-rules p {{ background: #ECFDF3; padding: 10px 16px; margin: 0; }}
+  .report-rules h3 {{ color: {GREEN_DARK}; padding: 4px 12px; margin: 14px 0 6px;
+                       background: {BG_CONTENT}; border-right: 4px solid {GREEN}; }}
+  .report-rules ul {{ padding-right: 24px; margin: 0; }}
+  .report-rules li {{ margin-bottom: 5px; break-inside: avoid; }}
   .ltr {{ direction: ltr; unicode-bidi: isolate; }}
   .items .cols th {{ text-align: right; font-size: 8.5pt; color: {TEXT_MUTED}; font-weight: 700;
               padding: 4px 8px; border-bottom: 1px solid {BORDER}; }}

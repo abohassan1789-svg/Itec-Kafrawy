@@ -585,3 +585,192 @@ def test_menu_and_registry(env):
         assert code in SCREEN_FACTORIES
         item = nav.find_item(nav.menu_tree(SESSION.can), code)
         assert item is not None and item["module"] == "rep" and item["title"] == title
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_customer_print_preview_filters_and_save(env, monkeypatch, tmp_path, detail):
+    from PySide6.QtWidgets import QFileDialog
+    from app.printing import party_statement
+    from app.services.company_service import CompanyService
+    from tests.helpers import intercept_statement_preview
+
+    CompanyService(env["db"]).seed_logo()
+    monkeypatch.setattr("app.ui.screens.cash_statement_screen.PAGE_SIZE", 2)
+    path = tmp_path / "customer.pdf"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a, **_kw: (str(path), ""))
+    calls, previews = [], []
+    original = party_statement.text
+
+    def trace(pdf, x, y, value, *args, **kwargs):
+        calls.append(value)
+        return original(pdf, x, y, value, *args, **kwargs)
+
+    def save(dialog):
+        previews.append(dialog.data)
+        dialog.save_pdf()
+
+    intercept_statement_preview(monkeypatch, save)
+    monkeypatch.setattr(party_statement, "text", trace)
+    screen = make_screen(env, detail)
+
+    def issue():
+        calls.clear()
+        before = len(previews)
+        screen.print_button.click()
+        assert len(previews) == before + 1, env["shown"]
+        assert path.read_bytes() == previews[-1] and previews[-1].startswith(b"%PDF-")
+        assert screen.TITLE in calls and "البيان" in calls
+        assert f"{screen.result['end']:,.2f}" in calls
+        return " ".join(calls)
+
+    try:
+        assert screen.print_button.isVisibleTo(screen) and screen.print_button.isEnabled()
+        screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 1, 1))
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 12, 31))
+        issue()
+        assert "العميل" in calls and "2,528.80" in calls
+        screen.customer_edit.set_value(env["cus"])
+        assert screen.result["pages"] > 1
+        screen._go_page(2)
+        output = issue()
+        assert "العميل" not in calls and "1,529.80" in calls
+        assert "حد الائتمان" in screen.info_label.text() and "31%" in screen.info_label.text()
+        assert "10377" in screen.cheques_label.text()
+        # رقم الشيك بيظهر في بيان الحركة في الكشفين، والملاحظة بعد الإجمالي تخص الإجمالي فقط.
+        assert "10377" in output
+        notes = " ".join(calls[next(i for i, s in enumerate(calls) if s.startswith("إجمالي")) + 1:])
+        assert ("10377" in notes) == (not detail)
+        assert ("205.20" in notes) == detail
+        assert "1,729.80" not in output and "5,000.00" not in output and "31%" not in output
+        assert not any("حد الائتمان" in v or "الرصيد + الشيكات" in v for v in calls)
+        assert "رقم المستند" in calls and "INV-2026" in output
+        assert "USD" in output
+        if detail:
+            assert all(x in calls for x in ("-300.00", "-100.00", "154.00", "25.20",
+                                             "709.20", "500.00", "1,739.00", "2,254.00", "180.00", "10"))
+            assert "تحصيل بشيك / بنك" in calls
+        else:
+            assert all(x in calls for x in ("1,254.00", "205.20", "2,254.00", "عليه (مدين)", "له (دائن)"))
+        screen.project_combo.setCurrentIndex(1)
+        output = issue()
+        assert "PRJ-A" in output and "USD" not in output
+        screen.project_combo.setCurrentIndex(0)
+        screen.currency_combo.setCurrentIndex(screen.currency_combo.findData("USD"))
+        output = issue()
+        assert "USD" in output and "485.00" in calls and "INV-2026" not in output
+        screen.currency_combo.setCurrentIndex(0)
+        screen.set_column_visible("doc_type_name", False)
+        screen.drafts_check.setChecked(True)
+        output = issue()
+        assert "7,777.00" in calls and "9,306.80" in calls
+        assert ("رقم المستند" in calls) == (not detail)
+        screen.drafts_check.setChecked(False)
+        screen.type_combo.setCurrentIndex(screen.type_combo.findData("manual"))
+        screen.find_edit.setText("خصم مسموح")
+        screen.run()
+        output = issue()
+        assert "4.00" in calls and "1,529.80" in calls and "INV-2026" not in output
+        screen.find_edit.setText("لا توجد هذه الحركة")
+        screen.run()
+        issue()
+        assert "لا توجد حركات مطابقة" in calls and "1,529.80" in calls
+        assert not env["shown"]
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_customer_print_permissions_are_independent(env, detail):
+    uid = one(env["db"], "SELECT id FROM sec.app_users WHERE username = %s", DEFAULT_ADMIN_USERNAME)
+    prefix = "rep.customer_statement"
+    current, other = (prefix + "_detail", prefix) if detail else (prefix, prefix + "_detail")
+    SESSION.start({"id": uid, "username": "clerk", "is_admin": False, "full_access": False},
+                  {current + ".view", other + ".view", other + ".export"})
+    screen = make_screen(env, detail)
+    try:
+        assert not screen.print_button.isEnabled()
+        screen._make_preview = lambda *_a: pytest.fail("Missing export permission")
+        screen.preview_report()
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_customer_print_split_and_carry(env, detail, monkeypatch, tmp_path):
+    from PySide6.QtGui import QPdfWriter
+    from PySide6.QtPdf import QPdfDocument
+    from app.printing import party_statement
+    from app.printing.header import CompanyLogo
+    from app.services.company_service import CompanyService
+    from app.ui.common.report_preview import ReportPreview, print_document
+
+    company = CompanyService(env["db"])
+    company.seed_logo()
+    service = env["detail" if detail else "service"]
+    result = service.statement(env["cus"], Y0, Y1, page_size=None)
+    data_rows = lines_of(result)
+    payment = next(r for r in data_rows if r["source_type"] == "customer_receipt")
+    payment["description"] = " ".join(f"تسوية حركة رقم REF-{i:03d}" for i in range(120)) + " " + "XYZ" * 150
+    calls, logos = {}, []
+    render_text, draw = party_statement.text, CompanyLogo.draw
+
+    def capture(pdf, x, y, value, *args, **kwargs):
+        calls.setdefault(pdf.getPageNumber(), []).append((x, y, value))
+        return render_text(pdf, x, y, value, *args, **kwargs)
+
+    def logo(self, pdf, *args):
+        logos.append(pdf.getPageNumber())
+        return draw(self, pdf, *args)
+
+    monkeypatch.setattr(party_statement, "text", capture)
+    monkeypatch.setattr(CompanyLogo, "draw", logo)
+    screen = make_screen(env, detail)
+    screen.customer_edit.set_value(env["cus"])
+    pdf_bytes = screen.render_pdf(result, company, screen.shown_columns(), detail=detail, cards=screen.CARDS)
+    dialog = ReportPreview(screen, screen.TITLE, pdf_bytes)
+    try:
+        document = dialog.document
+        assert document.pageCount() >= 3
+        assert logos == list(range(1, document.pageCount() + 1))
+        assert b"ArialMT" in pdf_bytes and b"Arial-BoldMT" in pdf_bytes
+        assert b"Tahoma" not in pdf_bytes and b"Helvetica" not in pdf_bytes
+        expected = [f"{r['balance']:,.2f}" for r in data_rows] + [f"{result['end']:,.2f}"]
+        printed_balances = []
+        carry = f"{result['prev']:,.2f}"
+        for page, cells in calls.items():
+            size = document.pagePointSize(page - 1)
+            assert size.width() > size.height()
+            assert all(10 < y < party_statement.H - 10 for _, y, _ in cells)
+            assert all(any(s == label for _, _, s in cells) for label in (screen.TITLE, "رقم المستند", "البيان"))
+            label = "رصيد أول المدة" if page == 1 else "رصيد منقول من الصفحة السابقة"
+            row_y = min(y for x, y, s in cells if s == label)
+            assert any(y == row_y and value == carry for x, y, value in cells)
+            for x, y, value in cells:
+                if x < 140 and 32 < y < row_y and value[-1:].isdigit():
+                    printed_balances.append(value)
+                    carry = value
+        assert printed_balances == expected
+        strings = [s for cells in calls.values() for x, y, s in cells]
+        assert all(" ".join(strings).count(f"REF-{i:03d}") == 1 for i in range(120))
+        # إعادة تركيب الكلمة من خلايا البيان فقط، من غير عناوين الصفحات المتكررة.
+        assert "".join(s for s in strings if set(s) <= set("XYZ")) == "XYZ" * 150
+        assert strings.count(payment["doc_no"]) == 1
+        assert sum(s.startswith("إجمالي") for s in strings) == 1
+        assert not any("توقيع" in s or "تجريبية" in s for s in strings)
+        target = tmp_path / "printed.pdf"
+        writer = QPdfWriter(str(target))
+        writer.setResolution(144)
+        print_document(document, writer)
+        del writer
+        printed = QPdfDocument(screen)
+        printed.load(str(target))
+        assert printed.pageCount() == document.pageCount()
+        assert all(printed.pagePointSize(i).width() > printed.pagePointSize(i).height()
+                   for i in range(printed.pageCount()))
+        printed.close()
+    finally:
+        dialog.close()
+        screen.close()
+        screen.deleteLater()

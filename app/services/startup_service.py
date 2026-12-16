@@ -45,8 +45,11 @@ def prepare_database(db: Database, step: StepFn | None = None) -> StartupResult:
         schema_version = migrator.current_version(db)
 
         from app.services.auth_service import AuthService
+        from app.services.company_service import CompanyService
         from app.services.permissions_sync_service import PermissionsSyncService
 
+        step(91, "تجهيز شعار الشركة…")
+        CompanyService(db).seed_logo()
         step(92, "تجهيز المستخدمين…")
         admin_created = AuthService(db).seed_admin()
         step(96, "مزامنة الصلاحيات…")

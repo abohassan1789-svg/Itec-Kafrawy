@@ -4,18 +4,17 @@
 ┌ [تعديل][حفظ][إلغاء][تحديث][خروج]                                   (عرض) ┐
 ├──────────────────────────────────────┬──────────────────────────────────────┤
 │ [اللوجو] ┌ البيانات الأساسية ┐        │ ┌ السجل والضرايب ┐                    │
-│ رفع/إزالة└───────────────────┘        │ ┌ الإعدادات المالية ┐ (EGP 🔒 · 14%)   │
+│ عرض فقط  └───────────────────┘        │ ┌ الإعدادات المالية ┐ (EGP 🔒 · 14%)   │
 │ ┌ العنوان والاتصال ┐                  │ ┌ الطباعة ┐                           │
 └──────────────────────────────────────┴──────────────────────────────────────┘
 ```
 * سجل واحد بس للشركة ← مفيش «جديد» ولا «حذف» ولا قائمة بحث.
 * أول مرة (مفيش بيانات): «تعديل» واكتب البيانات ← «حفظ» بيضيفها.
-* العملة الأساسية EGP ثابتة (قرار المستخدم)، واللوجو أقصى 2 ميجا وبيتحفظ مع «حفظ».
+* العملة الأساسية EGP ثابتة (قرار المستخدم)، واللوجو للعرض فقط.
 """
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from PySide6.QtCore import Qt
@@ -24,13 +23,11 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
-    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -39,20 +36,15 @@ from app.repositories.settings_repository import COMPANY_ID
 from app.services.company_service import (
     BASE_CURRENCY,
     BASE_CURRENCY_NAME,
-    MAX_LOGO_BYTES,
     MONTHS_AR,
     CompanyService,
 )
-from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen
 from app.ui.common.data_table import default_format
-from app.ui.common.theme import GREEN, GREEN_DARK, RED, TEXT_MUTED, WARNING_TEXT, button_style
+from app.ui.common.theme import GREEN, TEXT_MUTED, WARNING_TEXT
 
 LOGO_SIZE = 150
 NO_LOGO_TEXT = "لا يوجد لوجو"
-LOGO_FILTER = "الصور (*.png *.jpg *.jpeg *.gif *.bmp *.webp)"
-_MIME_BY_EXT = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
-                ".bmp": "image/bmp", ".webp": "image/webp"}
 _TEXT_WIDGETS = ("name_ar", "name_en", "activity", "address", "city", "phone", "mobile", "email", "website",
                  "commercial_register", "tax_registration_no", "tax_office", "invoice_footer")
 
@@ -75,8 +67,6 @@ class CompanyScreen(BaseScreen):
 
     def __init__(self, company: CompanyService | None = None, parent: QWidget | None = None) -> None:
         self.company = company or CompanyService()
-        self._logo_bytes: bytes | None = None
-        self._logo_mime: str | None = None
         super().__init__(parent)
         self.load(COMPANY_ID)
 
@@ -111,7 +101,6 @@ class CompanyScreen(BaseScreen):
         self.start_month = QComboBox()
         for number, name in enumerate(MONTHS_AR, start=1):
             self.start_month.addItem(name, number)
-        self.print_logo = QCheckBox("اللوجو في الطباعة")
         self.print_name_en = QCheckBox("الاسم بالإنجليزي في الهيدر")
 
         columns = QHBoxLayout(box)
@@ -169,7 +158,6 @@ class CompanyScreen(BaseScreen):
         form.addRow("سطر تحت الفواتير", self.invoice_footer)
         checks = QHBoxLayout()
         checks.setSpacing(18)
-        checks.addWidget(self.print_logo)
         checks.addWidget(self.print_name_en)
         checks.addStretch(1)
         form.addRow("", checks)
@@ -195,27 +183,10 @@ class CompanyScreen(BaseScreen):
             f"QLabel {{ background:#F8FAFC; border:1px dashed {GREEN}; border-radius:10px; "
             "color:#94A3B8; font-weight:800; }")
         column.addWidget(self.logo_preview)
-        buttons = QHBoxLayout()
-        buttons.setSpacing(6)
-        self.upload_logo_button = QPushButton("رفع")
-        self.upload_logo_button.setStyleSheet(button_style(GREEN, GREEN_DARK))
-        self.upload_logo_button.setToolTip("بيتحفظ مع «حفظ» (أقصى 2 ميجا)")
-        self.upload_logo_button.clicked.connect(self._upload_logo)
-        self.remove_logo_button = QPushButton("إزالة")
-        self.remove_logo_button.setStyleSheet(
-            f"QPushButton {{ background:#FFFFFF; color:{RED}; border:1px solid #FCA5A5; border-radius:6px; "
-            "font-weight:800; padding:7px 9px; } QPushButton:hover { background:#FEF2F2; }"
-            "QPushButton:disabled { color:#CBD5E1; border-color:#E2E8F0; }")
-        self.remove_logo_button.setToolTip("بيتشال مع «حفظ»")
-        self.remove_logo_button.clicked.connect(self._remove_logo)
-        buttons.addWidget(self.upload_logo_button)
-        buttons.addWidget(self.remove_logo_button)
-        column.addLayout(buttons)
         return column
 
     def editable_widgets(self) -> list[QWidget]:
-        return [*(getattr(self, n) for n in _TEXT_WIDGETS), self.vat_rate, self.start_month, self.print_logo,
-                self.print_name_en, self.upload_logo_button, self.remove_logo_button]
+        return [*(getattr(self, n) for n in _TEXT_WIDGETS), self.vat_rate, self.start_month, self.print_name_en]
 
     # ---- مفيش قائمة ولا بحث (سجل واحد) -------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
@@ -238,15 +209,14 @@ class CompanyScreen(BaseScreen):
         self.vat_rate.setValue(float(record.get("default_vat_rate") or 0))
         self.start_month.setCurrentIndex(max(0, self.start_month.findData(int(record.get("fiscal_year_start_month")
                                                                               or 1))))
-        self.print_logo.setChecked(bool(record.get("print_logo", True)))
         self.print_name_en.setChecked(bool(record.get("print_name_en", True)))
-        logo, mime = (None, None)
+        logo = None
         if record.get("has_logo"):
             try:
-                logo, mime = self.company.get_logo()
+                logo, _ = self.company.get_logo()
             except Exception:  # noqa: BLE001 — اللوجو مش لازم يوقف عرض البيانات
-                logo, mime = None, None
-        self._set_logo(logo, mime)
+                logo = None
+        self._set_logo(logo)
         if record.get("updated_at"):
             when = default_format("updated_at", record["updated_at"], record)
             self.updated_label.setText(f"آخر تعديل: ⁦{when}⁩")   # التاريخ معزول LTR عشان مايتقلبش
@@ -261,10 +231,7 @@ class CompanyScreen(BaseScreen):
         data.update({
             "default_vat_rate": round(self.vat_rate.value(), 2),
             "fiscal_year_start_month": self.start_month.currentData(),
-            "print_logo": self.print_logo.isChecked(),
             "print_name_en": self.print_name_en.isChecked(),
-            "logo": self._logo_bytes,
-            "logo_mime": self._logo_mime,
         })
         return data
 
@@ -274,9 +241,7 @@ class CompanyScreen(BaseScreen):
         return COMPANY_ID
 
     # ---- اللوجو ------------------------------------------------------------
-    def _set_logo(self, data: bytes | None, mime: str | None) -> None:
-        self._logo_bytes = data or None
-        self._logo_mime = mime if data else None
+    def _set_logo(self, data: bytes | None) -> None:
         pixmap = QPixmap()
         if data and pixmap.loadFromData(data):
             self.logo_preview.setPixmap(pixmap.scaled(LOGO_SIZE - 6, LOGO_SIZE - 6, Qt.KeepAspectRatio,
@@ -284,30 +249,3 @@ class CompanyScreen(BaseScreen):
         else:
             self.logo_preview.setPixmap(QPixmap())
             self.logo_preview.setText(NO_LOGO_TEXT)
-
-    def _upload_logo(self) -> None:
-        if self.mode != "edit":
-            return
-        path, _ = QFileDialog.getOpenFileName(self, "اختيار لوجو الشركة", "", LOGO_FILTER)
-        if path:
-            self.set_logo_file(path)
-
-    def set_logo_file(self, path: str) -> bool:
-        try:
-            with open(path, "rb") as handle:
-                data = handle.read()
-        except OSError as exc:
-            messages.warn(self, "لوجو الشركة", f"تعذّر قراءة الصورة:\n{exc}")
-            return False
-        if len(data) > MAX_LOGO_BYTES:
-            messages.warn(self, "لوجو الشركة", "الصورة أكبر من 2 ميجا — اختار صورة أصغر.")
-            return False
-        if not QPixmap().loadFromData(data):
-            messages.warn(self, "لوجو الشركة", "الملف ده مش صورة — اختار صورة PNG أو JPG.")
-            return False
-        self._set_logo(data, _MIME_BY_EXT.get(os.path.splitext(path)[1].lower(), "image/png"))
-        return True
-
-    def _remove_logo(self) -> None:
-        if self.mode == "edit":
-            self._set_logo(None, None)

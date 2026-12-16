@@ -22,6 +22,11 @@ def resource_root() -> Path:
     return Path(bundle) if bundle else app_root()
 
 
+def company_logo_path() -> Path:
+    """أصل التثبيت والرئيسية فقط. الطباعة بتقرأ الشعار من القاعدة."""
+    return resource_root() / "app" / "assets" / "home" / "company_logo.png"
+
+
 def user_data_dir() -> Path:
     """%LOCALAPPDATA%\\ITEC (اللوج وإعدادات المستخدم) — وإلا فولدر جنب البرنامج."""
     local = os.getenv("LOCALAPPDATA")

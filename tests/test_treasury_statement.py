@@ -316,6 +316,7 @@ def test_screen_export_permission(env):
     screen = make_screen(env)
     try:
         assert screen.result is not None and not screen.export_button.isEnabled()
+        assert not screen.print_button.isEnabled()
     finally:
         screen.close()
         screen.deleteLater()
@@ -331,3 +332,48 @@ def test_menu_and_registry(env):
     assert "treasury_statement" in SCREEN_FACTORIES
     item = nav.find_item(nav.menu_tree(SESSION.can), "treasury_statement")
     assert item is not None and item["module"] == "rep" and item["title"] == "كشف حساب خزينة"
+
+
+def test_print_preview_filters_all_pages_and_save(env, monkeypatch, tmp_path):
+    from app.services.company_service import CompanyService
+    from tests.helpers import intercept_statement_preview
+    from PySide6.QtWidgets import QFileDialog
+
+    assert CompanyService(env["db"]).seed_logo()
+    monkeypatch.setattr("app.ui.screens.cash_statement_screen.PAGE_SIZE", 1)
+    screen = make_screen(env)
+    target = tmp_path / "statement.pdf"
+    captured = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **kw: (str(target), ""))
+
+    def save(preview):
+        captured.append(preview.document.getAllText(0).text())
+        preview.save_pdf()
+
+    intercept_statement_preview(monkeypatch, save)
+    try:
+        assert screen.print_button.isEnabled()
+        screen.treasury_edit.set_value(tid(env["db"], "TRS-001"))
+        assert screen.result["pages"] == 4
+        screen._go_page(2)
+        screen.print_button.click()
+        assert captured, env["shown"]
+        assert all(s in captured[-1] for s in ("10/01/2026", "05/02/2026", "01/03/2026", "01/04/2026", "900.00"))
+        assert target.read_bytes().startswith(b"%PDF-")
+        screen.find_edit.setText("سداد")
+        screen.run()
+        screen.print_button.click()
+        assert len(captured) == 2
+        assert "05/02/2026" in captured[-1] and "10/01/2026" not in captured[-1] and "900.00" in captured[-1]
+        screen.find_edit.clear()
+        screen.drafts_check.setChecked(True)
+        screen.print_button.click()
+        assert "8,677.00" in captured[-1]
+        screen.find_edit.setText("لا يوجد هذا البيان")
+        screen.run()
+        screen.print_button.click()
+        assert len(captured) == 4 and "8,677.00" in captured[-1] and "05/02/2026" not in captured[-1]
+        assert not env["shown"]
+    finally:
+        screen.close()
+        screen.deleteLater()

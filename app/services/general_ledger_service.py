@@ -246,7 +246,7 @@ class GeneralLedgerService:
                 if not ln["grp_is_leaf"]:
                     title += "  (بكل اللي تحته)"
                 if int(ln["srn"]) == 1:
-                    add("group", label=title, account_id=g, account_code=ln["grp_code"])
+                    add("group", label=title, account_id=g, account_code=ln["grp_code"], lines=int(gi["lines"]))
                     add("prev", label=f"⏮ رصيد سابق (قبل {from_text})", balance=prev, account_id=g)
                 else:
                     add("group", label=f"{title}  (تكملة)", account_id=g, account_code=ln["grp_code"])

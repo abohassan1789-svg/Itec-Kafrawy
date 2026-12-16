@@ -23,10 +23,44 @@ def _result(kind, title, lines, detail, balances, movements, note, missing=0):
                 lines=lines, balances=balances, movements=movements, missing=missing)
 
 
+def _link_note(kind, missing, examples, gap):
+    if not missing:
+        return "الحساب مربوط" if kind == "cash" else "كل السطور مربوطة"
+    first = examples[0]
+    if kind == "cash":
+        reason = "الحساب غير مربوط بخزينة"
+    else:
+        party = "عميل" if kind == "customers" else "مورد"
+        if missing == 1:
+            side = " مدين" if first.get("debit") else " دائن" if first.get("credit") else ""
+            reason = f"سطر{side} بلا {party}"
+        elif missing == 2:
+            reason = f"سطران بلا {party}"
+        else:
+            reason = f"سطور بلا {party} (عددها {missing})"
+    if first.get("entry_no"):
+        ref = f"القيد {first['entry_no']}"
+    elif first.get("source_no"):
+        ref = f"المستند {first['source_no']}"
+    else:
+        ref = ""
+    if ref and missing == 1 and kind == "cash" and gap:
+        return f"{ref} ظهر في الأستاذ فقط لأن الحساب غير مربوط بخزينة."
+    second_no = examples[1].get("entry_no") if missing == 2 else None
+    if second_no and first.get("entry_no") and second_no != first["entry_no"]:
+        reason += f" في القيدين {first['entry_no']} و{second_no}"
+    elif ref:
+        reason += f" في {ref}" if missing <= 2 else f" · منها {ref}"
+    if not gap:
+        return reason + ". تساوى المدين والدائن فالصافي صفر."
+    return reason + ". " + ("ظهر في الأستاذ فقط." if missing == 1 else "السطور ظهرت في الأستاذ فقط.")
+
+
 def linked_account(account, lines):
     kind = account["kind"]
     by_holder = defaultdict(lambda: ZERO)
     missing = 0
+    examples = []
     running = ZERO
     for line in lines:
         holder = line[kind]
@@ -34,19 +68,40 @@ def linked_account(account, lines):
         if holder:
             by_holder[holder] += value
         else:
+            if missing < 2:
+                examples.append(line)
             missing += 1
             running -= value
         line.update(holder=holder or ("بدون خزينة" if kind == "cash" else "بدون طرف"),
                     detail=value if holder else ZERO, change=ZERO if holder else -value, running=running)
     balances = [dict(holder=k, balance=v) for k, v in sorted(by_holder.items())]
-    if kind == "cash":
-        note = "حساب غير مربوط بخزينة" if missing else "الحساب مربوط"
-    else:
-        note = f"سطور بدون طرف ({missing})" if missing else "كل السطور مربوطة"
-    if missing and not running:
-        note += " · صافيها صفر"
+    note = _link_note(kind, missing, examples, running)
     return _result(kind, f"{account['code']} — {account['name']}", lines, sum(by_holder.values(), ZERO),
                    balances, lines, note, missing)
+
+
+def _inventory_note(days, movement_gap, adjustment):
+    if movement_gap + adjustment == ZERO:
+        return "التقييم مطابق"
+    parts = []
+    if movement_gap:
+        changed = [day for day, amounts in days.items() if amounts["detail"] != amounts["amount"]]
+        first = min(changed)
+        when = f"يوم {first:%d/%m/%Y}"
+        direction = "أعلى" if movement_gap > 0 else "أقل"
+        if len(changed) > 1:
+            parts.append(f"صافي حركة المخزون {direction} من الأستاذ بمقدار {abs(movement_gap):,.2f} "
+                         f"وعدد أيام الاختلاف {len(changed)}، أولها {first:%d/%m/%Y}")
+        elif not days[first]["has_ledger"]:
+            parts.append(f"حركة مخزون بلا قيد أستاذ {when}")
+        elif not days[first]["has_stock"]:
+            parts.append(f"قيد أستاذ بلا حركة مخزون {when}")
+        else:
+            parts.append(f"حركة المخزون {direction} من حركة الأستاذ بمقدار {abs(movement_gap):,.2f} {when}")
+    if adjustment:
+        direction = "أعلى" if adjustment > 0 else "أقل"
+        parts.append(f"تقييم الرصيد بمتوسط التكلفة {direction} من صافي الحركات بمقدار {abs(adjustment):,.2f}")
+    return ". ".join(parts) + "."
 
 
 def inventory(accounts, lines, stock):
@@ -54,13 +109,16 @@ def inventory(accounts, lines, stock):
     valuation = StockValuationService.calculate(scope, stock["valuation"])
     # الحركة بالقيمة الموقّعة، والتقييم النهائي بالمتوسط وتقريب كل رصيد للقرش.
     # ما ننسبش فرق تقييم لمستند بعينه من غير دليل.
-    days = defaultdict(lambda: dict(detail=ZERO, amount=ZERO))
+    days = defaultdict(lambda: dict(detail=ZERO, amount=ZERO, has_stock=False, has_ledger=False))
     for row in daily:
         amounts = days[row["entry_date"]]
+        amounts["has_stock"] = True
         amounts["detail"] += row["detail"]
         amounts["description"] = row["documents"] or "حركة مخزون"
     for line in lines:
-        days[line["entry_date"]]["amount"] += line["amount"]
+        amounts = days[line["entry_date"]]
+        amounts["has_ledger"] = True
+        amounts["amount"] += line["amount"]
     movements = []
     running = ZERO
     for day, amounts in sorted(days.items()):
@@ -69,12 +127,12 @@ def inventory(accounts, lines, stock):
         amounts.setdefault("description", "قيد أستاذ بدون حركة مخزون في اليوم")
         movements.append(dict(entry_date=day, change=change, running=running, **amounts))
     adjustment = valuation["value"] - sum((r["detail"] for r in daily), ZERO)
+    note = _inventory_note(days, running, adjustment)
     if adjustment:
         running += adjustment
         movements.append(dict(entry_date=scope["date_to"], description="فرق التقييم عن قيم الحركات",
                               detail=adjustment, amount=ZERO, change=adjustment, running=running))
     title = "، ".join(a["code"] for a in accounts) or "بدون حساب"
-    note = "التقييم مطابق" if not running else "فرق بين التقييم والأستاذ"
     return _result("inventory", title + " — مخزون الشركة", lines, valuation["value"], valuation["rows"],
                    movements, note)
 

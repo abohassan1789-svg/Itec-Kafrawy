@@ -615,3 +615,280 @@ def test_menu_and_registry(env):
         assert code in SCREEN_FACTORIES
         item = nav.find_item(nav.menu_tree(SESSION.can), code)
         assert item is not None and item["module"] == "rep" and item["title"] == title
+
+
+@pytest.fixture
+def supplier_print(env, monkeypatch, tmp_path):
+    """مراقبة ما رسمه مسار الشاشة فعلاً، مع الحفظ من نافذة المعاينة نفسها."""
+    from PySide6.QtWidgets import QFileDialog
+    from app.printing import party_statement
+    from app.services.company_service import CompanyService
+    from tests.helpers import intercept_statement_preview
+
+    CompanyService(env["db"]).seed_logo()
+    target = tmp_path / "supplier.pdf"
+    snapshots, calls = [], []
+    original = party_statement.text
+
+    def trace(pdf, x, y, value, size=9, color=None, *args, **kwargs):
+        calls.append((pdf.getPageNumber(), x, y, value, color))
+        return original(pdf, x, y, value, size, color, *args, **kwargs)
+
+    def save(dialog):
+        snapshots.append(dialog.data)
+        dialog.save_pdf()
+
+    monkeypatch.setattr(party_statement, "text", trace)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a, **_k: (str(target), ""))
+    intercept_statement_preview(monkeypatch, save)
+
+    def issue(screen):
+        count = len(snapshots)
+        calls.clear()
+        screen.print_button.click()
+        assert len(snapshots) == count + 1, env["shown"]
+        assert target.read_bytes() == snapshots[-1]
+        assert b"ArialMT" in snapshots[-1] and b"Arial-BoldMT" in snapshots[-1]
+        assert b"Tahoma" not in snapshots[-1] and b"Helvetica" not in snapshots[-1]
+        labels = [s for _, _, _, s, _ in calls]
+        assert screen.TITLE in labels and "البيان" in labels
+        assert f"{screen.result['end']:,.2f}" in labels
+        assert not any("تجريبية" in s or "التحصيل" in s or "توقيع" in s for s in labels)
+        return labels, [(s, color) for _, _, _, s, color in calls]
+
+    return issue
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_print_supplier_filters_and_all_pages(env, supplier_print, monkeypatch, detail):
+    monkeypatch.setattr("app.ui.screens.cash_statement_screen.PAGE_SIZE", 2)
+    screen = make_screen(env, detail)
+    try:
+        screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 1, 1))
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 12, 31))
+        assert screen.print_button.isEnabled() and screen.print_button.isVisibleTo(screen)
+        texts, _ = supplier_print(screen)
+        assert "المورد" in texts and "2,378.80" in texts
+        screen.supplier_edit.set_value(env["sup"])
+        assert screen.result["pages"] == 6
+        screen._go_page(2)
+        texts, colors = supplier_print(screen)
+        out = " ".join(texts)
+        assert "المورد" not in texts and "SUB-001" in out and "USD" in out
+        assert "PUR-2026" in out and "رقم المستند" in texts and "1,379.80" in texts
+        assert "1,579.80" not in texts
+        note = " ".join(texts[next(i for i, v in enumerate(texts) if v.startswith("إجمالي"))+1:])
+        if detail:
+            assert "0012002" not in note and "205.20" in note and "4.00" in note
+            assert all(v in texts for v in ("سداد نقدي", "سداد بشيك / بنك", "1,739.00", "709.20", "650.00",
+                                            "-100.00", "154.00", "180.00", "25.20", "150.00", "2,254.00"))
+            assert ("-300.00", "#B91C1C") in colors and ("150.00", "#087443") in colors
+        else:
+            assert "0012002" in note and "200.00" in note
+            assert texts.index("له (دائن)") < texts.index("عليه (مدين)")
+            assert ("1,254.00", "#B91C1C") in colors and ("205.20", "#087443") in colors
+            assert "2,054.00" in texts and "1,674.20" in texts
+        screen.project_combo.setCurrentIndex(1)
+        texts, _ = supplier_print(screen)
+        assert "PRJ-S" in " ".join(texts) and "1,048.80" in texts
+        screen.project_combo.setCurrentIndex(0)
+        screen.currency_combo.setCurrentIndex(screen.currency_combo.findData("USD"))
+        texts, _ = supplier_print(screen)
+        assert "485.00" in texts and "PUR-2026" not in " ".join(texts)
+        screen.currency_combo.setCurrentIndex(0)
+        screen.set_column_visible("doc_type_name", False)
+        screen.drafts_check.setChecked(True)
+        texts, _ = supplier_print(screen)
+        assert "9,156.80" in texts and "7,777.00" in texts
+        assert ("رقم المستند" in texts) == (not detail)
+        screen.drafts_check.setChecked(False)
+        screen.type_combo.setCurrentIndex(screen.type_combo.findData("manual"))
+        screen.find_edit.setText("خصم مكتسب")
+        screen.run()
+        texts, _ = supplier_print(screen)
+        assert "4.00" in texts and "1,379.80" in texts and "PUR-2026" not in " ".join(texts)
+        screen.find_edit.setText("لا يوجد هذا الوصف")
+        screen.run()
+        texts, _ = supplier_print(screen)
+        assert "لا توجد حركات مطابقة" in texts and "1,379.80" in texts
+        assert not env["shown"]
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_print_supplier_zero_and_advance(env, supplier_print, detail):
+    db, sup = env["db"], env["other"]
+    screen = make_screen(env, detail)
+    try:
+        screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 1, 1))
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 12, 31))
+        screen.supplier_edit.set_value(sup)
+        for payment, expected in [(0, 999), (999, 0), (250, -250)]:
+            if payment:
+                entry(db, "2026-08-01", "تسوية حساب المورد", [("2101", payment, 0, sup), ("1105", 0, payment)])
+            screen.run()
+            assert screen.result["end"] == expected == -ledger_end(db, sup)
+            texts, colors = supplier_print(screen)
+            assert ("الرصيد على المورد" in texts) == (expected < 0)
+            if expected < 0:
+                assert ("-250.00", "#B91C1C") in colors
+                assert "إجمالي الفترة والرصيد الختامي" in texts
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_supplier_print_separate_export_permissions(env, detail):
+    uid = one(env["db"], "SELECT id FROM sec.app_users WHERE username = %s", DEFAULT_ADMIN_USERNAME)
+    prefix = "rep.supplier_statement"
+    current, other = (prefix + "_detail", prefix) if detail else (prefix, prefix + "_detail")
+    SESSION.start({"id": uid, "username": "clerk", "is_admin": False, "full_access": False},
+                  {current + ".view", other + ".view", other + ".export", "rep.customer_statement.export"})
+    screen = make_screen(env, detail)
+    try:
+        assert not screen.print_button.isEnabled()
+        screen._make_preview = lambda *_a: pytest.fail("Supplier printing requires this report's export permission")
+        screen.preview_report()
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_supplier_continuation_from_database(env, detail, monkeypatch, tmp_path):
+    """بيان متعدد الأسطر فعلي على قاعدة الاختبار، مع أعمدة مرجع ظاهرة ثم مخفية."""
+    from PySide6.QtGui import QPdfWriter
+    from PySide6.QtPdf import QPdfDocument
+    from app.printing import party_statement
+    from app.printing.reports import visual
+    from app.services.company_service import CompanyService
+    from app.ui.common.report_preview import print_document
+    from tests.helpers import intercept_statement_preview
+
+    db, supplier = env["db"], env["other"]
+    CompanyService(db).seed_logo()
+    parts = [f"بند R{i:03d}" for i in range(48)]
+    note = "\n".join(parts)
+    assert len(note) <= 500
+    movement = entry(db, "2026-08-06", note, [("2101", 271, 0, supplier), ("1105", 0, 271)])
+    saved = []
+    observed = {}
+    original = party_statement.text
+
+    def capture(pdf, x, y, value, *args, **kwargs):
+        observed.setdefault(pdf.getPageNumber(), []).append(value)
+        return original(pdf, x, y, value, *args, **kwargs)
+
+    def print_dialog(dialog):
+        target = tmp_path / f"page-test-{len(saved)}.pdf"
+        writer = QPdfWriter(str(target))
+        writer.setResolution(144)
+        print_document(dialog.document, writer)
+        del writer
+        proof = QPdfDocument(dialog)
+        proof.load(str(target))
+        assert dialog.document.pageCount() == proof.pageCount() >= 2
+        assert all(proof.pagePointSize(i).width() > proof.pagePointSize(i).height() for i in range(proof.pageCount()))
+        proof.close()
+        saved.append(target)
+
+    monkeypatch.setattr(party_statement, "text", capture)
+    intercept_statement_preview(monkeypatch, print_dialog)
+    screen = make_screen(env, detail)
+    try:
+        screen.supplier_edit.set_value(supplier)
+        screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 8, 1))
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 8, 31))
+        row, = lines_of(screen.result)
+        assert row["entry_id"] == movement and row["description"] == note
+        assert row["doc_no"] and row["balance"] == 728
+        for hidden in (False, True):
+            if hidden:
+                for key in ("doc_type_name", "doc_no", "entry_date"):
+                    screen.set_column_visible(key, False)
+            observed.clear()
+            screen.print_button.click()
+            assert len(saved) == 1 + int(hidden), env["shown"]
+            body = []
+            for page, values in observed.items():
+                header = [v for v in values if v.startswith("تابع")]
+                if page == 1:
+                    assert not header
+                else:
+                    assert len(header) == 1 and "رصيد منقول من الصفحة السابقة" in values
+                    pos = values.index("رصيد منقول من الصفحة السابقة")
+                    assert values[pos + 2] == "728.00"
+                    if hidden:
+                        assert header == ["تابع البيان"] and row["doc_no"] not in " ".join(values)
+                    else:
+                        assert row["doc_no"] in header[0] and "06/08/2026" in header[0]
+                body.extend(values)
+            assert [s for s in body if visual("بند") in s] == [visual(s) for s in parts]
+            assert body.count("271.00") == len(observed) + 2  # بطاقة كل صفحة، سطر واحد، إجمالي واحد
+            assert sum(v.startswith("إجمالي") for v in body) == 1
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_print_supplier_minimal_columns_from_ui(env, supplier_print, monkeypatch, detail):
+    from app.printing import party_statement as renderer
+    from reportlab.pdfbase import pdfmetrics
+
+    entry(env["db"], "2026-08-06", "\n".join(f"تسوية {i:02}" for i in range(48)),
+          [("2101", 271, 0, env["sup"]), ("1105", 0, 271)])
+    screen = make_screen(env, detail)
+    shaded, labels, grid = [], [], []
+    paint, draw_grid, draw_text = renderer.box, renderer._grid, renderer.text
+
+    def observe_box(pdf, left, y, width, height, color):
+        if color == "#ECFDF3":
+            shaded.append(width)
+        paint(pdf, left, y, width, height, color)
+
+    def observe_grid(pdf, top, height, widths, *args):
+        assert all(w > 0 for w in widths) and sum(widths) == pytest.approx(renderer.WIDTH)
+        grid.append((pdf.getPageNumber(), top, height, widths))
+        draw_grid(pdf, top, height, widths, *args)
+
+    def observe_text(pdf, x, y, s, size, color, bold=False, *args, **kwargs):
+        if grid and grid[-1][0] == pdf.getPageNumber() and grid[-1][1] - grid[-1][2] < y < grid[-1][1]:
+            left = x - min(pdfmetrics.stringWidth(s, renderer.FONTS[int(bold)], size), kwargs.get("max_width", 1000))
+            assert left >= renderer.LEFT - .01 and x <= renderer.RIGHT
+            labels.append((pdf.getPageNumber(), y, left, x, s))
+        draw_text(pdf, x, y, s, size, color, bold, *args, **kwargs)
+
+    try:
+        screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 1, 1))
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 12, 31))
+        screen.supplier_edit.set_value(env["sup"])
+        assert not screen.column_actions["description"].isEnabled()
+        assert screen.column_actions["entry_date"].isEnabled()
+        monkeypatch.setattr(renderer, "box", observe_box)
+        monkeypatch.setattr(renderer, "_grid", observe_grid)
+        # supplier_print already observes text. Wrap that observer for geometric checks.
+        monkeypatch.setattr(renderer, "text", observe_text)
+        money = {"value", "cash", "bank"} if detail else {"debit", "credit"}
+        for keys in (money | {"balance"}, {"balance"}, set(), {"entry_date", "balance"}):
+            for key, action in screen.column_actions.items():
+                if action.isEnabled():
+                    action.setChecked(key in keys)
+            assert set(dict(screen.shown_columns())) == keys | {"description"}
+            labels.clear()
+            grid.clear()
+            shaded.clear()
+            values, _ = supplier_print(screen)
+            assert "رصيد أول المدة" in values and "رصيد منقول من الصفحة السابقة" in values
+            assert sum(v.startswith("إجمالي") for v in values) == 1
+            for page, y, left, right, label in labels:
+                for pg, yy, a, b, other in labels:
+                    if page == pg and abs(y - yy) < .1 and right > b:
+                        assert left >= b, (label, other, page)
+            assert bool(shaded) == ("entry_date" in keys), (keys, shaded[:2])
+    finally:
+        screen.close()
+        screen.deleteLater()

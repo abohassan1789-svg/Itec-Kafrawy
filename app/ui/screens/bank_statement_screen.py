@@ -2,7 +2,7 @@
 2026-12-10: «زي تصميم كشف حساب خزينة»، من غير نماذج).
 
 ```
-┌ [عرض ▶] [تصدير إكسل] [تحديث] [خروج]                                                              ┐
+┌ [عرض ▶] [طباعة / PDF] [تصدير إكسل] [تحديث] [خروج]                                                              ┐
 │ الحساب [BNK-001-01 — … / 🏦 كل الحسابات البنكية] 🔍  البنك [كل البنوك ▾]  العملة [▾]  من [..]  إلى [..] │
 │ (الشهر ده) (آخر 3 شهور) (من أول السنة) (السنة كلها)  نوع المستند [الكل ▾]  بحث [….]  ☐ المسودات      │
 │ ┌ رصيد أول المدة ┐ ┌ الإيداعات ┐ ┌ السحوبات ┐ ┌ رصيد آخر المدة ┐                                    │
@@ -15,21 +15,21 @@
 
 from __future__ import annotations
 
+from app.printing.bank import COLUMNS as BANK_COLUMNS, bank_pdf
 from app.services.bank_statement_service import BankStatementService
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.screens.cash_statement_screen import ALL_ID, HOLDER_COL, CashStatementScreen
+from app.ui.screens.cash_statement_screen import ALL_ID, HOLDER_COL, PrintableCashStatementScreen
 
 __all__ = ["ALL_ID", "HOLDER_COL", "BankStatementScreen"]
 
 
-class BankStatementScreen(CashStatementScreen):
+class BankStatementScreen(PrintableCashStatementScreen):
     TARGET = "bank_statement"
     TITLE = "كشف حساب بنك"
     ICON = "🏦"
     LIST_TITLE = "كشف حساب بنك"
-    COLUMNS = [("entry_date", "التاريخ"), ("bank_account_code", "الحساب"), ("doc_type_name", "نوع المستند"),
-               ("doc_no", "رقم المستند"), ("description", "البيان"), ("party", "الطرف"),
-               ("debit", "إيداعات"), ("credit", "سحوبات"), ("balance", "الرصيد")]
+    COLUMNS = BANK_COLUMNS
+    render_pdf = staticmethod(bank_pdf)
     HOLDER_KEY = "bank_account_id"
     HOLDER_LABEL = "الحساب"
     HOLDER_ICON = "🏦"

@@ -22,10 +22,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.config.paths import resource_root
+from app.config.paths import company_logo_path
 from app.ui.common.theme import BG_CONTENT, GREEN, TEXT_MUTED
 
-COMPANY_LOGO = resource_root() / "app" / "assets" / "home" / "company_logo.png"
+COMPANY_LOGO = company_logo_path()
 BRAND = "A-H CODE"
 TAGLINE = "للحلول البرمجية"
 PHONE = "01123746868"

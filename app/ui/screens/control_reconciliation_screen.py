@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (
     QLineEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
+from app.printing.control_reconciliation import reconciliation_pdf
+from app.security.session import SESSION
 from app.services.control_reconciliation_service import STATES, ControlReconciliationService
 from app.services.errors import PermissionDenied
 from app.services.warehouse_report_service import PAGE_SIZE
@@ -17,7 +19,8 @@ from app.ui.common import messages
 from app.ui.common.data_table import DataTable
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
-from app.ui.screens.stock_report_base import NAVY, RED, StockReportBase, qty
+from app.ui.screens.printable_report import PrintableReport
+from app.ui.screens.stock_report_base import NAVY, RED, qty
 from app.ui.screens.valuation_report_base import fill_sheet, fill_table
 
 MOVES = [("entry_date", "التاريخ"), ("entry_no", "القيد"), ("source_no", "المستند"), ("holder", "الربط"),
@@ -45,11 +48,18 @@ def total_row(r):
 
 def write_excel(path, result, columns):
     from openpyxl import Workbook
+    from openpyxl.styles import Alignment
+    from openpyxl.utils import get_column_letter
 
     book = Workbook()
     sheet = book.active
     sheet.title = "ملخص المطابقة"
     fill_sheet(sheet, columns, [*result["rows"], total_row(result)])
+    for index, (key, _) in enumerate(columns, 1):
+        if key == "note":
+            sheet.column_dimensions[get_column_letter(index)].width = 54
+            for n in range(2, len(result["rows"]) + 2):
+                sheet.cell(n, index).alignment = Alignment(wrap_text=True, vertical="center")
     sheet.append([])
     sheet.append(["حتى نهاية يوم", result["day"]])
     sheet.append(["بالجنيه المصري", "التفصيلي − الأستاذ"])
@@ -136,7 +146,8 @@ class DetailPage(QWidget):
         self.table.scrollToTop()
 
 
-class ControlReconciliationScreen(StockReportBase):
+class ControlReconciliationScreen(PrintableReport):
+    render_pdf = staticmethod(reconciliation_pdf)
     TARGET = "control_reconciliation"
     TITLE = "مطابقة حسابات الرقابة"
     ICON = "⚖"
@@ -152,6 +163,19 @@ class ControlReconciliationScreen(StockReportBase):
 
     def __init__(self, service=None, parent=None, prefs=None, today=None):
         super().__init__(service or ControlReconciliationService(), parent, prefs, today)
+
+    def _print_scope(self, filters):
+        if filters["group"] not in (None, "inventory"):
+            return ()
+        code = self.service.SHOW_COST
+        return ((code, SESSION.can(code)),)
+
+    def _print_options(self, filters):
+        group = self.group_combo.currentText()
+        if filters["group"] is None and not SESSION.can(self.service.SHOW_COST):
+            group = "كل الأقسام عدا المخزون"
+        return dict(group=group, status=self.status_combo.currentText(), keyword=filters["keyword"].strip(),
+                    colors=COLORS.copy())
 
     def add_list_filters(self, layout):
         filters = QHBoxLayout()
@@ -215,7 +239,6 @@ class ControlReconciliationScreen(StockReportBase):
         super()._clear_result()
         self.check.hide()
         self.check.clear()
-        self.export_button.setEnabled(False)
 
     def _search(self):
         if self._ready:
@@ -286,10 +309,17 @@ class ControlReconciliationScreen(StockReportBase):
         rows = r["rows"][start:start+PAGE_SIZE]
         self.previous.setEnabled(self.page > 1)
         self.next_button.setEnabled(self.page < pages)
-        self.export_button.setEnabled(bool(count) and self.can("export"))
+        self._enable_output(count)
         self._apply_columns()
         fill_table(self.table, [*rows, total_row(r)] if rows else [])
-        self.table.horizontalHeader().setMinimumSectionSize(75)
+        header = self.table.horizontalHeader()
+        header.setMinimumSectionSize(75)
+        note_col = self.column_keys().index("note")
+        header.setSectionResizeMode(note_col, QHeaderView.Fixed)
+        header.resizeSection(note_col, 285)
+        self.table.setWordWrap(True)
+        self.table.verticalHeader().setMinimumSectionSize(35)
+        self.table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         for i, row in enumerate(self.table.rows):
             for j, (key, _) in enumerate(self.COLUMNS):
                 cell = self.table.item(i, j)
@@ -331,8 +361,13 @@ class ControlReconciliationScreen(StockReportBase):
         for title, headers, records in sections(row):
             tabs.addTab(DetailPage(headers, records), title)
         layout.addWidget(tabs, 1)
-        layout.addWidget(QLabel("حركة المخزون بالقيمة اليومية، وأي فرق عن تقييم الرصيد بيظهر في آخر سطر."
-                                if row["kind"] == "inventory" else row["note"] + "  •  الحركات بإشارة طبيعة الحساب"))
+        hint = ("حركة المخزون بالقيمة اليومية، وأي فرق عن تقييم الرصيد بيظهر في آخر سطر."
+                if row["kind"] == "inventory" else "الحركات بإشارة طبيعة الحساب")
+        note = QLabel()
+        note.setTextFormat(Qt.PlainText)
+        note.setWordWrap(True)
+        note.setText(row["note"] + "  •  " + hint)
+        layout.addWidget(note)
         close = QPushButton("إغلاق")
         close.setStyleSheet(CHIP_STYLE)
         close.clicked.connect(dialog.accept)

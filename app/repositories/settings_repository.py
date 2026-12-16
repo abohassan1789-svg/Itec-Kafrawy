@@ -21,7 +21,8 @@ COMPANY_FIELDS = (
 )
 # القراية العادية من غير بايتات اللوجو (اللوجو بيتجاب لوحده).
 _COMPANY_SELECT = ", ".join(
-    ["id", *[c for c in COMPANY_FIELDS if c != "logo"], "(logo IS NOT NULL) AS has_logo", "created_at", "updated_at", "row_version"])
+    ["id", *[c for c in COMPANY_FIELDS if c != "logo"],
+     "(COALESCE(octet_length(logo), 0) > 0) AS has_logo", "created_at", "updated_at", "row_version"])
 
 
 class SettingsRepository:
@@ -43,6 +44,17 @@ class SettingsRepository:
         if row is None or row["logo"] is None:
             return None, None
         return bytes(row["logo"]), row["logo_mime"]
+
+    def seed_logo(self, ex: Executor, name_ar: str, logo: bytes) -> bool:
+        """شرط التحديث جوه نفس الأمر يحمي شعار اتحفظ بالتزامن من جهاز تاني."""
+        return ex.execute(
+            """INSERT INTO core.company_settings (id, name_ar, logo, logo_mime)
+               VALUES (%s, %s, %s, 'image/png')
+               ON CONFLICT (id) DO UPDATE SET
+                   logo = excluded.logo, logo_mime = excluded.logo_mime, updated_at = now()
+               WHERE company_settings.logo IS NULL OR octet_length(company_settings.logo) = 0""",
+            [COMPANY_ID, name_ar, logo],
+        ) == 1
 
     def save_company(self, data: dict[str, Any], ex: Executor | None = None,
                      expected_version: int | None = None) -> int:

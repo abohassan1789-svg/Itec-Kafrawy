@@ -1,29 +1,29 @@
 """تقرير «💵 كشف حساب خزينة» — المرحلة 12 «التقارير» (النموذج 2 من غير الرسم البياني — اختيار المستخدم
 وردوده 2026-12-10).
 
-الشاشة كلها مشتركة مع «🏦 كشف حساب بنك» في :mod:`app.ui.screens.cash_statement_screen` — هنا الكلام بس:
+الطباعة خاصة بكشف الخزينة. النموذج ١ «ملخص الأرصدة» بالعرض ومن غير توقيعات.
 الخزنة 🔍 أو «🧮 كل الخزائن» · العملة · مقبوضات / مدفوعات · صلاحيتين ``rep.treasury_statement.view`` / ``.export``.
 """
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QFileDialog  # noqa: F401  (الاختبارات بتبدّل getSaveFileName من هنا)
+from PySide6.QtWidgets import QFileDialog  # noqa: F401  (اختبارات التصدير)
 
+from app.printing.treasury import COLUMNS as TREASURY_COLUMNS, treasury_pdf
 from app.services.treasury_statement_service import TreasuryStatementService
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.screens.cash_statement_screen import ALL_ID, HOLDER_COL, CashStatementScreen
+from app.ui.screens.cash_statement_screen import ALL_ID, HOLDER_COL, PrintableCashStatementScreen
 
 __all__ = ["ALL_ID", "HOLDER_COL", "TreasuryStatementScreen"]
 
 
-class TreasuryStatementScreen(CashStatementScreen):
+class TreasuryStatementScreen(PrintableCashStatementScreen):
     TARGET = "treasury_statement"
     TITLE = "كشف حساب خزينة"
     ICON = "💵"
     LIST_TITLE = "كشف حساب خزينة"
-    COLUMNS = [("entry_date", "التاريخ"), ("treasury_code", "الخزنة"), ("doc_type_name", "نوع المستند"),
-               ("doc_no", "رقم المستند"), ("description", "البيان"), ("party", "الطرف"),
-               ("debit", "مقبوضات"), ("credit", "مدفوعات"), ("balance", "الرصيد")]
+    COLUMNS = TREASURY_COLUMNS
+    render_pdf = staticmethod(treasury_pdf)
     HOLDER_KEY = "treasury_id"
     HOLDER_LABEL = "الخزنة"
     HOLDER_ICON = "💵"

@@ -45,6 +45,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.printing.general_ledger import general_ledger_pdf
+from app.printing.statement_job import StatementRequest
+from app.services.errors import BusinessError
 from app.services.general_ledger_service import LEVELS, PAGE_SIZE, PARTY_NAMES, GeneralLedgerService
 from app.services.statement_service import balance_text
 from app.services.user_prefs_service import UserPrefsService
@@ -52,6 +55,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.statement_preview import StatementPreview
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import (
     CHIP_STYLE,
@@ -150,16 +154,57 @@ class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
         self.run_button = self._button("عرض ▶", "primary", self.run)
         self.run_button.setToolTip("يعرض الدفتر بالفلاتر اللي فوق")
         layout.addWidget(self.run_button)
+        self.print_button = self._button("طباعة / PDF", "primary", self.preview_report)
+        layout.addWidget(self.print_button)
         layout.addWidget(self.make_columns_button())
 
     def _order_toolbar(self) -> None:
-        """عرض ▶ · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
+        """عرض ▶ · طباعة · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
         layout = self.run_button.parentWidget().layout()
-        buttons = (self.run_button, self.export_button, self.columns_button, self.refresh_button, self.exit_button)
+        buttons = (self.run_button, self.print_button, self.export_button, self.columns_button,
+                   self.refresh_button, self.exit_button)
         for button in buttons:
             layout.removeWidget(button)
         for i, button in enumerate(buttons):
             layout.insertWidget(i, button)
+
+    def update_extra_buttons(self):
+        self.print_button.setEnabled(self.result is not None and self.can("view") and self.can("export"))
+
+    def _make_print_request(self):
+        for label, edit in (("الحساب", self.account_edit), ("مركز التكلفة", self.cc_edit),
+                            ("أمر التوريد", self.project_edit), ("الطرف", self.party_edit)):
+            if edit.isEnabled() and edit.currentData() is None:
+                raise BusinessError(f"راجع اختيار {label} قبل الطباعة. اختار قيمة من القائمة أو اختار الكل.")
+        filters = self.filters()
+        dimensions = []
+        for key, label, edit in (("cost_center_id", "مركز التكلفة", self.cc_edit),
+                                 ("project_id", "أمر التوريد", self.project_edit),
+                                 ("party_id", self.party_kind_combo.currentText(), self.party_edit)):
+            if filters[key]:
+                dimensions.append(f"{label}  {edit.text()}")
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=type(self.service), filters=filters,
+            columns=tuple(self.shown_columns()), render=general_ledger_pdf,
+            options=dict(dimensions=tuple(dimensions), styles=ROW_STYLES.copy(),
+                         debit_color=DEBIT_COLOR, credit_color=CREDIT_COLOR, draft_bg=DRAFT_BG),
+        )
+
+    def _make_preview(self):
+        return StatementPreview(self, self.TITLE, self._make_print_request())
+
+    def preview_report(self):
+        self.update_extra_buttons()
+        if not self.print_button.isEnabled():
+            return
+        try:
+            preview = self._make_preview()
+            try:
+                preview.exec()
+            finally:
+                preview.deleteLater()
+        except Exception as exc:
+            messages.show_error(self, "تعذّرت معاينة دفتر الأستاذ", exc)
 
     @staticmethod
     def _caption(text: str) -> QLabel:
@@ -608,6 +653,7 @@ class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
         self.table.clearSpans()
         self._apply_columns()
         super().refresh_list()
+        self.update_extra_buttons()
         if not self._ready:                       # وقت البناء (قبل الكروت)
             return
         self._paint_rows()

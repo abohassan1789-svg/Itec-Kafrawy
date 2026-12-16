@@ -12,7 +12,7 @@
 ```
 * شاشة لوحدها في «📈 التقارير» · صلاحيتين: عرض · تصدير (مش مربوطة بشاشة «كشف الحساب» في «الحسابات»).
 * «كل الخزائن» بيظهر عمود «الخزنة» · العملة بتفلتر الخزائن (في «كل الخزائن») · المسودات بتشيك بوكس.
-* مفيش رسم بياني ولا تجميع باليوم (ردود المستخدم) · الطباعة PDF في آخر المرحلة 12.
+* مفيش رسم بياني ولا تجميع باليوم (ردود المستخدم) · معاينة كل كشوف الحساب من مسار الطباعة المشترك.
 * «⚙ الأعمدة» (:mod:`app.ui.common.column_chooser`): المستخدم بيختار الأعمدة واختياره بيتحفظ له لكل تقرير ·
   الافتراضي كل الأعمدة · «البيان» ثابت · عمود الخزنة / الحساب / الطرف بيفضل في «الكل» بس · الإكسل بالظاهر بس.
 * البنك: «الحساب» بدل «الخزنة» · فلتر «البنك» جنب العملة · إيداعات / سحوبات بدل مقبوضات / مدفوعات.
@@ -26,7 +26,7 @@ from __future__ import annotations
 import datetime as dt
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics
@@ -51,11 +51,13 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.cash_statement_service import PAGE_SIZE, CashStatementService
+from app.printing.statement_job import StatementRequest
 from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.statement_preview import StatementPreview
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import (
     CHIP_STYLE,
@@ -820,3 +822,48 @@ class CashStatementScreen(ColumnChooserMixin, BaseScreen):
             messages.show_error(self, "تعذّر التصدير", exc)
             return
         messages.info(self, "تصدير إكسل", f"اتصدّر الكشف ({full['shown']:,} حركة).")
+
+
+class PrintableCashStatementScreen(CashStatementScreen):
+    """مسار موحّد لكل كشف، من اختيار الفلاتر في الواجهة لحد اكتمال الملف."""
+
+    render_pdf: Callable[..., bytes]
+
+    def _print_options(self, filters):
+        return {}
+
+    def _make_preview(self):
+        # الفلاتر والأعمدة واختيارات التصميم تتجمع في الواجهة قبل تسليم المهمة للعامل.
+        filters = self.filters()
+        request = StatementRequest(
+            settings=self.service.db.settings, service_type=type(self.service),
+            filters=filters, columns=tuple(self.shown_columns()),
+            render=type(self).render_pdf, options=self._print_options(filters),
+        )
+        return StatementPreview(self, self.TITLE, request)
+
+    def add_toolbar_buttons(self, layout):
+        super().add_toolbar_buttons(layout)
+        self.print_button = self._button("طباعة / PDF", "primary", self.preview_report)
+        layout.addWidget(self.print_button)
+
+    def _order_toolbar(self):
+        super()._order_toolbar()
+        layout = self.run_button.parentWidget().layout()
+        layout.insertWidget(1, self.print_button)
+
+    def update_extra_buttons(self):
+        super().update_extra_buttons()
+        self.print_button.setEnabled(self.can("export") and self.can("view"))
+
+    def preview_report(self):
+        if not self.can("export") or not self.can("view") or self.result is None:
+            return
+        try:
+            preview = self._make_preview()
+            try:
+                preview.exec()
+            finally:
+                preview.deleteLater()
+        except Exception as exc:
+            messages.show_error(self, "تعذّرت معاينة الكشف", exc)

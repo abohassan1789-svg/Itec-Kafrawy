@@ -5,6 +5,7 @@
   (المجموعة · الموبايل · مدة السداد) · «له (دائن)» = علينا للمورد (فواتير الشراء…) · «عليه (مدين)» = دفعنا
   (سداد · مرتجع · شيكات صادرة) · **«الرصيد المستحق للمورد»** موجب لما يبقى علينا (= «X دائن» في دفتر الأستاذ) ·
   العملة = الحركات بالعملة دي بس · «أمر التوريد» عمود وفلتر · الشيكات الصادرة اللي لسه ماتصرفتش للعلم.
+* الطباعة بنفس تصميم العميل ١ و٤ وبصلاحيات العرض والتصدير الخاصة بكل كشف مورد.
 * التفصيلي: أعمدة الأكسس (التاريخ · نوع العملية · البيان · الكمية · السعر · القيمة · سداد نقدي · سداد بشيك / بنك
   · الرصيد التراكمي) و5 كروت.
 الشاشة مشتركة مع «👤 كشف حساب عميل» في :mod:`app.ui.screens.party_statement_screen` · الصلاحيات
@@ -13,6 +14,7 @@
 
 from __future__ import annotations
 
+from app.printing.supplier import supplier_pdf
 from app.services.supplier_statement_service import SupplierDetailStatementService, SupplierStatementService
 from app.ui.common.theme import GREEN
 from app.ui.screens.party_statement_screen import DOWN_COLOR, UP_COLOR, DetailScreenMixin, PartyStatementScreen
@@ -23,6 +25,7 @@ CREDIT_COLOR, DEBIT_COLOR = UP_COLOR, DOWN_COLOR        # له (علينا) أح
 
 
 class SupplierStatementScreen(PartyStatementScreen):
+    render_pdf = staticmethod(supplier_pdf)
     TARGET = "supplier_statement"
     TITLE = "كشف حساب مورد إجمالي"
     ICON = "🏭"

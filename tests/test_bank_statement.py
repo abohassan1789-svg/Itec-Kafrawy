@@ -372,6 +372,9 @@ def test_screen_export_permission(env):
     screen = make_screen(env)
     try:
         assert screen.result is not None and not screen.export_button.isEnabled()
+        assert not screen.print_button.isEnabled()
+        screen._make_preview = lambda *_args: pytest.fail("Preview requires bank export permission")
+        screen.preview_report()
     finally:
         screen.close()
         screen.deleteLater()
@@ -387,3 +390,143 @@ def test_menu_and_registry(env):
     assert "bank_statement" in SCREEN_FACTORIES
     item = nav.find_item(nav.menu_tree(SESSION.can), "bank_statement")
     assert item is not None and item["module"] == "rep" and item["title"] == "كشف حساب بنك"
+
+
+def test_bank_print_uses_screen_scope_filters_columns_and_full_result(env, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QFileDialog
+    from app.printing import cash_statement
+    from app.printing.reports import visual
+    from app.services.company_service import CompanyService
+    from tests.helpers import intercept_statement_preview
+
+    db = env["db"]
+    CompanyService(db).seed_logo()
+    monkeypatch.setattr("app.ui.screens.cash_statement_screen.PAGE_SIZE", 1)
+    screen = make_screen(env)
+    target = tmp_path / "bank.pdf"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a, **_k: (str(target), ""))
+    snapshots, labels = [], []
+    original = cash_statement.text
+
+    def capture(pdf, x, y, value, *args, **kwargs):
+        labels.append(value)
+        return original(pdf, x, y, value, *args, **kwargs)
+
+    def save(preview):
+        snapshots.append(preview.data)
+        preview.save_pdf()
+
+    def issue():
+        labels.clear()
+        n = len(snapshots)
+        screen.print_button.click()
+        assert len(snapshots) == n + 1, env["shown"]
+        assert target.read_bytes() == snapshots[-1]
+        assert all(s in labels for s in ("كشف حساب بنك", "الإيداعات", "السحوبات", "إيداعات", "سحوبات"))
+        assert not any(s in labels for s in ("المقبوضات", "المدفوعات", "توقيع", "المراجع", "أمين الخزينة"))
+        return "\n".join(labels)
+
+    intercept_statement_preview(monkeypatch, save)
+    monkeypatch.setattr(cash_statement, "text", capture)
+    try:
+        assert screen.print_button.isEnabled() and screen.print_button.isVisibleTo(screen)
+        assert screen.result["pages"] == 4
+        screen._go_page(2)
+        all_text = issue()
+        assert "الحساب" in labels and "1,350.00" in labels
+        assert "BNK-001-01" in labels and "BNK-002-01" in labels
+        for row in lines_of(env["service"].statement(None, Y0, Y1, page_size=None)):
+            assert labels.count(row["doc_no"]) == 1
+        assert "01/03/2026" not in all_text  # التحويل الداخلي مستبعد
+        screen.group_combo.setCurrentIndex(1)
+        bank_text = issue()
+        assert "1,100.00" in labels and "BNK-002-01" not in bank_text
+        assert visual("البنك الأهلي المصري") in bank_text
+        screen.currency_combo.setCurrentIndex(screen.currency_combo.findData("USD"))
+        currency_text = issue()
+        assert "USD" in currency_text and "100.00" in labels and "BNK-001-02" in labels
+        screen.currency_combo.setCurrentIndex(0)
+        screen.group_combo.setCurrentIndex(0)
+        screen.account_edit.set_value(bid(db, "BNK-001-01"))
+        single = issue()
+        assert "الحساب" not in labels and "BNK-001-01" in single
+        assert visual("البنك الأهلي المصري") in single
+        assert "01/03/2026" in labels and "1,000.00" in labels
+        screen.set_column_visible("party", False)
+        screen.drafts_check.setChecked(True)
+        issue()
+        assert "الطرف" not in labels and "8,777.00" in labels
+        screen.drafts_check.setChecked(False)
+        screen.find_edit.setText("سداد")
+        screen.type_combo.setCurrentIndex(1)
+        screen.run()
+        issue()
+        assert "05/02/2026" in labels and "10/01/2026" not in labels
+        assert "1,300.00" in labels and "1,000.00" in labels and labels.count("600.00") == 4
+        screen.find_edit.clear()
+        screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 2, 1))
+        screen.run()
+        issue()
+        assert "1,500.00" in labels and "10/01/2026" not in labels
+        screen.find_edit.setText("كلمة غير موجودة")
+        screen.run()
+        issue()
+        assert "لا توجد حركات مطابقة" in labels and "1,000.00" in labels
+        assert not env["shown"]
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+def test_bank_print_long_rows_balances_and_repeated_header(qapp, temp_db, monkeypatch):
+    from app.printing import cash_statement
+    from app.printing.header import CompanyLogo
+    from app.services.company_service import CompanyService
+    from app.ui.common.report_preview import ReportPreview
+    from mockups.phase12.printing.bank import preview, sample
+
+    company = CompanyService(temp_db)
+    company.seed_logo()
+    calls, logos = {}, []
+    original, draw = cash_statement.text, CompanyLogo.draw
+
+    def capture(pdf, x, y, value, *args, **kwargs):
+        calls.setdefault(pdf.getPageNumber(), []).append((x, y, value))
+        return original(pdf, x, y, value, *args, **kwargs)
+
+    def logo(self, pdf, *args):
+        logos.append(pdf.getPageNumber())
+        return draw(self, pdf, *args)
+
+    monkeypatch.setattr(cash_statement, "text", capture)
+    monkeypatch.setattr(CompanyLogo, "draw", logo)
+    dialog = ReportPreview(None, "كشف حساب بنك", preview(company, long=True))
+    try:
+        doc = dialog.document
+        assert doc.pageCount() > 3 and logos == list(range(1, doc.pageCount() + 1))
+        result = sample(long=True)
+        carry = result["prev"]
+        entries = {r["doc_no"]: r for r in result["rows"]}
+        seen = []
+        for number, cells in calls.items():
+            size = doc.pagePointSize(number - 1)
+            assert size.width() > size.height()
+            values = [s for _, _, s in cells]
+            assert all(s in values for s in ("كشف حساب بنك", "إيداعات", "سحوبات", "البيان"))
+            assert not any("توقيع" in s or "أمين الخزينة" in s or "المراجع" in s for s in values)
+            label = "رصيد أول المدة" if number == 1 else "رصيد منقول من الصفحة السابقة"
+            y = min(y for _, y, s in cells if s == label)
+            assert any(pos == y and s == f"{carry:,.2f}" for _, pos, s in cells)
+            for value in values:
+                if value in entries:
+                    seen.append(value)
+                    row = entries[value]
+                    carry += row["debit"] - row["credit"]
+                    assert f"{carry:,.2f}" in values
+            assert values.count("إجمالي الفترة ورصيد آخر المدة") == int(number == doc.pageCount())
+        assert seen == list(entries) and carry == result["end"]
+        full = " ".join(s for cells in calls.values() for _, _, s in cells)
+        assert all(full.count(f"REF-{i:03d}") == 1 for i in range(1, 47))
+    finally:
+        dialog.close()
+        dialog.deleteLater()

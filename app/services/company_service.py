@@ -4,7 +4,7 @@
 * الاسم بالعربي مطلوب · ض.ق.م الافتراضية من 0 لـ 100 · أول شهر في السنة المالية من 1 لـ 12.
 * العملة الأساسية **EGP** ثابتة دلوقتي (قرار المستخدم) — هتبقى اختيار لما شاشة العملات تتعمل،
   وهتتقفل بعد أول قيد.
-* اللوجو أقصى 2 ميجا، وبيتحفظ مع «حفظ».
+* تهيئة شعار آي تيك مرة واحدة عند غيابه. بيانات الشركة قابلة للتعديل والشعار للعرض فقط.
 * أي حفظ بيتسجل في ``sec.audit_log`` في نفس الـ transaction (من غير بايتات اللوجو).
 """
 
@@ -12,8 +12,12 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal, InvalidOperation
+from io import BytesIO
 from typing import Any
 
+from PIL import Image
+
+from app.config.paths import company_logo_path
 from app.database.db import Database, get_db
 from app.repositories.settings_repository import COMPANY_ID, SettingsRepository
 from app.services.audit_service import AuditService
@@ -68,6 +72,28 @@ class CompanyService:
     def get_logo(self) -> tuple[bytes | None, str | None]:
         return self.repository.get_company_logo()
 
+    def seed_logo(self) -> bool:
+        """تجهيز أولي فقط. ما بنفتحش أصل التثبيت لو فيه شعار محفوظ بالفعل."""
+        with self.db.atomic() as tx:
+            before = self.repository.get_company(ex=tx)
+            if before and before["has_logo"]:
+                return False
+            try:
+                logo = company_logo_path().read_bytes()
+                if len(logo) > MAX_LOGO_BYTES:
+                    raise BusinessError("شعار التثبيت أكبر من 2 ميجا.")
+                with Image.open(BytesIO(logo), formats=["PNG"]) as image:
+                    image.verify()
+            except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+                raise BusinessError("ملف شعار آي تيك المرفق بالتثبيت غير صالح.") from exc
+            if not self.repository.seed_logo(tx, "آي تيك", logo):
+                return False
+            after = self.repository.get_company(ex=tx)
+            self.audit.record(tx, action="update" if before else "create", entity=ENTITY,
+                              entity_id=COMPANY_ID, entity_label="بيانات الشركة", record_label=after["name_ar"],
+                              before=before, after=after, extra={"logo_changed": True, "source": "installation"})
+            return True
+
     # ---- تجهيز البيانات ----------------------------------------------------
     @staticmethod
     def _clean(data: dict[str, Any]) -> dict[str, Any]:
@@ -95,15 +121,8 @@ class CompanyService:
         if not 1 <= month <= 12:
             raise BusinessError("أول شهر في السنة المالية لازم يبقى من 1 لـ 12.")
         clean["fiscal_year_start_month"] = month
-        clean["print_logo"] = bool(data.get("print_logo", True))
         clean["print_name_en"] = bool(data.get("print_name_en", True))
         clean["base_currency_code"] = BASE_CURRENCY            # ثابتة دلوقتي (قرار المستخدم)
-        if "logo" in data:
-            logo = data.get("logo")
-            if logo and len(logo) > MAX_LOGO_BYTES:
-                raise BusinessError("اللوجو أكبر من 2 ميجا.")
-            clean["logo"] = bytes(logo) if logo else None
-            clean["logo_mime"] = data.get("logo_mime") if logo else None
         return clean
 
     # ---- حفظ ---------------------------------------------------------------
@@ -115,14 +134,8 @@ class CompanyService:
         with self.db.atomic() as tx:
             before = self.repository.get_company(ex=tx, for_update=True)
             self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=COMPANY_ID)
-            if before is not None and "logo" in clean:
-                logo_before, _mime = self.repository.get_company_logo(ex=tx)
-                logo_changed = logo_before != clean["logo"]
-            else:
-                logo_changed = bool(clean.get("logo"))
             saved = self.repository.save_company(clean, ex=tx, expected_version=expected_version)
             self.guard.ensure(tx, saved, expected_version, entity=ENTITY, entity_id=COMPANY_ID)
             self.audit.record(tx, action="create" if before is None else "update", entity=ENTITY,
                               entity_id=COMPANY_ID, entity_label="بيانات الشركة", record_label=clean["name_ar"],
-                              before=before, after=self.repository.get_company(ex=tx),
-                              extra={"logo_changed": True} if logo_changed else None)
+                              before=before, after=self.repository.get_company(ex=tx))

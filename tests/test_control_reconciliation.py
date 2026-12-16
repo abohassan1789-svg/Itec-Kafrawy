@@ -52,6 +52,9 @@ def test_real_statements_inventory_gap_and_correction(env):
     assert (rows["inventory"]["detail"], rows["inventory"]["ledger"], result["negative"]) == (1950, 2100, -150)
     assert rows["inventory"]["movements"][-1]["running"] == -150
     assert rows["inventory"]["movements"][-1]["description"].startswith("INV-")
+    reason = rows["inventory"]["note"]
+    assert "أقل من حركة الأستاذ" in reason and "150.00" in reason and D2.strftime("%d/%m/%Y") in reason
+    assert "INV-" not in reason
     assert svc.report(D2, keyword="1105", status="issues")["count"] == 1
     assert svc.report(D2, group="customers", status="gap")["rows"] == []
     book_all(env, D3)
@@ -88,10 +91,14 @@ def test_unlinked_cash_account_and_zero_net(env):
     entry(db, D0, "حركة أولى", [("110104", 750, 0), ("4101", 0, 750)])
     entry(db, D1, "حركة عكسية", [("110104", 0, 750), ("4101", 750, 0)])
     svc = ControlReconciliationService(db)
-    assert svc.report(D0)["negative"] == -750
+    first = svc.report(D0)
+    assert first["negative"] == -750
+    assert "الحساب غير مربوط بخزينة" in first["rows"][0]["note"]
+    assert first["rows"][0]["lines"][0]["entry_no"] in first["rows"][0]["note"]
     r = svc.report(D1, group="cash", status="review")
     assert r["warnings"] == 1 and r["matched"] == r["absolute"] == 0
     assert r["rows"][0]["missing"] == 2
+    assert "غير مربوط بخزينة" in r["rows"][0]["note"] and "الصافي صفر" in r["rows"][0]["note"]
 
 
 def test_missing_parties_opposite_differences(env, monkeypatch):
@@ -105,6 +112,39 @@ def test_missing_parties_opposite_differences(env, monkeypatch):
     r = svc.report(D0)
     assert r["absolute"] == Decimal("200.50") and r["gaps"] == 2
     assert r["positive"] == -r["negative"] == Decimal("100.25")
+    assert "سطر مدين بلا عميل" in r["rows"][0]["note"]
+    assert "سطر مدين بلا مورد" in r["rows"][1]["note"]
+
+
+def test_link_warning_explains_zero_net_and_identifies_unlinked_entry():
+    from app.services.control_reconciliation_service import linked_account
+
+    lines = [dict(entry_no=ref, suppliers=holder, amount=Decimal(amount))
+             for ref, holder, amount in (("JV-100", "المورد", 45), ("JV-101", None, 900), ("JV-102", None, -900))]
+    row = linked_account(dict(kind="suppliers", code="21", name="الموردون"), lines)
+    assert row["state"] == "review" and row["gap"] == 0 and row["detail"] == 45
+    assert "بلا مورد" in row["note"] and "JV-101" in row["note"] and "JV-102" in row["note"]
+    assert "JV-100" not in row["note"]
+    assert "تساوى المدين والدائن" in row["note"]
+
+
+def test_inventory_note_distinguishes_unpaired_days_and_valuation(monkeypatch):
+    from app.services.control_reconciliation_service import inventory
+
+    monkeypatch.setattr(StockValuationService, "calculate", lambda scope, data: dict(value=data, rows=[]))
+    def reason(daily, ledger, value):
+        stock = dict(scope={"date_to": D2}, daily=daily, valuation=Decimal(value))
+        return inventory([], ledger, stock)["note"]
+
+    movement = dict(entry_date=D0, documents="DOC-01", detail=Decimal(100))
+    posting = dict(entry_date=D0, amount=Decimal(100))
+    assert "بلا قيد أستاذ" in reason([movement], [], 100)
+    assert "بلا حركة مخزون" in reason([], [posting], 0)
+    assert "التقييم مطابق" == reason([movement], [posting], 100)
+    note = reason([movement], [posting], 120)
+    assert "متوسط التكلفة أعلى" in note and "20.00" in note and "بلا قيد" not in note
+    note = reason([movement], [dict(posting, entry_date=D1, amount=90)], 105)
+    assert "عدد أيام الاختلاف 2" in note and "10.00" in note and "5.00" in note and "DOC-01" not in note
 
 
 def test_access_menu_and_stock_scope(env, monkeypatch):
@@ -145,9 +185,13 @@ def test_screen_details_pages_filters_and_export(env, qapp, monkeypatch, tmp_pat
         assert s.table.rowCount() == 3 and s.cards["absolute"].text() == "150.00"
         s.next_button.click()
         assert s.page == 2 and s.table.rows[0]["kind"] == "inventory"
+        note = s.table.rows[0]["note"]
+        assert "أقل من حركة الأستاذ" in note and s.table.item(0, s.column_keys().index("note")).text() == note
+        assert s.table.wordWrap()
         seen = []
 
         def inspect(dialog):
+            assert any(note in label.text() for label in dialog.findChildren(ui.QLabel))
             tabs = dialog.findChild(ui.QTabWidget)
             assert tabs.count() == 3
             moves = tabs.widget(0)
@@ -171,6 +215,7 @@ def test_screen_details_pages_filters_and_export(env, qapp, monkeypatch, tmp_pat
         book = load_workbook(path)
         assert book.active["C1"].value == "التفصيلي"
         assert book.active["E6"].value == 150 and book.active["E4"].value == -150
+        assert book.active["G4"].value == note and book.active["G4"].alignment.wrap_text
         assert book["تقييم المخزون"]["H2"].value == 1950
         assert book["حركة الفرق اليومية"]["G4"].value == -150
         book.close()
@@ -181,6 +226,7 @@ def test_screen_details_pages_filters_and_export(env, qapp, monkeypatch, tmp_pat
         with path.open(encoding="utf-8-sig") as f:
             rows = list(csv.reader(f))
         assert len(rows) == 2 and "1105" in rows[1][1] and Decimal(rows[1][5]) == -150
+        assert rows[1][-1] == note
         s.group_combo.setCurrentIndex(s.group_combo.findData("customers"))
         assert not s.table.rows and not s.export_button.isEnabled()
         s.reset()

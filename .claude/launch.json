@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mockups",
+      "runtimeExecutable": "py",
+      "runtimeArgs": ["-3.11", "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "mockups"],
+      "port": 8765
+    }
+  ]
+}

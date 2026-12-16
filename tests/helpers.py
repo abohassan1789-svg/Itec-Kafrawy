@@ -93,3 +93,29 @@ def check_column_chooser(screen, make_again, single_id, holder_key: str, tmp_pat
     assert screen.visible_keys == keys == shown() and screen.prefs.get(screen.pref_key) == keys
     assert all(a.isChecked() for a in screen.column_actions.values()) and screen._anchor == "entry_date"
     check_label_rows()
+
+
+def intercept_statement_preview(monkeypatch, check):
+    """شغّل حلقة أحداث Qt لحد اكتمال الملف ثم افحص أزرار الإخراج الحقيقية."""
+    from PySide6.QtCore import QEventLoop, QTimer
+    from app.ui.common.statement_preview import StatementPreview
+
+    def show(dialog):
+        loop = QEventLoop()
+        timeout = QTimer(dialog)
+        timeout.setSingleShot(True)
+        timeout.timeout.connect(loop.quit)
+        dialog.ready.connect(loop.quit)
+        dialog.finished.connect(loop.quit)
+        dialog.show()
+        try:
+            timeout.start(15000)
+            if dialog.is_building and not dialog.cancelled.is_set():
+                loop.exec()
+            assert timeout.isActive() and dialog.output_allowed()
+            check(dialog)
+        finally:
+            timeout.stop()
+            dialog.reject()
+
+    monkeypatch.setattr(StatementPreview, "exec", show)

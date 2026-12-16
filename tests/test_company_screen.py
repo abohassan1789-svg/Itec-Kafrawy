@@ -142,28 +142,21 @@ def test_validation_messages(env):
     assert env["db"].fetch_value("SELECT COUNT(*) FROM core.company_settings") == 0
 
 
-def test_logo_upload_save_and_remove(env, tmp_path):
+def test_existing_logo_is_read_only_even_when_company_is_edited(env):
     db = env["db"]
+    logo = png_bytes()
+    db.execute("INSERT INTO core.company_settings(name_ar, logo, logo_mime) VALUES ('شركة', %s, 'image/png')", [logo])
     screen = make_screen(db)
-    logo = tmp_path / "logo.png"
-    logo.write_bytes(png_bytes())
-    big = tmp_path / "big.png"
-    big.write_bytes(b"0" * (2 * 1024 * 1024 + 1))
-    screen.edit_record()
-    assert not screen.set_logo_file(str(big)) and "أكبر من 2 ميجا" in env["shown"][-1]
-    assert screen.set_logo_file(str(logo))
-    screen.name_ar.setText("شركة")
-    screen.save()
-    data, mime = CompanyService(db).get_logo()
-    assert data == logo.read_bytes() and mime == "image/png"
     assert not screen.logo_preview.pixmap().isNull()
-    log = db.fetch_one("SELECT details FROM sec.audit_log WHERE entity='core.company_settings'")
-    assert log["details"]["extra"] == {"logo_changed": True} and "logo" not in log["details"]["after"]
-
     screen.edit_record()
-    screen._remove_logo()
+    assert not hasattr(screen, "upload_logo_button") and not hasattr(screen, "remove_logo_button")
+    assert not {"logo", "logo_mime", "print_logo"}.intersection(screen.collect())
+    screen.name_ar.setText("شركة تجريبية")
     screen.save()
-    assert CompanyService(db).get_logo() == (None, None)
+    assert CompanyService(db).get_logo() == (logo, "image/png")
+    assert CompanyService(db).get_company()["name_ar"] == "شركة تجريبية"
+    log = db.fetch_one("SELECT details FROM sec.audit_log WHERE entity='core.company_settings'")
+    assert "logo" not in log["details"]["after"]
 
 
 def test_needs_edit_and_save_permissions(env):

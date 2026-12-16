@@ -4,6 +4,7 @@
 * **بتفتح على «👥 كل العملاء» وآخر شهرين** — عمود «العميل» في «كل العملاء» بس، واختيار عميل بيطلّع بياناته وحد
   الائتمان · «عليه (مدين)» / «له (دائن)» · العملة = الحركات بالعملة دي بس · «أمر التوريد» عمود وفلتر · شيكات
   الحافظة للعلم.
+* الطباعة وحفظ PDF بصلاحيتي العرض والتصدير لكل شاشة. الإجمالي نموذج ١ والتفصيلي نموذج ٤.
 * التفصيلي: أعمدة الأكسس (التاريخ · نوع العملية · البيان · الكمية · السعر · القيمة · تحصيل نقدي · تحصيل بشيك /
   بنك · الرصيد التراكمي) و5 كروت.
 الشاشة مشتركة مع «🏭 كشف حساب مورد» في :mod:`app.ui.screens.party_statement_screen` · الصلاحيات
@@ -12,6 +13,7 @@
 
 from __future__ import annotations
 
+from app.printing.customer import customer_pdf
 from app.services.customer_statement_service import CustomerDetailStatementService, CustomerStatementService
 from app.ui.common.theme import GREEN
 from app.ui.screens.party_statement_screen import (
@@ -28,6 +30,7 @@ DEBIT_COLOR, CREDIT_COLOR = UP_COLOR, DOWN_COLOR        # عليه أحمر · �
 
 
 class CustomerStatementScreen(PartyStatementScreen):
+    render_pdf = staticmethod(customer_pdf)
     TARGET = "customer_statement"
     TITLE = "كشف حساب عميل إجمالي"
     ICON = "👤"

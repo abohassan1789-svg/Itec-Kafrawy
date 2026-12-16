@@ -1,7 +1,7 @@
 """الشاشة المشتركة لكشوف حساب الأطراف — «👤 كشف حساب عميل» و«🏭 كشف حساب مورد» (إجمالي + تفصيلي) — المرحلة 12.
 
 ```
-┌ [عرض ▶] [تصدير إكسل] [⚙ الأعمدة] [تحديث] [خروج]                                                         ┐
+┌ [عرض ▶] [طباعة / PDF] [تصدير إكسل] [⚙ الأعمدة] [تحديث] [خروج]                                                         ┐
 │ العميل [👥 كل العملاء / 1 — شركة النور…] 🔍  أمر التوريد [كل الأوامر ▾]  العملة [▾]  من [..]  إلى [..] │
 │ (الشهر ده) (آخر شهرين) (آخر 3 شهور) (من أول السنة) (السنة كلها)  نوع المستند [▾]  بحث [….]  ☐ المسودات │
 │ 👤 1  شركة النور للمقاولات — المجموعة · 📞 · السداد 30 يوم · حد الائتمان 5,000 — مستخدم 31%          │
@@ -36,7 +36,7 @@ from app.ui.screens.cash_statement_screen import (
     NEG_COLOR,
     OUT_COLOR,
     PERIOD_CHIPS,
-    CashStatementScreen,
+    PrintableCashStatementScreen,
     money,
 )
 
@@ -54,9 +54,10 @@ def qty_text(value: Any) -> str:
     return f"{Decimal(value):,.6f}".rstrip("0").rstrip(".")
 
 
-class PartyStatementScreen(CashStatementScreen):
+class PartyStatementScreen(PrintableCashStatementScreen):
     """الأساس — الكلاس اللي بيورث بيحدد ``HOLDER`` والعناوين والكروت والأعمدة."""
 
+    DETAIL = False
     HOLDER = ""                         # customer · supplier (مفاتيح ``<HOLDER>_id`` / ``<HOLDER>_name``)
     INACTIVE_TEXT = " (موقوف)"
     GROUP_KEY = "project_id"                 # «أمر التوريد» مكان فلتر «البنك»
@@ -179,6 +180,10 @@ class PartyStatementScreen(CashStatementScreen):
                 "include_drafts": self.drafts_check.isChecked(), "source_type": self.type_combo.currentData(),
                 "search": self.find_edit.text().strip()}
 
+    def _print_options(self, filters):
+        project = self.group_combo.currentText() if filters["project_id"] is not None else ""
+        return {"project": project, "detail": self.DETAIL, "cards": self.CARDS}
+
     def refresh_screen(self) -> None:
         keep = self.holder_edit.currentData()
         self._load_choices()
@@ -274,6 +279,7 @@ class DetailScreenMixin:
 
     الكلاس بيحدد ``COLUMNS`` و``CARDS`` و``HEADER_LINES`` (العناوين الطويلة على سطرين في الجدول بس)."""
 
+    DETAIL = True
     MONEY_START = 6                             # «القيمة» — الكمية والسعر جوه مساحة كلام صفوف الرصيد
     MONEY_COLORS = {"value": UP_COLOR, "cash": DOWN_COLOR, "bank": DOWN_COLOR}
     HEADER_LINES: dict[str, str] = {}

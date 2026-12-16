@@ -9,13 +9,15 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QPushButton, QVBoxLayout,
 )
 
+from app.printing.debt_aging import debt_aging_pdf
 from app.services.debt_aging_service import BANDS, BASES, PARTIES, DebtAgingService, summarize
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
-from app.ui.screens.stock_report_base import NAVY, RED, StockReportBase
+from app.ui.screens.printable_report import PrintableReport
+from app.ui.screens.stock_report_base import NAVY, RED
 from app.ui.screens.valuation_report_base import fill_sheet, fill_table
 
 
@@ -70,7 +72,8 @@ def write_excel(path, result, columns):
     book.save(path)
 
 
-class DebtAgingScreen(StockReportBase):
+class DebtAgingScreen(PrintableReport):
+    render_pdf = staticmethod(debt_aging_pdf)
     TARGET = "debt_aging"
     TITLE = "أعمار الديون"
     ICON = "⏱"
@@ -157,7 +160,6 @@ class DebtAgingScreen(StockReportBase):
         super()._clear_result()
         self.check.hide()
         self.check.clear()
-        self.export_button.setEnabled(False)
 
     def refresh_screen(self):
         self._ready = False
@@ -241,7 +243,7 @@ class DebtAgingScreen(StockReportBase):
         rows = r["rows"][start:start + PAGE_SIZE]
         self.previous.setEnabled(self.page > 1)
         self.next_button.setEnabled(self.page < pages)
-        self.export_button.setEnabled(bool(count) and self.can("export"))
+        self._enable_output(count)
         self._apply_columns()
         self.table.horizontalHeaderItem(0).setText("العميل" if r["party"] == "customer" else "المورد")
         fill_table(self.table, [*rows, total_row(r)] if rows else [])
