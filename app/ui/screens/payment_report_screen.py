@@ -2,7 +2,7 @@
 2026-12-11 — ``mockups/phase12/05_payment_vouchers_report.html``).
 
 ```
-┌ [عرض ▶] [تصدير إكسل] [⚙ الأعمدة] [تحديث] [خروج]                                                     ┐
+┌ [عرض ▶] [طباعة / PDF] [تصدير إكسل] [⚙ الأعمدة] [تحديث] [خروج]                                                     ┐
 │ المورد [🏭 كل الموردين] 🔍   من [..]  إلى [..]                                                          │
 │ (الشهر ده) (آخر شهرين) (آخر 3 شهور) (من أول السنة) (السنة كلها)  بحث [….]  ☐ فيها دفعة مقدمة  ☐ المسودات  │
 │ صرف من [▾]  الخزنة / الحساب البنكي [▾]  العملة [▾]  أمر التوريد [..] 🔍                                 │
@@ -15,7 +15,7 @@
 * **⚙ الأعمدة** (:mod:`app.ui.common.column_chooser`): الافتراضي التاريخ · السند · المورد · صرف من · المبلغ بالجنيه ·
   البيان — والباقي (العملة · المبلغ بالعملة · السعر · دفعة مقدمة · فرق العملة · **الفواتير اللي اتسددت** · رقم الدفتر ·
   أمر التوريد) من القايمة · «السند» ثابت · الإكسل بالأعمدة الظاهرة.
-* المبالغ بالجنيه · مفيش رسم بياني · الطباعة في آخر المرحلة.
+* المبالغ بالجنيه · طباعة كل السندات المطابقة بالأعمدة الظاهرة.
 """
 
 from __future__ import annotations
@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.printing.voucher_report import payment_pdf
 from app.services.payment_report_service import PAGE_SIZE, PaymentReportService
 from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
@@ -52,6 +53,7 @@ from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
+from app.ui.screens.trade_report_print import VoucherReportPrintMixin
 
 ALL_ID = 0
 DOC_SCREEN = "supplier_payments"
@@ -86,7 +88,7 @@ def money(value: Any) -> str:
     return f"{v:,.2f}" if v else ""
 
 
-class PaymentReportScreen(ColumnChooserMixin, BaseScreen):
+class PaymentReportScreen(VoucherReportPrintMixin, ColumnChooserMixin, BaseScreen):
     MODULE = "rep"
     TARGET = "payment_vouchers_report"
     TITLE = "تقرير سندات الصرف"
@@ -97,6 +99,9 @@ class PaymentReportScreen(ColumnChooserMixin, BaseScreen):
     DEFAULT_COLUMNS = DEFAULT_COLUMNS
     LOCKED_COLUMNS = ("doc_no",)                   # «السند» ثابت
     MONEY_START = MONEY_START
+    render_pdf = staticmethod(payment_pdf)
+    print_cards = CARDS
+    print_draft_bg = DRAFT_BG
 
     def __init__(self, service: PaymentReportService | None = None, opener: Opener | None = None,
                  parent: QWidget | None = None, prefs: UserPrefsService | None = None) -> None:
@@ -139,20 +144,8 @@ class PaymentReportScreen(ColumnChooserMixin, BaseScreen):
         form_box.hide()
         content.addWidget(list_box, 1)
 
-    def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
-        self.run_button = self._button("عرض ▶", "primary", self.run)
-        self.run_button.setToolTip("يعرض التقرير بالفلاتر اللي فوق")
-        layout.addWidget(self.run_button)
-        layout.addWidget(self.make_columns_button())
-
-    def _order_toolbar(self) -> None:
-        """عرض ▶ · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
-        layout = self.run_button.parentWidget().layout()
-        buttons = (self.run_button, self.export_button, self.columns_button, self.refresh_button, self.exit_button)
-        for button in buttons:
-            layout.removeWidget(button)
-        for i, button in enumerate(buttons):
-            layout.insertWidget(i, button)
+    def _print_party(self):
+        return "المورد", self.supplier_edit
 
     @staticmethod
     def _caption(text: str) -> QLabel:
@@ -513,6 +506,7 @@ class PaymentReportScreen(ColumnChooserMixin, BaseScreen):
         self.table.clearSpans()
         self._apply_columns()
         super().refresh_list()
+        self.update_extra_buttons()
         if not self._ready:
             return
         self._paint_rows()

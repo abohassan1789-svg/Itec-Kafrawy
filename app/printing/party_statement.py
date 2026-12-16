@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from app.printing.arial import (
     DARK, FONTS, GREEN, INK, LEFT, LIGHT, MUTED, RED, RIGHT, WIDTH,
-    grid as _grid, panel as _panel, register as _register, text, wrap,
+    card_background, grid as _grid, panel as _panel, register as _register, text, wrap,
 )
 from app.printing import reports
 from app.printing.header import CompanyLogo
@@ -54,13 +54,7 @@ def _cards(pdf, y, result, cards, layout):
     width = (WIDTH - 7 * (len(cards) - 1)) / len(cards)
     for i, (key, title, bar, fg, bg) in enumerate(cards):
         right = RIGHT - i * (width + 7)
-        _panel(pdf, right - width, y, width, 47, bg, "#E2E8F0", 7)
-        pdf.saveState()
-        clip = pdf.beginPath()
-        clip.roundRect(right - width, y - 47, width, 47, 7)
-        pdf.clipPath(clip, stroke=0)
-        box(pdf, right - width, y, width, 3, bar)
-        pdf.restoreState()
+        card_background(pdf, right, y, width, bar, bg)
         if key == "end" and result[key] < 0:
             title, fg = (layout.negative_all if result["is_all"] else layout.negative_single), RED
         text(pdf, right - 10, y - 17, title, 10, MUTED, True, max_width=width - 20)

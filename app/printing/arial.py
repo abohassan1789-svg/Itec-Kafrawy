@@ -37,3 +37,14 @@ def panel(pdf, x, top, w, h, bg, border, radius=5):
     pdf.setStrokeColor(border)
     pdf.setLineWidth(.85)
     pdf.roundRect(x, top - h, w, h, radius, stroke=1, fill=1)
+
+
+def card_background(pdf, right, top, width, bar, bg):
+    """خلفية بطاقة الملخص وشريطها الملوّن في كشف الطرف وتقرير المشتريات."""
+    panel(pdf, right - width, top, width, 47, bg, "#E2E8F0", 7)
+    pdf.saveState()
+    clip = pdf.beginPath()
+    clip.roundRect(right - width, top - 47, width, 47, 7)
+    pdf.clipPath(clip, stroke=0)
+    reports.box(pdf, right - width, top, width, 3, bar)
+    pdf.restoreState()

@@ -2,7 +2,7 @@
 المستخدم وردوده 2026-12-11 — ``mockups/phase12/04_purchases_report.html``).
 
 ```
-┌ [عرض ▶] [تصدير إكسل] [⚙ الأعمدة] [تحديث] [خروج]                                                     ┐
+┌ [عرض ▶] [طباعة / PDF] [تصدير إكسل] [⚙ الأعمدة] [تحديث] [خروج]                                        ┐
 │ المورد [🏭 كل الموردين] 🔍   الصنف [📦 كل الأصناف] 🔍   من [..]  إلى [..]                                 │
 │ (الشهر ده) (آخر شهرين) (آخر 3 شهور) (من أول السنة) (السنة كلها)  بحث [….]  ☐ من غير رقم إلكتروني  ☐ المسودات │
 │ النوع [▾]  فئة الصنف [..] 🔍  المخزن [▾]  فاتورة / بيان [▾]  نقدي / آجل [▾]  أمر التوريد [..] 🔍           │
@@ -15,7 +15,7 @@
 * **⚙ الأعمدة** (:mod:`app.ui.common.column_chooser`): الافتراضي التاريخ · المستند · المورد · الصنف · الوحدة ·
   الكمية · السعر · الصافي · ض.ق.م · الإجمالي — والباقي (المخزن · أمر التوريد · فاتورة / بيان · نقدي / آجل · الرقم
   الإلكتروني · رقم المورد · الخصم · بالعملة) من القايمة · «الصنف» ثابت · الإكسل بالأعمدة الظاهرة.
-* المبالغ بالجنيه · مفيش رسم بياني · الطباعة في آخر المرحلة.
+* المبالغ بالجنيه · طباعة كل السطور المطابقة بالأعمدة الظاهرة.
 """
 
 from __future__ import annotations
@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.printing.purchases import purchases_pdf
 from app.services.purchase_report_service import (
     DOC_KINDS,
     PAGE_SIZE,
@@ -58,6 +59,7 @@ from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
+from app.ui.screens.trade_report_print import TradeReportPrintMixin
 
 ALL_ID = 0
 DOC_SCREENS = {"purchase": "purchase_invoices", "return": "purchase_returns"}
@@ -95,7 +97,7 @@ def qty_text(value: Any) -> str:
     return f"{Decimal(value):,.6f}".rstrip("0").rstrip(".")
 
 
-class PurchasesReportScreen(ColumnChooserMixin, BaseScreen):
+class PurchasesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScreen):
     MODULE = "rep"
     TARGET = "purchases_report"
     TITLE = "تقرير المشتريات"
@@ -106,6 +108,9 @@ class PurchasesReportScreen(ColumnChooserMixin, BaseScreen):
     DEFAULT_COLUMNS = DEFAULT_COLUMNS
     LOCKED_COLUMNS = ("item",)                     # «الصنف» ثابت
     MONEY_START = MONEY_START
+    render_pdf = staticmethod(purchases_pdf)
+    print_cards = CARDS
+    print_draft_bg = DRAFT_BG
 
     def __init__(self, service: PurchaseReportService | None = None, opener: Opener | None = None,
                  parent: QWidget | None = None, prefs: UserPrefsService | None = None) -> None:
@@ -147,20 +152,8 @@ class PurchasesReportScreen(ColumnChooserMixin, BaseScreen):
         form_box.hide()
         content.addWidget(list_box, 1)
 
-    def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
-        self.run_button = self._button("عرض ▶", "primary", self.run)
-        self.run_button.setToolTip("يعرض التقرير بالفلاتر اللي فوق")
-        layout.addWidget(self.run_button)
-        layout.addWidget(self.make_columns_button())
-
-    def _order_toolbar(self) -> None:
-        """عرض ▶ · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
-        layout = self.run_button.parentWidget().layout()
-        buttons = (self.run_button, self.export_button, self.columns_button, self.refresh_button, self.exit_button)
-        for button in buttons:
-            layout.removeWidget(button)
-        for i, button in enumerate(buttons):
-            layout.insertWidget(i, button)
+    def _print_party(self):
+        return "المورد", self.supplier_edit
 
     @staticmethod
     def _caption(text: str) -> QLabel:
@@ -523,6 +516,7 @@ class PurchasesReportScreen(ColumnChooserMixin, BaseScreen):
         self.table.clearSpans()
         self._apply_columns()
         super().refresh_list()
+        self.update_extra_buttons()
         if not self._ready:
             return
         self._paint_rows()
