@@ -104,4 +104,4 @@ class VatReturnService:
         rates = sorted({rate for r in docs for rate in r["rates"] or ()})
         return dict(month=first, scope=scope, count=len(docs), docs=docs, panels=panels, output=output,
                     input=inputs, net=net, state=state, ledger=ledger, gap=ledger-net, review=review,
-                    mismatches=mismatches, rates=rates)
+                    mismatches=mismatches, rates=rates, movements=records)

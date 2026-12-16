@@ -14,14 +14,19 @@ from PySide6.QtWidgets import (
 )
 
 from decimal import Decimal
+from app.printing.equity_statement import equity_statement_pdf
+from app.printing.statement_job import StatementRequest
 from app.ui.common.data_table import DataTable
-from app.services.equity_statement_service import HEADINGS, matrix_rows, EquityStatementService
+from app.services.equity_statement_service import (
+    HEADINGS, EquityStatementService, has_other, matrix_rows, partner_columns,
+)
 from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
+from app.ui.screens.trade_report_print import ReportPrintMixin
 
 IN_COLOR, OUT_COLOR = "#087443", "#B91C1C"
 CARDS = (("opening", "رصيد أول المدة", "#1E3A5F", "#1E3A5F", "#FFFFFF"),
@@ -30,7 +35,7 @@ CARDS = (("opening", "رصيد أول المدة", "#1E3A5F", "#1E3A5F", "#FFFFF
          ("closing", "رصيد آخر المدة", GREEN, GREEN, "#E8F5EC"))
 
 
-class EquityStatementScreen(ColumnChooserMixin, BaseScreen):
+class EquityStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
     MODULE = "rep"
     TARGET = "equity_statement"
     TITLE = "قائمة التغيرات في حقوق الملكية"
@@ -77,20 +82,18 @@ class EquityStatementScreen(ColumnChooserMixin, BaseScreen):
         form_box.hide()
         content.addWidget(list_box, 1)
 
-    def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
-        self.run_button = self._button("عرض ▶", "primary", self.run)
-        self.run_button.setToolTip("يعرض التقرير بالفلاتر اللي فوق")
-        layout.addWidget(self.run_button)
-        layout.addWidget(self.make_columns_button())
-
-    def _order_toolbar(self) -> None:
-        """عرض ▶ · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
-        layout = self.run_button.parentWidget().layout()
-        buttons = (self.run_button, self.export_button, self.columns_button, self.refresh_button, self.exit_button)
-        for button in buttons:
-            layout.removeWidget(button)
-        for i, button in enumerate(buttons):
-            layout.insertWidget(i, button)
+    def _make_print_request(self) -> StatementRequest:
+        service = type(self.service)
+        res = self.result
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.report,
+            filters=dict(date_from=res["date_from"], date_to=res["date_to"],
+                         include_closing=res["include_closing"], check_income=True),
+            columns=tuple(c for c in self.COLUMNS if c[0] in self.visible_keys),
+            render=equity_statement_pdf,
+            options=dict(summary=bool(self.summary.currentIndex()),
+                         expand=self.expand.currentIndex() if self.tabs.currentIndex() else None),
+        )
 
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         dates = QHBoxLayout()
@@ -212,6 +215,7 @@ class EquityStatementScreen(ColumnChooserMixin, BaseScreen):
                                       include_closing=self.closed.isChecked())
         except Exception as exc:
             self.result = None
+            self.update_extra_buttons()
             self.table.set_rows([])
             self.count_label.clear()
             self.hint.clear()
@@ -221,6 +225,7 @@ class EquityStatementScreen(ColumnChooserMixin, BaseScreen):
             messages.show_error(self, "تعذّر عرض التقرير", exc)
             return
         self.result = res
+        self.update_extra_buttons()
         with QSignalBlocker(self.closed):
             self.closed.setEnabled(res["last_day"])
             self.closed.setChecked(res["include_closing"])
@@ -263,11 +268,7 @@ class EquityStatementScreen(ColumnChooserMixin, BaseScreen):
     def auto_hidden_columns(self):
         if self.tabs.currentIndex():
             return set()
-        return set() if self._has_other() else {"other"}
-
-    def _has_other(self):
-        r = self.result
-        return r["opening"]["other"] or any(m["other"] for m in r["moves"].values())
+        return set() if has_other(self.result) else {"other"}
 
     def _sections(self):
         # كل مجموعة لها عناوينها. صفوف الإجمالي فقط هي اللي بتدخل في إجمالي الشركة.
@@ -275,7 +276,7 @@ class EquityStatementScreen(ColumnChooserMixin, BaseScreen):
         base = [("name", "البيان"), ("opening", "أول المدة"), ("change", "صافي الحركة"), ("ending", "آخر المدة")]
         yield base, dict(base), "header"
         for k, title in HEADINGS.items():
-            if k == "other" and not self._has_other():
+            if k == "other" and not has_other(self.result):
                 continue
             bit = {"capital": 1, "partner": 2}.get(k, 0)
             expanded = bit & self.expand.currentIndex()
@@ -284,17 +285,7 @@ class EquityStatementScreen(ColumnChooserMixin, BaseScreen):
                              ending=res["ending"][k], column=k, bit=bit), "group"
             if not expanded:
                 continue
-            cols = [("name", "الشريك"), ("opening", "أول المدة")]
-            if k == "capital":
-                cols += [("partner_cap", "زيادة نقدية"), ("transfer", "تحويل من الجاري")]
-            else:
-                cols += [("partner_dep", "إيداعات"), ("partner_wd", "مسحوبات"),
-                         ("profit_dist", "توزيع / خسارة"), ("transfer", "لرأس المال")]
-            if any(p["other"] for p in res["details"][k]):
-                cols.append(("other", "أخرى"))
-            cols.append(("ending", "آخر المدة"))
-            cols.append(("percent", "نسبة المساهمة") if k == "capital" else ("side", "حالة الرصيد"))
-            cols = [(key, label) for key, label in cols if key in self.visible_keys]
+            cols = partner_columns(k, res["details"][k], self.visible_keys)
             yield cols, dict(cols), "subhead"
             for p in res["details"][k]:
                 yield cols, dict(p, column=k), p.get("kind", "person")

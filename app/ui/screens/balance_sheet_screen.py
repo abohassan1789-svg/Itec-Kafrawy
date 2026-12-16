@@ -14,7 +14,7 @@
 * الجدول اليمين (``self.table``) = الأصول · الشمال (``self.le_table``) = الخصوم وحقوق الملكية — نفس الأعمدة.
 * بيفتح على **آخر الشهر ده** و«الحسابات الرئيسية» · السالب بين قوسين (مجمع الإهلاك · مسحوبات الشركاء).
 * **⚙ الأعمدة**: «الكود» و«% من إجمالي الأصول» (والـ ☑ فوق هو نفس عمود النسبة — مقفول افتراضياً زي النموذج 3).
-* الإكسل: الأصول ثم الخصوم وحقوق الملكية بالصفوف والأعمدة الظاهرة + سطر التوازن + النسب · الطباعة في آخر المرحلة.
+* الإكسل: الأصول ثم الخصوم وحقوق الملكية. الطباعة: الجانبان جنب بعض بالصفوف والأعمدة الظاهرة + التوازن والنسب.
 """
 
 from __future__ import annotations
@@ -41,6 +41,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.printing.balance_sheet import balance_sheet_pdf, ratio_text
+from app.printing.income_statement import paren, percent
+from app.printing.statement_job import StatementRequest
 from app.services.balance_sheet_service import DEFAULT_LEVEL, LEVELS, SIDE_NAMES, BalanceSheetService, visible_rows
 from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
@@ -49,7 +52,7 @@ from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.data_table import DataTable
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
-from app.ui.screens.income_statement_screen import paren, percent
+from app.ui.screens.trade_report_print import ReportPrintMixin
 
 LEDGER_SCREEN = "general_ledger"
 INCOME_SCREEN = "income_statement"
@@ -70,13 +73,7 @@ CARDS = (("assets", "إجمالي الأصول", "#2563EB", "#111827", "#FFFFFF"
 TOTAL_KINDS = ("section", "section_total", "subtotal", "grand", "part", "check", "ratio")
 
 
-def ratio_text(r: dict) -> str:
-    if r["value"] is None:
-        return "—"
-    return percent(r["value"]) if r["unit"] == "%" else f"{Decimal(r['value']):,.2f}"
-
-
-class BalanceSheetScreen(ColumnChooserMixin, BaseScreen):
+class BalanceSheetScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
     MODULE = "rep"
     TARGET = "balance_sheet"
     TITLE = "الميزانية العمومية"
@@ -121,20 +118,13 @@ class BalanceSheetScreen(ColumnChooserMixin, BaseScreen):
         form_box.hide()
         content.addWidget(list_box, 1)
 
-    def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
-        self.run_button = self._button("عرض ▶", "primary", self.run)
-        self.run_button.setToolTip("يعرض الميزانية في التاريخ اللي فوق")
-        layout.addWidget(self.run_button)
-        layout.addWidget(self.make_columns_button())
-
-    def _order_toolbar(self) -> None:
-        """عرض ▶ · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
-        layout = self.run_button.parentWidget().layout()
-        buttons = (self.run_button, self.export_button, self.columns_button, self.refresh_button, self.exit_button)
-        for button in buttons:
-            layout.removeWidget(button)
-        for i, button in enumerate(buttons):
-            layout.insertWidget(i, button)
+    def _make_print_request(self) -> StatementRequest:
+        service = type(self.service)
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.statement,
+            filters=self.filters(), columns=tuple(self.shown_columns()), render=balance_sheet_pdf,
+            options=dict(level=self.level, open_groups=frozenset(self.open_groups)),
+        )
 
     def _build_sides(self) -> None:
         """الجدولين جنب بعض (الأصول يمين) + شريط التوازن والنسب تحتهم."""
@@ -401,6 +391,7 @@ class BalanceSheetScreen(ColumnChooserMixin, BaseScreen):
         self.table.clearSpans()
         self._apply_columns()
         super().refresh_list()
+        self.update_extra_buttons()
         if not getattr(self, "_ready", False):
             return
         self.le_table.clearSpans()

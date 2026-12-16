@@ -2,7 +2,7 @@
 اختيار المستخدم 2026-12-13 — mockups/phase12/06_income_statement.html).
 
 ```
-┌ [عرض ▶] [تصدير إكسل] [⚙ الأعمدة] [تحديث] [خروج]                                                     ┐
+┌ [عرض ▶] [طباعة / PDF] [تصدير إكسل] [⚙ الأعمدة] [تحديث] [خروج]                                                     ┐
 │ من [..]  إلى [..]   (من أول السنة) (الشهر ده) (الشهر اللي فات) (الربع ده) (السنة اللي فاتت)              │
 │ مركز التكلفة [..] 🔍  أمر التوريد [..] 🔍   مستوى التفصيل (الأقسام)(الحسابات الرئيسية)(كل الحسابات)  ☑ %   │
 │ ┌ صافي المبيعات ┐ ┌ مجمل الربح ┐ ┌ المصروفات التشغيلية ┐ ┌ صافي الربح / الخسارة ┐                       │
@@ -13,7 +13,7 @@
 ```
 * بيفتح على **من أول السنة المالية لحد آخر الشهر ده** و«الحسابات الرئيسية» · الخصم والمصروفات بين قوسين.
 * **⚙ الأعمدة**: «الكود» و«% من صافي المبيعات» (والـ ☑ فوق هو نفس عمود النسبة) · «البند» و«المبلغ» ثابتين.
-* المبالغ بالجنيه · الإكسل بالصفوف والأعمدة الظاهرة + شريط فروق العملة · الطباعة في آخر المرحلة.
+* المبالغ بالجنيه · الطباعة والإكسل بالصفوف والأعمدة الظاهرة مع شريط فروق العملة.
 """
 
 from __future__ import annotations
@@ -40,6 +40,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.printing.income_statement import income_pdf, paren, percent
+from app.printing.statement_job import StatementRequest
+from app.services.errors import BusinessError
 from app.services.income_statement_service import DEFAULT_LEVEL, LEVELS, IncomeStatementService, end_of_month, \
     visible_rows
 from app.services.user_prefs_service import UserPrefsService
@@ -49,6 +52,7 @@ from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
+from app.ui.screens.trade_report_print import ReportPrintMixin
 
 ALL_ID = 0
 LEDGER_SCREEN = "general_ledger"
@@ -69,24 +73,7 @@ CARDS = (("ns", "صافي المبيعات", "#2563EB", "#111827", "#FFFFFF"),
          ("np", "صافي الربح", "#0F766E", "#087443", "#F0FDF4"))
 
 
-def paren(value: Any) -> str:
-    """المبلغ: السالب بين قوسين · الصفر «—»."""
-    if value is None:
-        return ""
-    v = Decimal(value)
-    if abs(v) < Decimal("0.005"):
-        return "—"
-    return f"({-v:,.2f})" if v < 0 else f"{v:,.2f}"
-
-
-def percent(value: Any) -> str:
-    if value is None:
-        return ""
-    v = Decimal(value)
-    return f"({-v:,.1f}%)" if v < 0 else f"{v:,.1f}%"
-
-
-class IncomeStatementScreen(ColumnChooserMixin, BaseScreen):
+class IncomeStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
     MODULE = "rep"
     TARGET = "income_statement"
     TITLE = "قائمة الدخل"
@@ -133,20 +120,19 @@ class IncomeStatementScreen(ColumnChooserMixin, BaseScreen):
         form_box.hide()
         content.addWidget(list_box, 1)
 
-    def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
-        self.run_button = self._button("عرض ▶", "primary", self.run)
-        self.run_button.setToolTip("يعرض القايمة بالفلاتر اللي فوق")
-        layout.addWidget(self.run_button)
-        layout.addWidget(self.make_columns_button())
-
-    def _order_toolbar(self) -> None:
-        """عرض ▶ · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
-        layout = self.run_button.parentWidget().layout()
-        buttons = (self.run_button, self.export_button, self.columns_button, self.refresh_button, self.exit_button)
-        for button in buttons:
-            layout.removeWidget(button)
-        for i, button in enumerate(buttons):
-            layout.insertWidget(i, button)
+    def _make_print_request(self) -> StatementRequest:
+        scope = [LEVELS[self.level]]
+        for label, edit, all_text in (("مركز التكلفة", self.cc_edit, "كل مراكز التكلفة"),
+                                      ("أمر التوريد", self.project_edit, "كل أوامر التوريد")):
+            if edit.currentData() is None:
+                raise BusinessError(f"راجع اختيار {label} قبل الطباعة. اختار قيمة من القائمة أو اختار الكل.")
+            scope.append(f"{label} {edit.text()}" if edit.currentData() else all_text)
+        service = type(self.service)
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.statement,
+            filters=self.filters(), columns=tuple(self.shown_columns()), render=income_pdf,
+            options=dict(level=self.level, open_groups=frozenset(self.open_groups), scope=tuple(scope), cards=CARDS),
+        )
 
     @staticmethod
     def _caption(text: str) -> QLabel:
@@ -479,6 +465,7 @@ class IncomeStatementScreen(ColumnChooserMixin, BaseScreen):
         self.table.clearSpans()
         self._apply_columns()
         super().refresh_list()
+        self.update_extra_buttons()
         if not getattr(self, "_ready", False):
             return
         if hasattr(self, "pct_check"):

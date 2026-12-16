@@ -1,4 +1,4 @@
-"""طباعة تقارير المبيعات والمشتريات والسندات بالأعمدة والفلاتر المختارة وقت الضغط."""
+"""طباعة تقارير الشاشات بالأعمدة والفلاتر المختارة وقت الضغط."""
 from PySide6.QtWidgets import QHBoxLayout
 
 from app.printing.statement_job import StatementRequest
@@ -8,7 +8,7 @@ from app.ui.common import messages
 from app.ui.common.statement_preview import StatementPreview
 
 
-class PagedReportPrintMixin:
+class ReportPrintMixin:
     def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
         self.run_button = self._button("عرض ▶", "primary", self.run)
         self.run_button.setToolTip("يعرض التقرير بالفلاتر اللي فوق")
@@ -30,17 +30,6 @@ class PagedReportPrintMixin:
     def update_extra_buttons(self) -> None:
         self.print_button.setEnabled(self.result is not None and self.can("view") and self.can("export"))
 
-    def _make_print_request(self) -> StatementRequest:
-        filters = self.filters()
-        dimensions = self._print_dimensions(filters)
-        service = type(self.service)
-        return StatementRequest(
-            settings=self.service.db.settings, service_type=service, load=service.report,
-            filters=dict(filters, page=1, page_size=None), columns=tuple(self.shown_columns()),
-            render=self.render_pdf,
-            options=dict(dimensions=tuple(dimensions), cards=self.print_cards, draft_bg=self.print_draft_bg),
-        )
-
     def _make_preview(self):
         return StatementPreview(self, self.TITLE, self._make_print_request())
 
@@ -56,6 +45,19 @@ class PagedReportPrintMixin:
                 preview.deleteLater()
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, f"تعذّرت معاينة {self.TITLE}", exc)
+
+
+class PagedReportPrintMixin(ReportPrintMixin):
+    def _make_print_request(self) -> StatementRequest:
+        filters = self.filters()
+        dimensions = self._print_dimensions(filters)
+        service = type(self.service)
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.report,
+            filters=dict(filters, page=1, page_size=None), columns=tuple(self.shown_columns()),
+            render=self.render_pdf,
+            options=dict(dimensions=tuple(dimensions), cards=self.print_cards, draft_bg=self.print_draft_bg),
+        )
 
 
 class TradeReportPrintMixin(PagedReportPrintMixin):
@@ -90,6 +92,8 @@ class VoucherReportPrintMixin(PagedReportPrintMixin):
             dimensions.append("العملة " + filters["currency_code"])
         if filters["project_id"]:
             dimensions.append("أمر التوريد " + self.project_edit.text())
-        if filters["with_advance"]:
+        if filters.get("with_advance"):
             dimensions.append("سندات بها دفعة مقدمة")
+        if filters.get("with_vat"):
+            dimensions.append("مصروفات عليها ض.ق.م")
         return dimensions

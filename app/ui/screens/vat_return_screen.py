@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (
     QPushButton, QTabWidget, QVBoxLayout,
 )
 
+from app.printing.statement_job import StatementRequest
+from app.printing.vat_return import vat_pdf
 from app.services.errors import PermissionDenied
 from app.services.vat_return_service import SCOPES, SIDES, VatReturnService
 from app.ui.common import messages
@@ -17,6 +19,7 @@ from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.control_reconciliation_screen import DetailPage, format_cell
 from app.ui.screens.stock_report_base import NAVY, RED, StockReportBase
+from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.ui.screens.valuation_report_base import fill_sheet, fill_table
 
 BASES = [("taxable", "خاضع"), ("zero", "صفري"), ("exempt", "معفى"), ("base", "قبل الضريبة")]
@@ -72,7 +75,7 @@ def write_csv(path, result):
             writer.writerow([safe(row[key]) for key, _ in DOCS])
 
 
-class VatReturnScreen(StockReportBase):
+class VatReturnScreen(ReportPrintMixin, StockReportBase):
     TARGET = "vat_return"
     TITLE = "إقرار ضريبة القيمة المضافة"
     ICON = "🧾"
@@ -167,6 +170,13 @@ class VatReturnScreen(StockReportBase):
     def filters(self):
         return dict(month=_pydate(self.month_edit.date()), scope=self.scope_combo.currentData())
 
+    def _make_print_request(self):
+        service = type(self.service)
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.report,
+            filters=self.filters(), columns=tuple(self.shown_columns()), render=vat_pdf, options={},
+        )
+
     def refresh_screen(self):
         self.run()
 
@@ -182,6 +192,7 @@ class VatReturnScreen(StockReportBase):
 
     def _clear_result(self):
         self.result = None
+        self.update_extra_buttons()
         for table in self.tables.values():
             table.set_rows([])
         for label in [*self.headings.values(), self.count_label, self.equation]:
@@ -207,6 +218,7 @@ class VatReturnScreen(StockReportBase):
     def refresh_list(self):
         if not self._ready or not self._allowed():
             return
+        self.update_extra_buttons()
         r = self.result
         self.export_button.setEnabled(bool(r["count"] or r["review"]) and self.can("export"))
         self.card_titles["count"].setText(f"مستندات {r['month']:%m/%Y}")

@@ -28,6 +28,10 @@ def bucket(line):
     return "direct"
 
 
+def profit_margin(profit, revenue):
+    return profit / revenue if revenue > 0 else None
+
+
 def summarize(lines):
     sums = dict.fromkeys(BUCKETS, ZERO)
     for line in lines:
@@ -35,7 +39,7 @@ def summarize(lines):
         sums[key] += line["effect"] if key == "revenue" else -line["effect"]
     sums["cost"] = sum((sums[k] for k in COSTS), ZERO)
     sums["profit"] = sums["revenue"] - sums["cost"]
-    sums["margin"] = sums["profit"] / sums["revenue"] if sums["revenue"] > 0 else None
+    sums["margin"] = profit_margin(sums["profit"], sums["revenue"])
     return sums
 
 

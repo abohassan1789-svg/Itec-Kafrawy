@@ -5,8 +5,9 @@ from decimal import Decimal
 
 from app.database.db import Database, get_db
 from app.repositories.equity_statement_repository import EquityStatementRepository
+from app.repositories.income_statement_repository import IncomeStatementRepository
 from app.services.balance_sheet_service import build as balance_sheet, roles_up
-from app.services.income_statement_service import end_of_month
+from app.services.income_statement_service import build as income_statement, end_of_month
 from app.services.permission_service import PermissionService
 
 ZERO = Decimal(0)
@@ -61,6 +62,24 @@ def matrix_rows(result, summary=False):
     return rows
 
 
+def has_other(result):
+    return bool(result["opening"]["other"] or any(m["other"] for m in result["moves"].values()))
+
+
+def partner_columns(column, rows, visible):
+    cols = [("name", "الشريك"), ("opening", "أول المدة")]
+    if column == "capital":
+        cols += [("partner_cap", "زيادة نقدية"), ("transfer", "تحويل من الجاري")]
+    else:
+        cols += [("partner_dep", "إيداعات"), ("partner_wd", "مسحوبات"),
+                 ("profit_dist", "توزيع / خسارة"), ("transfer", "لرأس المال")]
+    if any(p["other"] for p in rows):
+        cols.append(("other", "أخرى"))
+    cols.append(("ending", "آخر المدة"))
+    cols.append(("percent", "نسبة المساهمة") if column == "capital" else ("side", "حالة الرصيد"))
+    return [(key, label) for key, label in cols if key in visible]
+
+
 def partner_rows(people, amounts, column, capital):
     keys = ("opening", "partner_cap", "partner_dep", "partner_wd", "transfer", "profit_dist",
             "opening_balance", "adjust", "year_closing")
@@ -95,11 +114,12 @@ class EquityStatementService:
         year = self.repository.year_for(today)
         return (year["start_date"] if year else today.replace(month=1, day=1)), end_of_month(today)
 
-    def report(self, date_from: dt.date, date_to: dt.date, *, include_closing=False):
+    def report(self, date_from: dt.date, date_to: dt.date, *, include_closing=False, check_income=False):
         PermissionService.require(f"{self.PERM}.view")
         start, end = sorted((date_from, date_to))
         repo = self.repository
         with self.db.atomic() as tx:
+            tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             year = repo.year_for(end, tx)
             ys = year["start_date"] if year else end.replace(month=1, day=1)
             last = end == (year["end_date"] if year else end.replace(month=12, day=31))
@@ -108,6 +128,12 @@ class EquityStatementService:
             people = {p["id"]: p["name"] for p in repo.partners(tx)}
             lines = repo.movements(start, end, ys, closing, tx)
             control = balance_sheet(accounts, repo.balances(end, ys, closing, tx), repo.retained_account(tx))
+            # مرجع مستقل لناتج الفترة في الطباعة، من نفس اللقطة ودون قيود الإقفال.
+            income_control = None
+            if check_income:
+                income = IncomeStatementRepository(self.db)
+                sums = {r["account_id"]: r for r in income.amounts(start, end, ex=tx)}
+                income_control = income_statement(income.accounts(tx), sums)["totals"]["npat"]
         by_id = {a["id"]: a for a in accounts}
         columns = {}
         for a in accounts:
@@ -138,6 +164,7 @@ class EquityStatementService:
         ending = {k: opening[k] + changes[k] for k in HEADINGS}
         return dict(date_from=start, date_to=end, year_start=ys, last_day=last, include_closing=closing,
                     opening=opening, changes=changes, ending=ending, moves=dict(moves), columns=columns,
+                    income_control=income_control,
                     external=sum((sum(moves[k].values()) for k in EXTERNAL if k in moves), ZERO),
                     profit=moves.get("income", {}).get("profit", ZERO), control=control["totals"]["eq"],
                     details={k: partner_rows(people, amounts, k, ending["capital"]) for k in ("capital", "partner")})

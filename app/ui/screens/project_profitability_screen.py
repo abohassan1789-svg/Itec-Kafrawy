@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (
     QLineEdit, QPushButton, QVBoxLayout,
 )
 
+from app.printing.project_profitability import profitability_pdf
+from app.printing.statement_job import StatementRequest
 from app.services.project_profitability_service import (
     BUCKETS, OUTCOMES, SORTS, ProjectProfitabilityService, details,
 )
@@ -19,6 +21,7 @@ from app.ui.common.data_table import DataTable
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.stock_report_base import NAVY, RED, StockReportBase
+from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.ui.screens.valuation_report_base import fill_sheet, fill_table
 
 AMOUNTS = {**BUCKETS, "cost": "إجمالي التكلفة", "profit": "ربح الفترة", "margin": "الهامش"}
@@ -80,7 +83,7 @@ def write_csv(path, result, columns):
             writer.writerow([result["date_from"], result["date_to"], *[safe(k, row[k]) for k, _ in columns]])
 
 
-class ProjectProfitabilityScreen(StockReportBase):
+class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
     TARGET = "project_profitability"
     TITLE = "تكلفة وربحية أمر التوريد"
     ICON = "📈"
@@ -93,6 +96,15 @@ class ProjectProfitabilityScreen(StockReportBase):
 
     def __init__(self, service=None, parent=None, prefs=None, today=None):
         super().__init__(service or ProjectProfitabilityService(), parent, prefs, today)
+
+    def _make_print_request(self):
+        service = type(self.service)
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.report,
+            filters=self.filters(), columns=tuple(self.shown_columns()), render=profitability_pdf,
+            options=dict(customer=self.customer_combo.currentText(), sort=self.sort_combo.currentText(),
+                         cards=self.CARDS),
+        )
 
     def add_list_filters(self, layout):
         dates = QHBoxLayout()
@@ -173,6 +185,7 @@ class ProjectProfitabilityScreen(StockReportBase):
         self.check.clear()
         self.check.hide()
         self.export_button.setEnabled(False)
+        self.update_extra_buttons()
 
     def _search(self):
         if self._ready:
@@ -260,6 +273,7 @@ class ProjectProfitabilityScreen(StockReportBase):
         self.previous.setEnabled(self.page > 1)
         self.next_button.setEnabled(self.page < pages)
         self.export_button.setEnabled(bool(count) and self.can("export"))
+        self.update_extra_buttons()
         self._apply_columns()
         # العميل والحالة في سطر تاني زي النموذج، وبيفضلوا عمودين مستقلين في التصدير.
         for col in (1, 2):

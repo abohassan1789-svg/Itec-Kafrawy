@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QLineEdit, QPushButton, QVBoxLayout, QWidget,
 )
 
+from app.printing.cash_flow import cash_flow_pdf
+from app.printing.statement_job import StatementRequest
 from app.security.session import SESSION
 from app.services.cash_flow_service import ACTIVITIES, DIRECTIONS, PAGE_SIZE, CashFlowService
 from app.services.user_prefs_service import UserPrefsService
@@ -21,6 +23,7 @@ from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
+from app.ui.screens.trade_report_print import ReportPrintMixin
 
 IN_COLOR, OUT_COLOR = "#087443", "#B91C1C"
 CARDS = (("opening", "رصيد أول المدة", "#1E3A5F", "#1E3A5F", "#FFFFFF"),
@@ -29,7 +32,7 @@ CARDS = (("opening", "رصيد أول المدة", "#1E3A5F", "#1E3A5F", "#FFFFF
          ("closing", "رصيد آخر المدة", GREEN, GREEN, "#E8F5EC"))
 
 
-class CashFlowScreen(ColumnChooserMixin, BaseScreen):
+class CashFlowScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
     MODULE = "rep"
     TARGET = "cash_flow"
     TITLE = "قائمة التدفقات النقدية"
@@ -74,20 +77,30 @@ class CashFlowScreen(ColumnChooserMixin, BaseScreen):
         form_box.hide()
         content.addWidget(list_box, 1)
 
-    def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
-        self.run_button = self._button("عرض ▶", "primary", self.run)
-        self.run_button.setToolTip("يعرض التقرير بالفلاتر اللي فوق")
-        layout.addWidget(self.run_button)
-        layout.addWidget(self.make_columns_button())
+    def column_note(self, key: str) -> str:
+        if key == "balance":
+            return "  (في الطباعة يظهر صافي التدفق)"
+        return super().column_note(key)
 
-    def _order_toolbar(self) -> None:
-        """عرض ▶ · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
-        layout = self.run_button.parentWidget().layout()
-        buttons = (self.run_button, self.export_button, self.columns_button, self.refresh_button, self.exit_button)
-        for button in buttons:
-            layout.removeWidget(button)
-        for i, button in enumerate(buttons):
-            layout.insertWidget(i, button)
+    def update_extra_buttons(self) -> None:
+        super().update_extra_buttons()
+        if self.result is not None and self.filters() != self._applied:
+            self.print_button.setEnabled(False)
+            self.print_button.setToolTip("اضغط عرض لتطبيق البحث قبل الطباعة")
+        else:
+            self.print_button.setToolTip("طباعة كل الحركات المطابقة حسب النشاط")
+
+    def _make_print_request(self) -> StatementRequest:
+        service = type(self.service)
+        labels = [self.account_combo.currentText(), self.activity_combo.currentText(),
+                  self.direction_combo.currentText() if self._applied["direction"] else "كل الحركات"]
+        if self._applied["search"]:
+            labels.append(f"بحث «{self._applied['search']}»")
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.report,
+            filters=dict(self._applied, page=1, page_size=None), columns=tuple(self.shown_columns()),
+            render=cash_flow_pdf, options=dict(scope=tuple(labels)),
+        )
 
     @staticmethod
     def _combo(items: list[tuple[Any, str]]) -> QComboBox:
@@ -129,6 +142,7 @@ class CashFlowScreen(ColumnChooserMixin, BaseScreen):
         self.find_edit.setClearButtonEnabled(True)
         self.find_edit.returnPressed.connect(self.run)
         self.find_edit.textChanged.connect(lambda text: self.run() if not text else None)
+        self.find_edit.textChanged.connect(self.update_extra_buttons)
         row.addWidget(self.find_edit, 3)
         layout.insertLayout(1, row)
         layout.insertLayout(2, self._build_cards())
@@ -276,6 +290,7 @@ class CashFlowScreen(ColumnChooserMixin, BaseScreen):
         self.table.clearSpans()
         self._apply_columns()
         super().refresh_list()
+        self.update_extra_buttons()
         if not self._ready:
             return
         self._update_paging()

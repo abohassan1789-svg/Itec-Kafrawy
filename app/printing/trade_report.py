@@ -1,4 +1,4 @@
-"""تنسيق طباعة المبيعات والمشتريات والسندات. المبالغ الموقّعة من خدمة التقرير."""
+"""تنسيق طباعة التقارير التفصيلية. المبالغ الموقّعة من خدمة التقرير."""
 import re
 from concurrent.futures import CancelledError
 from dataclasses import dataclass
@@ -83,6 +83,7 @@ class DetailReport:
     document_label = "رقم المستند"
     subtitle = "تفاصيل الأصناف"
     main_amount = "total"
+    grand_style = (LIGHT, GREEN)
     weights = WEIGHTS
 
     def __init__(self, pdf, result, logo, columns, layout, cards, draft_bg, dimensions, demo, cancelled):
@@ -101,14 +102,22 @@ class DetailReport:
         self.pad = 4 if len(columns) <= 11 else 2
         self.line_height, self.row_pad = (10, 4) if len(columns) > 14 else (LEADING, 6)
         self.full_date = result["date_from"].year != result["date_to"].year
-        party = result[layout.party]
-        name = f"{party['name']}  /  {party['code']}" if party else layout.all_parties
-        self.name = wrap(name, 395, 12, True)
+        self.name = wrap(self._heading(result), 395, 12, True)
         self._prepare(result, dimensions)
         self.totals = [row for row in result["rows"] if row["kind"] != "line"]
         self.note_height = 11 + LEADING * len(self.notes)
         self.finish_height = (22 * len(self.totals) if self.amounts else 0) + 7 + self.note_height
         pdf.setTitle(self.layout.title)
+
+    def _heading(self, result):
+        party = result[self.layout.party]
+        return f"{party['name']}  /  {party['code']}" if party else self.layout.all_parties
+
+    def _reference(self, row):
+        refs = [row[k] for k in ("doc_no", "ref_no") if k in self.widths and row[k]]
+        if "doc_date" in self.widths:
+            refs.append(row["doc_date"].strftime("%d/%m/%Y"))
+        return " / ".join(refs) or "الصنف"
 
     def _check(self):
         if self.cancelled and self.cancelled():
@@ -157,17 +166,22 @@ class DetailReport:
         if self.page > 1 and (self.amounts or continued):
             label = "إجمالي منقول من الصفحة السابقة" if self.amounts else ""
             if continued:
-                refs = [continued[k] for k in ("doc_no", "ref_no") if k in self.widths and continued[k]]
-                if "doc_date" in self.widths:
-                    refs.append(continued["doc_date"].strftime("%d/%m/%Y"))
-                label += "    تابع " + (" / ".join(refs) or "الصنف")
+                label += "    تابع " + self._reference(continued)
             top = self._total(top, label, self.carry, "carry")
         return top
+
+    def _total_amount(self, key, values):
+        return "–" if values[key] is None else f"{values[key]:,.2f}"
+
+    def _add_to_carry(self, row):
+        for key in self.carry:
+            if row[key] is not None:
+                self.carry[key] += row[key]
 
     def _total(self, y, label, values, kind):
         # أعمدة الإجماليات متجاورة. ما بعدها (البيان والفواتير مثلًا) يظل فارغًا.
         height = 19 if kind == "carry" else 22
-        bg, fg = {"carry": ("#EFF6FF", BLUE), "total_return": ("#FEF2F2", RED),
+        bg, fg = {"grand": self.grand_style, "carry": ("#EFF6FF", BLUE), "total_return": ("#FEF2F2", RED),
                   "total_bank": ("#EFF6FF", BLUE), "total_fake": ("#E5E7EB", "#374151")}.get(kind, (LIGHT, GREEN))
         widths = [self.widths[k] for k in self.amounts]
         if self.amounts:
@@ -183,8 +197,8 @@ class DetailReport:
             width = self.widths[key]
             highlight = key == self.main_amount and kind == "grand"
             if highlight:
-                box(self.pdf, x - width, y, width, height, GREEN)
-            amount = "–" if values[key] is None else f"{values[key]:,.2f}"
+                box(self.pdf, x - width, y, width, height, fg)
+            amount = self._total_amount(key, values)
             text(self.pdf, x - self.pad, y - height + 6, amount, self.size + .5,
                  "white" if highlight else fg, True, max_width=width - 2 * self.pad)
             x -= width
@@ -259,9 +273,7 @@ class DetailReport:
                 y = self._fragment(y, cells, offset, count, background, detail_color)
                 # إذن الكمية فقط له إجمالي منفصل. التكلفة والربح غير المتاحين لا يدخلان في المنقول.
                 if not offset and counted:
-                    for key in self.amounts:
-                        if row[key] is not None:
-                            self.carry[key] += row[key]
+                    self._add_to_carry(row)
                 offset += count
                 if offset < length:
                     top = y = self._header(row)
