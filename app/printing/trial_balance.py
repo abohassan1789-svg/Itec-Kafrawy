@@ -8,53 +8,27 @@ from decimal import Decimal
 from reportlab.lib.colors import toColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
-from app.printing import arial
-from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, card_background, grid, panel, register, text, wrap
+from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, grid, register, text, wrap
 from app.printing.header import CompanyLogo
+from app.printing.landscape import (
+    CARDS_HEIGHT, CLOSING_HEIGHT, DARK, INK, LIGHT, LINE, MUTED, NAVY, PALE_RED, RED, TABLE_TOP, WHITE, Column,
+    cards, closing, frame, paginate, table_head,
+)
 from app.printing.reports import H, box, render_report
 from app.services.trial_balance_report_service import display
 from app.services.trial_balance_service import TYPES
 
 TITLE = "ميزان المراجعة"
-# ألوان جاهزة مرة واحدة: ReportLab بيحلّل كود اللون النصي مع كل سطر بيترسم.
-DARK, GREEN, INK, LIGHT, MUTED, RED, LINE = map(toColor, (arial.DARK, arial.GREEN, arial.INK, arial.LIGHT,
-                                                          arial.MUTED, arial.RED, arial.GRID))
-NAVY, BLACK, BLUE, DR, DIM, CUSTOMER = map(toColor, ("#1F2D3D", "#0F172A", "#1D4ED8", "#087443", "#94A3B8", "#1559A2"))
-WHITE, ZEBRA, PALE, CARRY_BG = map(toColor, ("#FFFFFF", "#FAFBFC", "#F1F5F9", "#EFF6FF"))
+BLACK, BLUE, DR, DIM, CUSTOMER = map(toColor, ("#0F172A", "#1D4ED8", "#087443", "#94A3B8", "#1559A2"))
+ZEBRA, PALE, CARRY_BG = map(toColor, ("#FAFBFC", "#F1F5F9", "#EFF6FF"))
 DEBIT_KEYS = {"pd", "debit", "td", "ed"}
-# رأس الصفحة لحد خط الفلاتر · البطاقات في أول صفحة بس · آخر مكان للجدول فوق التذييل
-TABLE_TOP, CARDS_HEIGHT, BOTTOM = 88, 58, 548
 HEAD, ROW, CARRY, LEADING, PAD, INDENT = 34, 19, 19, 12, 4, 14
-TAIL = 22 + 8 + 26 + 30   # الإجمالي + التحقق + التوقيعات
+TAIL = 22 + CLOSING_HEIGHT   # الإجمالي + التحقق + التوقيعات
 
 
 def counted(row):
     """الصفوف اللي مجموعها = الإجمالي: الحساب الفرعي أو الفرع المقفول. العملاء تحليل مش إضافة."""
     return row["kind"] == "account" or (row["kind"] == "group" and (row["is_leaf"] or not row["opened"]))
-
-
-def paginate(height, count, first, later):
-    """حدود الصفحات (من، إلى، آخر صفحة؟) واحدة واحدة وقت الرسم، فأول صفحة مابتستناش باقي التقرير.
-
-    كل صفحة فيها مكان «يُرحّل»، وآخر صفحة فيها الإجمالي والتحقق والتوقيعات.
-    """
-    start, top = 0, first
-    while True:
-        y, end = top, start
-        while end < count and (end == start or y + height(end) + CARRY <= BOTTOM):
-            y += height(end)
-            end += 1
-        if end == count and y + TAIL <= BOTTOM:
-            yield start, end, True
-            return
-        while end == count and end - start > 1 and y + TAIL > BOTTOM:
-            end -= 1
-            y -= height(end)
-        yield start, end, False
-        start, top = end, later + CARRY
-        if start == count:
-            yield count, count, True
-            return
 
 
 class _TrialBalance:
@@ -143,90 +117,50 @@ class _TrialBalance:
         return y - height
 
     def _head(self, y):
-        box(self.pdf, LEFT, y, WIDTH, HEAD, GREEN)
-        text(self.pdf, RIGHT - self.widths[0] / 2, y - HEAD / 2 - 4, "الحساب", 11, WHITE, True, "center")
-        x, spans = RIGHT - self.widths[0], []
-        for key in self.keys:
-            group, side = self.heads[key]
-            if spans and spans[-1][0] == group:
-                spans[-1][1] += self.money
-            else:
-                spans.append([group, self.money, x])
-            text(self.pdf, x - self.money / 2, y - HEAD + 5, side, 10, WHITE, True, "center")
-            x -= self.money
-        grid(self.pdf, y, HEAD, [self.widths[0], *(width for _, width, _ in spans)], "#78AB89")
-        for i in range(1, len(self.keys)):
-            # فاصل مدين / دائن في النص التحتاني بس، والعنوان المشترك فوقهم من غير خطوط.
-            x = RIGHT - self.widths[0] - i * self.money
-            self.pdf.line(x, y - HEAD / 2, x, y - HEAD)
-        for group, width, right in spans:
-            text(self.pdf, right - width / 2, y - 13, group, 10.5, WHITE, True, "center", max_width=width - 6)
-            self.pdf.line(right - width, y - HEAD / 2, right, y - HEAD / 2)
-        return y - HEAD
+        columns = [Column(self.widths[0], "الحساب")]
+        columns += [Column(self.money, self.heads[k][1], self.heads[k][0]) for k in self.keys]
+        return table_head(self.pdf, y, columns, HEAD, HEAD / 2, "#78AB89")
 
-    def _cards(self, y):
-        totals, grand = self.view["totals"], self.r["grand"]
-        diff = abs(grand["ed"] - grand["ec"])
-        result = "ميزان الشركة متوازن" if self.r["balanced"] else f"فرق {diff:,.2f}"
+    def _cards(self):
+        totals, grand, ok = self.view["totals"], self.r["grand"], self.r["balanced"]
+        result = "ميزان الشركة متوازن" if ok else f"فرق {abs(grand['ed'] - grand['ec']):,.2f}"
         moves = (f"{totals['debit']:,.2f}" if totals["debit"] == totals["credit"]
                  else f"{totals['debit']:,.2f} / {totals['credit']:,.2f}")
-        cards = (("إجمالي أرصدة آخر المدة — مدين", f"{totals['ed']:,.2f}", DR, WHITE),
-                 ("إجمالي أرصدة آخر المدة — دائن", f"{totals['ec']:,.2f}", BLUE, WHITE),
-                 ("النتيجة", result, DARK if self.r["balanced"] else RED,
-                  LIGHT if self.r["balanced"] else "#FEF2F2"),
-                 ("حركة الفترة مدين / دائن", moves, NAVY, WHITE))
-        width = (WIDTH - 7 * 3) / 4
-        for i, (label, value, color, bg) in enumerate(cards):
-            right = RIGHT - i * (width + 7)
-            card_background(self.pdf, right, H - y, width, color, bg)
-            text(self.pdf, right - 10, H - y - 17, label, 10, MUTED, True, max_width=width - 20)
-            text(self.pdf, right - 10, H - y - 37, value, 15, color, True, max_width=width - 20)
-        return y + CARDS_HEIGHT
+        return cards(self.pdf, TABLE_TOP, (
+            ("إجمالي أرصدة آخر المدة — مدين", [f"{totals['ed']:,.2f}"], DR, WHITE),
+            ("إجمالي أرصدة آخر المدة — دائن", [f"{totals['ec']:,.2f}"], BLUE, WHITE),
+            ("النتيجة", [result], DARK if ok else RED, LIGHT if ok else PALE_RED),
+            ("حركة الفترة مدين / دائن", [moves], NAVY, WHITE)))
 
     def _header(self, page):
-        pdf, r = self.pdf, self.r
-        self.logo.draw(pdf, RIGHT - 84, H - 8, 84, 50)
-        text(pdf, LEFT + WIDTH / 2, H - 32, TITLE, 20, GREEN, True, "center")
-        text(pdf, LEFT + WIDTH / 2, H - 52, f"من {r['date_from']:%d/%m/%Y}  إلى  {r['date_to']:%d/%m/%Y}",
-             11.5, INK, True, "center")
-        text(pdf, LEFT, H - 30, f"المستوى {self.level} من الدليل", 12.5, GREEN, True, "left")
-        text(pdf, LEFT, H - 50, "بالجنيه المصري  /  EGP", 10.5, MUTED, True, "left")
-        box(pdf, LEFT, H - 62, WIDTH, 1.7, GREEN)
-        closing = "بعد قيد الإقفال" if r["include_closing"] else "قبل قيد الإقفال"
-        text(pdf, RIGHT, H - 77, self.filters, 10, MUTED, True, max_width=WIDTH - 260)
-        text(pdf, LEFT, H - 77, f"{closing}  •  {self.view['count']} حساب فرعي", 10,
-             "#92400E" if r["include_closing"] else MUTED, True, "left")
-        box(pdf, LEFT, H - 555, WIDTH, .8, "#CBD5E1")
-        text(pdf, RIGHT, H - 571, TITLE + ("  •  بيانات تجريبية" if self.demo else ""), 9.5, MUTED, True)
-        if self.customers:
-            text(pdf, LEFT + WIDTH / 2, H - 571, "تفاصيل العملاء تحليل لرصيد حساب العملاء ولا تدخل في الإجمالي.",
-                 9.5, MUTED, False, "center")
-        text(pdf, LEFT, H - 571, f"صفحة {page + 1}", 10, DARK, True, "left")
+        r = self.r
+        closing_state = "بعد قيد الإقفال" if r["include_closing"] else "قبل قيد الإقفال"
+        note = "تفاصيل العملاء تحليل لرصيد حساب العملاء ولا تدخل في الإجمالي." if self.customers else ""
+        frame(self.pdf, self.logo, page, title=TITLE, demo=self.demo, note=note,
+              period=f"من {r['date_from']:%d/%m/%Y}  إلى  {r['date_to']:%d/%m/%Y}",
+              side=(f"المستوى {self.level} من الدليل", "بالجنيه المصري  /  EGP"), scope=self.filters,
+              status=f"{closing_state}  •  {self.view['count']} حساب فرعي",
+              status_color=toColor("#92400E") if r["include_closing"] else MUTED)
 
     def _tail(self, y):
-        totals, grand = self.view["totals"], self.r["grand"]
+        grand, ok = self.r["grand"], self.r["balanced"]
         label = "إجمالي الحسابات المعروضة" if self.filtered else "إجمالي ميزان المراجعة"
-        y = self._band(y, label, totals, BLACK, WHITE, 22) - 8
-        ok = self.r["balanced"]
-        panel(self.pdf, LEFT, y, WIDTH, 26, LIGHT if ok else "#FEF2F2", "#98C9A8" if ok else "#F5B7B1", 0)
-        state = "ميزان الشركة متوازن" if ok else f"ميزان الشركة غير متوازن — فرق {abs(grand['ed'] - grand['ec']):,.2f}"
-        color = DARK if ok else RED
-        text(self.pdf, RIGHT - 10, y - 17, state, 10.5, color, True)
-        parts = (("أول المدة", grand["pd"]), ("حركة الفترة", grand["debit"]), ("آخر المدة", grand["ed"]))
-        for i, (name, value) in enumerate(parts):
-            text(self.pdf, LEFT + 10 + i * 170, y - 17, f"{name}  {value:,.2f}", 10, color, True, "left")
-        for i, name in enumerate(("إعداد", "مراجعة", "اعتماد")):
-            text(self.pdf, RIGHT - WIDTH * (2 * i + 1) / 6, y - 52, name, 11, NAVY, True, "center")
+        y = self._band(y, label, self.view["totals"], BLACK, WHITE, 22)
+        message = "ميزان الشركة متوازن" if ok else f"ميزان الشركة غير متوازن — فرق {abs(grand['ed'] - grand['ec']):,.2f}"
+        parts = [f"{name}  {grand[key]:,.2f}" for name, key in
+                 (("أول المدة", "pd"), ("حركة الفترة", "debit"), ("آخر المدة", "ed"))]
+        closing(self.pdf, y, ok, message, parts, ("إعداد", "مراجعة", "اعتماد"))
 
     def draw(self):
         carry = {k: Decimal(0) for k in self.keys}
         # التقرير الفاضي سطر رسالة واحد بارتفاع 30.
-        pages = paginate(self._height, len(self.rows) or 1, TABLE_TOP + CARDS_HEIGHT + HEAD, TABLE_TOP + HEAD)
+        pages = paginate(self._height, len(self.rows) or 1, TABLE_TOP + CARDS_HEIGHT + HEAD,
+                         TABLE_TOP + HEAD + CARRY, CARRY, TAIL)
         for page, (start, end, last) in enumerate(pages):
             if page:
                 self.pdf.showPage()
             self._header(page)
-            y = H - self._cards(TABLE_TOP) if not page else H - TABLE_TOP
+            y = H - (self._cards() if not page else TABLE_TOP)
             y = self._head(y)
             if page:
                 y = self._band(y, f"منقول من صفحة {page}", carry, CARRY_BG, BLUE)

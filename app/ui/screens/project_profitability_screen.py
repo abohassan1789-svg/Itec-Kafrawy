@@ -185,7 +185,6 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
         self.check.clear()
         self.check.hide()
         self.export_button.setEnabled(False)
-        self.update_extra_buttons()
 
     def _search(self):
         if self._ready:

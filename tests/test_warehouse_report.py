@@ -130,13 +130,17 @@ def test_item_lookup_and_excel(qapp, env, tmp_path, monkeypatch):
         screen.deleteLater()
 
 
-def test_units_and_opening_inside_range(env):
-    db = env["db"]
-    other_id = db.fetch_value(
+def other_unit_item(db):
+    return db.fetch_value(
         "INSERT INTO inv.items (seq, name, unit_id, tax_code_id, is_service) VALUES "
         "((SELECT max(seq)+1 FROM inv.items),'صنف بوحدة مختلفة',"
         "(SELECT id FROM inv.units WHERE NOT is_default ORDER BY id LIMIT 1),"
         "(SELECT id FROM acc.tax_codes WHERE code='VAT14'), false) RETURNING id")
+
+
+def test_units_and_opening_inside_range(env):
+    db = env["db"]
+    other_id = other_unit_item(db)
     post(env, 1, [S(env["item"], env["main"], 10, unit_cost=10)], D2, "opening_stock")
     buy(env, 2, 7, 20, D3, it=other_id)
     svc = service.WarehouseReportService(db)

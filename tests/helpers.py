@@ -119,3 +119,81 @@ def intercept_statement_preview(monkeypatch, check):
             dialog.reject()
 
     monkeypatch.setattr(StatementPreview, "exec", show)
+
+
+def preview_pages(dlg):
+    """نص صفحات المعاينة بعد ما الملف يكمل، وبعدين تقفل."""
+    from tests.test_statement_preview import wait_for
+
+    try:
+        wait_for(lambda: not dlg.is_building or dlg.cancelled.is_set())
+        assert dlg.output_allowed()
+        return [dlg.document.getAllText(i).text() for i in range(dlg.document.pageCount())]
+    finally:
+        dlg.reject()
+        dlg.deleteLater()
+
+
+def render_pages(screen, db, path, result=None, **changes):
+    """يرسم طلب الطباعة اللي الشاشة بتعمله (بنتيجة متعدّلة لو اتبعتت) ويرجّع نص كل صفحة."""
+    from PySide6.QtPdf import QPdfDocument
+    from app.services.company_service import CompanyService
+
+    req = screen._make_print_request()
+    result = result or screen.service.report(**req.filters)
+    path.write_bytes(req.render(result, CompanyService(db), req.columns, **{**req.options, **changes}))
+    doc = QPdfDocument(screen)
+    doc.load(str(path))
+    return [doc.getAllText(i).text() for i in range(doc.pageCount())]
+
+
+def check_print_guards(screen, shown, monkeypatch, tmp_path):
+    """زرار «طباعة / PDF»: الإلغاء · الشعار الناقص · سحب الصلاحية قبل الحفظ · العرض والتصدير لازم الاتنين · فشل القراءة.
+
+    shown: القايمة اللي ``messages.show_error`` بيحط فيها نص الخطأ.
+    """
+    import pytest
+    from PySide6.QtWidgets import QFileDialog
+    from app.security.session import SESSION
+    from app.services.company_service import CompanyService
+    from app.services.errors import BusinessError, PermissionDenied
+    from tests.test_statement_preview import wait_for
+
+    view, export = f"{screen.service.PERM}.view", f"{screen.service.PERM}.export"
+    SESSION.start({"id": SESSION.user_id}, {view, export})
+    dlg = screen._make_preview()
+    dlg.reject()
+    assert dlg.cancelled.is_set() and not dlg.output_allowed()
+    dlg.deleteLater()
+    with monkeypatch.context() as patch:
+        patch.setattr(CompanyService, "get_logo", lambda self: (None, None))
+        failed = screen._make_preview()
+        wait_for(lambda: failed.cancelled.is_set())
+        assert not failed.output_allowed() and "شعار" in shown.pop()
+        failed.deleteLater()
+    dlg = screen._make_preview()
+    try:
+        wait_for(lambda: not dlg.is_building)
+        assert dlg.output_allowed()
+        path = tmp_path / "denied.pdf"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(path), ""))
+        SESSION.reload_permissions({view})
+        dlg.save_pdf()
+        assert dlg.cancelled.is_set() and not path.exists()
+    finally:
+        dlg.reject()
+        dlg.deleteLater()
+    for granted in ({view}, {export}):
+        SESSION.reload_permissions(granted)
+        screen.update_extra_buttons()
+        assert not screen.print_button.isEnabled()
+        with pytest.raises(PermissionDenied):
+            screen._make_print_request().build(None, lambda: False)
+    SESSION.reload_permissions({view, export})
+
+    def fail(*args, **kwargs):
+        raise BusinessError("خطأ في القراءة")
+
+    monkeypatch.setattr(screen.service, "report", fail)
+    screen.run()
+    assert not screen.print_button.isEnabled() and screen.result is None

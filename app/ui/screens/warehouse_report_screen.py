@@ -6,6 +6,8 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QVBoxLayout
 from pathlib import Path
 
+from app.printing.statement_job import StatementRequest
+from app.printing.warehouse_report import warehouse_report_pdf
 from app.services.warehouse_report_service import INCOMING, LABELS, WarehouseReportService
 from app.ui.common import messages
 from app.ui.common.base_screen import export_rows_to_excel
@@ -13,6 +15,7 @@ from app.ui.common.data_table import DataTable
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import ltr
 from app.ui.screens.stock_report_base import NAVY, RED, StockReportBase, qty
+from app.ui.screens.trade_report_print import ReportPrintMixin
 
 PAGE_SIZE = 100
 
@@ -55,7 +58,7 @@ class MovementHeader(QHeaderView):
         painter.end()
 
 
-class WarehouseReportScreen(StockReportBase):
+class WarehouseReportScreen(ReportPrintMixin, StockReportBase):
     MODULE = "rep"
     TARGET = "warehouse_report"
     TITLE = "تقرير المخزن"
@@ -69,6 +72,16 @@ class WarehouseReportScreen(StockReportBase):
 
     def __init__(self, service=None, parent=None, prefs=None, today=None):
         super().__init__(service or WarehouseReportService(), parent, prefs, today)
+
+    def _make_print_request(self):
+        """الفلاتر والأعمدة بتتثبت وقت الضغط، والقراءة في الخلفية باتصال مستقل."""
+        service, filters = type(self.service), self.filters()
+        item = self.item_edit.text() if filters["item_id"] else "كل الأصناف"
+        scope = "  •  ".join((self.warehouse_combo.currentText(), self.stock_combo.currentText(), item))
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.report, filters=filters,
+            columns=tuple(self.shown_columns()), render=warehouse_report_pdf, options=dict(scope=scope),
+        )
 
     def _configure_table(self):
         self.table.setHorizontalHeader(MovementHeader(self.COLUMNS, self.table))
@@ -87,6 +100,7 @@ class WarehouseReportScreen(StockReportBase):
             messages.show_error(self, "تعذّر عرض التقرير", exc)
             return
         self.page = 1
+        self.update_extra_buttons()
         self.refresh_list()
 
     def auto_hidden_columns(self):

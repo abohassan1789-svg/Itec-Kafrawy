@@ -246,6 +246,7 @@ class StockReportBase(ColumnChooserMixin, BaseScreen):
 
     def _clear_result(self):
         self.result = None
+        self.update_extra_buttons()
         self.table.set_rows([])
         self.count_label.clear()
         self.previous.setEnabled(False)
