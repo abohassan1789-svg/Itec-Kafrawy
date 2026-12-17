@@ -11,16 +11,15 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, grid, register, text, wrap
 from app.printing.header import CompanyLogo
 from app.printing.landscape import (
-    CARDS_HEIGHT, CLOSING_HEIGHT, GREEN, INK, LINE, MUTED, TABLE_TOP, WHITE, Column, cards, closing, frame, paginate,
-    table_head,
+    CARDS_HEIGHT, CLOSING_HEIGHT, DIM, END_BG, GREEN, INK, LINE, MUTED, OUT, STOCK, TABLE_TOP, WHITE, ZEBRA, Column,
+    frame, paginate, stock_cards, stock_closing, table_head,
 )
 from app.printing.reports import H, box, render_report
 from app.services.stock_ledger_service import fmt_qty
 from app.services.warehouse_report_service import INCOMING
 
 TITLE = "تقرير المخزن"
-NAVY, OUT, DIM, TOTAL_BG = map(toColor, ("#203D5C", "#91363F", "#94A3B8", "#142947"))
-IN_PALE, OUT_PALE, OPEN_BG, END_BG, ZEBRA = map(toColor, ("#E3F4EA", "#FBECEC", "#F1F5FA", "#E5F6EB", "#FAFBFC"))
+TOTAL_BG, IN_PALE, OUT_PALE, OPEN_BG = map(toColor, ("#142947", "#E3F4EA", "#FBECEC", "#F1F5FA"))
 HEAD, BAND, ROW, TOTAL, LEADING, PAD = 40, 15, 19, 20, 12, 4
 
 
@@ -54,7 +53,7 @@ class _WarehouseReport:
         for key, label, width in self.columns:
             if key in ("name", "unit", "opening", "ending"):
                 title = {"name": "الصنف", "unit": "الوحدة", "opening": "أول\nالمدة", "ending": "آخر\nالمدة"}[key]
-                heads.append(Column(width, title, bg=GREEN if key == "ending" else NAVY))
+                heads.append(Column(width, title, bg=GREEN if key == "ending" else STOCK))
                 continue
             incoming = key in INCOMING
             title = "افتتاحي\nداخل الفترة" if key == "opening_stock" else label.replace(" ", "\n", 1)
@@ -96,15 +95,6 @@ class _WarehouseReport:
         grid(self.pdf, y, height, [w for *_, w in self.columns], LINE)
         return y - height
 
-    def _cards(self):
-        def values(key):
-            return [f"{fmt_qty(t[key])}  {t['unit']}" for t in self.totals] or ["—"]
-        return cards(self.pdf, TABLE_TOP, (
-            ("رصيد أول المدة", values("opening"), NAVY, WHITE),
-            ("إجمالي الوارد", values("received"), GREEN, WHITE),
-            ("إجمالي المنصرف", values("issued"), OUT, WHITE),
-            ("رصيد آخر المدة", values("ending"), GREEN, END_BG)))
-
     def _header(self, page):
         scope = self.r["scope"]
         units = len(self.totals)
@@ -123,10 +113,7 @@ class _WarehouseReport:
             self._cells(y, TOTAL, total, WHITE)
             grid(self.pdf, y, TOTAL, widths, TOTAL_BG)
             y -= TOTAL
-        ok = self.r["balanced"]
-        message = "الأرصدة متطابقة لكل الأصناف" if ok else "فيه صنف رصيده مش متطابق — راجع حركاته"
-        parts = [f"آخر المدة  {fmt_qty(t['ending'])}  {t['unit']}" for t in self.totals[:4]]
-        closing(self.pdf, y, ok, message, parts, ("أمين المخزن", "مراجعة", "اعتماد"))
+        stock_closing(self.pdf, y, self.r["balanced"], self.totals)
 
     def draw(self):
         # التقرير الفاضي سطر رسالة واحد بارتفاع 30.
@@ -136,7 +123,7 @@ class _WarehouseReport:
             if page:
                 self.pdf.showPage()
             self._header(page)
-            y = self._head(H - (self._cards() if not page else TABLE_TOP))
+            y = self._head(H - (stock_cards(self.pdf, self.totals) if not page else TABLE_TOP))
             if not self.rows:
                 grid(self.pdf, y, 30, [WIDTH], LINE)
                 text(self.pdf, LEFT + WIDTH / 2, y - 19, "مفيش أرصدة أو حركات مطابقة للاختيارات", 11, MUTED,

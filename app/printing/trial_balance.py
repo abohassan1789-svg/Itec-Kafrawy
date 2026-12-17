@@ -11,16 +11,15 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, grid, register, text, wrap
 from app.printing.header import CompanyLogo
 from app.printing.landscape import (
-    CARDS_HEIGHT, CLOSING_HEIGHT, DARK, INK, LIGHT, LINE, MUTED, NAVY, PALE_RED, RED, TABLE_TOP, WHITE, Column,
-    cards, closing, frame, paginate, table_head,
+    BLUE, CARDS_HEIGHT, CARRY_BG, CLOSING_HEIGHT, DARK, DIM, INK, LIGHT, LINE, MUTED, NAVY, PALE_RED, RED, TABLE_TOP,
+    WHITE, ZEBRA, Column, cards, closing, frame, paginate, table_head,
 )
 from app.printing.reports import H, box, render_report
 from app.services.trial_balance_report_service import display
 from app.services.trial_balance_service import TYPES
 
 TITLE = "ميزان المراجعة"
-BLACK, BLUE, DR, DIM, CUSTOMER = map(toColor, ("#0F172A", "#1D4ED8", "#087443", "#94A3B8", "#1559A2"))
-ZEBRA, PALE, CARRY_BG = map(toColor, ("#FAFBFC", "#F1F5F9", "#EFF6FF"))
+BLACK, DR, CUSTOMER, PALE = map(toColor, ("#0F172A", "#087443", "#1559A2", "#F1F5F9"))
 DEBIT_KEYS = {"pd", "debit", "td", "ed"}
 HEAD, ROW, CARRY, LEADING, PAD, INDENT = 34, 19, 19, 12, 4, 14
 TAIL = 22 + CLOSING_HEIGHT   # الإجمالي + التحقق + التوقيعات

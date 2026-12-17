@@ -35,24 +35,33 @@ class ItemMovementRepository(WarehouseReportRepository):
                     SELECT m.id, m.item_id, m.pair_id, m.warehouse_id, m.movement_date, m.day_seq,
                            m.source_type, m.source_no, m.stock_kind, m.qty
                     {_SCOPE} AND NOT {_PRIOR}
+                ), items AS (
+                    -- ترتيب الأصناف بالكود مرة واحدة، والحركات بعدين بأرقام بدل مقارنة النص في كل حركة.
+                    SELECT i.id, i.code, row_number() OVER (ORDER BY i.code, i.id) AS pos
+                    FROM inv.items i
+                    WHERE NOT i.is_service AND (%(item)s::int IS NULL OR i.id=%(item)s)
                 ), lines AS (
                     SELECT i.id AS item_id, i.code, m.id, m.pair_id, m.warehouse_id, m.movement_date,
                            m.day_seq, m.source_type, m.source_no, m.stock_kind, m.qty,
-                           sum(m.qty) OVER ordered AS net, row_number() OVER ordered AS seq
-                    FROM inv.items i LEFT JOIN period m ON i.id=m.item_id
-                    WHERE NOT i.is_service AND (%(item)s::int IS NULL OR (i.id=%(item)s AND m.id IS NOT NULL))
-                    WINDOW ordered AS (PARTITION BY i.id ORDER BY m.movement_date,m.day_seq,m.id
+                           sum(m.qty) OVER ordered AS net, row_number() OVER ordered AS seq,
+                           row_number() OVER (ORDER BY i.pos, m.movement_date, m.day_seq, m.id) AS ord
+                    FROM items i LEFT JOIN period m ON i.id=m.item_id
+                    WHERE %(item)s::int IS NULL OR m.id IS NOT NULL
+                    WINDOW ordered AS (PARTITION BY i.pos ORDER BY m.movement_date,m.day_seq,m.id
                                        ROWS UNBOUNDED PRECEDING)
-                    ORDER BY i.code,i.id,m.movement_date,m.day_seq,m.id
+                    ORDER BY ord
                     LIMIT %(limit)s OFFSET %(offset)s
                 )
-                SELECT l.*, w.name_ar AS warehouse, p.warehouse_id AS other_id,
-                       other.name_ar AS other_warehouse, p.stock_kind AS other_kind
+                SELECT l.item_id, l.code, l.id, l.pair_id, l.warehouse_id, l.movement_date, l.day_seq, l.source_type,
+                       l.source_no, l.stock_kind, l.qty, l.net, l.seq, w.name_ar AS warehouse,
+                       coalesce(fwd.warehouse_id, back.warehouse_id) AS other_id,
+                       other.name_ar AS other_warehouse, coalesce(fwd.stock_kind, back.stock_kind) AS other_kind
                 FROM lines l LEFT JOIN inv.warehouses w ON w.id=l.warehouse_id
-                LEFT JOIN inv.stock_movements p ON l.source_type='transfer'
-                    AND (p.id=l.pair_id OR p.pair_id=l.id)
-                LEFT JOIN inv.warehouses other ON other.id=p.warehouse_id
-                ORDER BY l.code,l.item_id,l.movement_date,l.day_seq,l.id
+                -- الطرف التاني للتحويل بربطين بيساوي بدل OR: الـ OR كان بيدوّر بفهرسين لكل سطر حتى لو مش تحويل.
+                LEFT JOIN inv.stock_movements fwd ON l.source_type='transfer' AND fwd.id=l.pair_id
+                LEFT JOIN inv.stock_movements back ON l.source_type='transfer' AND back.pair_id=l.id
+                LEFT JOIN inv.warehouses other ON other.id=coalesce(fwd.warehouse_id, back.warehouse_id)
+                ORDER BY l.ord
             """, params)
         return dict(items=items, item_count=len(items), count=count, line_count=line_count,
                     page=page, pages=pages, rows=rows, scope=scope)

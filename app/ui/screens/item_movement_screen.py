@@ -1,4 +1,4 @@
-"""حركة الصنف · النموذج الخامس «مراجعة المستند»."""
+"""حركة الصنف · النموذج الخامس «مراجعة المستند» · الطباعة بالنموذج ١ «كارت الصنف»."""
 from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt
@@ -8,12 +8,13 @@ from PySide6.QtWidgets import (
     QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget,
 )
 
+from app.printing.item_movement import item_movement_pdf
 from app.services.item_movement_service import ItemMovementService
 from app.ui.common import messages
 from app.ui.common.base_screen import export_rows_to_excel
 from app.ui.common.theme import GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, ltr
-from app.ui.screens.stock_report_base import NAVY, RED, StockReportBase, qty
+from app.ui.screens.stock_report_base import NAVY, RED, StockPrintMixin, StockReportBase, qty
 
 PAGE_SIZE = 100
 
@@ -29,7 +30,7 @@ def format_movement(key, value, row):
         return qty(value)
     return str(value)
 
-class ItemMovementScreen(StockReportBase):
+class ItemMovementScreen(StockPrintMixin, StockReportBase):
     TARGET = "item_movement"
     TITLE = "حركة الصنف"
     ICON = "📋"
@@ -40,6 +41,8 @@ class ItemMovementScreen(StockReportBase):
     DEFAULT_COLUMNS = ("item", "movement_date", "source_no", "activity", "warehouse", "received", "issued", "balance")
     MONEY_START = 6
     LOCKED_COLUMNS = ("item", "source_no", "balance")
+    PRINT_FILTERS = dict(page_size=None)   # الطباعة بكل الحركات مش صفحة الشاشة
+    render_pdf = staticmethod(item_movement_pdf)
 
     def __init__(self, service=None, parent=None, prefs=None, today=None):
         self.position = 0
@@ -103,6 +106,7 @@ class ItemMovementScreen(StockReportBase):
             return
         self.page = self.result["page"]
         self.position = min(position, max(0, len(self.result["rows"]) - 1))
+        self.update_extra_buttons()
         self.refresh_list()
 
     def _page(self, delta):

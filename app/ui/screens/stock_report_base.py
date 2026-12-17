@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 
+from app.printing.statement_job import StatementRequest
 from app.services.warehouse_report_service import KINDS
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen
@@ -17,6 +18,7 @@ from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.theme import BORDER_CARD, GREEN
 from app.ui.dialogs.lookup_dialog import LookupDialog
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate
+from app.ui.screens.trade_report_print import ReportPrintMixin
 
 NAVY, RED = "#203D5C", "#91363F"
 CARDS = (("opening", "رصيد أول المدة", NAVY), ("received", "إجمالي الوارد", GREEN),
@@ -260,6 +262,20 @@ class StockReportBase(ColumnChooserMixin, BaseScreen):
         return dict(date_from=_pydate(self.from_edit.date()), date_to=_pydate(self.to_edit.date()),
                     item_id=self.item_edit.currentData() or None, warehouse_id=None if wh == "real" else wh,
                     real_only=wh == "real", stock_kind=self.stock_combo.currentData())
+
+
+class StockPrintMixin(ReportPrintMixin):
+    """«طباعة / PDF» لتقارير المخزون. الفلاتر والأعمدة بتتثبت وقت الضغط، والقراءة في الخلفية باتصال مستقل."""
+    PRINT_FILTERS = {}
+
+    def _make_print_request(self):
+        service, filters = type(self.service), dict(self.filters(), **self.PRINT_FILTERS)
+        item = self.item_edit.text() if filters["item_id"] else "كل الأصناف"
+        scope = "  •  ".join((self.warehouse_combo.currentText(), self.stock_combo.currentText(), item))
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.report, filters=filters,
+            columns=tuple(self.shown_columns()), render=self.render_pdf, options=dict(scope=scope),
+        )
 
 
 class StockBalanceBase(StockReportBase):

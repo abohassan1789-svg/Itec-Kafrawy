@@ -1,4 +1,4 @@
-"""إطار مشترك لطباعة التقارير الجدولية بالعرض (النموذج ١ لميزان المراجعة وتقرير المخزن).
+"""إطار مشترك لطباعة التقارير الجدولية بالعرض (النموذج ١ لميزان المراجعة وتقرير المخزن وحركة الصنف).
 
 الرأس والتذييل وبطاقات الملخص وسطر التحقق والتوقيعات وتقسيم الصفحات وقت الرسم.
 كل تقرير بيرسم جدوله بنفسه؛ هنا الأجزاء اللي شكلها واحد بس.
@@ -10,27 +10,35 @@ from reportlab.lib.colors import toColor
 from app.printing import arial
 from app.printing.arial import LEFT, RIGHT, WIDTH, card_background, panel, text
 from app.printing.reports import H, box
+from app.services.stock_ledger_service import fmt_qty
 
 # ألوان جاهزة مرة واحدة: ReportLab بيحلّل كود اللون النصي مع كل سطر بيترسم.
 DARK, GREEN, INK, LIGHT, MUTED, RED, LINE = map(toColor, (arial.DARK, arial.GREEN, arial.INK, arial.LIGHT,
                                                           arial.MUTED, arial.RED, arial.GRID))
 WHITE, NAVY, PALE_RED = map(toColor, ("#FFFFFF", "#1F2D3D", "#FEF2F2"))
+# «يُرحّل / منقول» أزرق على خلفية فاتحة · السطر الزوجي · الصفر باهت.
+BLUE, CARRY_BG, ZEBRA, DIM = map(toColor, ("#1D4ED8", "#EFF6FF", "#FAFBFC", "#94A3B8"))
+# تقارير المخزون: أول المدة كحلي والوارد أخضر والمنصرف أحمر وآخر المدة على خلفية خضرا فاتحة.
+STOCK, OUT, END_BG = map(toColor, ("#203D5C", "#91363F", "#E5F6EB"))
 
 # المسافات من فوق الصفحة: الجدول بعد خط الفلاتر · البطاقات في أول صفحة بس · آخر مكان للجدول فوق التذييل.
 TABLE_TOP, CARDS_HEIGHT, BOTTOM = 88, 58, 548
 CLOSING_HEIGHT = 8 + 26 + 30   # سطر التحقق والتوقيعات تحت الإجمالي
 
 
-def paginate(height, count, first, later, reserve=0, tail=0):
+def paginate(height, count, first, later, reserve=0, tail=0, keep=None):
     """حدود الصفحات (من، إلى، آخر صفحة؟) واحدة واحدة وقت الرسم، فأول صفحة مابتستناش باقي التقرير.
 
-    first / later: أول مكان للصفوف في الصفحة الأولى والباقي · reserve: مكان «يُرحّل» تحت كل صفحة مش أخيرة
-    · tail: الإجمالي والتوقيعات في آخر صفحة.
+    first: أول مكان للصفوف في الصفحة الأولى · later: في باقي الصفحات، رقم أو later(start) لو بيتغيّر حسب أول صف
+    (زي «منقول» فوق الصفحة لما الصنف يكمّل) · reserve: مكان «يُرحّل» تحت كل صفحة مش أخيرة، رقم أو reserve(end)
+    لو الصفحة هتخلص قبل الصف end · tail: الإجمالي والتوقيعات في آخر صفحة · keep(i): صف مايتسابش آخر الصفحة.
     """
+    top_of = later if callable(later) else lambda _start: later
+    room = reserve if callable(reserve) else lambda _end: reserve
     start, top = 0, first
     while True:
         y, end = top, start
-        while end < count and (end == start or y + height(end) + reserve <= BOTTOM):
+        while end < count and (end == start or y + height(end) + room(end + 1) <= BOTTOM):
             y += height(end)
             end += 1
         if end == count and y + tail <= BOTTOM:
@@ -39,11 +47,14 @@ def paginate(height, count, first, later, reserve=0, tail=0):
         while end == count and end - start > 1 and y + tail > BOTTOM:
             end -= 1
             y -= height(end)
+        while keep and end - start > 1 and keep(end - 1):
+            end -= 1
         yield start, end, False
-        start, top = end, later
+        start = end
         if start == count:
             yield count, count, True
             return
+        top = top_of(start)
 
 
 class Column(NamedTuple):
@@ -136,3 +147,21 @@ def closing(pdf, y, ok, message, parts, signatures):
         x += WIDTH / 2 / max(1, len(parts))
     for i, name in enumerate(signatures):
         text(pdf, RIGHT - WIDTH * (2 * i + 1) / (2 * len(signatures)), y - 52, name, 11, NAVY, True, "center")
+
+
+def stock_cards(pdf, totals):
+    """بطاقات المخزون لكل وحدة: أول المدة · الوارد · المنصرف · آخر المدة. بترجع مكان الجدول تحتها."""
+    def values(key):
+        return [f"{fmt_qty(t[key])}  {t['unit']}" for t in totals] or ["—"]
+    return cards(pdf, TABLE_TOP, (
+        ("رصيد أول المدة", values("opening"), STOCK, WHITE),
+        ("إجمالي الوارد", values("received"), GREEN, WHITE),
+        ("إجمالي المنصرف", values("issued"), OUT, WHITE),
+        ("رصيد آخر المدة", values("ending"), GREEN, END_BG)))
+
+
+def stock_closing(pdf, y, ok, totals):
+    """سطر تحقق أرصدة المخزون (آخر المدة لكل وحدة) وتوقيعات أمين المخزن تحت الجدول."""
+    message = "الأرصدة متطابقة لكل الأصناف" if ok else "فيه صنف رصيده مش متطابق — راجع حركاته"
+    parts = [f"آخر المدة  {fmt_qty(t['ending'])}  {t['unit']}" for t in totals[:4]]
+    closing(pdf, y, ok, message, parts, ("أمين المخزن", "مراجعة", "اعتماد"))

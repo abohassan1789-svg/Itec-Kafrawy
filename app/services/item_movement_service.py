@@ -56,4 +56,8 @@ class ItemMovementService:
             key = movement_key(line["source_type"], qty > 0)
             line.update(before=line["balance"] - qty, activity=LABELS[key], kind=KINDS[line["stock_kind"]],
                         received=max(qty, ZERO), issued=max(-qty, ZERO), other_kind=KINDS.get(line["other_kind"]))
+        # آخر رصيد جاري لكل صنف لازم يساوي آخر المدة، وأول المدة + الوارد − المنصرف = آخر المدة.
+        result["balanced"] = all(i["opening"] + i["received"] - i["issued"] == i["ending"] for i in items.values()) \
+            and all(line["balance"] == line["item_totals"]["ending"] for line in result["rows"]
+                    if line["idle"] or line["seq"] == line["item_totals"]["count"])
         return result
