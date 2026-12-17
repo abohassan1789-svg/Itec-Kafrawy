@@ -32,3 +32,8 @@ desktop.ini
 Review1/
 *.accdb
 *.mdb
+
+# دليل الاستخدام: الصور بتتولّد من جديد (capture.py / build_guide.py / preview.py)
+docs/guide/shots/
+docs/guide/marked/
+docs/guide/preview/
