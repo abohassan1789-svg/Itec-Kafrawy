@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
 )
 
 
+from app.printing.statement_job import StatementRequest
+from app.printing.trial_balance import trial_balance_pdf
 from app.ui.common.data_table import DataTable
 from app.services.trial_balance_report_service import TrialBalanceReportService, display
 from app.services.trial_balance_service import TYPES
@@ -23,6 +25,7 @@ from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
+from app.ui.screens.trade_report_print import ReportPrintMixin
 
 CARDS = (("debit", "حركة مدينة", "#1E3A5F", "#1E3A5F", "#FFFFFF"),
          ("credit", "حركة دائنة", "#1E3A5F", "#1E3A5F", "#FFFFFF"),
@@ -30,7 +33,7 @@ CARDS = (("debit", "حركة مدينة", "#1E3A5F", "#1E3A5F", "#FFFFFF"),
          ("ec", "رصيد دائن آخر المدة", GREEN, GREEN, "#E8F5EC"))
 
 
-class TrialBalanceReportScreen(ColumnChooserMixin, BaseScreen):
+class TrialBalanceReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
     MODULE = "rep"
     TARGET = "trial_balance_report"
     TITLE = "ميزان المراجعة (تقرير)"
@@ -77,20 +80,18 @@ class TrialBalanceReportScreen(ColumnChooserMixin, BaseScreen):
         form_box.hide()
         content.addWidget(list_box, 1)
 
-    def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
-        self.run_button = self._button("عرض ▶", "primary", self.run)
-        self.run_button.setToolTip("يعرض التقرير بالفلاتر اللي فوق")
-        layout.addWidget(self.run_button)
-        layout.addWidget(self.make_columns_button())
-
-    def _order_toolbar(self) -> None:
-        """عرض ▶ · تصدير إكسل · ⚙ الأعمدة · تحديث · خروج."""
-        layout = self.run_button.parentWidget().layout()
-        buttons = (self.run_button, self.export_button, self.columns_button, self.refresh_button, self.exit_button)
-        for button in buttons:
-            layout.removeWidget(button)
-        for i, button in enumerate(buttons):
-            layout.insertWidget(i, button)
+    def _make_print_request(self) -> StatementRequest:
+        """المستوى والفروع والفلاتر والأعمدة بتتثبت وقت الضغط، والقراءة في الخلفية باتصال مستقل."""
+        service = type(self.service)
+        res = self.result
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.report,
+            filters=dict(date_from=res["date_from"], date_to=res["date_to"], include_closing=res["include_closing"]),
+            columns=tuple(self.shown_columns()), render=trial_balance_pdf,
+            options=dict(level=self.level, expanded=frozenset(self.expanded), collapsed=frozenset(self.collapsed),
+                         account_type=self.types.currentData(), keyword=self.find_edit.text(),
+                         show_zero=self.zero.isChecked()),
+        )
 
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         dates = QHBoxLayout()
@@ -213,6 +214,7 @@ class TrialBalanceReportScreen(ColumnChooserMixin, BaseScreen):
                                               include_closing=self.closed.isChecked())
         except Exception as exc:
             self.result = None
+            self.update_extra_buttons()
             self.table.set_rows([])
             self.count_label.clear()
             for value, note in self.cards.values():
@@ -220,6 +222,7 @@ class TrialBalanceReportScreen(ColumnChooserMixin, BaseScreen):
                 note.clear()
             messages.show_error(self, "تعذّر عرض الميزان", exc)
             return
+        self.update_extra_buttons()
         self.refresh_list()
 
     def refresh_screen(self):
