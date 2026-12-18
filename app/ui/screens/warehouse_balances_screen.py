@@ -5,6 +5,7 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QDialog, QFileDialog, QHeaderView, QLabel, QPushButton, QVBoxLayout
 
+from app.printing.warehouse_balances import warehouse_balances_pdf
 from app.services.warehouse_balances_service import WarehouseBalancesService
 from app.services.warehouse_report_service import KINDS, PAGE_SIZE, ZERO
 from app.ui.common import messages
@@ -12,7 +13,7 @@ from app.ui.common.base_screen import export_rows_to_excel
 from app.ui.common.data_table import DataTable
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, ltr
-from app.ui.screens.stock_report_base import NAVY, RED, StockBalanceBase, qty
+from app.ui.screens.stock_report_base import NAVY, RED, StockBalanceBase, StockPrintMixin, qty
 
 LABELS = {"": "الكمية", "_cost": "متوسط التكلفة", "_value": "القيمة"}
 GROUPS = {"invoice": ("#2C527C", "#E7EFF8"), "statement": ("#916222", "#FFF2DB")}
@@ -62,7 +63,7 @@ class BalanceHeader(QHeaderView):
         painter.end()
 
 
-class WarehouseBalancesScreen(StockBalanceBase):
+class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
     TARGET = "warehouse_balances"
     TITLE = "أرصدة مخزن"
     ICON = "🏬"
@@ -77,6 +78,7 @@ class WarehouseBalancesScreen(StockBalanceBase):
                ("ending", "الرصيد"), ("value", "إجمالي القيمة")]
     LOCKED_COLUMNS = ("name", "unit", "invoice", "statement", "ending")
     MONEY_START = 2
+    render_pdf = staticmethod(warehouse_balances_pdf)   # نفس تصميم «جدول المخازن»
 
     def __init__(self, service=None, parent=None, prefs=None, today=None):
         self.default_warehouse_index = 0
@@ -132,6 +134,7 @@ class WarehouseBalancesScreen(StockBalanceBase):
             messages.show_error(self, "تعذّر عرض أرصدة المخزن", exc)
             return
         self.page = 1
+        self.update_extra_buttons()
         self.refresh_list()
 
     def auto_hidden_columns(self):

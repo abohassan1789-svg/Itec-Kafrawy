@@ -8,13 +8,12 @@ from concurrent.futures import CancelledError
 from reportlab.lib.colors import toColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
-from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, grid, register, text
-from app.printing.header import CompanyLogo
+from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, grid, text
 from app.printing.landscape import (
     BLUE, CARDS_HEIGHT, CARRY_BG, CLOSING_HEIGHT, DARK, DIM, GREEN, INK, LIGHT, LINE, MUTED, OUT, STOCK, TABLE_TOP,
-    WHITE, ZEBRA, Column, frame, paginate, stock_cards, stock_closing, table_head,
+    WHITE, ZEBRA, Column, frame, paginate, render, stock_cards, stock_closing, table_head,
 )
-from app.printing.reports import H, box, render_report, visual
+from app.printing.reports import H, box, visual
 from app.services.stock_ledger_service import fmt_qty
 
 TITLE = "حركة الصنف"
@@ -211,12 +210,5 @@ class _ItemMovement:
                 self._carry(y, f"يُرحّل لصفحة {page + 2}  •  {self.item['code']}")
 
 
-def item_movement_pdf(result, company, shown_columns, *, scope, demo=False, first_page=None, cancelled=None):
-    register()
-    logo = CompanyLogo(company)
-
-    def draw(pdf):
-        _ItemMovement(pdf, result, logo, shown_columns, scope, demo, cancelled).draw()
-
-    return render_report(draw, len(result["rows"]), first_page=first_page, cancelled=cancelled,
-                         initial_font=FONTS[0])
+def item_movement_pdf(result, company, shown_columns, **options):
+    return render(_ItemMovement, result, company, shown_columns, **options)

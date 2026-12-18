@@ -128,10 +128,10 @@ def test_pages_never_overflow(seed):
                              [(k, k) for k in keys], "", False, None)
     covered = 0
     for page, (start, end, last) in enumerate(paginate(doc._height, len(names), TABLE_TOP + CARDS_HEIGHT +
-                                                       printing.HEAD, TABLE_TOP + printing.HEAD, tail=doc.tail)):
+                                                       printing._Balances.HEAD, TABLE_TOP + printing._Balances.HEAD, tail=doc.tail)):
         assert start == covered and end > start
         covered = end
-        used = (TABLE_TOP + CARDS_HEIGHT if not page else TABLE_TOP) + printing.HEAD
+        used = (TABLE_TOP + CARDS_HEIGHT if not page else TABLE_TOP) + printing._Balances.HEAD
         used += sum(doc._height(i) for i in range(start, end))
         assert used + (doc.tail if last else 0) <= BOTTOM or end - start == 1
     assert covered == len(names)

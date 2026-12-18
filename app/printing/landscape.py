@@ -1,16 +1,19 @@
-"""إطار مشترك لطباعة التقارير الجدولية بالعرض (النموذج ١ لميزان المراجعة وتقرير المخزن وحركة الصنف).
+"""إطار مشترك لطباعة التقارير الجدولية بالعرض (ميزان المراجعة وتقارير المخزون).
 
-الرأس والتذييل وبطاقات الملخص وسطر التحقق والتوقيعات وتقسيم الصفحات وقت الرسم.
-كل تقرير بيرسم جدوله بنفسه؛ هنا الأجزاء اللي شكلها واحد بس.
+الرأس والتذييل وبطاقات الملخص وسطر التحقق والتوقيعات وتقسيم الصفحات وقت الرسم، و``ItemTable`` لجداول الأصناف
+(صنف في كل صف وإجمالي لكل وحدة). كل تقرير بيرسم أعمدته بنفسه؛ هنا الأجزاء اللي شكلها واحد بس.
 """
+from collections import Counter
+from concurrent.futures import CancelledError
 from typing import NamedTuple
 
 from reportlab.lib.colors import toColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from app.printing import arial
-from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, card_background, panel, text, wrap
-from app.printing.reports import H, box
+from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, card_background, grid, panel, register, text, wrap
+from app.printing.header import CompanyLogo
+from app.printing.reports import H, box, render_report
 from app.services.stock_ledger_service import fmt_qty
 
 # ألوان جاهزة مرة واحدة: ReportLab بيحلّل كود اللون النصي مع كل سطر بيترسم.
@@ -196,3 +199,94 @@ def stock_closing(pdf, y, ok, totals):
     message = "الأرصدة متطابقة لكل الأصناف" if ok else "فيه صنف رصيده مش متطابق — راجع حركاته"
     parts = [f"آخر المدة  {fmt_qty(t['ending'])}  {t['unit']}" for t in totals[:4]]
     closing(pdf, y, ok, message, parts, ("أمين المخزن", "مراجعة", "اعتماد"))
+
+
+class ItemTable:
+    """جدول أصناف بالعرض: الصنف (الكود والاسم) ثم الأعمدة، وإجمالي كحلي لكل وحدة، والبطاقات في أول صفحة،
+    وسطر التحقق والتوقيعات في آخر صفحة.
+
+    التقرير بيحدد: ``layout(columns)`` اللي بيحط ``keys`` و``widths`` (أولهم الصنف) · ``_head(y)``
+    · ``_cells(y, height, row, ink)`` (ink لون سطر الإجمالي) · ``_cards()`` · ``_header(page)`` · ``_closing(y)``.
+    """
+    TITLE = ""
+    HEAD, TOTAL, EMPTY = 40, 20, 30
+    EMPTY_TEXT = "مفيش أصناف مطابقة للاختيارات"
+
+    def __init__(self, pdf, result, logo, columns, scope, demo, cancelled):
+        self.pdf, self.r, self.logo, self.scope, self.demo, self.cancelled = pdf, result, logo, scope, demo, cancelled
+        self.rows, self.totals = result["rows"], result["totals"]
+        self.counts = Counter(r["unit"] for r in self.rows)
+        self.tail = self.TOTAL * len(self.totals) + CLOSING_HEIGHT
+        self.layout(columns)
+        self.names = ItemNames(self.rows, self.widths[0])
+        pdf.setTitle(self.TITLE)
+
+    def layout(self, columns):
+        raise NotImplementedError
+
+    def _height(self, index):
+        return self.names.height(index) if self.rows else self.EMPTY
+
+    def _each(self):
+        """(المفتاح، يمين الخلية، العرض) لكل عمود بعد الصنف."""
+        x = RIGHT - self.widths[0]
+        for key, width in zip(self.keys[1:], self.widths[1:]):
+            yield key, x, width
+            x -= width
+
+    def _put(self, x, y, height, width, value, color, bold=False, size=9.6):
+        """قيمة في نص الخلية، وبتصغر لو أعرض منها."""
+        text(self.pdf, x - width / 2, y - height / 2 - 3.4, value, size, color, bold, "center",
+             max_width=width - 2 * PAD)
+
+    def _row(self, y, index):
+        if self.cancelled and self.cancelled():
+            raise CancelledError
+        height = self._height(index)
+        box(self.pdf, LEFT, y, WIDTH, height, ZEBRA if index % 2 else WHITE)
+        self.names.draw(self.pdf, y, index, height)
+        self._cells(y, height, self.rows[index])
+        grid(self.pdf, y, height, self.widths, LINE)
+        return y - height
+
+    def _tail(self, y):
+        for total in self.totals:
+            box(self.pdf, LEFT, y, WIDTH, self.TOTAL, TOTAL_BG)
+            text(self.pdf, RIGHT - PAD - 2, y - self.TOTAL / 2 - 3.5,
+                 f"الإجمالي  •  {self.counts[total['unit']]:,} صنف", 10, WHITE, True, max_width=self.widths[0] - 10)
+            self._cells(y, self.TOTAL, total, WHITE)
+            grid(self.pdf, y, self.TOTAL, self.widths, TOTAL_BG)
+            y -= self.TOTAL
+        self._closing(y)
+
+    def _empty(self, y):
+        grid(self.pdf, y, self.EMPTY, [WIDTH], LINE)
+        text(self.pdf, LEFT + WIDTH / 2, y - 19, self.EMPTY_TEXT, 11, MUTED, False, "center")
+        return y - self.EMPTY
+
+    def draw(self):
+        pages = paginate(self._height, len(self.rows) or 1, TABLE_TOP + CARDS_HEIGHT + self.HEAD,
+                         TABLE_TOP + self.HEAD, tail=self.tail)
+        for page, (start, end, last) in enumerate(pages):
+            if page:
+                self.pdf.showPage()
+            self._header(page)
+            y = self._head(H - (self._cards() if not page else TABLE_TOP))
+            if not self.rows:
+                y = self._empty(y)
+            for index in range(start, min(end, len(self.rows))):
+                y = self._row(y, index)
+            if last:
+                self._tail(y)
+
+
+def render(table, result, company, shown_columns, *, scope, demo=False, first_page=None, cancelled=None):
+    """ملف التقرير (ومعاينة أول صفحة بدري) من صنف رسم بياخد (pdf, result, logo, columns, scope, demo, cancelled)."""
+    register()
+    logo = CompanyLogo(company)
+
+    def draw(pdf):
+        table(pdf, result, logo, shown_columns, scope, demo, cancelled).draw()
+
+    return render_report(draw, len(result["rows"]), first_page=first_page, cancelled=cancelled,
+                         initial_font=FONTS[0])
