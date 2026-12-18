@@ -7,13 +7,14 @@ from PySide6.QtWidgets import (
     QBoxLayout, QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QVBoxLayout,
 )
 
+from app.printing.stock_transfer_report import stock_transfer_report_pdf
 from app.services.stock_transfer_report_service import ROUTES, StockTransferReportService
 from app.ui.common import messages
 from app.ui.common.base_screen import export_rows_to_excel
 from app.ui.common.data_table import DataTable
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate
-from app.ui.screens.stock_report_base import NAVY, StockReportBase, qty
+from app.ui.screens.stock_report_base import NAVY, StockPrintMixin, StockReportBase, qty
 
 PAGE_SIZE = 100
 
@@ -51,7 +52,7 @@ def fill_table(table, rows):
                 cell.setToolTip(cell.text())
 
 
-class StockTransferReportScreen(StockReportBase):
+class StockTransferReportScreen(StockPrintMixin, StockReportBase):
     TARGET = "stock_transfer_report"
     TITLE = "حركة التحويلات بين المخازن"
     ICON = "⇄"
@@ -64,6 +65,8 @@ class StockTransferReportScreen(StockReportBase):
     MONEY_START = 8
     REPORT_CARDS = (("documents", "عدد التحويلات", NAVY), ("items", "عدد الأصناف", GREEN),
                     ("count", "سطور التحويل", "#A66316"), ("ending", "إجمالي الكمية المحوّلة", GREEN))
+    PRINT_FILTERS = dict(page=1, page_size=None)   # الطباعة بكل السطور مش صفحة الشاشة
+    render_pdf = staticmethod(stock_transfer_report_pdf)   # النموذج ١ «تفاصيل الحركة»
 
     def __init__(self, service=None, parent=None, prefs=None, today=None):
         super().__init__(service or StockTransferReportService(), parent, prefs, today)
@@ -124,6 +127,10 @@ class StockTransferReportScreen(StockReportBase):
             self.target_combo.setCurrentIndex(0)
         super().reset()
 
+    def print_scope(self):
+        return (f"من: {self.warehouse_combo.currentText()}", f"إلى: {self.target_combo.currentText()}",
+                *self.item_scope())
+
     def filters(self):
         return dict(date_from=_pydate(self.from_edit.date()), date_to=_pydate(self.to_edit.date()),
                     source=self.warehouse_combo.currentData(), target=self.target_combo.currentData(),
@@ -164,6 +171,7 @@ class StockTransferReportScreen(StockReportBase):
             messages.show_error(self, "تعذّر عرض التحويلات", exc)
             return
         self.page = self.result["page"]
+        self.update_extra_buttons()
         self.refresh_list()
 
     def refresh_list(self):
