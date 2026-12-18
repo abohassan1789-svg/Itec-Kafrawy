@@ -124,11 +124,12 @@ class ItemNames:
     def height(self, index):
         return max(ITEM_ROW, LEADING * len(self.lines(index)[0]) + 7)
 
-    def draw(self, pdf, y, index, height):
+    def draw(self, pdf, y, index, height, right=RIGHT):
+        """right: يمين عمود الصنف (أول عمود من اليمين لو مش متحدد)."""
         row, (lines, prepared) = self.rows[index], self.lines(index)
         base = y - (height - LEADING * len(lines)) / 2 - LEADING + 3
-        text(pdf, RIGHT - PAD, base, row["code"], 9, MUTED)
-        right = RIGHT - PAD - stringWidth(row["code"], FONTS[0], 9) - 8
+        text(pdf, right - PAD, base, row["code"], 9, MUTED)
+        right -= PAD + stringWidth(row["code"], FONTS[0], 9) + 8
         for n, line in enumerate(lines):
             text(pdf, right, base - n * LEADING, line, 10, INK, prepared=prepared)
 
@@ -205,10 +206,12 @@ class ItemTable:
     """جدول أصناف بالعرض: الصنف (الكود والاسم) ثم الأعمدة، وإجمالي كحلي لكل وحدة، والبطاقات في أول صفحة،
     وسطر التحقق والتوقيعات في آخر صفحة.
 
-    التقرير بيحدد: ``layout(columns)`` اللي بيحط ``keys`` و``widths`` (أولهم الصنف) · ``_head(y)``
+    التقرير بيحدد: ``layout(columns)`` اللي بيحط ``keys`` و``widths`` · ``_head(y)``
     · ``_cells(y, height, row, ink)`` (ink لون سطر الإجمالي) · ``_cards()`` · ``_header(page)`` · ``_closing(y)``.
+    وممكن يغيّر: ``NAME_KEY`` (عمود الصنف، مش لازم أول عمود) · ``_shade`` · ``_label_span`` · ``_total_label``.
     """
     TITLE = ""
+    NAME_KEY = "name"
     HEAD, TOTAL, EMPTY = 40, 20, 30
     EMPTY_TEXT = "مفيش أصناف مطابقة للاختيارات"
 
@@ -218,7 +221,9 @@ class ItemTable:
         self.counts = Counter(r["unit"] for r in self.rows)
         self.tail = self.TOTAL * len(self.totals) + CLOSING_HEIGHT
         self.layout(columns)
-        self.names = ItemNames(self.rows, self.widths[0])
+        at = self.keys.index(self.NAME_KEY)
+        self.names = ItemNames(self.rows, self.widths[at])
+        self.name_right = RIGHT - sum(self.widths[:at])
         pdf.setTitle(self.TITLE)
 
     def layout(self, columns):
@@ -228,11 +233,23 @@ class ItemTable:
         return self.names.height(index) if self.rows else self.EMPTY
 
     def _each(self):
-        """(المفتاح، يمين الخلية، العرض) لكل عمود بعد الصنف."""
-        x = RIGHT - self.widths[0]
-        for key, width in zip(self.keys[1:], self.widths[1:]):
-            yield key, x, width
+        """(المفتاح، يمين الخلية، العرض) لكل عمود ماعدا الصنف."""
+        x = RIGHT
+        for key, width in zip(self.keys, self.widths):
+            if key != self.NAME_KEY:
+                yield key, x, width
             x -= width
+
+    def _shade(self, index):
+        """خلفية الصف: زيبرا سطر بسطر."""
+        return ZEBRA if index % 2 else WHITE
+
+    def _label_span(self):
+        """عدد الأعمدة من اليمين اللي كلام سطر الإجمالي ممدود عليها."""
+        return 1
+
+    def _total_label(self, total, first):
+        return f"الإجمالي  •  {self.counts[total['unit']]:,} صنف"
 
     def _put(self, x, y, height, width, value, color, bold=False, size=9.6):
         """قيمة في نص الخلية، وبتصغر لو أعرض منها."""
@@ -243,19 +260,21 @@ class ItemTable:
         if self.cancelled and self.cancelled():
             raise CancelledError
         height = self._height(index)
-        box(self.pdf, LEFT, y, WIDTH, height, ZEBRA if index % 2 else WHITE)
-        self.names.draw(self.pdf, y, index, height)
+        box(self.pdf, LEFT, y, WIDTH, height, self._shade(index))
+        self.names.draw(self.pdf, y, index, height, self.name_right)
         self._cells(y, height, self.rows[index])
         grid(self.pdf, y, height, self.widths, LINE)
         return y - height
 
     def _tail(self, y):
-        for total in self.totals:
+        span = self._label_span()
+        widths = [sum(self.widths[:span]), *self.widths[span:]]
+        for n, total in enumerate(self.totals):
             box(self.pdf, LEFT, y, WIDTH, self.TOTAL, TOTAL_BG)
-            text(self.pdf, RIGHT - PAD - 2, y - self.TOTAL / 2 - 3.5,
-                 f"الإجمالي  •  {self.counts[total['unit']]:,} صنف", 10, WHITE, True, max_width=self.widths[0] - 10)
+            text(self.pdf, RIGHT - PAD - 2, y - self.TOTAL / 2 - 3.5, self._total_label(total, not n), 10, WHITE,
+                 True, max_width=widths[0] - 10)
             self._cells(y, self.TOTAL, total, WHITE)
-            grid(self.pdf, y, self.TOTAL, self.widths, TOTAL_BG)
+            grid(self.pdf, y, self.TOTAL, widths, TOTAL_BG)
             y -= self.TOTAL
         self._closing(y)
 
