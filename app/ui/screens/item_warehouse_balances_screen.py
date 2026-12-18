@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QPushButton, QScrollArea, QStyledItemDelegate, QToolTip, QVBoxLayout,
 )
 
+from app.printing.item_warehouse_balances import item_warehouse_balances_pdf
 from app.services.item_warehouse_balances_service import ItemWarehouseBalancesService
 from app.services.warehouse_report_service import KINDS, PAGE_SIZE, ZERO
 from app.ui.common import messages
@@ -16,7 +17,7 @@ from app.ui.common.base_screen import export_rows_to_excel
 from app.ui.common.data_table import DataTable
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, ltr
-from app.ui.screens.stock_report_base import NAVY, RED, StockBalanceBase, qty
+from app.ui.screens.stock_report_base import NAVY, RED, StockBalanceBase, StockPrintMixin, qty
 
 COLORS = ("#137A38", "#426CA3", "#C38629", "#8051A7", "#16868D", "#BA5167")
 
@@ -77,7 +78,7 @@ class DistributionDelegate(QStyledItemDelegate):
         return super().helpEvent(event, view, option, index)
 
 
-class ItemWarehouseBalancesScreen(StockBalanceBase):
+class ItemWarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
     TARGET = "item_warehouse_balances"
     TITLE = "أرصدة الأصناف في كل المخازن"
     ICON = "📊"
@@ -86,6 +87,7 @@ class ItemWarehouseBalancesScreen(StockBalanceBase):
                ("largest", "أكبر رصيد في"), ("percent", "نسبته"), ("ending", "الإجمالي")]
     LOCKED_COLUMNS = ("name", "unit", "ending")
     MONEY_START = 2
+    render_pdf = staticmethod(item_warehouse_balances_pdf)   # النموذج ٢ «جدول المخازن»
 
     def __init__(self, service=None, parent=None, prefs=None, today=None):
         super().__init__(service or ItemWarehouseBalancesService(), parent, prefs, today)
@@ -138,6 +140,7 @@ class ItemWarehouseBalancesScreen(StockBalanceBase):
             messages.show_error(self, "تعذّر عرض الأرصدة", exc)
             return
         self.page = 1
+        self.update_extra_buttons()
         self.bars.warehouses = self.result["warehouses"]
         colors = [f'<span style="color:{warehouse_color(i)}">■</span> {escape(w["name"])}'
                   for i, w in enumerate(self.bars.warehouses)]

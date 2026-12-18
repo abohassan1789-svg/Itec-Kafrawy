@@ -6,21 +6,20 @@ from collections import Counter
 from concurrent.futures import CancelledError
 
 from reportlab.lib.colors import toColor
-from reportlab.pdfbase.pdfmetrics import stringWidth
 
-from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, grid, register, text, wrap
+from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, grid, register, text
 from app.printing.header import CompanyLogo
 from app.printing.landscape import (
-    CARDS_HEIGHT, CLOSING_HEIGHT, DIM, END_BG, GREEN, INK, LINE, MUTED, OUT, STOCK, TABLE_TOP, WHITE, ZEBRA, Column,
-    frame, paginate, stock_cards, stock_closing, table_head,
+    CARDS_HEIGHT, CLOSING_HEIGHT, DIM, END_BG, GREEN, INK, LINE, MUTED, OUT, PAD, STOCK, TABLE_TOP, TOTAL_BG, WHITE,
+    ZEBRA, Column, ItemNames, frame, paginate, stock_cards, stock_closing, table_head,
 )
 from app.printing.reports import H, box, render_report
 from app.services.stock_ledger_service import fmt_qty
 from app.services.warehouse_report_service import INCOMING
 
 TITLE = "تقرير المخزن"
-TOTAL_BG, IN_PALE, OUT_PALE, OPEN_BG = map(toColor, ("#142947", "#E3F4EA", "#FBECEC", "#F1F5FA"))
-HEAD, BAND, ROW, TOTAL, LEADING, PAD = 40, 15, 19, 20, 12, 4
+IN_PALE, OUT_PALE, OPEN_BG = map(toColor, ("#E3F4EA", "#FBECEC", "#F1F5FA"))
+HEAD, BAND, TOTAL = 40, 15, 20
 
 
 class _WarehouseReport:
@@ -32,21 +31,12 @@ class _WarehouseReport:
         widths = {"name": WIDTH - 44 - self.number * numbers, "unit": 44}
         self.columns = [(key, label, widths.get(key, self.number)) for key, label in columns]
         self.counts = Counter(r["unit"] for r in self.rows)
-        self.names = {}
+        self.names = ItemNames(self.rows, self.columns[0][2])
         self.tail = TOTAL * len(self.totals) + CLOSING_HEIGHT
         pdf.setTitle(TITLE)
 
-    def _name(self, index):
-        """سطور اسم الصنف بعد الكود. الاسم القصير بيتشكّل وقت رسم صفحته بس."""
-        if index not in self.names:
-            row = self.rows[index]
-            room = self.columns[0][2] - 2 * PAD - stringWidth(row["code"], FONTS[0], 9) - 8
-            fits = stringWidth(row["name"], FONTS[0], 10) <= room * .85
-            self.names[index] = ([row["name"]], False) if fits else (wrap(row["name"], room, 10), True)
-        return self.names[index]
-
     def _height(self, index):
-        return max(ROW, LEADING * len(self._name(index)[0]) + 7) if self.rows else 30
+        return self.names.height(index) if self.rows else 30
 
     def _head(self, y):
         heads = []
@@ -83,15 +73,10 @@ class _WarehouseReport:
     def _row(self, y, index):
         if self.cancelled and self.cancelled():
             raise CancelledError
-        row, (lines, prepared) = self.rows[index], self._name(index)
         height = self._height(index)
         box(self.pdf, LEFT, y, WIDTH, height, ZEBRA if index % 2 else WHITE)
-        base = y - (height - LEADING * len(lines)) / 2 - LEADING + 3
-        text(self.pdf, RIGHT - PAD, base, row["code"], 9, MUTED)
-        right = RIGHT - PAD - stringWidth(row["code"], FONTS[0], 9) - 8
-        for i, line in enumerate(lines):
-            text(self.pdf, right, base - i * LEADING, line, 10, INK, prepared=prepared)
-        self._cells(y, height, row)
+        self.names.draw(self.pdf, y, index, height)
+        self._cells(y, height, self.rows[index])
         grid(self.pdf, y, height, [w for *_, w in self.columns], LINE)
         return y - height
 

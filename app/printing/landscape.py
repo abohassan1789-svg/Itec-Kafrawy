@@ -6,9 +6,10 @@
 from typing import NamedTuple
 
 from reportlab.lib.colors import toColor
+from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from app.printing import arial
-from app.printing.arial import LEFT, RIGHT, WIDTH, card_background, panel, text
+from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, card_background, panel, text, wrap
 from app.printing.reports import H, box
 from app.services.stock_ledger_service import fmt_qty
 
@@ -20,10 +21,14 @@ WHITE, NAVY, PALE_RED = map(toColor, ("#FFFFFF", "#1F2D3D", "#FEF2F2"))
 BLUE, CARRY_BG, ZEBRA, DIM = map(toColor, ("#1D4ED8", "#EFF6FF", "#FAFBFC", "#94A3B8"))
 # تقارير المخزون: أول المدة كحلي والوارد أخضر والمنصرف أحمر وآخر المدة على خلفية خضرا فاتحة.
 STOCK, OUT, END_BG = map(toColor, ("#203D5C", "#91363F", "#E5F6EB"))
+# سطر إجمالي كل وحدة تحت جداول الأصناف.
+TOTAL_BG = toColor("#142947")
 
 # المسافات من فوق الصفحة: الجدول بعد خط الفلاتر · البطاقات في أول صفحة بس · آخر مكان للجدول فوق التذييل.
 TABLE_TOP, CARDS_HEIGHT, BOTTOM = 88, 58, 548
 CLOSING_HEIGHT = 8 + 26 + 30   # سطر التحقق والتوقيعات تحت الإجمالي
+# صف الصنف في جداول المخزون: أقل ارتفاع · المسافة بين سطور الاسم الطويل · الهامش جوه الخلية.
+ITEM_ROW, LEADING, PAD = 19, 12, 4
 
 
 def paginate(height, count, first, later, reserve=0, tail=0, keep=None):
@@ -97,6 +102,32 @@ def table_head(pdf, y, columns, height, band, border):
     for _, right, width, _ in spans:
         pdf.line(right - width, y - band, right, y - band)
     return y - height
+
+
+class ItemNames:
+    """عمود الصنف: الكود ثم الاسم، والاسم الطويل بيتلف على كذا سطر. السطور بتتحسب وقت رسم صفحتها بس."""
+
+    def __init__(self, rows, width):
+        self.rows, self.width, self.cache = rows, width, {}
+
+    def lines(self, index):
+        if index not in self.cache:
+            row = self.rows[index]
+            room = self.width - 2 * PAD - stringWidth(row["code"], FONTS[0], 9) - 8
+            fits = stringWidth(row["name"], FONTS[0], 10) <= room * .85
+            self.cache[index] = ([row["name"]], False) if fits else (wrap(row["name"], room, 10), True)
+        return self.cache[index]
+
+    def height(self, index):
+        return max(ITEM_ROW, LEADING * len(self.lines(index)[0]) + 7)
+
+    def draw(self, pdf, y, index, height):
+        row, (lines, prepared) = self.rows[index], self.lines(index)
+        base = y - (height - LEADING * len(lines)) / 2 - LEADING + 3
+        text(pdf, RIGHT - PAD, base, row["code"], 9, MUTED)
+        right = RIGHT - PAD - stringWidth(row["code"], FONTS[0], 9) - 8
+        for n, line in enumerate(lines):
+            text(pdf, right, base - n * LEADING, line, 10, INK, prepared=prepared)
 
 
 def frame(pdf, logo, page, *, title, period, side, scope, status, status_color=MUTED, note="", demo=False):

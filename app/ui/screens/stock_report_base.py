@@ -257,6 +257,13 @@ class StockReportBase(ColumnChooserMixin, BaseScreen):
             label.setText("—")
             label.setToolTip("")
 
+    def item_scope(self):
+        """النوع والصنف زي ما هما ظاهرين في الفلاتر، لسطر الاختيارات في الطباعة."""
+        return self.stock_combo.currentText(), self.item_edit.text() if self.item_edit.currentData() else "كل الأصناف"
+
+    def print_scope(self):
+        return self.warehouse_combo.currentText(), *self.item_scope()
+
     def filters(self):
         wh = self.warehouse_combo.currentData()
         return dict(date_from=_pydate(self.from_edit.date()), date_to=_pydate(self.to_edit.date()),
@@ -270,8 +277,7 @@ class StockPrintMixin(ReportPrintMixin):
 
     def _make_print_request(self):
         service, filters = type(self.service), dict(self.filters(), **self.PRINT_FILTERS)
-        item = self.item_edit.text() if filters["item_id"] else "كل الأصناف"
-        scope = "  •  ".join((self.warehouse_combo.currentText(), self.stock_combo.currentText(), item))
+        scope = "  •  ".join(self.print_scope())
         return StatementRequest(
             settings=self.service.db.settings, service_type=service, load=service.report, filters=filters,
             columns=tuple(self.shown_columns()), render=self.render_pdf, options=dict(scope=scope),
@@ -330,6 +336,10 @@ class StockBalanceBase(StockReportBase):
         for uid, name in units:
             self.unit_combo.addItem(name, uid)
         self.unit_combo.setCurrentIndex(max(0, self.unit_combo.findData(selected)))
+
+    def print_scope(self):
+        where = (self.warehouse_combo.currentText(),) if self.SINGLE_WAREHOUSE else ()
+        return *where, *self.item_scope(), self.unit_combo.currentText()
 
     def filters(self):
         return dict(date_to=_pydate(self.to_edit.date()), item_id=self.item_edit.currentData() or None,
