@@ -5,6 +5,7 @@
   حركات دفتر المخزون والقيد (آخر الـ transaction).
 * ``lock_customer`` = قفل صف العميل ``FOR UPDATE`` وقت الترحيل: جهازين بيرحّلوا فواتير لنفس العميل بيتصفّوا ورا بعض
   عشان حد الائتمان يتحسب صح.
+* **ترتيب القفل ثابت في الحفظ والتعديل والترحيل: العميل ← الأصناف بالـ id ← عدّاد الترقيم** (السبب في ``item_locks``).
 كل دالة بتاخد ``ex`` اختياري (``Tx`` من ``db.atomic()``).
 """
 
@@ -16,6 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.item_locks import lock_items, lock_saved_items
 from app.repositories.versioning import version_clause
 
 TABLE = "sales.sales_invoices"
@@ -276,6 +278,7 @@ class SalesInvoiceRepository:
             [invoice_id])
 
     def insert_invoice(self, data: dict[str, Any], ex: Executor) -> int:
+        self.customer(int(data["customer_id"]), ex=ex, for_update=True)      # قبل FOR SHARE بتاع الـ trigger
         cols = ", ".join((*FIELDS, "fiscal_year_id", "created_by"))
         marks = ", ".join(["%s"] * len(FIELDS))
         return int(ex.fetch_value(
@@ -285,6 +288,7 @@ class SalesInvoiceRepository:
 
     def update_invoice(self, invoice_id: int, data: dict[str, Any], ex: Executor,
                        expected_version: int | None = None) -> int:
+        self.customer(int(data["customer_id"]), ex=ex, for_update=True)      # العميل قبل الأصناف زي الفاتورة الجديدة
         clause, extra = version_clause(expected_version)
         sets = ", ".join(f"{k} = %s" for k in FIELDS)
         return ex.execute(f"UPDATE {TABLE} SET {sets}, row_version = row_version + 1 "
@@ -292,6 +296,7 @@ class SalesInvoiceRepository:
                           [*[data[k] for k in FIELDS], invoice_id, *extra])
 
     def replace_lines(self, invoice_id: int, lines: list[dict[str, Any]], ex: Executor) -> None:
+        lock_items(lines, ex)
         ex.execute(f"DELETE FROM {LINES} WHERE invoice_id = %s", [invoice_id])
         cols = ", ".join(("invoice_id", "line_no", *LINE_FIELDS))
         marks = ", ".join(["%s"] * (len(LINE_FIELDS) + 2))
@@ -301,6 +306,8 @@ class SalesInvoiceRepository:
 
     def set_status(self, invoice_id: int, status: str, user_id: int | None, ex: Executor,
                    expected_version: int | None = None) -> int:
+        if status == "posted":
+            lock_saved_items(LINES, "invoice_id", invoice_id, ex)
         clause, extra = version_clause(expected_version)
         return ex.execute(f"UPDATE {TABLE} SET status = %s, posted_by = %s WHERE id = %s" + clause,
                           [status, user_id if status == "posted" else None, invoice_id, *extra])

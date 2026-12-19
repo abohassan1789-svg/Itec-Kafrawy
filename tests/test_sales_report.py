@@ -28,6 +28,7 @@ from app.services.sales_return_service import SalesReturnService
 from app.services.stock_transfer_service import StockTransferService
 from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
+from tests.helpers import check_custom_plans, check_lines_report
 
 Y0, Y1 = dt.date(2026, 1, 1), dt.date(2026, 12, 31)
 D_ = Decimal
@@ -285,6 +286,37 @@ def test_paging(env):
     assert last["total"] == first["total"] == D_("3929.80")
     assert s.report(Y0, Y1, page=9, page_size=4, customer_id=env["other"])["page"] == 1
     assert len(lines_of(s.report(Y0, Y1, page_size=None))) == 7
+
+
+
+def test_pages_and_totals_equal_the_lines(env):
+    e = env
+    check_lines_report(env["service"], [
+        {}, {"include_fake": True}, {"include_drafts": True, "include_fake": True}, {"doc_kind": "sale"},
+        {"doc_kind": "return"}, {"customer_id": e["other"]}, {"item_id": e["cable"]}, {"category_id": e["panel"]},
+        {"warehouse_id": e["main"]}, {"project_id": e["prj"]}, {"stock_kind": "statement"}, {"no_e_invoice": True},
+        {"pay_kind": "credit"}, {"search": "لمبة"}, {"search": "الأمل للمقاولات", "include_fake": True}],
+        date_from=Y0, date_to=Y1)
+
+
+def test_search_across_fields(env):
+    """البحث على النص كله ورا بعض (رقم المستند · العميل وكوده · مرجعه · الصنف وكوده …) — حتى لو الكلام عدّى من خانة للتانية."""
+    s, no = env["service"], env["no"]
+    code = one(env["db"], "SELECT code FROM inv.items WHERE id = %s", env["cable"])
+    find = lambda text, **kw: docs_of(s.report(Y0, Y1, search=text, **kw))  # noqa: E731
+    assert find("للمقاولات 1 PO-1 كابل") == [no["A"]]                # آخر الاسم + الكود + المرجع + أول الصنف
+    assert find(f"4×16 {code}") == [no["A"], no["C"], no["IN"], no["RET"]]
+    assert find(f"{code} EG-2602") == [no["A"]] and find("po-1") == [no["A"]]
+    assert find(f"{code} {no['A']}") == [no["RET"]]                  # كود الصنف + الفاتورة الأصلية
+    assert find("المقاولات الأمل") == [] and find("كابل  نحاس") == []   # الترتيب والمسافات زي ما هي مكتوبة
+    assert find("ك%نحاس") == [no["A"], no["C"], no["IN"], no["RET"]] and find("PO_1") == [no["A"]]
+    assert find("%") == docs_of(s.report(Y0, Y1))
+    assert find("999", include_drafts=True) == [] and find("مسودة", include_drafts=True) == docs_of(
+        s.report(Y0, Y1, include_drafts=True))
+
+
+def test_repeated_use_keeps_planning_for_the_filters(env):
+    check_custom_plans(env["db"], lambda: env["service"].report(Y0, Y1))
 
 
 def test_default_period(env):

@@ -120,10 +120,13 @@ class StockCountRepository:
         """متوسط التكلفة آخر يوم ``day`` لكل (صنف + نوع) من الأصناف دي (المخازن الحقيقية)."""
         if not item_ids:
             return {}
+        # آخر حركة لكل (صنف + نوع) من الفهرس على طول، بدل المرور على كل حركات الأصناف دي.
         rows = self._x(ex).fetch_all(
-            "SELECT DISTINCT ON (item_id, stock_kind) item_id, stock_kind, avg_cost_after FROM inv.stock_movements "
-            "WHERE item_id = ANY(%s) AND NOT is_virtual AND movement_date <= %s "
-            "ORDER BY item_id, stock_kind, movement_date DESC, day_seq DESC, id DESC",
+            "SELECT i.item_id, k.stock_kind, c.avg_cost_after FROM unnest(%s::int[]) AS i(item_id) "
+            "CROSS JOIN (VALUES ('invoice'), ('statement')) AS k(stock_kind) "
+            "CROSS JOIN LATERAL (SELECT m.avg_cost_after FROM inv.stock_movements m "
+            "WHERE m.item_id = i.item_id AND m.stock_kind = k.stock_kind AND NOT m.is_virtual AND m.movement_date <= %s "
+            "ORDER BY m.movement_date DESC, m.day_seq DESC, m.id DESC LIMIT 1) c",
             [sorted({int(i) for i in item_ids}), day])
         return {(int(r["item_id"]), r["stock_kind"]): Decimal(r["avg_cost_after"] or 0) for r in rows}
 

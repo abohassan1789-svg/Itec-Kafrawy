@@ -696,9 +696,10 @@ class SalesReturnService:
 
     def _post(self, tx: Executor, return_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """قفل فواتير البيع الأصلية ← التحقق من الكمية ← قفل الأصناف ← تكلفة الرجوع (الأصلية / المتوسط) ← مرحّل
+        """قفل العميل ثم فواتير البيع الأصلية ← التحقق من الكمية ← قفل الأصناف ← تكلفة الرجوع (الأصلية / المتوسط) ← مرحّل
         (الرقم) ← حركات الدخول ← القيد (+ الصرف) — في نفس الـ transaction."""
         sources = [int(ln["source_line_id"]) for ln in before["lines"] if ln["source_line_id"]]
+        self.repository.lock_customer(int(before["customer_id"]), tx)
         self.repository.lock_invoices(sources, tx)
         left: dict[int, dict[str, Any]] = {}
         if sources:                                 # بعد القفل: اللي جهاز تاني رحّله قبلنا بيبان هنا

@@ -195,3 +195,11 @@ def test_screen_filters_details_columns_and_excel(qapp, env, monkeypatch, tmp_pa
     finally:
         screen.close()
         screen.deleteLater()
+
+
+def test_repeating_keeps_custom_plans(env):
+    from tests.helpers import check_custom_plans
+
+    populate(env)
+    svc = WarehouseBalancesService(env["db"])
+    check_custom_plans(env["db"], lambda: svc.report(D5, warehouse_id=env["main"]))

@@ -40,7 +40,8 @@ def test_matches_statements_and_updates_once(env):
     voucher.save_draft(None, receipt(env, "350", d=D3+timedelta(days=1)), post=True)
     start = svc.summary(D3)
     assert start["change"] == 500 and start["liquidity"] == 750
-    assert start["totals"]["customer"] == 1140 and len(start["rows"]["customer"]) == 1
+    assert start["totals"]["customer"] == 1140 and start["counts"]["customer"] == dict(parties=1, bills=1)
+    assert "customer" not in start["rows"] and [b["id"] for b in svc.bills("customer", D3)] == [invoice]
     vid = voucher.save_draft(None, receipt(env, "150.75", [(invoice, "150.75")]), post=True)
     for _ in range(2):
         result = svc.summary(D3)
@@ -66,10 +67,32 @@ def test_aging_after_return_and_allocation(request, party, fixture):
                               "currency_code": "EGP", "lines": [{"source_line_id": lines[0]["id"], "qty": "2"}]},
                         post=True)
     voucher.save_draft(None, payload(e, "200", [(iid, "100.25")]), post=True)
+    svc = DailySummaryService(e["db"])
     for day in (D1, D2, D3):
-        r = DailySummaryService(e["db"]).summary(day)
+        r = svc.summary(day)
         assert r["totals"][party] == DebtAgingService(e["db"]).report(day, "EGP", party)["due"]
-    assert r["totals"][party] == Decimal("811.75")
+        bills = svc.bills(party, day)                    # البطاقة = مجموع فواتير تفاصيلها
+        assert repr(r["totals"][party]) == repr(sum((b["balance"] for b in bills), Decimal("0.00")))
+        assert r["counts"][party] == dict(parties=len({b["party_id"] for b in bills}), bills=len(bills))
+    assert r["totals"][party] == Decimal("811.75") and bills[0]["holder"] == bills[0]["name"]
+
+
+def test_opening_reads_totals_only_and_bills_need_the_card_permission(env, monkeypatch):
+    from app.repositories.debt_aging_repository import DebtAgingRepository
+    from tests.helpers import check_custom_plans
+
+    svc = DailySummaryService(env["db"])
+    sell(env, [(env["item"], "1", "100")], due=D2)
+    sell(env, [(env["item"], "1", "50")], due=D3+timedelta(days=1))
+    check_custom_plans(env["db"], lambda: svc.summary(D3))
+    with monkeypatch.context() as m:
+        m.setattr(DebtAgingRepository, "open_invoices_in", lambda *a: pytest.fail("bills read on opening"))
+        assert svc.summary(D3)["counts"]["customer"] == dict(parties=1, bills=1)
+    assert [b["balance"] for b in svc.bills("customer", D3)] == [Decimal("114.00")]
+    SESSION.start({"id": 1}, {svc.PERM, "rep.treasury_statement.view"})
+    for kind in ("customer", "treasury"):
+        with pytest.raises(PermissionDenied):
+            svc.bills(kind, D3)
 
 
 def test_egp_only_for_due_invoices(env):
@@ -108,6 +131,7 @@ def test_permissions_and_registry(env, monkeypatch):
     assert section["title"] == "لوحة المؤشرات" and section["count"] == 1
     assert not svc.summary(D3)["rows"]
     monkeypatch.setattr(DebtAgingRepository, "open_invoices", lambda *a: pytest.fail("debt queried"))
+    monkeypatch.setattr(DebtAgingRepository, "due_totals_in", lambda *a: pytest.fail("debt queried"))
     monkeypatch.setattr(ChequeRepository, "due_cheques", lambda *a: pytest.fail("cheques queried"))
     SESSION.reload_permissions({svc.PERM, "rep.treasury_statement.view"})
     result = svc.summary(D3)

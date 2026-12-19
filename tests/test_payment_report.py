@@ -25,6 +25,7 @@ from app.services.purchase_invoice_service import PurchaseInvoiceService
 from app.services.user_prefs_service import UserPrefsService
 from app.services.voucher_service import VoucherService
 from app.ui.common import messages
+from tests.helpers import check_paged_report
 
 Y0, Y1 = dt.date(2026, 1, 1), dt.date(2026, 12, 31)
 D_ = Decimal
@@ -193,6 +194,18 @@ def test_paging(env):
     assert last["amount"] == first["amount"] == D_("7340")
     assert s.report(Y0, Y1, page=9, page_size=3, supplier_id=env["other"])["page"] == 1
     assert len(lines_of(s.report(Y0, Y1, page_size=None))) == 4
+
+
+def test_pages_are_the_full_report_cut_in_pages(env):
+    """المرحلة 11 من إصلاح الأداء: سندات الصفحة بتتحدّد الأول وتفاصيلها هي بس — والنتيجة هي هي."""
+    s = env["service"]
+    period = {"date_from": D(2025, 1, 1), "date_to": Y1}
+    cases = [period, {**period, "include_drafts": True}, {**period, "with_advance": True},
+             {**period, "source_kind": "treasury"}, {**period, "supplier_id": env["other"]},
+             {**period, "search": "فاتورة"}, {**period, "search": "3301"},
+             {**period, "search": "دفعة", "with_advance": True, "include_drafts": True}]
+    check_paged_report(env["db"], s.report, cases, ("docs", "amount", "advance", "fx_diff", "treasury", "bank"),
+                       "string_agg")
 
 
 def test_default_period_and_choices(env):

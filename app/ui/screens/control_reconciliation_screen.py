@@ -6,7 +6,7 @@ from decimal import Decimal
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+    QApplication, QCheckBox, QComboBox, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -279,8 +279,9 @@ class ControlReconciliationScreen(PrintableReport):
         if not self._ready:
             return
         self.timer.stop()
+        self.shown_filters = self.filters()
         try:
-            self.result = self.service.report(**self.filters())
+            self.result = self.service.report(**self.shown_filters)
         except Exception as exc:
             self._clear_result()
             messages.show_error(self, "تعذّر عرض المطابقة", exc)
@@ -348,6 +349,19 @@ class ControlReconciliationScreen(PrintableReport):
         row = self.table.rows[index]
         if row.get("total"):
             return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:                                      # السطور بتتسحب للحساب ده بس، وقت ما المستخدم يطلبها
+            row, error = self.service.details(self.result["day"], row), None
+        except Exception as exc:
+            error = exc
+        finally:
+            QApplication.restoreOverrideCursor()
+        if error:
+            messages.show_error(self, "تعذّر عرض التفاصيل", error)
+            return
+        if not row:
+            messages.info(self, self.TITLE, "الحساب مابقاش عليه حركة. اعرض المطابقة من جديد.")
+            return
         dialog = QDialog(self)
         dialog.setWindowTitle(f"{row['item']}  •  حتى {self.result['day']:%d/%m/%Y}")
         dialog.resize(min(1230, self.width()), min(590, self.height()))
@@ -387,6 +401,8 @@ class ControlReconciliationScreen(PrintableReport):
             as_csv = path.lower().endswith(".csv") or (selected.startswith("CSV") and not path.lower().endswith(".xlsx"))
             ext = ".csv" if as_csv else ".xlsx"
             writer = write_csv if as_csv else write_excel
+            if not as_csv:                        # الإكسل فيه سطور كل الحسابات
+                r = self.service.report(**self.shown_filters, details=True)
             writer(path if path.lower().endswith(ext) else path + ext, r, self.shown_columns())
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)

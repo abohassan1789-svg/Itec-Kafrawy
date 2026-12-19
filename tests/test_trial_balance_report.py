@@ -46,6 +46,25 @@ def test_levels_and_customers(env):
     assert report.display(res, keyword="غير موجود")["count"] == 0
 
 
+def test_control_balance_without_customer_keeps_its_row(env):
+    """حركة على حساب العملاء من غير عميل (بيانات قديمة) ليها سطر «غير منسوب لعميل» برصيدها، والعملاء زي ما هم."""
+    db = env["db"]
+    service = setup_report(env)
+    before = {c["customer_id"]: c["end"] for items in service.report(FEB, Y1)["parties"].values() for c in items}
+    assert None not in before
+    entry_id = one(db, "SELECT e.id FROM acc.journal_entries e JOIN acc.journal_lines l ON l.entry_id = e.id "
+                       "JOIN acc.accounts a ON a.id = l.account_id WHERE a.code = '1103' AND l.credit = 200")
+    with db.atomic() as tx:                                # القاعدة بتمنعها في الإدخال العادي
+        tx.execute("SET LOCAL session_replication_role = replica")
+        tx.execute("UPDATE acc.journal_lines SET customer_id = NULL WHERE entry_id = %s", [entry_id])
+    rows = [c for items in service.report(FEB, Y1)["parties"].values() for c in items]
+    orphan = [c for c in rows if c["customer_id"] is None]
+    assert len(orphan) == 1 and orphan[0]["name"] == "غير منسوب لعميل"
+    assert orphan[0]["credit"] == 200 and orphan[0]["end"] == -200
+    assert {c["customer_id"]: c["end"] for c in rows if c["customer_id"]} == {
+        k: (0 if v == -200 else v) for k, v in before.items()}
+
+
 def test_statement_and_permissions(env, monkeypatch):
     service = setup_report(env)
     db = env["db"]

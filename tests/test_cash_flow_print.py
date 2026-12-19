@@ -201,9 +201,9 @@ def test_large_activity_single_query_carries_preview_save_and_print(screen, env,
     early, calls, logos = [], [], []
     fetch, receive, stamp = CashFlowRepository.movements, StatementPreview.set_pdf, CompanyLogo.draw
 
-    def movements(self, params, tx):
-        calls.append((get_ident(), tx.cursor.connection, params["limit"], params["offset"]))
-        return fetch(self, params, tx)
+    def movements(self, params, days, opening, limit, offset, tx):
+        calls.append((get_ident(), tx.cursor.connection, limit, offset))
+        return fetch(self, params, days, opening, limit, offset, tx)
 
     def load(self, data, *, complete=True):
         receive(self, data, complete=complete)

@@ -8,6 +8,8 @@ class StockValuationRepository(WarehouseReportRepository):
     def valuation(self, scope, reconcile):
         with self.db.atomic() as tx:
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            # التكرار في نفس الجلسة مايحوّلش القاعدة لخطة عامة محفوظة أبطأ.
+            tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
             return self.valuation_in(tx, scope, reconcile)
 
     def valuation_in(self, tx, scope, reconcile):

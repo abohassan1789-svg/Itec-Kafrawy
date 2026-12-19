@@ -137,3 +137,11 @@ def test_screen_details_paging_reconciliation_and_export(env, qapp, tmp_path, mo
     finally:
         screen.close()
         screen.deleteLater()
+
+
+def test_repeating_keeps_custom_plans(env):
+    from tests.helpers import check_custom_plans
+
+    sample(env)
+    svc = service(env)
+    check_custom_plans(env["db"], lambda: svc.report(D2))

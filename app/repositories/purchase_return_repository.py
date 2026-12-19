@@ -16,6 +16,7 @@ from datetime import date
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.item_locks import lock_items, lock_saved_items
 from app.repositories.versioning import version_clause
 
 TABLE = "purch.purchase_returns"
@@ -266,6 +267,8 @@ class PurchaseReturnRepository:
                           [*[data[k] for k in FIELDS], return_id, *extra])
 
     def replace_lines(self, return_id: int, lines: list[dict[str, Any]], ex: Executor) -> None:
+        self.lock_invoices([int(ln["source_line_id"]) for ln in lines if ln["source_line_id"]], ex)   # قبل الأصناف
+        lock_items(lines, ex)
         ex.execute(f"DELETE FROM {LINES} WHERE return_id = %s", [return_id])
         cols = ", ".join(("return_id", "line_no", *LINE_FIELDS))
         marks = ", ".join(["%s"] * (len(LINE_FIELDS) + 2))
@@ -275,6 +278,8 @@ class PurchaseReturnRepository:
 
     def set_status(self, return_id: int, status: str, user_id: int | None, ex: Executor,
                    expected_version: int | None = None) -> int:
+        if status == "posted":
+            lock_saved_items(LINES, "return_id", return_id, ex)
         clause, extra = version_clause(expected_version)
         return ex.execute(f"UPDATE {TABLE} SET status = %s, posted_by = %s WHERE id = %s" + clause,
                           [status, user_id if status == "posted" else None, return_id, *extra])

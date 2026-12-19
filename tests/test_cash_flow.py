@@ -23,6 +23,7 @@ from app.services.permissions_sync_service import PermissionsSyncService
 from app.ui.common import messages
 from app.ui.screen_registry import SCREEN_FACTORIES
 from app.ui.screens import cash_flow_screen as ui
+from tests.helpers import check_custom_plans, random_cash_entries
 
 START, END = dt.date(2026, 1, 1), dt.date(2026, 12, 31)
 
@@ -136,6 +137,46 @@ def test_revaluation_and_opening_are_not_receipts(env):
     result = env.svc.report(END, END, direction="adjustment")
     assert result["adjustments"] == 52 and result["receipts"] == result["payments"] == 0
     assert result["matches"] == 2 and result["closing"] == 1897 and result["difference"] == 0
+
+
+
+def test_two_line_and_longer_entries_follow_the_same_rules(env):
+    """القيد اللي من سطرين ليه طريق سريع — لازم يطلع زي نفس الحركة لما تتكتب بسطر زيادة."""
+    post(env.db, END, "مصروف", [("5202", 50), ("110101", -50)])
+    post(env.db, END, "مصروف بسطرين", [("5202", 30), ("5202", 20), ("110101", -50)])
+    post(env.db, END, "تمويل", [("110201", -70), ("36", 70)])
+    post(env.db, END, "تمويل بسطرين", [("110201", -70), ("36", 40), ("36", 30)])
+    post(env.db, END, "تحويل", [("110101", 9), ("110201", -9)])
+    lines = movements(env.svc.report(END, END))
+    assert [(r["activity"], r["movement"], r["counterpart"], r["accounts"]) for r in lines] == [
+        (r["activity"], r["movement"], r["counterpart"], r["accounts"]) for r in (lines[0], lines[0], lines[2], lines[2])]
+    assert [r["activity"] for r in lines] == ["op", "op", "fin", "fin"] and lines[2]["counterpart"] == "تمويل تجريبي"
+    assert [r["balance"] for r in lines] == [1795, 1745, 1675, 1605]
+
+
+@pytest.mark.parametrize("filters", [{}, {"activity": "op"}, {"direction": "out"}, {"search": "بيان"},
+                                     {"search": "حركة", "direction": "in"}])
+def test_pages_equal_the_whole_statement(env, filters):
+    """أي حجم صفحة: الصفحات ورا بعض = القائمة كلها، والرصيد ماشي سطر سطر، والإجماليات = جمع السطور."""
+    random_cash_entries(env.db)
+    full = env.svc.report(START, END, page_size=None, **filters)
+    lines = movements(full)
+    assert len(lines) == full["matches"] > 20 and full["difference"] == 0
+    assert full["shown_in"] == sum(r["receipt"] for r in lines) and full["shown_out"] == sum(r["payment"] for r in lines)
+    if not filters:
+        balance = full["opening"]
+        for row in lines:
+            balance += row["movement"]
+            assert row["balance"] == balance
+        assert balance == full["closing"]
+    strip = lambda rows: [{k: v for k, v in r.items() if k != "id"} for r in rows]  # noqa: E731
+    for size in (1, 7, 40):
+        pages = [env.svc.report(START, END, page=n, page_size=size, **filters) for n in range(1, -(-len(lines) // size) + 1)]
+        assert strip([r for p in pages for r in p["rows"]]) == strip(full["rows"])
+
+
+def test_repeated_use_keeps_planning_for_the_filters(env):
+    check_custom_plans(env.db, lambda: env.svc.report(START, END))
 
 
 def test_permission_and_menu(env):

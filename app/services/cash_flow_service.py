@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, get_db
@@ -80,22 +81,22 @@ class CashFlowService:
         page = max(1, int(page)) if page_size else 1
         with self.db.atomic() as tx:
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            # خطة تنفيذ على قد الفلاتر المطلوبة كل مرة (بعد كذا استخدام القاعدة بتتحول لخطة عامة محفوظة أبطأ).
+            tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
             accounts = cash_accounts(self.repository.accounts(tx))
             if account_id is not None and account_id not in accounts:
                 raise BusinessError("الحساب مش ضمن حسابات النقدية. دوس «تحديث».")
             params = {"f": date_from, "t": date_to, "cash": list(accounts), "account": account_id,
-                      "activity": activity, "direction": direction, "q": search,
-                      "limit": page_size, "offset": (page - 1) * (page_size or 0)}
+                      "activity": activity, "direction": direction, "q": search}
             balances = self.repository.balances(params, tx)
-            params["opening"] = balances["opening"]
-            lines = self.repository.movements(params, tx)
-            if page > 1 and lines[0]["entry_id"] is None:
+            days = self.repository.days(params, tx)
+            totals = {k: sum((d[k] for d in days), Decimal(0)) for k in (
+                "receipts", "payments", "adjustments", "shown_in", "shown_out", "shown_adjustment")}
+            totals["matches"] = sum(d["matches"] for d in days)
+            if page_size and (page - 1) * page_size >= totals["matches"]:   # الصفحة اتشالت (الفلتر قلّل الحركات)
                 page = 1
-                params["offset"] = 0
-                lines = self.repository.movements(params, tx)
-
-        totals = {k: lines[0][k] for k in ("receipts", "payments", "adjustments", "matches",
-                                            "shown_in", "shown_out", "shown_adjustment")}
+            lines = self.repository.movements(params, days, balances["opening"], page_size,
+                                              (page - 1) * (page_size or 0), tx)
         pages = max(1, -(-totals["matches"] // page_size)) if page_size else 1
         net = totals["receipts"] - totals["payments"]
         shown_net = totals["shown_in"] - totals["shown_out"]
@@ -107,10 +108,8 @@ class CashFlowService:
         if page == 1 and not filtered:
             rows.append({"kind": "opening", "label": "رصيد أول المدة", "balance": balances["opening"]})
         for line in lines:
-            if line["entry_id"] is None:
-                continue
             rows.append({"kind": "line", "item": item_name(line), "activity_name": ACTIVITIES[line["activity"]],
-                         **{k: v for k, v in line.items() if k not in totals}})
+                         **line})
         if page == pages:
             rows.append({"kind": "grand", "label": f"إجمالي المعروض · {totals['matches']:,} حركة",
                          "receipt": totals["shown_in"], "payment": totals["shown_out"],

@@ -13,6 +13,15 @@ _SCOPE = """
 """
 
 
+_RUNNING = """running AS (
+    SELECT *, sum(change) OVER (PARTITION BY item_id ORDER BY movement_date) AS balance
+    FROM daily
+), history AS (
+    SELECT item_id, sum(change) AS quantity,
+           max(movement_date) FILTER (WHERE issued) AS last_issue,
+           max(movement_date) FILTER (WHERE balance>0 AND balance-change<=0) AS started
+    FROM running GROUP BY item_id HAVING sum(change)>0
+)"""
 _HISTORY = f"""
 WITH movements AS (
     SELECT m.item_id, m.warehouse_id, m.stock_kind, m.movement_date, m.qty, m.source_type,
@@ -22,16 +31,9 @@ WITH movements AS (
     SELECT item_id, movement_date, sum(qty) AS change,
            bool_or(qty<0 AND source_type IN ('sales_invoice','fake_dispatch')) AS issued
     FROM movements GROUP BY item_id, movement_date
-), running AS (
-    SELECT *, sum(change) OVER (PARTITION BY item_id ORDER BY movement_date) AS balance
-    FROM daily
-), history AS (
-    SELECT item_id, sum(change) AS quantity,
-           max(movement_date) FILTER (WHERE issued) AS last_issue,
-           max(movement_date) FILTER (WHERE balance>0 AND balance-change<=0) AS started
-    FROM running GROUP BY item_id HAVING sum(change)>0
-)
+), {_RUNNING}
 """
+_CANDIDATES = _SCOPE + "      AND m.item_id = ANY(%(candidates)s::int[])\n"
 
 
 class StagnantItemsRepository(WarehouseReportRepository):
@@ -44,11 +46,28 @@ class StagnantItemsRepository(WarehouseReportRepository):
                 if not wh:
                     return None
                 allow_cost = allow_cost and not wh["is_virtual"]
-            # التجميع بنهاية اليوم يمنع طرفي التحويل الداخلي من تصفير عمر الرصيد.
+            tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
+            # ١) مجموع كل صنف وآخر صرف (تجميع بسيط بيتوزّع على الأنوية). اللي آخر صرف ليه قريب خارج التقرير
+            #    من غير ما نحتاج بداية رصيده.
+            totals = tx.fetch_all(f"""
+                SELECT m.item_id {_SCOPE}
+                GROUP BY m.item_id
+                HAVING sum(m.qty) > 0
+                   AND coalesce(%(date_to)s::date - max(m.movement_date) FILTER (
+                           WHERE m.qty<0 AND m.source_type IN ('sales_invoice','fake_dispatch')) >= %(days)s, true)
+                   AND (%(state)s::text IS NULL OR (%(state)s='never') = (count(*) FILTER (
+                           WHERE m.qty<0 AND m.source_type IN ('sales_invoice','fake_dispatch')) = 0))
+            """, scope)
+            # ٢) الرصيد يوم بيوم للأصناف المرشّحة بس. التجميع بنهاية اليوم يمنع طرفي التحويل الداخلي من تصفير عمر الرصيد.
+            #    كل جزء بيقرا الجدول مباشرة (من غير CTE مشترك متخزّن) عشان القاعدة توزّعه على الأنوية.
             rows = tx.fetch_all(f"""
-                {_HISTORY}, parts AS (
+                WITH daily AS (
+                    SELECT m.item_id, m.movement_date, sum(m.qty) AS change,
+                           bool_or(m.qty<0 AND m.source_type IN ('sales_invoice','fake_dispatch')) AS issued
+                    {_CANDIDATES} GROUP BY m.item_id, m.movement_date
+                ), {_RUNNING}, parts AS (
                     SELECT m.item_id, m.warehouse_id, m.stock_kind, sum(m.qty) AS part_qty
-                    FROM movements m GROUP BY m.item_id, m.warehouse_id, m.stock_kind HAVING sum(m.qty)<>0
+                    {_CANDIDATES} GROUP BY m.item_id, m.warehouse_id, m.stock_kind HAVING sum(m.qty)<>0
                 )
                 SELECT h.*, greatest(h.last_issue,h.started) AS since, i.code, i.name, i.unit_id, u.name_ar AS unit,
                        p.stock_kind, p.part_qty
@@ -57,7 +76,7 @@ class StagnantItemsRepository(WarehouseReportRepository):
                 WHERE %(date_to)s::date - greatest(h.last_issue,h.started) >= %(days)s
                   AND (%(state)s::text IS NULL OR (h.last_issue IS NULL)=(%(state)s='never'))
                 ORDER BY u.is_default DESC, u.name_ar, u.id, since, i.code, i.id
-            """, scope)
+            """, dict(scope, candidates=[r["item_id"] for r in totals]))
             costs = None
             if allow_cost:
                 costs = counts.average_costs([r["item_id"] for r in rows], scope["date_to"], ex=tx)

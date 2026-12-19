@@ -197,3 +197,168 @@ def check_print_guards(screen, shown, monkeypatch, tmp_path):
     monkeypatch.setattr(screen.service, "report", fail)
     screen.run()
     assert not screen.print_button.isEnabled() and screen.result is None
+
+
+def run_two_devices(first, second) -> list[str]:
+    """جهازين في نفس اللحظة: كل واحد ``(العملية، الكائن، اسم الخطوة)`` ← نتيجة كل واحد («ok» أو الخطأ) بالترتيب.
+
+    كل جهاز بيقف بعد الخطوة (اللي بتاخد القفل) لحد ما التاني يوصل لخطوته — أو ثانية لو التاني مستني القفل (ده المطلوب).
+    كده لو ترتيب القفل غلط الـ deadlock بيحصل كل مرة مش بالصدفة.
+    """
+    import threading
+
+    meet = threading.Barrier(2)
+    results = ["", ""]
+
+    def then_meet(fn):
+        def run(*args, **kw):
+            value = fn(*args, **kw)
+            try:
+                meet.wait(1)
+            except threading.BrokenBarrierError:
+                pass
+            return value
+        return run
+
+    def device(n, job):
+        try:
+            job()
+            results[n] = "ok"
+        except Exception as exc:  # noqa: BLE001
+            results[n] = f"{type(exc).__name__}: {exc}"
+
+    threads = []
+    for n, (job, owner, step) in enumerate((first, second)):
+        setattr(owner, step, then_meet(getattr(owner, step)))
+        threads.append(threading.Thread(target=device, args=(n, job)))
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    return results
+
+
+def check_lines_report(service, filters: list[dict], **period) -> None:
+    """تقرير المبيعات / المشتريات: الصفحات ورا بعض = التقرير كله، والإجماليات والأعداد = جمع السطور — مع كل فلتر."""
+    amounts = ("discount", "net", "vat", "total")
+    for kw in filters:
+        kw = period | kw
+        full = service.report(page_size=None, **kw)
+        lines = [r for r in full["rows"] if r["kind"] == "line"]
+        assert lines and len(lines) == full["lines"] and full["pages"] == 1, kw
+        counted = [r for r in lines if r.get("counted", True)]
+        for name in amounts:
+            assert full[name] == sum(r[name] for r in counted), (kw, name)
+        assert full["docs"] == len({(r["doc_kind"], r["doc_id"]) for r in counted}), kw
+        if "cost" in full:
+            costed = [r for r in counted if r["cost"] is not None]
+            assert full["cost"] == sum(r["cost"] for r in costed), kw
+            assert full["profit"] == sum(r["net"] - r["cost"] for r in costed), kw
+        assert service.report(page=9, page_size=None, **kw) == full, kw                 # من غير صفحات ← كله برضه
+        for size in (1, 2, 3):
+            pages = [service.report(page=n, page_size=size, **kw) for n in range(1, -(-len(lines) // size) + 1)]
+            assert {p["pages"] for p in pages} == {len(pages)} and [p["page"] for p in pages] == list(
+                range(1, len(pages) + 1)), kw
+            rows = [{k: v for k, v in r.items() if k != "id"} for p in pages for r in p["rows"]]
+            assert rows == [{k: v for k, v in r.items() if k != "id"} for r in full["rows"]], (kw, size)
+            assert service.report(page=len(pages) + 1, page_size=size, **kw)["page"] == 1          # اتشالت ← الأولى
+
+
+def check_custom_plans(db, run) -> None:
+    """تكرار التقرير في نفس الجلسة مايحوّلش القاعدة لخطة عامة محفوظة (بتبقى أبطأ بكتير على البيانات الكبيرة)."""
+    before = [r["name"] for r in db.fetch_all("SELECT name FROM pg_prepared_statements")]       # بتاعة تجهيز البيانات
+    for _ in range(12):
+        run()
+    plans = db.fetch_all("SELECT generic_plans, custom_plans FROM pg_prepared_statements WHERE name <> ALL(%s) "
+                         "AND cardinality(parameter_types) > 0 AND statement ~* '^\\s*(select|with)'", [before])
+    assert plans and all(p["generic_plans"] == 0 and p["custom_plans"] > 0 for p in plans)
+
+
+def check_paged_report(db, report, cases, totals, detail_word) -> None:
+    """تقرير بصفحات (سندات / مصروفات): الصفحات ورا بعض = التقرير الكامل بنفس الإجماليات لكل فلتر · التفاصيل
+    (``detail_word`` في الاستعلام) بتتجهّز لسطور الصفحة بس، ومع البحث مرة واحدة للإجماليات والصفحة · التكرار بخطط خاصة."""
+    import psycopg
+
+    def body(result):
+        return [{k: v for k, v in r.items() if k != "id"} for r in result["rows"]]
+
+    check_custom_plans(db, lambda: report(**cases[0]))            # الأول: قبل ما الاستعلامات تتحضّر
+    for kw in cases:
+        full = report(page_size=None, **kw)
+        assert full["pages"] == 1
+        rows, page = [], 1
+        while True:
+            part = report(page_size=2, page=page, **kw)
+            assert {k: part[k] for k in totals} == {k: full[k] for k in totals}, kw
+            assert part["pages"] == max(1, -(-full["docs"] // 2)), kw
+            rows += body(part)
+            if page >= part["pages"]:
+                break
+            page += 1
+        assert rows == body(full), kw
+    seen: list[str] = []
+    real = psycopg.Cursor.execute
+
+    def spy(self, query, params=None, **kw):
+        seen.append(" ".join(str(query).split()))
+        return real(self, query, params, **kw)
+
+    psycopg.Cursor.execute = spy
+    try:
+        for kw in cases:
+            seen.clear()
+            report(page_size=2, page=2, **kw)
+            detailed = [q for q in seen if detail_word in q]
+            assert not [q for q in seen if "count(*) OVER" in q], kw
+            if kw.get("search"):
+                assert len(detailed) <= 2 and all("= ANY(" in q for q in detailed[1:]), kw      # مرة للبحث + تفاصيل الصفحة
+            else:
+                assert len(detailed) <= 1 and all("= ANY(" in q for q in detailed), kw
+    finally:
+        psycopg.Cursor.execute = real
+
+
+def random_cash_entries(db, count=120, seed=3) -> None:
+    """قيود نقدية وهمية بكل الأشكال: سطرين · تحويل داخلي (وبعمولة) · قيد مركب · كذا سطر نقدية · مسودات · قيود آلية."""
+    import datetime as dt
+    import random
+
+    rng = random.Random(seed)
+    cash, other = ["110101", "110201"], ["4101", "5202", "1202", "2102", "36", "34", "1104"]
+    ids = {r["code"]: r["id"] for r in db.fetch_all("SELECT id, code FROM acc.accounts WHERE code = ANY(%s)", [cash + other])}
+    sources = [r["code"] for r in db.fetch_all(
+        "SELECT code FROM acc.posting_doc_types WHERE code = ANY(%s)",
+        [["sales_receipt", "expense", "fx_revaluation", "opening_balance", "fixed_asset", "asset_disposal"]])]
+    year = db.fetch_value("SELECT id FROM core.fiscal_years WHERE year_code = '2026'")
+    for n in range(count):
+        shape = rng.choice(["two", "two", "split", "split", "transfer", "any", "any"])
+        if shape == "two":
+            amount = rng.randrange(1, 500)
+            lines = [(rng.choice(cash), amount), (rng.choice(other + cash), -amount)]
+        elif shape == "split":                                   # سطر نقدية قصاده كذا حساب بنفس المبلغ
+            parts = [rng.randrange(1, 300) for _ in range(rng.randrange(2, 5))]
+            lines = [(rng.choice(cash), sum(parts))] + [(rng.choice(other), -p) for p in parts]
+        elif shape == "transfer":                                # تحويل داخلي بعمولة
+            amount, fee = rng.randrange(50, 500), rng.choice([0, 0, 5])
+            lines = [("110201", -amount - fee), ("110101", amount)] + ([("5202", fee)] if fee else [])
+        else:
+            lines = [(rng.choice(cash + other), rng.choice([1, -1]) * rng.randrange(1, 400))
+                     for _ in range(rng.randrange(2, 7))]
+            gap = -sum(a for _c, a in lines)
+            if gap:
+                lines.append((rng.choice(cash + other), gap))
+        if rng.random() < 0.5:
+            lines = [(code, -amount) for code, amount in lines]
+        rng.shuffle(lines)
+        source = rng.choice(sources) if rng.random() < 0.3 else "manual"
+        entry = db.fetch_value(
+            "INSERT INTO acc.journal_entries(entry_date,fiscal_year_id,description,source_type,source_id,source_no) "
+            "VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+            [dt.date(2026, 4, 1) + dt.timedelta(days=rng.randrange(40)), year, f"حركة {n % 9} بيان",
+             source, 1000 + n if source != "manual" else None, f"DOC-{n}" if source != "manual" else None])
+        for no, (code, amount) in enumerate(lines, 1):
+            db.execute("INSERT INTO acc.journal_lines(entry_id,line_no,account_id,debit,credit,description) "
+                       "VALUES (%s,%s,%s,%s,%s,%s)",
+                       [entry, no, ids[code], max(amount, 0), max(-amount, 0), rng.choice([None, "", f"سطر {no}"])])
+        if n % 8:
+            db.execute("UPDATE acc.journal_entries SET status='posted' WHERE id=%s", [entry])

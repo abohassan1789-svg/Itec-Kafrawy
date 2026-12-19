@@ -123,28 +123,29 @@ class PurchaseReportService:
         pick = lambda v: int(v) if v else None  # noqa: E731
         params: dict[str, Any] = {
             "f": date_from, "t": date_to, "st": ["posted", "draft"] if include_drafts else ["posted"],
-            "sup": pick(supplier_id), "item": pick(item_id), "cats": None, "wh": pick(warehouse_id),
+            "party": pick(supplier_id), "item": pick(item_id), "cats": None, "wh": pick(warehouse_id),
             "prj": pick(project_id), "kind": doc_kind or None, "sk": stock_kind or None, "pk": pay_kind or None,
             "noe": bool(no_e_invoice), "q": search}
         with self.db.atomic() as tx:
             # لقطة واحدة: الإجماليات والسطور من نفس اللحظة حتى لو جهاز تاني بيرحّل — من غير قفل.
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            # خطة تنفيذ على قد الفلاتر المطلوبة كل مرة (بعد كذا استخدام القاعدة بتتحول لخطة عامة محفوظة أبطأ).
+            tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
             if category_id:
                 params["cats"] = self._subtree(self.repository.categories(tx), int(category_id))
             supplier = None
-            if params["sup"]:
-                supplier = next((s for s in self.repository.suppliers(tx) if int(s["id"]) == params["sup"]), None)
+            if params["party"]:
+                supplier = next((s for s in self.repository.suppliers(tx) if int(s["id"]) == params["party"]), None)
                 if supplier is None:
                     raise BusinessError("المورد ده مش موجود (ممكن يكون اتمسح) — دوس «تحديث».")
-            kinds = {r["doc_kind"]: r for r in self.repository.summary(params, tx)}
-            offset = (max(1, int(page)) - 1) * page_size if page_size else 0
-            lines = self.repository.lines(params, page_size, offset, tx)
-            if not lines and page_size and page > 1:            # الصفحة اتشالت (الفلتر قلّل السطور) ← أول صفحة
+            params = self.repository.with_search(params, tx)
+            kinds, days = self.repository.totals(params, tx)
+            total_rows = sum(days.values())
+            page = max(1, int(page))
+            if not page_size or (page - 1) * page_size >= total_rows:   # الصفحة اتشالت (الفلتر قلّل) ← أول صفحة
                 page = 1
-                lines = self.repository.lines(params, page_size, 0, tx)
-        total_rows = int(lines[0]["total_rows"]) if lines else 0
+            lines = self.repository.lines(params, days, page_size, (page - 1) * page_size if page_size else 0, tx)
         pages = max(1, -(-total_rows // page_size)) if page_size else 1
-        page = max(1, min(int(page), pages))
         result: dict[str, Any] = {
             "date_from": date_from, "date_to": date_to, "supplier": supplier, "is_all": supplier is None,
             "doc_kind": doc_kind or None, "include_drafts": include_drafts, "no_e_invoice": bool(no_e_invoice),

@@ -12,6 +12,8 @@ class WarehouseBalancesRepository(WarehouseReportRepository):
         counts = StockCountRepository(self.db)
         with self.db.atomic() as tx:
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            # التكرار في نفس الجلسة مايحوّلش القاعدة لخطة عامة محفوظة أبطأ.
+            tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
             warehouse = counts.warehouse(scope["wh"], ex=tx)
             if not warehouse:
                 return None

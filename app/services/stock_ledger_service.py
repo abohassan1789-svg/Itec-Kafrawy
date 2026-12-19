@@ -349,10 +349,9 @@ class StockLedgerService:
                 wh_qty[key] = wh_qty.get(key, ZERO) + m["qty"]
                 results[int(m["id"])]["wh_qty_after"] = wh_qty[key]
                 results[int(m["id"])]["day_seq"] = seq
-        for m in movements:
-            computed = results[int(m["id"])]
-            if any(computed[c] != m[c] for c in _SAVED):
-                self.repository.save_computed(int(m["id"]), computed, ex=tx)
+        changed = [(int(m["id"]), results[int(m["id"])]) for m in movements
+                   if any(results[int(m["id"])][c] != m[c] for c in _SAVED)]
+        self.repository.save_all_computed(changed, ex=tx)       # كل اللي اتغيّر في أمر واحد (بترتيب الحركات)
         self.repository.refresh_balances(item_id, ex=tx)
         return self._shortages(tx, item, day, history)
 

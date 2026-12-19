@@ -394,6 +394,49 @@ def test_all_customers(env):
     assert empty["lines"] == 0 and empty["last_move"] == D(2026, 6, 1) and empty["end"] == ALL_END
 
 
+def test_all_customers_pages_are_the_full_statement_cut_in_pages(env, monkeypatch):
+    """صفحة «كل العملاء» بتحسب الرصيد الجاري لأيامها بس — ولازم تطلع نفس الكشف الكامل (اللي بيتحسب مرة واحدة)."""
+    from app.repositories import party_statement_repository as repository
+    from tests.helpers import check_custom_plans
+
+    db, service, detail, cus, other = env["db"], env["service"], env["detail"], env["cus"], env["other"]
+    entry(db, "2026-02-10", "تحويل رصيد كامل", [("1103", 100, 0, other), ("1103", 0, 100, cus)])       # مابيظهرش
+    entry(db, "2026-02-10", "تحويل ناقص", [("1103", 90, 0, other), ("1103", 0, 80, cus), ("4101", 0, 10)])
+    entry(db, "2026-02-10", "تلاتة صافيهم صفر", [("1103", 30, 0, cus), ("1103", 30, 0, other), ("1103", 0, 60, cus)])
+    # بفلتر الدولار بيفضل منه سطر واحد فبيظهر؛ من غير فلتر صافيه صفر ومابيظهرش
+    entry(db, "2026-04-20", "تحويل بالدولار", [("1103", 500, 0, other, ("USD", "50", 10)), ("1103", 0, 500, cus)])
+    entry(db, "2026-04-20", "نفس اليوم", [("1103", 12, 0, other), ("4101", 0, 12)])
+    entry(db, "2026-04-20", "مسودة تانية", [("1103", 5, 0, other), ("4101", 0, 5)], post=False)
+
+    def rows(res):
+        return [{k: v for k, v in r.items() if k != "id"} for r in lines_of(res)]
+
+    filters = [{}, {"source_type": "manual"}, {"search": "تحويل"}, {"search": "الرواد", "source_type": "manual"},
+               {"currency": "USD"}, {"currency": "EGP"}, {"include_drafts": True}, {"project_id": env["prj"]},
+               {"search": "zzqq"}, {"source_type": "sales_invoice"}]
+    for extra in filters:
+        full = service.statement(None, Y0, Y1, page_size=None, **extra)          # الكشف الكامل: الطريقة الأصلية
+        got, pages = [], service.statement(None, Y0, Y1, page_size=3, **extra)["pages"]
+        for page in range(1, pages + 1):
+            res = service.statement(None, Y0, Y1, page=page, page_size=3, **extra)
+            got += rows(res)
+            for key in ("prev", "debit", "credit", "end", "lines", "in_count", "out_count", "by_type", "shown"):
+                assert repr(res[key]) == repr(full[key]), (extra, key)
+        assert repr(got) == repr(rows(full)), extra
+        whole, first = (detail.statement(None, Y0, Y1, page_size=size, **extra) for size in (None, 3))
+        for key in ("prev", "end", "value", "cash", "bank", "value_count", "cash_count", "bank_count", "lines", "shown"):
+            assert repr(first[key]) == repr(whole[key]), (extra, key)
+    assert not any("تحويل رصيد كامل" in r["description"] for r in rows(service.statement(None, Y0, Y1, page_size=None)))
+    assert any("تحويل بالدولار" in r["description"] for r in rows(service.statement(None, Y0, Y1, currency="USD")))
+
+    scopes, real = [], repository._moves
+    monkeypatch.setattr(repository, "_moves", lambda net, scope: scopes.append(scope) or real(net, scope))
+    service.statement(None, Y0, Y1)
+    detail.statement(None, Y0, Y1, search="تحويل")
+    assert scopes and all("e.entry_date = ANY(%(days)s::date[])" in scope for scope in scopes)   # أيام الصفحة بس
+    check_custom_plans(db, lambda: detail.statement(None, Y0, Y1))
+
+
 # ---- الشاشتين -----------------------------------------------------------------
 def make_screen(env, detail=False, opened=None):
     from app.ui.screens.customer_statement_screen import CustomerDetailStatementScreen, CustomerStatementScreen

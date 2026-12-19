@@ -83,6 +83,33 @@ def test_separate_currencies(env):
     assert svc.report(D3, "USD", keyword="gulf")["value"] == 200
 
 
+def test_gross_is_the_sum_of_the_currency_lines_in_every_invoice_shape(env):
+    """إجمالي الفاتورة في التقرير = مجموع سطورها بعملة التقرير، سواء اتاخد من رأس الفاتورة أو من السطور."""
+    from tests.helpers import check_custom_plans
+
+    db, svc = env["db"], DebtAgingService(env["db"])
+    usd = {"cust": env["usd_cust"]}
+    mixed = [dict(item_id=env["item"], qty="3", unit_price="33.33", tax_code_id=env["vat0"], currency_code=c, fx_rate=r)
+             for c, r in (("USD", "50"), ("EGP", "1"), ("USD", "50"))]
+    made = [sell(env, [(env["item"], "3", "33.33"), (env["item2"], "7", "0.99")])[0],
+            sell(env, [(env["item"], "2", "19.95")], discount_amount="7.35", prices_include_vat=True)[0],
+            sell(env, mixed, currency_mode="multi", **usd)[0],
+            sell(env, [(env["item2"], "5", "12.49")], currency_code="USD", fx_rate="48.5", **usd)[0]]
+    sell(env, [(env["item"], "1", "10")], post=False)
+    sell(env, [(env["item"], "1", "10")], pay_kind="cash", source_kind="treasury", treasury_id=env["egp_box"])
+    seen = set()
+    for currency in ("EGP", "USD"):
+        expected = {r["invoice_id"]: r["gross"] for r in db.fetch_all(
+            "SELECT invoice_id, sum(total_amount) AS gross FROM sales.sales_invoice_lines "
+            "WHERE invoice_id = ANY(%s) AND currency_code = %s GROUP BY 1", [made, currency])}
+        bills = svc.report(D3, currency)["invoices"]
+        assert {b["id"]: repr(b["gross"]) for b in bills} == {k: repr(v) for k, v in expected.items()}
+        assert all(b["movements"] == [] for b in bills)
+        seen |= {(currency, b["id"]) for b in bills}
+    assert seen == {("EGP", made[0]), ("EGP", made[1]), ("EGP", made[2]), ("USD", made[2]), ("USD", made[3])}
+    check_custom_plans(db, lambda: svc.report(D3, "EGP"))
+
+
 def test_permissions_and_menu(env):
     from app.ui.screen_registry import SCREEN_FACTORIES
     svc = DebtAgingService(env["db"])

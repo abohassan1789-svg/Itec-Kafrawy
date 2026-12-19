@@ -150,12 +150,13 @@ def test_large_report_progressive_preview_and_print(opened, monkeypatch, tmp_pat
     calls, first = [], []
     load = StatementPreview.set_pdf
 
-    def snapshot(self, day, groups):
+    def summary(self, day, groups):
         calls.append(day)
         controls = [dict(id=i, kind="customers", code=str(900000+i), name="عميل تجريبي") for i in range(300)]
-        lines = [dict(account_id=i % 300, customers=None if i % 3 == 0 else "طرف",
-                      debit=Decimal("10.11"), credit=Decimal("0")) for i in range(6000)]
-        return controls, lines, None
+        totals = [dict(account_id=i, kind="customers", holder=None if i % 3 == 0 else "طرف", lines=20,
+                       debit=Decimal("202.20"), credit=Decimal("0")) for i in range(300)]
+        unlinked = [dict(entry_no="JV-1", source_no=None, debit=Decimal("10.11"), credit=Decimal("0"))] * 2
+        return controls, totals, {(i, "customers"): unlinked for i in range(0, 300, 3)}, None
 
     def receive(self, data, *, complete=True):
         load(self, data, complete=complete)
@@ -163,7 +164,7 @@ def test_large_report_progressive_preview_and_print(opened, monkeypatch, tmp_pat
             assert not self.data and not any(b.isEnabled() for b in self.output_buttons)
             first.append(self.document.render(0, QSize(1060, 750)))
 
-    monkeypatch.setattr(ControlReconciliationRepository, "snapshot", snapshot)
+    monkeypatch.setattr(ControlReconciliationRepository, "summary", summary)
     monkeypatch.setattr(StatementPreview, "set_pdf", receive)
     s.group_combo.setCurrentIndex(s.group_combo.findData("customers"))
     calls.clear()

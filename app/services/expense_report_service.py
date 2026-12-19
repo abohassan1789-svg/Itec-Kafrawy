@@ -104,6 +104,7 @@ class ExpenseReportService:
         with self.db.atomic() as tx:
             # لقطة واحدة: الإجماليات والسطور من نفس اللحظة حتى لو جهاز تاني بيرحّل — من غير قفل.
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")       # التكرار مايتحوّلش لخطة عامة أبطأ
             etype = None
             if params["typ"]:
                 etype = next((t for t in self.repository.expense_types(tx) if int(t["id"]) == params["typ"]), None)
@@ -115,7 +116,7 @@ class ExpenseReportService:
             if not lines and page_size and page > 1:            # الصفحة اتشالت (الفلتر قلّل السطور) ← أول صفحة
                 page = 1
                 lines = self.repository.lines(params, page_size, 0, tx)
-        total_rows = int(lines[0]["total_rows"]) if lines else 0
+        total_rows = sum(int(k["docs"]) for k in kinds.values())
         pages = max(1, -(-total_rows // page_size)) if page_size else 1
         page = max(1, min(int(page), pages))
         result: dict[str, Any] = {

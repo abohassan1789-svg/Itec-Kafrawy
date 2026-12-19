@@ -31,7 +31,7 @@ from app.services.purchase_invoice_service import PurchaseInvoiceService
 from app.services.sales_invoice_service import SalesInvoiceService, calculate
 from app.services.stock_ledger_service import NegativeStockError, StockLedgerService
 from app.ui.common import messages
-from tests.helpers import raw_close_year
+from tests.helpers import raw_close_year, run_two_devices
 
 D0, D1, D2, D3 = dt.date(2026, 2, 1), dt.date(2026, 3, 1), dt.date(2026, 3, 2), dt.date(2026, 3, 3)
 D_ = Decimal
@@ -514,6 +514,69 @@ def test_two_devices_same_item_same_customer_same_invoice(env, base_settings, mo
         other.close()
     assert "ok" in results and results.count("ok") == 1
     assert s.get_invoice(f)["status"] == "posted"
+
+
+@pytest.mark.parametrize("same", ["item", "customer"])
+def test_two_devices_save_and_post_never_deadlock(env, base_settings, same):
+    """جهازين «حفظ + ترحيل» لفاتورتين **جداد** على نفس الصنف / نفس العميل ← الاتنين يتسجلوا.
+
+    الـ triggers بتاخد ``FOR SHARE`` على العميل والصنف مع المسودة والترحيل بيطلب قفل أقوى: من غير القفل القوي من الأول
+    كل جهاز بيستنى التاني (deadlock) والقاعدة بترفض فاتورة."""
+    from dataclasses import replace
+
+    db = env["db"]
+    buy(env, qty="10")
+    buy(env, it=env["item2"], qty="10")
+    if same == "item":
+        docs = [data(env, [line(env)]),
+                data(env, [line(env)], cust=env["cash_cust"], pay_kind="cash", source_kind="treasury",
+                     treasury_id=env["treasury"])]
+    else:
+        docs = [data(env, [line(env)]), data(env, [line(env, it=env["item2"])])]
+    step = "replace_lines" if same == "item" else "insert_invoice"
+    other = Database(replace(base_settings, db_name=db.settings.db_name))
+    a, b = SalesInvoiceService(db), SalesInvoiceService(other)
+    try:
+        results = run_two_devices((lambda: a.save_draft(None, docs[0], post=True), a.repository, step),
+                                  (lambda: b.save_draft(None, docs[1], post=True), b.repository, step))
+    finally:
+        other.close()
+    assert results == ["ok", "ok"]
+    assert stock(env) == (8 if same == "item" else 9)
+    assert [r["invoice_no"] for r in db.fetch_all("SELECT invoice_no FROM sales.sales_invoices ORDER BY 1")] == [
+        "INV-2026-00001", "INV-2026-00002"]
+
+
+@pytest.mark.parametrize("how", ["post", "edit"])
+def test_saved_draft_and_new_invoice_never_deadlock(env, base_settings, how):
+    """جهاز بيرحّل **مسودة محفوظة** (أو بيعدّلها ويرحّلها) وجهاز تاني «حفظ + ترحيل» فاتورة جديدة على نفس الصنف والعميل.
+
+    الترحيل كان بياخد عدّاد الترقيم قبل الصنف، والتعديل كان بياخد الصنف قبل العميل — عكس الفاتورة الجديدة ← deadlock."""
+    from dataclasses import replace
+
+    s, db = env["service"], env["db"]
+    buy(env, qty="10")
+    draft = s.save_draft(None, data(env, [line(env)]))
+    version = s.get_invoice(draft)["row_version"]
+    # الترحيل: عميل مختلف عشان مايتصفّوش على العميل ويوصلوا للصنف والعدّاد مع بعض
+    fresh = (data(env, [line(env)], cust=env["cash_cust"], pay_kind="cash", source_kind="treasury",
+                  treasury_id=env["treasury"]) if how == "post" else data(env, [line(env)]))
+    other = Database(replace(base_settings, db_name=db.settings.db_name))
+    new = SalesInvoiceService(other)
+
+    def saved():
+        if how == "post":
+            return s.post(draft, expected_version=version)
+        return s.save_draft(draft, data(env, [line(env, qty="2")]), expected_version=version, post=True)
+
+    try:
+        results = run_two_devices((saved, s.repository, "set_status" if how == "post" else "replace_lines"),
+                                  (lambda: new.save_draft(None, fresh, post=True), new.repository,
+                                   "replace_lines" if how == "post" else "insert_invoice"))
+    finally:
+        other.close()
+    assert results == ["ok", "ok"]
+    assert stock(env) == (8 if how == "post" else 7)
 
 
 def test_list_search_and_concurrent_edit(env):

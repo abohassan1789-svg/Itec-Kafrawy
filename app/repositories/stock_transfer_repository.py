@@ -14,6 +14,7 @@ from datetime import date
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.item_locks import lock_items, lock_saved_items
 from app.repositories.versioning import version_clause
 
 TABLE = "inv.stock_transfers"
@@ -175,6 +176,7 @@ class StockTransferRepository:
                           [*[data[k] for k in FIELDS], transfer_id, *extra])
 
     def replace_lines(self, transfer_id: int, lines: list[dict[str, Any]], ex: Executor) -> None:
+        lock_items(lines, ex)
         ex.execute(f"DELETE FROM {LINES} WHERE transfer_id = %s", [transfer_id])
         for n, line in enumerate(lines, start=1):
             ex.execute(f"INSERT INTO {LINES} (transfer_id, line_no, item_id, unit_id, factor, qty) "
@@ -183,6 +185,8 @@ class StockTransferRepository:
 
     def set_status(self, transfer_id: int, status: str, user_id: int | None, ex: Executor,
                    expected_version: int | None = None) -> int:
+        if status == "posted":
+            lock_saved_items(LINES, "transfer_id", transfer_id, ex)
         clause, extra = version_clause(expected_version)
         return ex.execute(f"UPDATE {TABLE} SET status = %s, posted_by = %s WHERE id = %s" + clause,
                           [status, user_id if status == "posted" else None, transfer_id, *extra])

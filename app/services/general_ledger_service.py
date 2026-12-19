@@ -183,7 +183,11 @@ class GeneralLedgerService:
         with self.db.atomic() as tx:
             # لقطة واحدة: الرصيد السابق والحركات من نفس اللحظة حتى لو جهاز تاني بيرحّل — من غير قفل.
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            selected, acc, grp = self._mapping(self.repository.accounts(tx), account_ids, level)
+            # خطة تنفيذ على قد الفترة المطلوبة كل مرة: بعد كذا استخدام في نفس الجلسة القاعدة بتتحول لخطة عامة محفوظة،
+            # وعلى البيانات الكبيرة الشهر الواحد بيبقى 75 ثانية بدل ثانية.
+            tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
+            accounts = self.repository.accounts(tx)                     # مترتبة بالكود
+            selected, acc, grp = self._mapping(accounts, account_ids, level)
             cc = None
             if cost_center_id:
                 cc = self._subtree(self.repository.cost_centers(tx), int(cost_center_id))
@@ -195,17 +199,18 @@ class GeneralLedgerService:
             for g in shown:
                 info.setdefault(g, {"grp": g, "prev": ZERO, "debit": ZERO, "credit": ZERO, "lines": 0})
             empty = [] if search else [g for g in shown if not int(info[g]["lines"])]
+            visible = set(shown)
+            groups = [info[a["id"]] for a in accounts if a["id"] in visible]       # مجموعات الدفتر بترتيبها
             offset = (max(1, int(page)) - 1) * page_size if page_size else 0
-            lines = self.repository.lines(scope, date_from, date_to, search, empty, limit=page_size,
+            lines = self.repository.lines(scope, date_from, date_to, groups, search, monthly, limit=page_size,
                                           offset=offset, ex=tx) if shown else []
             if not lines and page_size and page > 1 and shown:      # الصفحة اتشالت (الفلتر قلّل السطور) ← أول صفحة
                 page, offset = 1, 0
-                lines = self.repository.lines(scope, date_from, date_to, search, empty, limit=page_size,
+                lines = self.repository.lines(scope, date_from, date_to, groups, search, monthly, limit=page_size,
                                               offset=0, ex=tx)
         total_rows = int(lines[0]["total_rows"]) if lines else 0
         pages = max(1, -(-total_rows // page_size)) if page_size else 1
         page = max(1, min(int(page), pages))
-        groups = [info[g] for g in shown]
         prev = sum((Decimal(g["prev"]) for g in groups), ZERO)
         debit = sum((Decimal(g["debit"]) for g in groups), ZERO)
         credit = sum((Decimal(g["credit"]) for g in groups), ZERO)

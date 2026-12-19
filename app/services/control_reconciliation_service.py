@@ -14,13 +14,13 @@ GROUPS = {"customers": "العملاء", "suppliers": "الموردين", "inven
 STATES = {"ok": "مطابق", "gap": "فرق مالي", "review": "تنبيه ربط"}
 
 
-def _result(kind, title, lines, detail, balances, movements, note, missing=0):
-    ledger = sum((l["amount"] for l in lines), ZERO)
+def _result(kind, title, ledger, detail, balances, note, missing=0, **details):
+    """``details`` = سطور الأستاذ وحركة الفرق، ومش موجودة في الملخص."""
     gap = detail - ledger
     state = "gap" if gap else "review" if missing else "ok"
     return dict(item=title, kind=kind, group=GROUPS[kind], side="دائن" if kind == "suppliers" else "مدين",
                 detail=detail, ledger=ledger, gap=gap, state=state, status=STATES[state], note=note,
-                lines=lines, balances=balances, movements=movements, missing=missing)
+                balances=balances, missing=missing, **details)
 
 
 def _link_note(kind, missing, examples, gap):
@@ -74,10 +74,33 @@ def linked_account(account, lines):
             running -= value
         line.update(holder=holder or ("بدون خزينة" if kind == "cash" else "بدون طرف"),
                     detail=value if holder else ZERO, change=ZERO if holder else -value, running=running)
+    ledger = sum((l["amount"] for l in lines), ZERO)
+    return _linked(account, by_holder, ledger, missing, examples, running, lines=lines, movements=lines)
+
+
+def linked_totals(account, totals, examples):
+    """نفس نتيجة ``linked_account`` من مجاميع القاعدة (سطر لكل طرف) من غير سحب السطور."""
+    kind = account["kind"]
+    by_holder = defaultdict(lambda: ZERO)
+    missing = 0
+    ledger = unlinked = ZERO
+    for total in totals:
+        value = total["amount"]
+        ledger += value
+        if total["holder"]:
+            by_holder[total["holder"]] += value
+        else:
+            missing += total["lines"]
+            unlinked += value
+    return _linked(account, by_holder, ledger, missing, examples, ZERO - unlinked, account_id=account["id"])
+
+
+def _linked(account, by_holder, ledger, missing, examples, running, **details):
+    kind = account["kind"]
     balances = [dict(holder=k, balance=v) for k, v in sorted(by_holder.items())]
     note = _link_note(kind, missing, examples, running)
-    return _result(kind, f"{account['code']} — {account['name']}", lines, sum(by_holder.values(), ZERO),
-                   balances, lines, note, missing)
+    return _result(kind, f"{account['code']} — {account['name']}", ledger, sum(by_holder.values(), ZERO),
+                   balances, note, missing, **details)
 
 
 def _inventory_note(days, movement_gap, adjustment):
@@ -104,7 +127,8 @@ def _inventory_note(days, movement_gap, adjustment):
     return ". ".join(parts) + "."
 
 
-def inventory(accounts, lines, stock):
+def inventory(accounts, lines, stock, details=True):
+    """``lines`` سطور الأستاذ، أو مجموعها لكل يوم في الملخص (``details=False``)."""
     scope, daily = stock["scope"], stock["daily"]
     valuation = StockValuationService.calculate(scope, stock["valuation"])
     # الحركة بالقيمة الموقّعة، والتقييم النهائي بالمتوسط وتقريب كل رصيد للقرش.
@@ -114,7 +138,7 @@ def inventory(accounts, lines, stock):
         amounts = days[row["entry_date"]]
         amounts["has_stock"] = True
         amounts["detail"] += row["detail"]
-        amounts["description"] = row["documents"] or "حركة مخزون"
+        amounts["description"] = row.get("documents") or "حركة مخزون"
     for line in lines:
         amounts = days[line["entry_date"]]
         amounts["has_ledger"] = True
@@ -133,8 +157,9 @@ def inventory(accounts, lines, stock):
         movements.append(dict(entry_date=scope["date_to"], description="فرق التقييم عن قيم الحركات",
                               detail=adjustment, amount=ZERO, change=adjustment, running=running))
     title = "، ".join(a["code"] for a in accounts) or "بدون حساب"
-    return _result("inventory", title + " — مخزون الشركة", lines, valuation["value"], valuation["rows"],
-                   movements, note)
+    extra = dict(lines=lines, movements=movements) if details else dict(account_id=None)
+    return _result("inventory", title + " — مخزون الشركة", sum((l["amount"] for l in lines), ZERO),
+                   valuation["value"], valuation["rows"], note, **extra)
 
 
 class ControlReconciliationService:
@@ -158,36 +183,13 @@ class ControlReconciliationService:
         cls.require_access()
         return {k: v for k, v in GROUPS.items() if k != "inventory" or SESSION.can(cls.SHOW_COST)}
 
-    def report(self, day, *, group=None, status=None, keyword=""):
+    def report(self, day, *, group=None, status=None, keyword="", details=False):
+        """ملخص المطابقة. ``details=True`` (الإكسل) بيسحب كمان سطور الأستاذ وحركة الفرق لكل حساب."""
         self.require_access(stock=group == "inventory")
         if not day or (group is not None and group not in GROUPS) or status not in (None, "issues", *STATES):
             raise BusinessError("راجع التاريخ والقسم وحالة المطابقة.")
         groups = [group] if group else list(self.groups())
-        controls, lines, stock = self.repository.snapshot(day, groups)
-        by_account = {a["id"]: a for a in controls}
-        grouped = defaultdict(list)
-        for line in lines:
-            account = by_account[line["account_id"]]
-            sign = -1 if account["kind"] == "suppliers" else 1
-            line.update(amount=sign * (line["debit"] - line["credit"]), code=account["code"])
-            grouped[line["account_id"]].append(line)
-        rows = []
-        query = keyword.strip().casefold()
-        for kind in groups:
-            accounts = [a for a in controls if a["kind"] == kind]
-            if kind == "inventory":
-                lines_for_stock = [l for l in lines if by_account[l["account_id"]]["kind"] == kind]
-                if not lines_for_stock and not stock["daily"]:
-                    continue
-                row = inventory(accounts, lines_for_stock, stock)
-                if query in " ".join([row["item"], row["group"], *[a["name"] for a in accounts]]).casefold():
-                    rows.append(row)
-            else:
-                for account in accounts:
-                    if not grouped[account["id"]]:
-                        continue
-                    if query in f"{account['code']} {account['name']} {GROUPS[kind]}".casefold():
-                        rows.append(linked_account(account, grouped[account["id"]]))
+        rows = self._rows(day, groups, keyword, details)
         if status:
             rows = [r for r in rows if (r["state"] != "ok" if status == "issues" else r["state"] == status)]
         counts = {s: sum(r["state"] == s for r in rows) for s in STATES}
@@ -196,3 +198,44 @@ class ControlReconciliationService:
                     absolute=sum((abs(r["gap"]) for r in rows), ZERO),
                     positive=sum((r["gap"] for r in rows if r["gap"] > 0), ZERO),
                     negative=sum((r["gap"] for r in rows if r["gap"] < 0), ZERO))
+
+    def details(self, day, row):
+        """صف الملخص ده بسطور الأستاذ وحركة الفرق والأرصدة، محسوب من لقطة جديدة. ``None`` لو مابقاش عليه حركة."""
+        kind = row["kind"]
+        self.require_access(stock=kind == "inventory")
+        rows = self._rows(day, [kind], "", True, row["account_id"])
+        return rows[0] if rows else None
+
+    def _rows(self, day, groups, keyword, details, account_id=None):
+        if details:
+            controls, lines, stock = self.repository.snapshot(day, groups, account_id)
+        else:                                         # ``lines`` هنا مجموع كل (حساب + طرف) مش السطور نفسها
+            controls, lines, examples, stock = self.repository.summary(day, groups)
+        by_account = {a["id"]: a for a in controls}
+        grouped = defaultdict(list)
+        for line in lines:
+            account = by_account[line["account_id"]]
+            sign = -1 if account["kind"] == "suppliers" else 1
+            line.update(amount=sign * (line["debit"] - line["credit"]), code=account["code"])
+            grouped[line["account_id"], line.get("kind")].append(line)        # المجموع بنوع القسم، والسطر من غيره
+        rows = []
+        query = keyword.strip().casefold()
+        for kind in groups:
+            accounts = [a for a in controls if a["kind"] == kind]
+            if kind == "inventory":
+                postings = stock["ledger"] if not details else [
+                    l for l in lines if by_account[l["account_id"]]["kind"] == kind]
+                if not postings and not stock["daily"]:
+                    continue
+                row = inventory(accounts, postings, stock, details)
+                if query in " ".join([row["item"], row["group"], *[a["name"] for a in accounts]]).casefold():
+                    rows.append(row)
+            else:
+                for account in accounts:
+                    found = grouped[account["id"], None if details else kind]
+                    if not found:
+                        continue
+                    if query in f"{account['code']} {account['name']} {GROUPS[kind]}".casefold():
+                        rows.append(linked_account(account, found) if details else linked_totals(
+                            account, found, examples.get((account["id"], kind), [])))
+        return rows

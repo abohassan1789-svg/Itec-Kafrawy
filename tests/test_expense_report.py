@@ -23,6 +23,7 @@ from app.services.expense_service import ExpenseService
 from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
+from tests.helpers import check_paged_report
 
 Y0, Y1 = dt.date(2026, 1, 1), dt.date(2026, 12, 31)
 D_ = Decimal
@@ -180,6 +181,17 @@ def test_paging(env):
     assert last["amount"] == first["amount"] == D_("11340")
     assert s.report(Y0, Y1, page=9, page_size=3, expense_type_id=env["rent"])["page"] == 1
     assert len(lines_of(s.report(Y0, Y1, page_size=None))) == 4
+
+
+def test_pages_are_the_full_report_cut_in_pages(env):
+    """المرحلة 11 من إصلاح الأداء: مصروفات الصفحة بتتحدّد الأول وتفاصيلها هي بس — والنتيجة هي هي."""
+    s = env["service"]
+    period = {"date_from": D(2025, 1, 1), "date_to": Y1}
+    cases = [period, {**period, "include_drafts": True}, {**period, "with_vat": True},
+             {**period, "source_kind": "treasury"}, {**period, "expense_type_id": env["cars"]},
+             {**period, "project_id": env["prj"]}, {**period, "search": "PRJ-T"},
+             {**period, "search": "مصروف", "include_drafts": True}]
+    check_paged_report(env["db"], s.report, cases, ("docs", "amount", "net", "vat", "treasury", "bank"), "string_agg")
 
 
 def test_default_period_and_choices(env):

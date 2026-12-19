@@ -16,6 +16,7 @@ from app.services.supplier_statement_service import SupplierStatementService
 from app.services.treasury_statement_service import TreasuryStatementService
 from app.services.voucher_service import VoucherService
 from tests.test_cost_differences import D0, D1, D2, D3, book_all, buy, env, qapp, sell
+from tests.helpers import check_custom_plans
 from tests.test_income_statement import entry
 from tests.test_stock_valuation import sample
 
@@ -50,8 +51,10 @@ def test_real_statements_inventory_gap_and_correction(env):
     assert rows["customers"]["detail"] == -60 and rows["suppliers"]["ledger"] > 0
     assert rows["cash"]["detail"] == 1200
     assert (rows["inventory"]["detail"], rows["inventory"]["ledger"], result["negative"]) == (1950, 2100, -150)
-    assert rows["inventory"]["movements"][-1]["running"] == -150
-    assert rows["inventory"]["movements"][-1]["description"].startswith("INV-")
+    assert "lines" not in rows["inventory"] and "movements" not in rows["customers"]      # الملخص من غير سطور
+    stock = svc.details(D2, rows["inventory"])
+    assert stock["movements"][-1]["running"] == -150
+    assert stock["movements"][-1]["description"].startswith("INV-")
     reason = rows["inventory"]["note"]
     assert "أقل من حركة الأستاذ" in reason and "150.00" in reason and D2.strftime("%d/%m/%Y") in reason
     assert "INV-" not in reason
@@ -66,7 +69,7 @@ def test_stock_matches_company_valuation(env):
     sample(env)
     db = env["db"]
     reference = StockValuationService(db).report(D2)
-    r = ControlReconciliationService(db).report(D2, group="inventory")["rows"][0]
+    r = ControlReconciliationService(db).report(D2, group="inventory", details=True)["rows"][0]
     assert r["balances"] == reference["rows"]
     assert r["detail"] == reference["value"] == 985
     assert r["ledger"] == reference["accounts"] and r["movements"][-1]["running"] == r["gap"] == 0
@@ -94,7 +97,7 @@ def test_unlinked_cash_account_and_zero_net(env):
     first = svc.report(D0)
     assert first["negative"] == -750
     assert "الحساب غير مربوط بخزينة" in first["rows"][0]["note"]
-    assert first["rows"][0]["lines"][0]["entry_no"] in first["rows"][0]["note"]
+    assert svc.details(D0, first["rows"][0])["lines"][0]["entry_no"] in first["rows"][0]["note"]
     r = svc.report(D1, group="cash", status="review")
     assert r["warnings"] == 1 and r["matched"] == r["absolute"] == 0
     assert r["rows"][0]["missing"] == 2
@@ -104,12 +107,12 @@ def test_unlinked_cash_account_and_zero_net(env):
 def test_missing_parties_opposite_differences(env, monkeypatch):
     svc = ControlReconciliationService(env["db"])
     controls = [dict(id=i, code=str(i), kind=k, name=k) for i, k in enumerate(("customers", "suppliers"))]
-    def snapshot(day, groups):
+    def snapshot(day, groups, account_id=None):
         return controls, [dict(account_id=i, customers=None, suppliers=None, debit=Decimal("100.25"),
                                credit=Decimal(0)) for i in range(2)], None
     monkeypatch.setattr(svc.repository, "snapshot", snapshot)
     SESSION.start({"id": 1}, {svc.PERM + ".view"})
-    r = svc.report(D0)
+    r = svc.report(D0, details=True)
     assert r["absolute"] == Decimal("200.50") and r["gaps"] == 2
     assert r["positive"] == -r["negative"] == Decimal("100.25")
     assert "سطر مدين بلا عميل" in r["rows"][0]["note"]
@@ -255,3 +258,107 @@ def test_screen_details_pages_filters_and_export(env, qapp, monkeypatch, tmp_pat
         s.close()
         s.deleteLater()
         qapp.processEvents()
+
+
+def unguarded_entry(db, *args, **kw):
+    """القاعدة بترفض سطر رقابة من غير طرف، فالحارس بيتقفل في القاعدة المؤقتة وقت الإدخال بس (بيانات قديمة أو منقولة)."""
+    db.execute("ALTER TABLE acc.journal_lines DISABLE TRIGGER USER")
+    try:
+        return entry(db, *args, **kw)
+    finally:
+        db.execute("ALTER TABLE acc.journal_lines ENABLE TRIGGER USER")
+
+
+def with_differences(env):
+    """فرق مخزون · خزينة من غير ربط · سطور عملاء وموردين من غير طرف (واحد · اتنين صافي صفر · أكتر) · مسودة."""
+    db = env["db"]
+    prepare(env)
+    db.execute("INSERT INTO acc.accounts (code, name_ar, parent_id, is_leaf, account_type, nature, "
+               "classification, cash_flow, role_code) VALUES ('110104', 'غير مربوطة', "
+               "(SELECT id FROM acc.accounts WHERE code='1101'), true, 'asset', 'dr', 'current', 'cash', 'cash')")
+    entry(db, D0, "حركة أولى", [("110104", 750, 0), ("4101", 0, 750)])
+    entry(db, D1, "حركة عكسية", [("110104", 0, 750), ("4101", 750, 0)])
+    unguarded_entry(db, D0, "عميل واحد", [("1103", 100, 0), ("4101", 0, 100)])
+    unguarded_entry(db, D1, "عميل عكسي", [("1103", 0, 100), ("4101", 100, 0)])
+    unguarded_entry(db, D3, "عميل تالت", [("1103", 12.34, 0), ("1103", 0, 2), ("4101", 0, 10.34)])
+    unguarded_entry(db, D0, "مورد دائن", [("2101", 0, 40), ("4101", 40, 0)])
+    unguarded_entry(db, D2, "مورد مسودة", [("2101", 0, 9), ("4101", 9, 0)], post=False)
+    entry(db, D3, "مخزون من غير حركة", [("1105", 77, 0), ("4101", 0, 77)])
+    buy(env, 3, 55, D3)
+
+
+def test_summary_is_the_detailed_result_without_lines(env):
+    """الملخص المتجمّع في القاعدة = الحساب من السطور نفسها، في كل الحالات والفلاتر."""
+    with_differences(env)
+    svc = ControlReconciliationService(env["db"])
+    states = set()
+    for day in (D0-dt.timedelta(days=1), D0, D1, D2, D3):
+        for group in (None, "customers", "suppliers", "inventory", "cash"):
+            for status in (None, "issues", "ok", "gap", "review"):
+                short = svc.report(day, group=group, status=status)
+                full = svc.report(day, group=group, status=status, details=True)
+                assert short["count"] == full["count"] and full["count"] == len(full["rows"])
+                for a, b in zip(short["rows"], full["rows"]):
+                    assert "account_id" in a and "lines" not in a and "movements" not in a
+                    assert {k: repr(v) for k, v in a.items() if k != "account_id"} == {
+                        k: repr(v) for k, v in b.items() if k not in ("lines", "movements")}
+                    assert repr(svc.details(day, a)) == repr(b)
+                    states.add((a["kind"], a["state"], a["missing"]))
+                assert {k: repr(v) for k, v in short.items() if k != "rows"} == {
+                    k: repr(v) for k, v in full.items() if k != "rows"}
+    assert {("customers", "gap", 1), ("customers", "review", 2), ("customers", "gap", 4), ("suppliers", "gap", 1),
+            ("cash", "gap", 1), ("cash", "review", 2), ("inventory", "gap", 0), ("cash", "ok", 0)} <= states
+    notes = {r["item"][:4]: r["note"] for r in svc.report(D3)["rows"]}
+    assert "سطور بلا عميل (عددها 4)" in notes["1103"] and "سطر دائن بلا مورد" in notes["2101"]
+    assert svc.details(D0-dt.timedelta(days=1), svc.report(D0)["rows"][0]) is None
+
+
+def test_opening_reads_totals_only_and_details_one_account(env, qapp, monkeypatch):
+    """الفتح والطباعة من غير سحب سطور الأستاذ، والتفاصيل بتسحب سطور الحساب اللي اتضغط عليه بس."""
+    from app.repositories.control_reconciliation_repository import ControlReconciliationRepository as Repo
+    from app.ui.screens import control_reconciliation_screen as ui
+
+    with_differences(env)
+    asked = []
+    real = Repo.snapshot
+    monkeypatch.setattr(Repo, "snapshot", lambda self, day, groups, account_id=None: (
+        asked.append((list(groups), account_id)), real(self, day, groups, account_id))[1])
+    svc = ControlReconciliationService(env["db"])
+    s = ui.ControlReconciliationScreen(svc, today=D3)
+    try:
+        assert s.result["count"] == 5 and not asked and not env["shown"]
+        check_custom_plans(env["db"], s.run)
+        assert not asked
+        seen = []
+        monkeypatch.setattr(ui.QDialog, "exec", lambda dialog: seen.append(
+            [len(t.records) for t in dialog.findChild(ui.QTabWidget).findChildren(ui.DetailPage)]))
+        index = next(i for i, r in enumerate(s.table.rows) if r["kind"] == "customers")
+        account = s.table.rows[index]["account_id"]
+        s._details(index, 0)
+        assert asked == [(["customers"], account)] and seen and seen[0][0] == seen[0][2] > 4
+        lines = env["db"].fetch_value("SELECT count(*) FROM acc.journal_lines l JOIN acc.journal_entries e "
+                                      "ON e.id = l.entry_id AND e.status = 'posted' WHERE l.account_id = %s", [account])
+        assert seen[0][0] == lines
+    finally:
+        s.close()
+        s.deleteLater()
+        qapp.processEvents()
+
+
+def test_average_cost_is_the_last_movement_of_each_kind(env):
+    """متوسط التكلفة من آخر حركة حقيقية لكل (صنف + نوع) لحد اليوم — نفس نتيجة المرور على كل الحركات."""
+    from app.repositories.stock_count_repository import StockCountRepository
+
+    sample(env)
+    db = env["db"]
+    buy(env, 4, 70, D3)
+    items = [r["id"] for r in db.fetch_all("SELECT id FROM inv.items")]
+    assert db.fetch_value("SELECT count(DISTINCT (item_id, stock_kind)) FROM inv.stock_movements") > 1
+    for day in (D0-dt.timedelta(days=1), D0, D1, D2, D3):
+        for ids in (items, items[:1], items[::-1] + items, [10**6]):
+            expected = db.fetch_all(
+                "SELECT DISTINCT ON (item_id, stock_kind) item_id, stock_kind, avg_cost_after FROM inv.stock_movements "
+                "WHERE item_id = ANY(%s) AND NOT is_virtual AND movement_date <= %s "
+                "ORDER BY item_id, stock_kind, movement_date DESC, day_seq DESC, id DESC", [ids, day])
+            assert StockCountRepository(db).average_costs(ids, day) == {
+                (r["item_id"], r["stock_kind"]): Decimal(r["avg_cost_after"] or 0) for r in expected}

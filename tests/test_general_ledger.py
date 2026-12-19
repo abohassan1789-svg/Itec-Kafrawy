@@ -274,6 +274,64 @@ def test_search_monthly_and_paging(env):
     assert service.statement(date_from=F, date_to=T, page=99, page_size=5)["page"] == 1     # اتشالت ← الأولى
 
 
+def many_entries(env, count=60):
+    """حركات كتير على كل الحسابات (بيان على السطر · عميل على سطر واحد · مركز · أمر توريد · مسودات) بترتيب ثابت."""
+    import random
+
+    rng, db = random.Random(7), env["db"]
+    for n in range(count):
+        day = D(2026, 10, 1) + dt.timedelta(days=rng.randrange(92))
+        debit, credit = rng.sample(LEAVES, 2)
+        amount = rng.randrange(1, 900)
+        dims = [{"cc": rng.choice([None, env["cc_a"], env["cc_b"]]), "prj": rng.choice([None, env["prj"]]),
+                 "customer": env["cus"] if code == "1103" else None} for code in (debit, credit)]
+        eid = entry(db, day, f"قيد {n % 7}", [(debit, amount, 0, dims[0]), (credit, 0, amount, dims[1])], post=False)
+        if n % 3 == 0:
+            db.execute("UPDATE acc.journal_lines SET description = %s WHERE entry_id = %s AND line_no = 1",
+                       [f"بيان السطر {n % 5}", eid])
+        if n % 6:
+            db.execute("UPDATE acc.journal_entries SET status = 'posted' WHERE id = %s", [eid])
+
+
+@pytest.mark.parametrize("search", ["", "قيد 3", "السطر 2", "النور"])
+@pytest.mark.parametrize("level", [None, 1, 3])
+def test_pages_equal_the_whole_ledger(env, level, search):
+    """أي حجم صفحة: الصفحات ورا بعض = الدفتر كله (السطور · الرصيد الجاري · إجمالي الشهور) والرصيد المنقول = رصيد اللي قبله."""
+    many_entries(env)
+    service = env["service"]
+    kw = dict(date_from=F, date_to=T, level=level, include_drafts=True, show_empty=True, monthly=True, search=search)
+    keep = ("line", "month", "prev", "total", "end")
+    strip = lambda rows: [{k: v for k, v in r.items() if k != "id"} for r in rows if r["kind"] in keep]  # noqa: E731
+    full = service.statement(page_size=None, **kw)
+    assert lines_of(full) and full["shown"] == len(lines_of(full))
+    if not search:                                          # الرصيد الجاري محسوب من الأول سطر سطر
+        balance = None
+        for row in full["rows"]:
+            if row["kind"] == "prev":
+                balance = row["balance"]
+            elif row["kind"] == "line":
+                balance += row["debit"] - row["credit"]
+                assert row["balance"] == balance
+            elif row["kind"] == "end":
+                assert row["balance"] == balance
+    for size in (1, 4, 13):
+        pages = [service.statement(page=1, page_size=size, **kw)]
+        pages += [service.statement(page=n, page_size=size, **kw) for n in range(2, pages[0]["pages"] + 1)]
+        assert strip([r for p in pages for r in p["rows"]]) == strip(full["rows"])
+        for before, after in zip(pages, pages[1:]):
+            if after["rows"][1]["kind"] == "carry" and not search:
+                assert after["rows"][1]["balance"] == lines_of(before)[-1]["balance"]
+
+
+def test_repeated_use_keeps_planning_for_the_period(env):
+    """تكرار الدفتر في نفس الجلسة مايحوّلش القاعدة لخطة عامة محفوظة (كانت بتخلّي الشهر الواحد 75 ثانية بدل ثانية)."""
+    for _ in range(12):
+        env["service"].statement(date_from=F, date_to=T, monthly=True)
+    plans = env["db"].fetch_all("SELECT generic_plans, custom_plans FROM pg_prepared_statements "
+                                "WHERE statement LIKE '%%acc.journal_lines%%' AND statement LIKE '%%unnest(%%'")
+    assert plans and all(p["generic_plans"] == 0 and p["custom_plans"] > 0 for p in plans)
+
+
 def test_permissions(env):
     db = env["db"]
     admin_id = one(db, "SELECT id FROM sec.app_users WHERE username = %s", DEFAULT_ADMIN_USERNAME)

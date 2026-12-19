@@ -7,17 +7,22 @@
 * **فلاتر السطور** (بتدخل في الرصيد السابق كمان): مراكز التكلفة (``cc`` — المركز وكل اللي تحته) · أمر التوريد
   (``prj``) · الطرف (عمود الطرف + الرقم).
 * ``summary``: SUM واحد لكل مجموعة ← الرصيد السابق (قبل «من») + مدين ودائن وعدد سطور الفترة.
-* ``lines``: حركات الفترة **بصفحات** (``LIMIT/OFFSET``) — الرصيد الجاري جوه كل مجموعة بـ window في القاعدة (على كل
-  حركات الفترة) وبعدين «البحث» فلتر عرض بس · ومعاه إجمالي الشهر (``month_debit`` / ``month_credit``) والتاريخ
-  اللي بعده في المجموعة (``next_date`` — عشان سطر «إجمالي الشهر» يطلع بعد آخر سطر في الشهر) · ``placeholders`` =
-  مجموعات من غير حركة في الفترة (ليها رصيد سابق، أو «الحسابات اللي مالهاش حركة») بتطلع سطر «مكان» من غير مبالغ.
+* ``lines``: حركات الفترة **بصفحات**. الترتيب (المجموعة بكودها ← التاريخ ← القيد ← السطر) وعدد سطور كل مجموعة معروفين
+  من ``summary``، فبنعرف الصفحة واقعة على أنهي مجموعات من غير ما نقرا الباقي: سطور الصفحة بس هي اللي بتتقري بالبيان
+  والطرف، والرصيد الجاري = مجموع اللي قبلها في مجموعتها (جمع واحد) + المتراكم جوه الصفحة. (كان بيتحسب لكل حركات الفترة
+  وبعدين يتعرض 1000 — على 3.5 مليون حركة كان بيعدّي مهلة الـ 30 ثانية.)
+* «البحث» فلتر عرض بس: السطور المطابقة بترتيبها، والرصيد الجاري من كل حركات مجموعات الصفحة.
+* كل سطر راجع بـ ``srn`` / ``cnt`` (ترتيبه في مجموعته وعددها) و``next_date`` (التاريخ اللي بعده في المجموعة — عشان سطر
+  «إجمالي الشهر» يطلع بعد آخر سطر في الشهر) · ومع ``monthly`` إجمالي الشهر (``month_debit`` / ``month_credit``) ·
+  المجموعة اللي من غير حركة في الفترة بتطلع سطر «مكان» (``placeholder``) من غير مبالغ.
 * الطرف في السطر = طرف السطر نفسه، ولو مالوش ← أول طرف في نفس القيد (سطر الخزنة / البنك مالوش طرف).
 كل دالة بتاخد ``ex`` اختياري (``Tx`` من ``db.atomic()``).
 """
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
@@ -35,6 +40,35 @@ def _where(party_kind: str | None) -> str:
             "AND (%(cc)s::int[] IS NULL OR l.cost_center_id = ANY(%(cc)s)) "
             "AND (%(prj)s::int IS NULL OR l.project_id = %(prj)s) "
             f"AND (%(pid)s::int IS NULL OR l.{party_col} = %(pid)s)")
+
+
+def _party(entry: str, line: str) -> str:
+    """طرف السطر: بتاعه هو، ولو مالوش ← أول طرف في نفس القيد (``p``) واسمه."""
+    return ("(SELECT y.customer_id, y.supplier_id, y.employee_id, y.partner_id FROM acc.journal_lines y "
+            f"WHERE y.entry_id = {entry} "
+            "AND num_nonnulls(y.customer_id, y.supplier_id, y.employee_id, y.partner_id) > 0 "
+            f"ORDER BY (y.id = {line}) DESC, y.line_no LIMIT 1) p "
+            "LEFT JOIN party.customers cu ON cu.id = p.customer_id LEFT JOIN party.suppliers s ON s.id = p.supplier_id "
+            "LEFT JOIN party.employees em ON em.id = p.employee_id LEFT JOIN party.partners pa ON pa.id = p.partner_id")
+
+
+# تفاصيل سطور الصفحة (``k`` = السطور بعد التقطيع) — البيان والحساب والمركز والطرف ليها هي بس.
+_DETAILS = (
+    "SELECT k.*, l.account_id, l.debit, l.credit, coalesce(nullif(btrim(l.description), ''), e.description) "
+    "       AS description, l.currency_code, l.fx_rate, l.amount_fc, e.entry_no, e.draft_no, e.source_type, "
+    "       e.source_no, e.status, cc.code AS cost_center_code, cc.name_ar AS cost_center_name, "
+    "       pj.code AS project_code, pj.name AS project_name, w.party_kind, w.party_name, "
+    "       ga.code AS grp_code, ga.name_ar AS grp_name, ga.is_leaf AS grp_is_leaf, "
+    "       a.code AS account_code, a.name_ar AS account_name, dt.name_ar AS doc_type_name "
+    "FROM k JOIN acc.journal_lines l ON l.id = k.line_id JOIN acc.journal_entries e ON e.id = k.entry_id "
+    "JOIN acc.accounts ga ON ga.id = k.grp JOIN acc.accounts a ON a.id = l.account_id "
+    "LEFT JOIN acc.cost_centers cc ON cc.id = l.cost_center_id LEFT JOIN acc.projects pj ON pj.id = l.project_id "
+    "LEFT JOIN acc.posting_doc_types dt ON dt.code = e.source_type "
+    "LEFT JOIN LATERAL (SELECT CASE WHEN p.customer_id IS NOT NULL THEN 'customer' WHEN p.supplier_id IS NOT NULL "
+    "       THEN 'supplier' WHEN p.employee_id IS NOT NULL THEN 'employee' "
+    "       WHEN p.partner_id IS NOT NULL THEN 'partner' END AS party_kind, "
+    f"       coalesce(cu.name_ar, s.name_ar, em.name_ar, pa.name_ar) AS party_name FROM {_party('k.entry_id', 'k.line_id')}"
+    ") w ON true ORDER BY k.ord, k.entry_date, k.entry_id, k.line_id")
 
 
 class GeneralLedgerRepository:
@@ -88,66 +122,139 @@ class GeneralLedgerRepository:
             f"WHERE {_where(scope.get('party_kind'))} AND e.entry_date <= %(t)s GROUP BY m.grp",
             self._params(scope, date_from, date_to))
 
-    def lines(self, scope: dict[str, Any], date_from: date, date_to: date, search: str = "",
-              placeholders: list[int] | None = None, limit: int | None = None, offset: int = 0,
+    def lines(self, scope: dict[str, Any], date_from: date, date_to: date, groups: list[dict[str, Any]],
+              search: str = "", monthly: bool = False, limit: int | None = None, offset: int = 0,
               ex: Executor | None = None) -> list[dict]:
-        """حركات الفترة (المجموعة بترتيب كودها ← التاريخ ← القيد ← السطر) والرصيد الجاري جوه المجموعة."""
-        pattern = f"%{search.strip()}%" if search and search.strip() else None
-        return self._x(ex).fetch_all(
-            "WITH b AS ("
-            "  SELECT m.grp, l.id AS line_id, l.entry_id, l.account_id, l.debit, l.credit, l.cost_center_id, "
-            "         l.project_id, coalesce(nullif(btrim(l.description), ''), e.description) AS description, "
-            "         l.currency_code, l.fx_rate, l.amount_fc, e.entry_date, e.entry_no, e.draft_no, e.source_type, "
-            "         e.source_no, e.status "
-            "  FROM acc.journal_lines l JOIN acc.journal_entries e ON e.id = l.entry_id "
-            "  JOIN unnest(%(acc)s::int[], %(grp)s::int[]) AS m(account_id, grp) ON m.account_id = l.account_id "
-            f" WHERE {_where(scope.get('party_kind'))} AND e.entry_date BETWEEN %(f)s AND %(t)s"
-            "), w AS ("
-            "  SELECT b.*, sum(b.debit - b.credit) OVER g AS run, row_number() OVER g AS rn, "
-            "         sum(b.debit) OVER (PARTITION BY b.grp, date_trunc('month', b.entry_date)) AS month_debit, "
-            "         sum(b.credit) OVER (PARTITION BY b.grp, date_trunc('month', b.entry_date)) AS month_credit "
-            "  FROM b WINDOW g AS (PARTITION BY b.grp ORDER BY b.entry_date, b.entry_id, b.line_id "
-            "                      ROWS UNBOUNDED PRECEDING)"
-            "), x AS ("
-            "  SELECT w.grp, w.line_id, w.entry_id, w.account_id, w.debit, w.credit, w.description, "
-            "         w.currency_code, w.fx_rate, w.amount_fc, w.entry_date, w.entry_no, w.draft_no, w.source_type, "
-            "         w.source_no, w.status, w.run, w.rn, w.month_debit, w.month_credit, "
-            "         cc.code AS cost_center_code, cc.name_ar AS cost_center_name, "
-            "         pj.code AS project_code, pj.name AS project_name, "
-            "         CASE WHEN p.customer_id IS NOT NULL THEN 'customer' WHEN p.supplier_id IS NOT NULL "
-            "              THEN 'supplier' WHEN p.employee_id IS NOT NULL THEN 'employee' "
-            "              WHEN p.partner_id IS NOT NULL THEN 'partner' END AS party_kind, "
-            "         coalesce(c.name_ar, s.name_ar, em.name_ar, pa.name_ar) AS party_name, false AS placeholder "
-            "  FROM w "
-            "  LEFT JOIN acc.cost_centers cc ON cc.id = w.cost_center_id "
-            "  LEFT JOIN acc.projects pj ON pj.id = w.project_id "
-            "  LEFT JOIN LATERAL (SELECT y.customer_id, y.supplier_id, y.employee_id, y.partner_id "
-            "                     FROM acc.journal_lines y WHERE y.entry_id = w.entry_id "
-            "                       AND num_nonnulls(y.customer_id, y.supplier_id, y.employee_id, y.partner_id) > 0 "
-            "                     ORDER BY (y.id = w.line_id) DESC, y.line_no LIMIT 1) p ON true "
-            "  LEFT JOIN party.customers c ON c.id = p.customer_id "
-            "  LEFT JOIN party.suppliers s ON s.id = p.supplier_id "
-            "  LEFT JOIN party.employees em ON em.id = p.employee_id "
-            "  LEFT JOIN party.partners pa ON pa.id = p.partner_id "
-            "  WHERE %(q)s::text IS NULL OR w.description ILIKE %(q)s OR w.entry_no ILIKE %(q)s "
-            "        OR w.source_no ILIKE %(q)s OR coalesce(c.name_ar, s.name_ar, em.name_ar, pa.name_ar) ILIKE %(q)s "
-            "  UNION ALL "
-            "  SELECT g.grp, NULL::bigint, NULL::int, NULL::int, 0::numeric, 0::numeric, NULL::text, NULL::char(3), "
-            "         NULL::numeric, NULL::numeric, NULL::date, NULL::varchar, NULL::int, NULL::varchar, NULL::varchar, "
-            "         NULL::varchar, 0::numeric, NULL::bigint, 0::numeric, 0::numeric, NULL::varchar, NULL::varchar, "
-            "         NULL::varchar, NULL::varchar, NULL::text, NULL::varchar, true "
-            "  FROM unnest(%(empty)s::int[]) AS g(grp)"
-            "), z AS ("
-            "  SELECT x.*, lead(x.entry_date) OVER (PARTITION BY x.grp ORDER BY x.rn NULLS FIRST) AS next_date, "
-            "         row_number() OVER (PARTITION BY x.grp ORDER BY x.rn NULLS FIRST) AS srn, "
-            "         count(*) OVER (PARTITION BY x.grp) AS cnt, count(*) OVER () AS total_rows "
-            "  FROM x"
-            ") "
-            "SELECT z.*, ga.code AS grp_code, ga.name_ar AS grp_name, ga.is_leaf AS grp_is_leaf, "
-            "       a.code AS account_code, a.name_ar AS account_name, dt.name_ar AS doc_type_name "
-            "FROM z JOIN acc.accounts ga ON ga.id = z.grp "
-            "LEFT JOIN acc.accounts a ON a.id = z.account_id "
-            "LEFT JOIN acc.posting_doc_types dt ON dt.code = z.source_type "
-            "ORDER BY ga.code, z.srn LIMIT %(lim)s OFFSET %(off)s",
-            self._params(scope, date_from, date_to) | {
-                "q": pattern, "empty": list(placeholders or []), "lim": limit, "off": max(0, int(offset))})
+        """سطور الصفحة. ``groups`` = المجموعات المعروضة **بترتيب كودها** ومعاها عدد سطور الفترة (من ``summary``)."""
+        params = self._params(scope, date_from, date_to)
+        if search and search.strip():
+            params["q"] = f"%{search.strip()}%"
+            page = self._search_page(scope, params, groups, limit, offset, ex)
+        else:
+            page = self._page(scope, params, groups, limit, offset, ex)
+        if monthly:
+            self._add_months(scope, params, page, ex)
+        return page
+
+    @staticmethod
+    def _only(params: dict[str, Any], groups: list[int]) -> dict[str, Any]:
+        """النطاق على المجموعات دي بس، و``ord`` = ترتيبها."""
+        order = {g: n for n, g in enumerate(groups)}
+        pairs = [(a, g, order[g]) for a, g in zip(params["acc"], params["grp"]) if g in order]
+        return params | {"acc": [p[0] for p in pairs], "grp": [p[1] for p in pairs], "ord": [p[2] for p in pairs]}
+
+    @staticmethod
+    def _period(scope: dict[str, Any]) -> str:
+        """سطور النطاق في الفترة (بعد ``_only``)."""
+        return ("FROM unnest(%(acc)s::int[], %(grp)s::int[], %(ord)s::int[]) AS m(account_id, grp, ord) "
+                "JOIN acc.journal_lines l ON l.account_id = m.account_id "
+                "JOIN acc.journal_entries e ON e.id = l.entry_id "
+                f"WHERE {_where(scope.get('party_kind'))} AND e.entry_date BETWEEN %(f)s AND %(t)s ")
+
+    def _page(self, scope: dict[str, Any], params: dict[str, Any], groups: list[dict[str, Any]], limit: int | None,
+              offset: int, ex: Executor | None) -> list[dict]:
+        total = sum(max(1, int(g["lines"])) for g in groups)
+        offset = max(0, int(offset))
+        stop = total if limit is None else min(total, offset + limit)
+        parts = []                                               # (المجموعة، عدد سطورها، من، لحد) جوه الصفحة
+        start = 0
+        for g in groups:
+            size = max(1, int(g["lines"]))
+            first, last = max(offset - start, 0), min(stop - start, size)
+            if first < last:
+                parts.append((g, size, first, last))
+            start += size
+        real = [p for p in parts if int(p[0]["lines"])]
+        rows: list[dict] = []
+        if real:
+            scoped = self._only(params, [int(p[0]["grp"]) for p in real])
+            rows = self._x(ex).fetch_all(
+                "WITH k AS (SELECT m.ord, m.grp, l.id AS line_id, l.entry_id, e.entry_date " + self._period(scope) +
+                "ORDER BY m.ord, e.entry_date, l.entry_id, l.id LIMIT %(lim)s OFFSET %(off)s) " + _DETAILS,
+                # سطر زيادة عشان «التاريخ اللي بعده» لآخر سطر في الصفحة
+                scoped | {"lim": sum(p[3] - p[2] for p in real) + 1, "off": real[0][2]})
+            carried = self._before(scope, scoped, rows[0], ex) if rows and real[0][2] else Decimal(0)
+        names = {int(a["id"]): a for a in self._x(ex).fetch_all(
+            "SELECT id, code, name_ar, is_leaf FROM acc.accounts WHERE id = ANY(%s)",
+            [[int(p[0]["grp"]) for p in parts]])}
+        page: list[dict] = []
+        at = 0
+        for g, size, first, last in parts:
+            account = names[int(g["grp"])]
+            head = {"grp": int(g["grp"]), "grp_code": account["code"], "grp_name": account["name_ar"],
+                    "grp_is_leaf": account["is_leaf"], "cnt": size, "total_rows": total}
+            if not int(g["lines"]):
+                page.append({**head, "placeholder": True, "srn": 1})
+                continue
+            run = carried if first else Decimal(0)
+            for srn in range(first + 1, last + 1):
+                row = rows[at]
+                at += 1
+                run += row["debit"] - row["credit"]
+                page.append({**row, **head, "placeholder": False, "srn": srn, "run": run,
+                             "next_date": rows[at]["entry_date"] if srn < size else None})
+        return page
+
+    def _before(self, scope: dict[str, Any], params: dict[str, Any], first: dict[str, Any], ex: Executor | None) -> Decimal:
+        """صافي حركات الفترة في نفس المجموعة قبل أول سطر في الصفحة."""
+        return self._x(ex).fetch_value(
+            "SELECT coalesce(sum(l.debit - l.credit), 0) " + self._period(scope) +
+            "AND (e.entry_date, l.entry_id, l.id) < (%(t)s, %(entry)s, %(line)s)",
+            self._only(params, [first["grp"]])
+            | {"t": first["entry_date"], "entry": first["entry_id"], "line": first["line_id"]})
+
+    def _search_page(self, scope: dict[str, Any], params: dict[str, Any], groups: list[dict[str, Any]],
+                     limit: int | None, offset: int, ex: Executor | None) -> list[dict]:
+        """السطور المطابقة للبحث (البيان · رقم القيد · رقم المستند · اسم الطرف)."""
+        scoped = self._only(params, [int(g["grp"]) for g in groups])
+        # القيود المرشّحة الأول (كل شرط لوحده من جدوله)، وبعدين الشرط بالظبط على سطورها هي بس — مش على كل حركات الفترة.
+        found = ["SELECT id FROM acc.journal_entries WHERE status = ANY(%(st)s) AND entry_date BETWEEN %(f)s AND %(t)s "
+                 "AND (description ILIKE %(q)s OR entry_no ILIKE %(q)s OR source_no ILIKE %(q)s)",
+                 "SELECT entry_id FROM acc.journal_lines WHERE description ILIKE %(q)s"]
+        for kind, column in PARTY_COLUMNS.items():
+            ids = [r["id"] for r in self._x(ex).fetch_all(
+                f"SELECT id FROM {PARTY_TABLES[kind]} WHERE name_ar ILIKE %(q)s", {"q": params["q"]})]
+            if ids:
+                found.append(f"SELECT entry_id FROM acc.journal_lines WHERE {column} = ANY(%({column})s::int[])")
+                scoped[column] = ids
+        rows = self._x(ex).fetch_all(
+            f"WITH found (entry_id) AS ({' UNION '.join(found)}), c AS MATERIALIZED ("
+            "  SELECT m.ord, m.grp, l.id AS line_id, l.entry_id, e.entry_date, "
+            "         (coalesce(nullif(btrim(l.description), ''), e.description) ILIKE %(q)s OR e.entry_no ILIKE %(q)s "
+            "          OR e.source_no ILIKE %(q)s) AS by_text " + self._period(scope) +
+            "  AND l.entry_id IN (SELECT entry_id FROM found)"
+            "), b AS ("                                          # اسم الطرف للمرشّح اللي مااتطابقش بالكلام بس
+            "  SELECT ord, grp, line_id, entry_id, entry_date FROM c WHERE by_text OR (SELECT coalesce(cu.name_ar, "
+            f"         s.name_ar, em.name_ar, pa.name_ar) FROM {_party('c.entry_id', 'c.line_id')}) ILIKE %(q)s"
+            "), k AS ("
+            "  SELECT b.*, row_number() OVER g AS srn, count(*) OVER (PARTITION BY b.ord) AS cnt, "
+            "         lead(b.entry_date) OVER g AS next_date, count(*) OVER () AS total_rows "
+            "  FROM b WINDOW g AS (PARTITION BY b.ord ORDER BY b.entry_date, b.entry_id, b.line_id) "
+            "  ORDER BY b.ord, b.entry_date, b.entry_id, b.line_id LIMIT %(lim)s OFFSET %(off)s) " + _DETAILS,
+            scoped | {"lim": limit, "off": max(0, int(offset))})
+        if not rows:
+            return []
+        running = {r["line_id"]: r["run"] for r in self._x(ex).fetch_all(
+            "SELECT z.line_id, z.run FROM (SELECT l.id AS line_id, sum(l.debit - l.credit) OVER (PARTITION BY m.grp "
+            "ORDER BY e.entry_date, l.entry_id, l.id ROWS UNBOUNDED PRECEDING) AS run " + self._period(scope) +
+            ") z WHERE z.line_id = ANY(%(ids)s)",
+            self._only(params, list(dict.fromkeys(r["grp"] for r in rows)))
+            | {"t": max(r["entry_date"] for r in rows), "ids": [r["line_id"] for r in rows]})}
+        return [{**r, "placeholder": False, "run": running[r["line_id"]]} for r in rows]
+
+    def _add_months(self, scope: dict[str, Any], params: dict[str, Any], page: list[dict], ex: Executor | None) -> None:
+        """إجمالي كل شهر ظاهر في الصفحة (على كل حركات الشهر جوه الفترة، مش سطور الصفحة بس)."""
+        dated = [r for r in page if not r["placeholder"]]
+        if not dated:
+            return
+        last = max(r["entry_date"] for r in dated)
+        month_end = (last.replace(day=1) + timedelta(days=31)).replace(day=1) - timedelta(days=1)
+        months = {(r["grp"], r["month"]): r for r in self._x(ex).fetch_all(
+            "SELECT m.grp, date_trunc('month', e.entry_date)::date AS month, sum(l.debit) AS debit, "
+            "sum(l.credit) AS credit " + self._period(scope) + "GROUP BY 1, 2",
+            self._only(params, list(dict.fromkeys(r["grp"] for r in dated)))
+            | {"f": max(params["f"], min(r["entry_date"] for r in dated).replace(day=1)),
+               "t": min(params["t"], month_end)})}
+        for row in dated:
+            month = months[row["grp"], row["entry_date"].replace(day=1)]
+            row["month_debit"], row["month_credit"] = month["debit"], month["credit"]

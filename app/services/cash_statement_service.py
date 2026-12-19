@@ -131,6 +131,8 @@ class CashStatementService:
         with self.db.atomic() as tx:
             # لقطة واحدة: الرصيد السابق والملخص والحركات من نفس اللحظة حتى لو جهاز تاني بيرحّل — من غير قفل.
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            # التكرار في نفس الجلسة مايحوّلش القاعدة لخطة عامة محفوظة أبطأ.
+            tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
             scope, accounts, net = self._resolve(holder_id, currency, group_id, tx)
             # (``or ZERO``: من غير «-0» لما الإشارة سالبة والرصيد صفر)
             prev = self.SIGN * Decimal(self.repository.previous_balance(accounts, date_from, statuses, tx)) or ZERO

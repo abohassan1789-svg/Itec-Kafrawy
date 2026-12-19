@@ -17,6 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.item_locks import lock_items
 from app.repositories.versioning import version_clause
 
 TABLE = "sales.sales_returns"
@@ -189,6 +190,10 @@ class SalesReturnRepository:
             "JOIN inv.units bu ON bu.id = i.unit_id LEFT JOIN inv.warehouses w ON w.id = sl.warehouse_id "
             f"WHERE {where} ORDER BY sl.invoice_id, sl.line_no", [exclude_return_id, *params])
 
+    def lock_customer(self, customer_id: int, ex: Executor) -> None:
+        """العميل قبل الأصناف زي فاتورة البيع (``FOR SHARE`` زي الـ trigger — المرتجعات مابتستناش بعض)."""
+        ex.fetch_all("SELECT id FROM party.customers WHERE id = %s FOR SHARE", [customer_id])
+
     def lock_invoices(self, line_ids: list[int], ex: Executor) -> None:
         """قفل فواتير البيع الأصلية بالترتيب — جهازين بيرجّعوا من نفس الفاتورة بيتصفّوا ورا بعض."""
         if line_ids:
@@ -287,6 +292,7 @@ class SalesReturnRepository:
 
     def update_return(self, return_id: int, data: dict[str, Any], ex: Executor,
                       expected_version: int | None = None) -> int:
+        self.lock_customer(int(data["customer_id"]), ex)
         clause, extra = version_clause(expected_version)
         sets = ", ".join(f"{k} = %s" for k in FIELDS)
         return ex.execute(f"UPDATE {TABLE} SET {sets}, row_version = row_version + 1 "
@@ -294,6 +300,8 @@ class SalesReturnRepository:
                           [*[data[k] for k in FIELDS], return_id, *extra])
 
     def replace_lines(self, return_id: int, lines: list[dict[str, Any]], ex: Executor) -> None:
+        self.lock_invoices([int(ln["source_line_id"]) for ln in lines if ln["source_line_id"]], ex)   # قبل الأصناف
+        lock_items(lines, ex)
         ex.execute(f"DELETE FROM {LINES} WHERE return_id = %s", [return_id])
         cols = ", ".join(("return_id", "line_no", *LINE_FIELDS))
         marks = ", ".join(["%s"] * (len(LINE_FIELDS) + 2))

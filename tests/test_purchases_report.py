@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication
 
 from app.database import migrator
 from app.security.session import SESSION
+from app.repositories.report_pages import page_days
 from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.permissions_sync_service import PermissionsSyncService
@@ -24,6 +25,7 @@ from app.services.purchase_report_service import PurchaseReportService
 from app.services.purchase_return_service import PurchaseReturnService
 from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
+from tests.helpers import check_custom_plans, check_lines_report
 
 Y0, Y1 = dt.date(2026, 1, 1), dt.date(2026, 12, 31)
 D_ = Decimal
@@ -210,6 +212,39 @@ def test_paging(env):
     assert last["total"] == first["total"] == D_("3758.80")
     assert s.report(Y0, Y1, page=9, page_size=4, supplier_id=env["other"])["page"] == 1
     assert len(lines_of(s.report(Y0, Y1, page_size=None))) == 6
+
+
+
+def test_pages_and_totals_equal_the_lines(env):
+    e = env
+    check_lines_report(env["service"], [
+        {}, {"include_drafts": True}, {"doc_kind": "purchase"}, {"doc_kind": "return"}, {"supplier_id": e["sup"]},
+        {"item_id": e["cable"]}, {"category_id": e["panel"]}, {"warehouse_id": e["main"]}, {"project_id": e["prj"]},
+        {"stock_kind": "statement"}, {"no_e_invoice": True}, {"search": "لمبة"}, {"search": "الدلتا للكابلات"}],
+        date_from=Y0, date_to=Y1)
+
+
+def test_search_across_fields(env):
+    """البحث على النص كله ورا بعض (رقم المستند · المورد ورقمه · الصنف وكوده …) — حتى لو الكلام عدّى من خانة للتانية."""
+    s, no = env["service"], env["no"]
+    code = one(env["db"], "SELECT code FROM inv.items WHERE id = %s", env["cable"])
+    find = lambda text: docs_of(s.report(Y0, Y1, search=text))  # noqa: E731
+    assert find("للكابلات DL-1 كابل") == [no["A"]] and find(f"{code} EG-24") == [no["A"]]
+    assert find(f"{code} {no['A']}") == [no["RET"]] and find("ك%نحاس") == [no["A"], no["C"], no["RET"]]
+    assert find("للكابلات الدلتا") == [] and find("%") == docs_of(s.report(Y0, Y1))
+
+
+def test_repeated_use_keeps_planning_for_the_filters(env):
+    check_custom_plans(env["db"], lambda: env["service"].report(Y0, Y1))
+
+
+def test_page_reads_its_days_only():
+    """الصفحة بتعرف أيامها من عدد سطور كل يوم — من غير ما تقرا باقي الفترة."""
+    a, b, c = D(2026, 1, 1), D(2026, 1, 2), D(2026, 1, 5)
+    days = {c: 4, a: 3, b: 2}                                  # مش مترتبة
+    assert page_days(days, 3, 0) == ([a], 0) and page_days(days, 3, 3) == ([b, c], 0)
+    assert page_days(days, 2, 2) == ([a, b], 2) and page_days(days, 3, 6) == ([c], 1)
+    assert page_days(days, 100, 0) == ([a, b, c], 0) and page_days(days, 3, 9) == ([], 0)
 
 
 def test_default_period(env):

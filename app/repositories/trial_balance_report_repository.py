@@ -31,7 +31,8 @@ class TrialBalanceReportRepository(TrialBalanceRepository):
             SELECT s.account_id,s.customer_id,c.code,c.name_ar AS name,
                    coalesce(b.prev,0) AS prev,coalesce(b.debit,0) AS debit,coalesce(b.credit,0) AS credit
             FROM scope s LEFT JOIN party.customers c ON c.id=s.customer_id
-            LEFT JOIN balances b ON b.account_id=s.account_id AND b.customer_id IS NOT DISTINCT FROM s.customer_id
+            -- مساواة عادية (-1 = من غير عميل) عشان القاعدة تربط بـ Hash بدل ما تقارن كل عميل بكل عميل.
+            LEFT JOIN balances b ON b.account_id=s.account_id AND coalesce(b.customer_id,-1)=coalesce(s.customer_id,-1)
             ORDER BY s.account_id,c.code,c.id
         """, {"f": start, "t": end, "ic": closing})
 

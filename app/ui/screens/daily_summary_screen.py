@@ -4,7 +4,7 @@ from decimal import Decimal
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QShortcut
 from PySide6.QtWidgets import (
-    QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QProgressBar, QPushButton,
+    QApplication, QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QProgressBar, QPushButton,
     QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
@@ -233,7 +233,7 @@ class DailySummaryScreen(QWidget):
             return
         cards = QHBoxLayout()
         for kind in COLORS:
-            if kind in r["rows"]:
+            if kind in r["totals"]:
                 self.cards[kind] = self._card(kind)
                 cards.addWidget(self.cards[kind], 1)
         if self.cards:
@@ -252,11 +252,13 @@ class DailySummaryScreen(QWidget):
                             "  •  الأرقام المعروضة حسب صلاحياتك")
 
     def _card(self, kind):
-        records = self.result["rows"][kind]
         value = self.result["totals"][kind]
         color = COLORS[kind]
-        caption = (f"عدد الحسابات {len(records)}" if kind in ("treasury", "bank") else
-                   f"عدد الأطراف {len({b['party_id'] for b in records})}  •  الفواتير {len(records)}")
+        if kind in ("treasury", "bank"):
+            caption = f"عدد الحسابات {len(self.result['rows'][kind])}"
+        else:
+            count = self.result["counts"][kind]
+            caption = f"عدد الأطراف {count['parties']}  •  الفواتير {count['bills']}"
         card = button("", lambda: self._details(kind),
                       f"QPushButton {{background:white;border:1px solid {BORDER_CARD};border-radius:9px;"
                       f"border-top:4px solid {color};}} QPushButton:hover {{background:#F0FAF4;}}"
@@ -406,19 +408,33 @@ class DailySummaryScreen(QWidget):
     def _details(self, kind):
         if not self._allowed() or kind not in self.cards:
             return
+        value = self.result["totals"][kind]
+        if kind in ("treasury", "bank"):
+            rows = self.result["rows"][kind]
+        else:                                     # فواتير البطاقة بتتسحب وقت ما المستخدم يطلبها
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                rows, error = self.service.bills(kind, self.result["day"]), None
+            except Exception as exc:
+                error = exc
+            finally:
+                QApplication.restoreOverrideCursor()
+            if error:
+                messages.show_error(self, "تعذّر عرض التفاصيل", error)
+                return
+            value = sum((b["balance"] for b in rows), Decimal("0.00"))
         dialog = QDialog(self)
         dialog.setWindowTitle(f"{TITLES[kind]}  •  {self.result['day']:%d/%m/%Y}")
         dialog.resize(min(self.width(), 1120), min(self.height(), 560))
         layout = QVBoxLayout(dialog)
         columns = ACCOUNT_COLUMNS if kind in ("treasury", "bank") else BILL_COLUMNS
-        rows = self.result["rows"][kind]
         if rows:
             listing = PagedTable(columns, rows, lambda r: self._record(r, columns), self._allowed)
             layout.addWidget(listing, 1)
         else:
             layout.addWidget(label("مفيش بيانات للعرض.", TEXT_MUTED), 1, Qt.AlignCenter)
         total = footer()
-        total.setText(f"{TITLES[kind]}  •  كل الصفحات     {money(self.result['totals'][kind])} ج.م")
+        total.setText(f"{TITLES[kind]}  •  كل الصفحات     {money(value)} ج.م")
         layout.addWidget(total)
         layout.addWidget(button("إغلاق", dialog.accept), 0, Qt.AlignLeft)
         dialog.exec()

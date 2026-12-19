@@ -11,7 +11,8 @@
 * **الفلاتر** (``params``): الفترة · الحالة (``st``) · العميل · نوع المصدر (``kind``: treasury / bank) · الخزنة
   (``tre``) أو الحساب البنكي (``bnk``) · العملة · أمر التوريد · ``adv`` = اللي فيها دفعة مقدمة · البحث (رقم السند /
   العميل / البيان / رقم الدفتر / أرقام الفواتير).
-* ``lines`` بصفحات (``LIMIT/OFFSET``) ومعاها ``total_rows`` · ``summary`` = إجماليات كل مصدر على كل السندات.
+* ``lines`` بصفحات: سندات الصفحة بتتحدّد الأول من جدول السندات وبعدين تفاصيلها هي بس (الفواتير والأسماء) ·
+  ``summary`` = إجماليات كل مصدر على كل السندات (ومنها عدد السندات كلها) من غير تفاصيل — البحث بيجهّز كل السندات مرة واحدة للإجماليات والصفحة.
 كل دالة بتاخد ``ex`` اختياري (``Tx`` من ``db.atomic()``).
 """
 
@@ -22,7 +23,7 @@ from typing import Any
 
 from app.database.db import Database, Executor, get_db
 
-_VOUCHERS = """
+_SELECT = """
     SELECT v.id, v.voucher_no, v.draft_no, v.status, v.voucher_date, v.customer_id, s.code AS customer_code,
            s.name_ar AS customer_name, v.source_kind, v.treasury_id, v.bank_account_id,
            coalesce(t.name_ar, ba.name_ar) AS source_name, coalesce(t.code, b.code) AS source_code,
@@ -43,7 +44,9 @@ _VOUCHERS = """
               FROM cash.receipt_allocations a
               JOIN sales.sales_invoices pi ON pi.id = a.sales_invoice_id
              WHERE a.customer_receipt_id = v.id) al ON true
-     WHERE v.voucher_date BETWEEN %(f)s AND %(t)s AND v.status = ANY(%(st)s)
+"""
+
+_WHERE = """v.voucher_date BETWEEN %(f)s AND %(t)s AND v.status = ANY(%(st)s)
        AND (%(cus)s::int IS NULL OR v.customer_id = %(cus)s)
        AND (%(kind)s::text IS NULL OR v.source_kind = %(kind)s)
        AND (%(tre)s::int IS NULL OR v.treasury_id = %(tre)s)
@@ -51,6 +54,12 @@ _VOUCHERS = """
        AND (%(cur)s::text IS NULL OR v.currency_code = %(cur)s)
        AND (%(prj)s::int IS NULL OR v.project_id = %(prj)s)
 """
+
+_VOUCHERS = f"{_SELECT} WHERE {_WHERE}"
+
+# الدفعة المقدمة من غير باقي تفاصيل السند (الفلتر والإجماليات مش محتاجين أسماء ولا أرقام فواتير).
+_ADVANCE = (f"round((v.amount - coalesce((SELECT sum(a.amount) FROM cash.receipt_allocations a "
+            f"WHERE a.customer_receipt_id = v.id), 0)) * v.fx_rate, 2)")
 
 _FILTERED = f"""
     SELECT x.*, x.amount_bs - x.alloc_base - x.advance AS fx_diff
@@ -96,19 +105,75 @@ class ReceiptReportRepository:
             "SELECT id, year_code, start_date, end_date FROM core.fiscal_years "
             "WHERE %s BETWEEN start_date AND end_date", [d])
 
+    _memo: tuple[Any, Any, list[dict]] | None = None
+
+    def _matches(self, params: dict[str, Any], ex: Executor | None) -> list[dict]:
+        """البحث: اللي طابق بالترتيب (الرقم والمصدر والمبالغ بس) — مرة واحدة للإجماليات والصفحة في نفس الـ transaction."""
+        key = repr(sorted(params.items()))
+        if ex is not None and self._memo and self._memo[0] is ex and self._memo[1] == key:
+            return self._memo[2]
+        rows = self._x(ex).fetch_all(
+            f"SELECT y.id, y.source_kind, y.amount_bs AS amount, y.advance, y.fx_diff "
+            f"FROM ({_FILTERED}) y ORDER BY y.voucher_date, y.id", params)
+        if ex is not None:
+            self._memo = (ex, key, rows)
+        return rows
+
+    def _found(self, params: dict[str, Any], ex: Executor | None) -> list[dict]:
+        kinds: dict[str, dict] = {}
+        for row in self._matches(params, ex):
+            kind = kinds.setdefault(row["source_kind"], {"source_kind": row["source_kind"], "docs": 0,
+                                                             "amount": 0, "advance": 0, "fx_diff": 0})
+            kind["docs"] += 1
+            for column in ("amount", "advance", "fx_diff"):
+                kind[column] += row[column]
+        return list(kinds.values())
+
     # ---- التقرير -----------------------------------------------------------------
     def summary(self, params: dict[str, Any], ex: Executor | None = None) -> list[dict]:
         """لكل مصدر (treasury / bank): عدد السندات + المبلغ بالجنيه والدفعات المقدمة وفرق العملة."""
-        return self._x(ex).fetch_all(
-            f"SELECT source_kind, count(*) AS docs, coalesce(sum(amount_bs), 0) AS amount, "
-            f"       coalesce(sum(advance), 0) AS advance, coalesce(sum(fx_diff), 0) AS fx_diff "
-            f"  FROM ({_FILTERED}) y GROUP BY source_kind", params)
+        x = self._x(ex)
+        if params["q"]:                       # البحث بيدوّر في أرقام الفواتير كمان ← لازم تفاصيل كل سند
+            return self._found(params, ex)
+        # السندات اللي مالهاش توزيع: جمع مباشر من جدول السندات (بيتوزّع على الأنوية) ·
+        # اللي ليها توزيع: مجموع توزيع كل سند الأول.
+        free = x.fetch_all(
+            f"SELECT v.source_kind, count(*) AS docs, coalesce(sum(v.amount_base), 0) AS amount, "
+            f"       coalesce(sum(round(v.amount * v.fx_rate, 2)), 0) AS advance, 0::numeric AS alloc_base "
+            f"  FROM cash.customer_receipts v WHERE {_WHERE} "
+            f"   AND NOT EXISTS (SELECT 1 FROM cash.receipt_allocations a WHERE a.customer_receipt_id = v.id) "
+            f"   AND (NOT %(adv)s OR round(v.amount * v.fx_rate, 2) > 0) GROUP BY v.source_kind", params)
+        used = x.fetch_all(
+            f"SELECT y.source_kind, count(*) AS docs, coalesce(sum(y.amount_base), 0) AS amount, "
+            f"       coalesce(sum(y.advance), 0) AS advance, coalesce(sum(y.alloc_base), 0) AS alloc_base "
+            f"  FROM (SELECT v.id, v.source_kind, v.amount_base, sum(a.amount_base) AS alloc_base, "
+            f"               round((v.amount - sum(a.amount)) * v.fx_rate, 2) AS advance "
+            f"          FROM cash.customer_receipts v JOIN cash.receipt_allocations a ON a.customer_receipt_id = v.id "
+            f"         WHERE {_WHERE} GROUP BY v.id) y "
+            f" WHERE (NOT %(adv)s OR y.advance > 0) GROUP BY y.source_kind", params)
+        kinds: dict[str, dict] = {}
+        for row in free + used:
+            kind = kinds.setdefault(row["source_kind"], {"source_kind": row["source_kind"], "docs": 0, "amount": 0,
+                                                         "advance": 0, "alloc_base": 0})
+            for column in ("docs", "amount", "advance", "alloc_base"):
+                kind[column] += row[column]
+        return [{"source_kind": k["source_kind"], "docs": k["docs"], "amount": k["amount"], "advance": k["advance"],
+                 "fx_diff": k["amount"] - k["alloc_base"] - k["advance"]} for k in kinds.values()]
 
     def lines(self, params: dict[str, Any], limit: int | None, offset: int = 0,
               ex: Executor | None = None) -> list[dict]:
-        """السندات بالترتيب (التاريخ ← السند) — صفحة واحدة."""
-        page = " LIMIT %(lim)s OFFSET %(off)s" if limit else ""
-        return self._x(ex).fetch_all(
-            f"SELECT y.*, count(*) OVER () AS total_rows FROM ({_FILTERED}) y "
-            f"ORDER BY y.voucher_date, y.id{page}",
-            params | {"lim": limit, "off": offset})
+        """السندات بالترتيب (التاريخ ← السند) — صفحة واحدة (عدد السندات كلها من ``summary``)."""
+        x = self._x(ex)
+        if not limit and not params["q"]:     # «كله» للطباعة والإكسل
+            return x.fetch_all(f"SELECT y.* FROM ({_FILTERED}) y ORDER BY y.voucher_date, y.id", params)
+        if params["q"]:                       # البحث: اللي طابق اتحدّد مرة (``_matches``) ← صفحته
+            ids = [r["id"] for r in self._matches(params, ex)][offset:offset + limit if limit else None]
+        else:                                 # سندات الصفحة الأول (من جدول السندات بس) وبعدين تفاصيلها هي بس
+            ids = [r["id"] for r in x.fetch_all(
+                f"SELECT v.id FROM cash.customer_receipts v WHERE {_WHERE} AND (NOT %(adv)s OR {_ADVANCE} > 0) "
+                f"ORDER BY v.voucher_date, v.id LIMIT %(lim)s OFFSET %(off)s", params | {"lim": limit, "off": offset})]
+        if not ids:
+            return []
+        return x.fetch_all(
+            f"SELECT x.*, x.amount_bs - x.alloc_base - x.advance AS fx_diff "
+            f"FROM ({_SELECT} WHERE v.id = ANY(%(ids)s::int[])) x ORDER BY x.voucher_date, x.id", {"ids": ids})

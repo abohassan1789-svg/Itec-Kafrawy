@@ -482,3 +482,61 @@ def test_cross_kind_transfer_never_goes_negative(env):
     with pytest.raises(BusinessError, match="حتى بصلاحية"):
         post(env, 50, [S(env["item"], env["main"], -5, "invoice"),
                        S(env["item"], env["main"], 5, "statement", transfer_of=0)], D2, doc="transfer", allow=True)
+
+
+# ---- الحركة بتاريخ قديم على صنف حركاته كتير (المرحلة 10 من إصلاح الأداء) ---------------------------
+def test_backdated_recompute_saves_all_movements_in_one_statement(env, monkeypatch):
+    """كل الحركات اللي تكلفتها اتغيّرت بتتحفظ في أمر واحد (مش أمر لكل حركة) — والنتيجة هي هي."""
+    buy(env, 1, 1000, "100", D2)
+    for n in range(40):
+        sell(env, 100 + n, 2, D3 if n % 2 else D4)
+    seen: list[str] = []
+    real = psycopg.Cursor.execute
+
+    def spy(self, query, params=None, **kw):
+        seen.append(" ".join(str(query).split()))
+        return real(self, query, params, **kw)
+
+    monkeypatch.setattr(psycopg.Cursor, "execute", spy)
+    buy(env, 2, 1000, "200", D1)                    # قبل الكل ← المتوسط 150 ← الـ 40 صرف + الشراء اتغيّروا
+    monkeypatch.undo()
+    updates = [q for q in seen if q.startswith("UPDATE inv.stock_movements") and "booked_value" not in q]
+    assert len(updates) == 1 and "unnest" in updates[0]
+    assert len(seen) < 40
+    rows = env["db"].fetch_all("SELECT unit_cost, value, booked_value, day_seq, kind_qty_after FROM inv.stock_movements "
+                               "WHERE source_type = 'sales_invoice' ORDER BY movement_date, day_seq")
+    assert len(rows) == 40
+    assert {(r["unit_cost"], r["value"], r["booked_value"]) for r in rows} == {
+        (Decimal("150"), Decimal("-300.00"), Decimal("-200.00"))}
+    assert [r["day_seq"] for r in rows] == list(range(1, 21)) * 2
+    assert [r["kind_qty_after"] for r in rows] == [Decimal(2000 - 2 * n) for n in range(1, 41)]
+    assert cost_row(env)["value"] == Decimal("288000.00")
+    check_books(env)
+    # حركة واحدة بس اتغيّرت ← الأمر العادي
+    seen.clear()
+    monkeypatch.setattr(psycopg.Cursor, "execute", spy)
+    sell(env, 999, 1, D5)
+    monkeypatch.undo()
+    assert not [q for q in seen if "unnest" in q]
+
+
+def test_recompute_rejected_by_database_reports_first_movement(env):
+    """القاعدة رفضت تعديل التكلفة (سنة مقفولة) ← نفس رسالة أول حركة بالترتيب."""
+    db = env["db"]
+    buy(env, 1, 10, "100", dt.date(2025, 12, 20))
+    buy(env, 2, 10, "100", dt.date(2025, 12, 25))
+    buy(env, 3, 10, "100", D1)
+    raw_close_year(db, "2025")
+    rows = db.fetch_all("SELECT id, unit_cost, value, kind_qty_after, kind_value_after, avg_cost_after, wh_qty_after, "
+                        "day_seq, movement_date FROM inv.stock_movements ORDER BY movement_date")
+    changed = [(int(r["id"]), {**r, "unit_cost": Decimal("90"), "value": Decimal("900.00")}) for r in rows]
+    repository = env["ledger"].repository
+    for order, day in ((changed, "20/12/2025"), ([changed[2], changed[1], changed[0]], "25/12/2025")):
+        with pytest.raises(psycopg.errors.RaiseException, match=f"مقفولة.*{day}"):
+            with db.atomic() as tx:
+                repository.save_all_computed(order, ex=tx)
+    with db.atomic() as tx:                         # ومن غير تغيير في التكلفة (الرصيد بعد الحركة بس) مسموح
+        repository.save_all_computed([(i, {**v, "unit_cost": Decimal("100"), "value": Decimal("1000.00"),
+                                           "day_seq": 7}) for i, v in changed], ex=tx)
+    assert {r["day_seq"] for r in db.fetch_all("SELECT day_seq FROM inv.stock_movements")} == {7}
+    assert {r["unit_cost"] for r in db.fetch_all("SELECT unit_cost FROM inv.stock_movements")} == {Decimal("100")}

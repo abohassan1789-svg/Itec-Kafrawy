@@ -10,7 +10,8 @@
 * **الفلاتر** (``params``): الفترة · الحالة (``st``) · النوع (``typ``) · نوع المصدر (``kind``: treasury / bank) ·
   الخزنة (``tre``) أو الحساب البنكي (``bnk``) · العملة · أمر التوريد · ``vat`` = اللي عليها ض.ق.م · البحث (رقم المصروف /
   النوع / البيان / المستلم / رقم الإيصال / أكواد أوامر التوريد).
-* ``lines`` بصفحات (``LIMIT/OFFSET``) ومعاها ``total_rows`` · ``summary`` = إجماليات كل مصدر على كل المصروفات.
+* ``lines`` بصفحات: مصروفات الصفحة بتتحدّد الأول من جدول المصروفات وبعدين تفاصيلها هي بس · ``summary`` = إجماليات
+  كل مصدر على كل المصروفات (ومنها عددها) من غير تفاصيل — البحث بيجهّز كل المصروفات مرة واحدة للإجماليات والصفحة.
 كل دالة بتاخد ``ex`` اختياري (``Tx`` من ``db.atomic()``).
 """
 
@@ -21,7 +22,7 @@ from typing import Any
 
 from app.database.db import Database, Executor, get_db
 
-_EXPENSES = """
+_SELECT = """
     SELECT e.id, e.expense_no, e.draft_no, e.status, e.expense_date, e.expense_type_id, et.code AS type_code,
            et.name_ar AS type_name, e.source_kind, e.treasury_id, e.bank_account_id,
            coalesce(t.name_ar, ba.name_ar) AS source_name, coalesce(t.code, b.code) AS source_code,
@@ -39,7 +40,9 @@ _EXPENSES = """
               FROM exp.expense_allocations a
               JOIN acc.projects p ON p.id = a.project_id
              WHERE a.expense_id = e.id) al ON true
-     WHERE e.expense_date BETWEEN %(f)s AND %(t)s AND e.status = ANY(%(st)s)
+"""
+
+_WHERE = """e.expense_date BETWEEN %(f)s AND %(t)s AND e.status = ANY(%(st)s)
        AND (%(typ)s::int IS NULL OR e.expense_type_id IN (
                 WITH RECURSIVE sub AS (
                     SELECT id FROM exp.expense_types WHERE id = %(typ)s
@@ -54,6 +57,8 @@ _EXPENSES = """
                                              WHERE a.expense_id = e.id AND a.project_id = %(prj)s))
        AND (NOT %(vat)s OR e.vat_amount > 0)
 """
+
+_EXPENSES = f"{_SELECT} WHERE {_WHERE}"
 
 _FILTERED = f"""
     SELECT x.* FROM ({_EXPENSES}) x
@@ -98,19 +103,55 @@ class ExpenseReportRepository:
             "SELECT id, year_code, start_date, end_date FROM core.fiscal_years "
             "WHERE %s BETWEEN start_date AND end_date", [d])
 
+    _memo: tuple[Any, Any, list[dict]] | None = None
+
+    def _matches(self, params: dict[str, Any], ex: Executor | None) -> list[dict]:
+        """البحث: اللي طابق بالترتيب (الرقم والمصدر والمبالغ بس) — مرة واحدة للإجماليات والصفحة في نفس الـ transaction."""
+        key = repr(sorted(params.items()))
+        if ex is not None and self._memo and self._memo[0] is ex and self._memo[1] == key:
+            return self._memo[2]
+        rows = self._x(ex).fetch_all(
+            f"SELECT y.id, y.source_kind, y.amount_bs AS amount, y.net_bs AS net, y.vat_bs AS vat "
+            f"FROM ({_FILTERED}) y ORDER BY y.expense_date, y.id", params)
+        if ex is not None:
+            self._memo = (ex, key, rows)
+        return rows
+
+    def _found(self, params: dict[str, Any], ex: Executor | None) -> list[dict]:
+        kinds: dict[str, dict] = {}
+        for row in self._matches(params, ex):
+            kind = kinds.setdefault(row["source_kind"], {"source_kind": row["source_kind"], "docs": 0,
+                                                             "amount": 0, "net": 0, "vat": 0})
+            kind["docs"] += 1
+            for column in ("amount", "net", "vat"):
+                kind[column] += row[column]
+        return list(kinds.values())
+
     # ---- التقرير -----------------------------------------------------------------
     def summary(self, params: dict[str, Any], ex: Executor | None = None) -> list[dict]:
         """لكل مصدر (treasury / bank): عدد المصروفات + الإجمالي بالجنيه وقبل الضريبة والضريبة."""
+        if params["q"]:                       # البحث بيدوّر في أكواد أوامر التوريد كمان ← لازم تفاصيل كل مصروف
+            return self._found(params, ex)
+        # جمع مباشر من جدول المصروفات (من غير أسماء ولا أوامر توريد) — بيتوزّع على الأنوية.
         return self._x(ex).fetch_all(
-            f"SELECT source_kind, count(*) AS docs, coalesce(sum(amount_bs), 0) AS amount, "
-            f"       coalesce(sum(net_bs), 0) AS net, coalesce(sum(vat_bs), 0) AS vat "
-            f"  FROM ({_FILTERED}) y GROUP BY source_kind", params)
+            f"SELECT e.source_kind, count(*) AS docs, coalesce(sum(e.total_base), 0) AS amount, "
+            f"       coalesce(sum(e.total_base - round(e.vat_amount * e.fx_rate, 2)), 0) AS net, "
+            f"       coalesce(sum(round(e.vat_amount * e.fx_rate, 2)), 0) AS vat "
+            f"  FROM exp.expenses e WHERE {_WHERE} GROUP BY e.source_kind", params)
 
     def lines(self, params: dict[str, Any], limit: int | None, offset: int = 0,
               ex: Executor | None = None) -> list[dict]:
-        """المصروفات بالترتيب (التاريخ ← المصروف) — صفحة واحدة."""
-        page = " LIMIT %(lim)s OFFSET %(off)s" if limit else ""
-        return self._x(ex).fetch_all(
-            f"SELECT y.*, count(*) OVER () AS total_rows FROM ({_FILTERED}) y "
-            f"ORDER BY y.expense_date, y.id{page}",
-            params | {"lim": limit, "off": offset})
+        """المصروفات بالترتيب (التاريخ ← المصروف) — صفحة واحدة (عدد المصروفات كلها من ``summary``)."""
+        x = self._x(ex)
+        if not limit and not params["q"]:     # «كله» للطباعة والإكسل
+            return x.fetch_all(f"SELECT y.* FROM ({_FILTERED}) y ORDER BY y.expense_date, y.id", params)
+        if params["q"]:                       # البحث: اللي طابق اتحدّد مرة (``_matches``) ← صفحته
+            ids = [r["id"] for r in self._matches(params, ex)][offset:offset + limit if limit else None]
+        else:                                 # مصروفات الصفحة الأول (من جدول المصروفات بس) وبعدين تفاصيلها هي بس
+            ids = [r["id"] for r in x.fetch_all(
+                f"SELECT e.id FROM exp.expenses e WHERE {_WHERE} ORDER BY e.expense_date, e.id "
+                f"LIMIT %(lim)s OFFSET %(off)s", params | {"lim": limit, "off": offset})]
+        if not ids:
+            return []
+        return x.fetch_all(f"SELECT x.* FROM ({_SELECT} WHERE e.id = ANY(%(ids)s::int[])) x "
+                           f"ORDER BY x.expense_date, x.id", {"ids": ids})

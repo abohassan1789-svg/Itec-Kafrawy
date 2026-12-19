@@ -12,6 +12,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+import psycopg
+
 from app.database.db import Database, Executor, get_db
 
 _MOVEMENT_COLUMNS = ("source_type", "source_id", "source_no", "line_no", "movement_date", "item_id",
@@ -99,6 +101,30 @@ class StockLedgerRepository:
         sets = ", ".join(f"{c} = %s" for c in _COMPUTED)
         ex.execute(f"UPDATE inv.stock_movements SET {sets} WHERE id = %s",
                    [values[c] for c in _COMPUTED] + [movement_id])
+
+    def save_all_computed(self, rows: list[tuple[int, dict[str, Any]]], ex: Executor) -> None:
+        """نفس ``save_computed`` لكل الحركات اللي اتغيّرت **في أمر واحد** (صنف عليه آلاف الحركات واتسجّله مستند بتاريخ قديم).
+
+        لو القاعدة رفضت (سنة مقفولة / مفيش سنة …) بنرجع لنقطة قبل الأمر ونعدّل حركة حركة بترتيبها، فالرسالة اللي بتطلع
+        هي بالظبط بتاعة أول حركة مرفوضة زي الأول.
+        """
+        if len(rows) < 2:
+            for movement_id, values in rows:
+                self.save_computed(movement_id, values, ex=ex)
+            return
+        sets = ", ".join(f"{c} = v.{c}" for c in _COMPUTED)
+        arrays = ", ".join("%s::int[]" if c == "day_seq" else "%s::numeric[]" for c in _COMPUTED)
+        ex.execute("SAVEPOINT stock_recompute")
+        try:
+            ex.execute(
+                f"UPDATE inv.stock_movements m SET {sets} "
+                f"FROM unnest(%s::bigint[], {arrays}) AS v(id, {', '.join(_COMPUTED)}) WHERE m.id = v.id",
+                [[r[0] for r in rows]] + [[r[1][c] for r in rows] for c in _COMPUTED])
+        except psycopg.Error:
+            ex.execute("ROLLBACK TO SAVEPOINT stock_recompute")
+            for movement_id, values in rows:
+                self.save_computed(movement_id, values, ex=ex)
+        ex.execute("RELEASE SAVEPOINT stock_recompute")
 
     def book(self, movement_ids: list[int], ex: Executor) -> None:
         """القيمة اللي اتحسبت دلوقتي = اللي هتتقيّد (الحركات الجديدة)."""

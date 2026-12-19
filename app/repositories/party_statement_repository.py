@@ -23,10 +23,19 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, Executor
 from app.repositories.cash_statement_repository import HOLDERS, CashStatementRepository, _moves
+from app.repositories.report_pages import page_days
+
+# سطور النطاق في الفترة (من غير القيود اللي بتلغي بعضها ``skip``) — أساس تجميعات «كل الأطراف».
+_LINES = "FROM acc.journal_lines l JOIN acc.journal_entries e ON e.id = l.entry_id "
+_IN_PERIOD = ("WHERE {scope} AND e.status = ANY(%(st)s) AND e.entry_date BETWEEN %(f)s AND %(t)s "
+              "AND l.entry_id <> ALL(%(skip)s::int[]) ")
+_PERIOD = _LINES + _IN_PERIOD
+_ORDER = "entry_date, entry_id, line_id"
 
 
 def line_currency(party: str) -> str:
@@ -64,6 +73,13 @@ BANK_SIDE = (
     "                                   WHERE x.entry_id = mv.entry_id) AS is_bank) bk ON true ")
 
 
+# نفس ``is_bank`` لسطور كتير مرة واحدة: القيود اللي فيها حساب بنكي بتتجمع مرة وتتربط، بدل سؤال لكل سطر.
+BANK_ENTRIES = (
+    " LEFT JOIN (SELECT DISTINCT x.entry_id FROM acc.journal_lines x "
+    "            WHERE x.account_id IN (SELECT ba.account_id FROM cash.bank_accounts ba)) be ON be.entry_id = mv.entry_id "
+    " CROSS JOIN LATERAL (SELECT be.entry_id IS NOT NULL AS is_bank) bk ")
+
+
 class PartyStatementRepository(CashStatementRepository):
     """الأساس — الكلاس اللي بيورث بيحدد الطرف ومستنداته (العميل / المورد)."""
 
@@ -91,6 +107,68 @@ class PartyStatementRepository(CashStatementRepository):
         hid = scope.get("holder_id")
         return {"acc": int(hid) if hid else None, "cur": scope.get("currency") or None,
                 "prj": scope.get("project_id"), "cash_docs": list(self.CASH_DOCS)}
+
+    # ---- كل الأطراف: ملخص الفترة مرة واحدة ---------------------------------------------
+    # الكشف الأصلي بيحسب الرصيد الجاري ورقم السطر لكل حركات الفترة (مئات الآلاف) عشان يعرض صفحة واحدة.
+    # هنا: تجميع واحد باليوم ونوع المستند (بيتوزّع على الأنوية) ← منه الملخص بنوع الحركة وعدد سطور ورصيد كل يوم،
+    # والرصيد الجاري بيتحسب لأيام الصفحة المطلوبة بس. النتيجة نفس الأصلي بالظبط.
+    _memo: tuple[Any, Any, Any] | None = None
+
+    def _period(self, scope: Any, date_from: date, date_to: date, statuses: list[str], ex: Executor | None) -> dict:
+        """``params`` (ومعاها ``skip``) · ``types`` (الملخص بنوع الحركة) · ``days`` = {اليوم: {النوع: عدد السطور}} ·
+        ``before`` = {اليوم: (عدد السطور قبله، المدين − الدائن قبله)} — من نفس لقطة الـ transaction."""
+        x = self._x(ex)
+        params = self._params(scope) | {"st": list(statuses), "f": date_from, "t": date_to}
+        key = repr(sorted(params.items()))
+        if ex is not None and self._memo and self._memo[0] is ex and self._memo[1] == key:
+            return self._memo[2]
+        party = self.PARTY
+        # القيد اللي سطوره على الأطراف صافيها صفر لازم يكون فيه سطر مدين وسطر دائن على أطراف (السطر يا مدين يا دائن)
+        # ← المرشّحين من الفهرس بالتوازي، والشرط بالظبط (نفس النطاق والفترة) عليهم بس.
+        likely = [r["entry_id"] for r in x.fetch_all(
+            "SELECT DISTINCT d.entry_id FROM acc.journal_lines d JOIN acc.journal_lines c ON c.entry_id = d.entry_id "
+            f"WHERE d.{party}_id IS NOT NULL AND d.debit > 0 AND c.{party}_id IS NOT NULL AND c.credit > 0")]
+        params["skip"] = sorted(r["entry_id"] for r in x.fetch_all(
+            "SELECT l.entry_id " + _PERIOD.format(scope=self.SCOPE) + "AND l.entry_id = ANY(%(likely)s::int[]) "
+            "GROUP BY l.entry_id HAVING count(*) > 1 AND sum(l.debit - l.credit) = 0",
+            params | {"skip": [], "likely": likely})) if likely else []
+        rows = x.fetch_all(
+            "SELECT e.entry_date, e.source_type, count(*) AS lines, sum(l.debit) AS debit, sum(l.credit) AS credit, "
+            "       count(*) FILTER (WHERE l.debit > 0) AS in_count, count(*) FILTER (WHERE l.credit > 0) AS out_count "
+            + _PERIOD.format(scope=self.SCOPE) + "GROUP BY e.entry_date, e.source_type", params)
+        types: dict[str, dict[str, Any]] = {}
+        days: dict[date, dict[str, int]] = {}
+        net: dict[date, Decimal] = {}
+        for r in rows:
+            t = types.setdefault(r["source_type"], {"source_type": r["source_type"], "lines": 0, "debit": Decimal(0),
+                                                    "credit": Decimal(0), "in_count": 0, "out_count": 0})
+            for k in ("lines", "debit", "credit", "in_count", "out_count"):
+                t[k] += r[k]
+            days.setdefault(r["entry_date"], {})[r["source_type"]] = r["lines"]
+            net[r["entry_date"]] = net.get(r["entry_date"], Decimal(0)) + r["debit"] - r["credit"]
+        # الاسم والترتيب من القاعدة (نفس ترتيب الحروف بتاع الأصلي لما المبلغ يتساوى).
+        names = {r["code"]: r for r in x.fetch_all(
+            "SELECT c.code, coalesce(t.name_ar, c.code) AS type_name, "
+            "       row_number() OVER (ORDER BY coalesce(t.name_ar, c.code)) AS rank "
+            "FROM unnest(%s::text[]) AS c(code) LEFT JOIN acc.posting_doc_types t ON t.code = c.code", [list(types)])}
+        for code, t in types.items():
+            t["type_name"] = names[code]["type_name"]
+        ordered = sorted(types.values(), key=lambda t: (-(t["debit"] + t["credit"]), names[t["source_type"]]["rank"]))
+        before, count, run = {}, 0, Decimal(0)
+        for day in sorted(days):
+            before[day] = (count, run)
+            count += sum(days[day].values())
+            run += net[day]
+        out = {"params": params, "types": ordered, "days": days, "before": before}
+        if ex is not None:
+            self._memo = (ex, key, out)
+        return out
+
+    def by_type(self, scope: Any, date_from: date, date_to: date, statuses: list[str], net_transfers: bool,
+                ex: Executor | None = None) -> list[dict]:
+        if not net_transfers:
+            return super().by_type(scope, date_from, date_to, statuses, net_transfers, ex)
+        return [dict(t) for t in self._period(scope, date_from, date_to, statuses, ex)["types"]]
 
     # ---- الاختيارات ------------------------------------------------------------------
     def holder(self, holder_id: int, ex: Executor | None = None) -> dict | None:
@@ -150,6 +228,8 @@ class PartyStatementRepository(CashStatementRepository):
         الأطراف صافيه صفر (تحويل من طرف لطرف) مابيظهرش."""
         party = self.PARTY
         pattern = f"%{search.strip()}%" if search and search.strip() else None
+        if net_transfers and limit is not None:
+            return self._page(scope, date_from, date_to, statuses, source_type, pattern, limit, max(0, int(offset)), ex)
         return self._x(ex).fetch_all(
             _moves(net_transfers, self.SCOPE)
             + "SELECT q.* FROM ("
@@ -169,17 +249,73 @@ class PartyStatementRepository(CashStatementRepository):
             self._params(scope) | {"st": list(statuses), "f": date_from, "t": date_to, "type": source_type,
                                    "q": pattern, "lim": limit, "off": max(0, int(offset))})
 
+    def _page(self, scope: Any, date_from: date, date_to: date, statuses: list[str], source_type: str | None,
+              pattern: str | None, limit: int, offset: int, ex: Executor | None) -> list[dict]:
+        """صفحة من كشف «كل الأطراف»: الرصيد الجاري ورقم السطر بيتحسبوا جوه أيام الصفحة بس، وبيتزوّد عليهم اللي
+        قبل اليوم من ملخص الفترة. البحث بيحدّد سطور الصفحة الأول (من غير رصيد) وبعدين نفس الحساب لأيامها."""
+        party = self.PARTY
+        period = self._period(scope, date_from, date_to, statuses, ex)
+        params = period["params"] | {"type": source_type, "q": pattern}
+        only = ""
+        if pattern is None:
+            counts = {day: (types.get(source_type, 0) if source_type else sum(types.values()))
+                      for day, types in period["days"].items()}
+            total = sum(counts.values())
+            days, skip = page_days({d: n for d, n in counts.items() if n}, limit, offset)
+        else:
+            found = self._x(ex).fetch_all(
+                "SELECT l.id, e.entry_date, count(*) OVER () AS total_rows " + _LINES +
+                f"LEFT JOIN acc.projects p ON p.id = l.project_id LEFT JOIN {self.TABLE} pt ON pt.id = l.{party}_id "
+                + _IN_PERIOD.format(scope=self.SCOPE) +
+                "AND (%(type)s::text IS NULL OR e.source_type = %(type)s) "
+                "AND (coalesce(nullif(btrim(l.description), ''), e.description) ILIKE %(q)s OR e.entry_no ILIKE %(q)s "
+                "     OR e.source_no ILIKE %(q)s OR p.code ILIKE %(q)s OR p.name ILIKE %(q)s "
+                "     OR pt.name_ar ILIKE %(q)s OR pt.code ILIKE %(q)s) "
+                "ORDER BY e.entry_date, l.entry_id, l.id LIMIT %(lim)s OFFSET %(off)s", params | {"lim": limit, "off": offset})
+            total = found[0]["total_rows"] if found else 0
+            days, skip = sorted({r["entry_date"] for r in found}), 0
+            params["ids"] = [r["id"] for r in found]
+            only = "AND mv.line_id = ANY(%(ids)s::int[]) "
+        if not days:
+            return []
+        b, rest = _moves(True, self.SCOPE + " AND e.entry_date = ANY(%(days)s::date[])").split("), mv AS (")
+        rows = self._x(ex).fetch_all(
+            b + "), mv AS (SELECT b.*, sum(b.debit - b.credit) OVER w AS run, row_number() OVER w AS rn FROM b "
+            "WHERE NOT (b.entry_cnt > 1 AND b.entry_net = 0) "
+            "WINDOW w AS (PARTITION BY b.entry_date ORDER BY b.entry_id, b.line_id ROWS UNBOUNDED PRECEDING)), "
+            "pg AS (SELECT mv.* FROM mv WHERE (%(type)s::text IS NULL OR mv.source_type = %(type)s) " + only +
+            f"ORDER BY {_ORDER} LIMIT %(lim)s OFFSET %(off)s) "
+            "SELECT mv.*, dt.name_ar AS doc_type_name, p.code AS project_code, p.name AS project_name, "
+            f"      pt.code AS {party}_code, pt.name_ar AS {party}_name, "
+            "       bk.is_bank, " + self.DETAIL_COLUMNS +
+            "FROM pg mv "
+            "LEFT JOIN acc.posting_doc_types dt ON dt.code = mv.source_type "
+            "LEFT JOIN acc.projects p ON p.id = mv.project_id "
+            f"LEFT JOIN {self.TABLE} pt ON pt.id = mv.{party}_id "
+            + BANK_SIDE + f"ORDER BY {_ORDER}", params | {"days": days, "lim": limit, "off": skip})
+        for row in rows:
+            count, run = period["before"][row["entry_date"]]
+            row["run"] += run
+            row["rn"] += count
+            row["total_rows"] = total
+        return rows
+
     # ---- التفصيلي --------------------------------------------------------------------
     def detail_totals(self, scope: Any, date_from: date, date_to: date, statuses: list[str],
                       net_transfers: bool = False, ex: Executor | None = None) -> dict:
         """مجموع أعمدة التفصيلي على كل حركة الفترة (القيمة · نقدي · بنك) وعدد كل واحد."""
+        totals = ("SELECT coalesce(sum(v_value), 0) AS value, coalesce(sum(v_cash), 0) AS cash, "
+                  "       coalesce(sum(v_bank), 0) AS bank, count(*) FILTER (WHERE v_value <> 0) AS value_count, "
+                  "       count(*) FILTER (WHERE v_cash <> 0) AS cash_count, "
+                  "       count(*) FILTER (WHERE v_bank <> 0) AS bank_count FROM d")
+        if net_transfers:                     # كل الأطراف: من غير رصيد جاري ولا ترتيب — جمع مباشر لسطور الفترة
+            period = self._period(scope, date_from, date_to, statuses, ex)
+            return self._x(ex).fetch_one(
+                "WITH d AS (SELECT " + self.DETAIL_COLUMNS + " FROM (SELECT l.entry_id, l.debit, l.credit, e.source_type "
+                + _PERIOD.format(scope=self.SCOPE) + ") mv " + BANK_ENTRIES + ") " + totals, period["params"])
         return self._x(ex).fetch_one(
             _moves(net_transfers, self.SCOPE)
-            + ", d AS (SELECT " + self.DETAIL_COLUMNS + " FROM mv " + BANK_SIDE + ") "
-              "SELECT coalesce(sum(v_value), 0) AS value, coalesce(sum(v_cash), 0) AS cash, "
-              "       coalesce(sum(v_bank), 0) AS bank, count(*) FILTER (WHERE v_value <> 0) AS value_count, "
-              "       count(*) FILTER (WHERE v_cash <> 0) AS cash_count, "
-              "       count(*) FILTER (WHERE v_bank <> 0) AS bank_count FROM d",
+            + ", d AS (SELECT " + self.DETAIL_COLUMNS + " FROM mv " + BANK_SIDE + ") " + totals,
             self._params(scope) | {"st": list(statuses), "f": date_from, "t": date_to})
 
     def invoice_items(self, invoice_ids: list[int], currency: str | None = None,

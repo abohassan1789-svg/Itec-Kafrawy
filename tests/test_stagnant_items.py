@@ -202,3 +202,77 @@ def test_details_reject_new_issue_even_when_final_balance_is_unchanged(env):
     with pytest.raises(BusinessError, match="حدّث التقرير"):
         svc.details(report, env["item"])
     assert not svc.report(later(D0, 100))["rows"]
+
+
+def random_stock(e, seed=7, docs=90):
+    """حركات وهمية: شراء وبيع (وبالسالب) وتحويل وتسوية · مخزنين ونوعين · أصناف بوحدة تانية وصنف من غير صرف."""
+    import random
+
+    rng = random.Random(seed)
+    db = e["db"]
+    branch = db.fetch_value("INSERT INTO inv.warehouses(seq,name_ar) VALUES "
+                            "((SELECT max(seq)+1 FROM inv.warehouses),'مخزن عشوائي') RETURNING id")
+    items = [e["item"], e["item2"]] + [item(db, f"صنف عشوائي {n}") for n in range(6)]
+    unit = db.fetch_value("SELECT id FROM inv.units WHERE NOT is_default ORDER BY id LIMIT 1")
+    db.execute("UPDATE inv.items SET unit_id = %s WHERE id = ANY(%s)", [unit, items[5:]])
+    for n in range(1, docs + 1):
+        it, wh, kind = rng.choice(items), rng.choice([e["main"], branch]), rng.choice(["invoice", "invoice", "statement"])
+        day = later(D0, rng.randrange(0, 60))
+        shape = rng.choice(["buy", "buy", "sell", "sell", "transfer", "adjust"]) if it != items[-1] else "buy"
+        if shape == "buy":
+            buy(e, 1000 + n, rng.randrange(1, 40), rng.randrange(5, 90), day, wh=wh, kind=kind, it=it)
+        elif shape == "sell":
+            sell(e, 1000 + n, rng.randrange(1, 40), day, wh=wh, kind=kind, it=it, allow=True)
+        elif shape == "transfer":
+            qty, other = rng.randrange(1, 15), e["main"] if wh == branch else branch
+            post(e, 1000 + n, [S(it, wh, -qty, kind), S(it, other, qty, kind, transfer_of=0)], day, "transfer", allow=True)
+        else:
+            post(e, 1000 + n, [S(it, wh, -rng.randrange(1, 9), kind)], day, "stock_adjustment", allow=True)
+    return items, branch, unit
+
+
+def test_candidates_first_gives_the_full_history_result(env):
+    """الأصناف المرشّحة الأول ثم تاريخها = حساب تاريخ كل الأصناف (الاستعلام القديم) في كل الفلاتر."""
+    from app.repositories import stagnant_items_repository as repo
+
+    items, branch, unit = random_stock(env)
+    db = env["db"]
+    old = f"""
+        {repo._HISTORY}, parts AS (
+            SELECT m.item_id, m.warehouse_id, m.stock_kind, sum(m.qty) AS part_qty
+            FROM movements m GROUP BY m.item_id, m.warehouse_id, m.stock_kind HAVING sum(m.qty)<>0
+        )
+        SELECT h.*, greatest(h.last_issue,h.started) AS since, i.code, i.name, i.unit_id, u.name_ar AS unit,
+               p.stock_kind, p.part_qty
+        FROM history h JOIN parts p ON p.item_id=h.item_id
+        JOIN inv.items i ON i.id=h.item_id JOIN inv.units u ON u.id=i.unit_id
+        WHERE %(date_to)s::date - greatest(h.last_issue,h.started) >= %(days)s
+          AND (%(state)s::text IS NULL OR (h.last_issue IS NULL)=(%(state)s='never'))
+        ORDER BY u.is_default DESC, u.name_ar, u.id, since, i.code, i.id
+    """
+    key = lambda r: (r["item_id"], r["stock_kind"])                  # ترتيب أجزاء الصنف الواحد مش محدد
+    seen = set()
+    for date_to in (later(D0, -1), later(D0, 20), later(D0, 45), later(D0, 59), later(D0, 150)):
+        for days in (1, 7, 30, 95):
+            for warehouse_id in (None, env["main"], branch, env["virtual"]):
+                for item_id, stock_kind, state, unit_id in (
+                        (None, None, None, None), (items[0], None, None, None), (None, "invoice", "issued", None),
+                        (None, "statement", "never", None), (None, None, "never", unit), (items[-1], None, "never", unit),
+                        (None, None, "issued", unit)):
+                    scope = dict(date_to=date_to, days=days, warehouse_id=warehouse_id, item_id=item_id,
+                                 stock_kind=stock_kind, state=state, unit_id=unit_id)
+                    expected = db.fetch_all(old, scope)
+                    rows, costs = repo.StagnantItemsRepository(db).balances(scope, False)
+                    assert costs is None and [r["item_id"] for r in rows] == [r["item_id"] for r in expected], scope
+                    assert sorted(map(repr, sorted(rows, key=key))) == sorted(map(repr, sorted(expected, key=key))), scope
+                    seen.update((r["last_issue"] is None, r["started"] is None or r["last_issue"] is None
+                                 or r["started"] > r["last_issue"]) for r in rows)
+    assert len(seen) >= 3                                            # من غير صرف · بداية الرصيد بعد آخر صرف · وقبله
+
+
+def test_repeating_keeps_custom_plans(env):
+    from tests.helpers import check_custom_plans
+
+    random_stock(env, docs=25)
+    svc = service(env)
+    check_custom_plans(env["db"], lambda: svc.report(later(D0, 150), days=30))
