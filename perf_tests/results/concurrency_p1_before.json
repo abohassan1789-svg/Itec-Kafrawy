@@ -1,0 +1,60 @@
+[
+ {
+  "kind": "sale",
+  "devices": 2,
+  "saves": 20,
+  "errors": 0,
+  "error_sample": [],
+  "avg": 0.19358868999997866,
+  "p95": 0.31753910000043106,
+  "max": 0.4911487000008492,
+  "wall": 1.9730985164642334,
+  "per_sec": 10.136341309424193,
+  "treasury_lines": 22229
+ },
+ {
+  "kind": "sale",
+  "devices": 5,
+  "saves": 50,
+  "errors": 0,
+  "error_sample": [],
+  "avg": 0.4201910959999441,
+  "p95": 0.7853988000006211,
+  "max": 1.5762556000008772,
+  "wall": 4.91219687461853,
+  "per_sec": 10.178745126921013,
+  "treasury_lines": 22229
+ },
+ {
+  "kind": "sale",
+  "devices": 10,
+  "saves": 96,
+  "errors": 4,
+  "error_sample": [
+   "DeadlockDetected: deadlock detected\nDETAIL:  Process 14116 waits for ShareLock on transaction 7642727; blocked by process 24876.\nProcess 2",
+   "DeadlockDetected: deadlock detected\nDETAIL:  Process 22908 waits for ShareLock on transaction 7642789; blocked by process 14116.\nProcess 1"
+  ],
+  "avg": 1.1109604604166254,
+  "p95": 2.748751099999936,
+  "max": 3.8690648000010697,
+  "wall": 13.29345989227295,
+  "per_sec": 7.2215962419085225,
+  "treasury_lines": 22229
+ },
+ {
+  "kind": "sale",
+  "devices": 20,
+  "saves": 193,
+  "errors": 7,
+  "error_sample": [
+   "DeadlockDetected: deadlock detected\nDETAIL:  Process 27576 waits for ShareLock on transaction 7642874; blocked by process 25652.\nProcess 2",
+   "DeadlockDetected: deadlock detected\nDETAIL:  Process 27576 waits for ShareLock on transaction 7643046; blocked by process 23200.\nProcess 2"
+  ],
+  "avg": 1.823950506217622,
+  "p95": 5.24033210000016,
+  "max": 11.737681200000225,
+  "wall": 22.87808108329773,
+  "per_sec": 8.43602220384212,
+  "treasury_lines": 22229
+ }
+]

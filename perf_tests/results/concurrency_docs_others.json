@@ -1,0 +1,141 @@
+[
+ {
+  "kind": "purchase",
+  "devices": 5,
+  "total": 50,
+  "saved": 17,
+  "errors": 33,
+  "error_types": {
+   "DeadlockDetected": 33
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 5732 waits for ShareLock on transaction 7648180; blocked by process 17208. Process 17208 waits for ShareLock on transaction 76",
+   "DeadlockDetected: deadlock detected DETAIL: Process 5732 waits for ShareLock on transaction 7648178; blocked by process 2852. Process 2852 waits for ExclusiveLock on tuple (3,2) "
+  ],
+  "avg": 3.0930960529414517,
+  "max": 6.549201499999981,
+  "wall": 30.062573432922363
+ },
+ {
+  "kind": "purchase",
+  "devices": 20,
+  "total": 200,
+  "saved": 6,
+  "errors": 194,
+  "error_types": {
+   "DeadlockDetected": 105,
+   "LockNotAvailable": 89
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 4060 waits for ShareLock on transaction 7648304; blocked by process 18832. Process 18832 waits for ShareLock on transaction 76",
+   "LockNotAvailable: canceling statement due to lock timeout CONTEXT: SQL statement \"INSERT INTO core.document_sequences AS s (doc_type, fiscal_year_id, last_no) VALUES (t.code, y.i"
+  ],
+  "avg": 4.293890300000385,
+  "max": 13.788193400001546,
+  "wall": 77.9055073261261
+ },
+ {
+  "kind": "purchase_return",
+  "devices": 5,
+  "total": 50,
+  "saved": 16,
+  "errors": 34,
+  "error_types": {
+   "DeadlockDetected": 34
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 3672 waits for ShareLock on transaction 7648499; blocked by process 21500. Process 21500 waits for ShareLock on transaction 76",
+   "DeadlockDetected: deadlock detected DETAIL: Process 3672 waits for ShareLock on transaction 7648502; blocked by process 26012. Process 26012 waits for ShareLock on transaction 76"
+  ],
+  "avg": 3.2540825187498967,
+  "max": 5.332158299999719,
+  "wall": 34.23875427246094
+ },
+ {
+  "kind": "purchase_return",
+  "devices": 20,
+  "total": 200,
+  "saved": 4,
+  "errors": 196,
+  "error_types": {
+   "DeadlockDetected": 99,
+   "LockNotAvailable": 97
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 18344 waits for ShareLock on transaction 7648600; blocked by process 3768. Process 3768 waits for ShareLock on transaction 764",
+   "LockNotAvailable: canceling statement due to lock timeout CONTEXT: SQL statement \"INSERT INTO core.document_sequences AS s (doc_type, fiscal_year_id, last_no) VALUES (t.code, y.i"
+  ],
+  "avg": 6.360314399999879,
+  "max": 14.962696299999152,
+  "wall": 73.32992959022522
+ },
+ {
+  "kind": "sale_return",
+  "devices": 5,
+  "total": 50,
+  "saved": 38,
+  "errors": 12,
+  "error_types": {
+   "DeadlockDetected": 12
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 25392 waits for ShareLock on transaction 7648829; blocked by process 19268. Process 19268 waits for ShareLock on transaction 7",
+   "DeadlockDetected: deadlock detected DETAIL: Process 25392 waits for ShareLock on transaction 7648829; blocked by process 19268. Process 19268 waits for ShareLock on transaction 7"
+  ],
+  "avg": 0.5195468447366837,
+  "max": 4.750153399998453,
+  "wall": 7.64911961555481
+ },
+ {
+  "kind": "sale_return",
+  "devices": 20,
+  "total": 200,
+  "saved": 4,
+  "errors": 196,
+  "error_types": {
+   "DeadlockDetected": 196
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 27164 waits for ShareLock on transaction 7648930; blocked by process 17192. Process 17192 waits for ShareLock on transaction 7",
+   "DeadlockDetected: deadlock detected DETAIL: Process 27164 waits for ShareLock on transaction 7648958; blocked by process 24056. Process 24056 waits for ShareLock on transaction 7"
+  ],
+  "avg": 4.184321324999928,
+  "max": 7.2809299000000465,
+  "wall": 64.09789156913757
+ },
+ {
+  "kind": "transfer",
+  "devices": 5,
+  "total": 50,
+  "saved": 13,
+  "errors": 37,
+  "error_types": {
+   "DeadlockDetected": 37
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 15612 waits for ShareLock on transaction 7649148; blocked by process 28248. Process 28248 waits for ShareLock on transaction 7",
+   "DeadlockDetected: deadlock detected DETAIL: Process 15612 waits for ShareLock on transaction 7649142; blocked by process 6736. Process 6736 waits for ShareLock on transaction 764"
+  ],
+  "avg": 3.334603976923133,
+  "max": 7.443036200000279,
+  "wall": 34.759286880493164
+ },
+ {
+  "kind": "transfer",
+  "devices": 20,
+  "total": 200,
+  "saved": 3,
+  "errors": 197,
+  "error_types": {
+   "DeadlockDetected": 119,
+   "LockNotAvailable": 78
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 13204 waits for ShareLock on transaction 7649228; blocked by process 13900. Process 13900 waits for ShareLock on transaction 7",
+   "DeadlockDetected: deadlock detected DETAIL: Process 13204 waits for ExclusiveLock on tuple (5,38) of relation 149833278 of database 149832870; blocked by process 10104. Process 1"
+  ],
+  "avg": 5.384582233333883,
+  "max": 7.513976199999888,
+  "wall": 80.55715370178223
+ }
+]

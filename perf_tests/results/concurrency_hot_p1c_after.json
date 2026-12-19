@@ -1,0 +1,18 @@
+[
+ {
+  "kind": "sale",
+  "devices": 20,
+  "saves": 198,
+  "errors": 2,
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout"
+  ],
+  "avg": 3.5962836494951316,
+  "p95": 5.165450799999235,
+  "max": 5.958911300000182,
+  "wall": 37.88595271110535,
+  "per_sec": 5.226211453881721,
+  "treasury_lines": 22233
+ }
+]

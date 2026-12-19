@@ -37,3 +37,7 @@ Review1/
 docs/guide/shots/
 docs/guide/marked/
 docs/guide/preview/
+
+# اختبار الأداء: أوقات الحفظ الخام (ملفات كبيرة بتتولّد من جديد) وبرومتات الجلسات
+perf_tests/results/save_times_*.csv
+perf_tests/برومت_*.md

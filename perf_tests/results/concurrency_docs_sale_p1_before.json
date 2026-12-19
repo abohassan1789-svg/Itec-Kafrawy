@@ -1,0 +1,73 @@
+[
+ {
+  "kind": "sale_post_mix",
+  "devices": 5,
+  "total": 50,
+  "saved": 34,
+  "errors": 16,
+  "error_types": {
+   "DeadlockDetected": 16
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 6184 waits for ShareLock on transaction 7643588; blocked by process 28584. Process 28584 waits for ShareLock on transaction 76",
+   "DeadlockDetected: deadlock detected DETAIL: Process 18612 waits for ShareLock on transaction 7643588; blocked by process 28584. Process 28584 waits for ShareLock on transaction 7"
+  ],
+  "avg": 1.985756011764512,
+  "max": 3.0338319999991654,
+  "wall": 20.15471053123474
+ },
+ {
+  "kind": "sale_post_mix",
+  "devices": 20,
+  "total": 200,
+  "saved": 25,
+  "errors": 175,
+  "error_types": {
+   "LockNotAvailable": 102,
+   "DeadlockDetected": 73
+  },
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout"
+  ],
+  "avg": 8.356950283999758,
+  "max": 21.19014740000057,
+  "wall": 71.92104196548462
+ },
+ {
+  "kind": "sale_edit_mix",
+  "devices": 5,
+  "total": 50,
+  "saved": 23,
+  "errors": 27,
+  "error_types": {
+   "DeadlockDetected": 27
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 5512 waits for ShareLock on transaction 7644034; blocked by process 17380. Process 17380 waits for ShareLock on transaction 76",
+   "DeadlockDetected: deadlock detected DETAIL: Process 5512 waits for ShareLock on transaction 7644062; blocked by process 17380. Process 17380 waits for ShareLock on transaction 76"
+  ],
+  "avg": 3.180876786956303,
+  "max": 5.933468399998674,
+  "wall": 30.560291528701782
+ },
+ {
+  "kind": "sale_edit_mix",
+  "devices": 20,
+  "total": 200,
+  "saved": 7,
+  "errors": 193,
+  "error_types": {
+   "LockNotAvailable": 85,
+   "DeadlockDetected": 106,
+   "QueryCanceled": 2
+  },
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout"
+  ],
+  "avg": 5.523562214285838,
+  "max": 20.87354850000156,
+  "wall": 64.78858685493469
+ }
+]

@@ -1,0 +1,242 @@
+[
+ {
+  "report": "valuation",
+  "case": "الفتح العادي (كل المخازن)",
+  "same": true,
+  "before": 6.861002900004678,
+  "after": 1.3684136000010767,
+  "rows": 44686
+ },
+ {
+  "report": "valuation",
+  "case": "مخزن واحد",
+  "same": true,
+  "before": 4.458635000002687,
+  "after": 0.5140666000006604,
+  "rows": 14898
+ },
+ {
+  "report": "valuation",
+  "case": "نص 2024",
+  "same": true,
+  "before": 2.3224819999959436,
+  "after": 1.1442448999951012,
+  "rows": 44344
+ },
+ {
+  "report": "valuation",
+  "case": "صنف واحد",
+  "same": true,
+  "before": 0.044294999999692664,
+  "after": 0.04034459999820683,
+  "rows": 3
+ },
+ {
+  "report": "valuation",
+  "case": "وحدة + نوع",
+  "same": true,
+  "before": 5.723328000000038,
+  "after": 0.868082000000868,
+  "rows": 44686
+ },
+ {
+  "report": "valuation",
+  "case": "بيان بس",
+  "same": true,
+  "before": 0.06626429999596439,
+  "after": 0.06871680000040215,
+  "rows": 0
+ },
+ {
+  "report": "valuation",
+  "case": "أول أسبوع",
+  "same": true,
+  "before": 0.18638389999978244,
+  "after": 0.19441080000251532,
+  "rows": 7870
+ },
+ {
+  "report": "valuation",
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.02637170000525657,
+  "after": 0.02358760000061011,
+  "rows": 0
+ },
+ {
+  "report": "valuation",
+  "case": "مخزن + صنف نص 2024",
+  "same": true,
+  "before": 0.03814969999802997,
+  "after": 0.02857909999875119,
+  "rows": 1
+ },
+ {
+  "report": "balances",
+  "case": "الفتح العادي (المخزن الرئيسي)",
+  "same": true,
+  "before": 4.776913100002275,
+  "after": 0.7214340999998967,
+  "rows": 14901
+ },
+ {
+  "report": "balances",
+  "case": "مخزن الفرع",
+  "same": true,
+  "before": 4.252636100005475,
+  "after": 0.5687199000021792,
+  "rows": 14901
+ },
+ {
+  "report": "balances",
+  "case": "نص 2024",
+  "same": true,
+  "before": 1.569743499996548,
+  "after": 0.5078024000031292,
+  "rows": 14901
+ },
+ {
+  "report": "balances",
+  "case": "المخزن الوهمي",
+  "same": true,
+  "before": 0.07862630000454374,
+  "after": 0.08495650000259047,
+  "rows": 14901
+ },
+ {
+  "report": "balances",
+  "case": "صنف واحد",
+  "same": true,
+  "before": 0.045521399995777756,
+  "after": 0.02848919999814825,
+  "rows": 1
+ },
+ {
+  "report": "balances",
+  "case": "وحدة + نوع",
+  "same": true,
+  "before": 4.97286410000379,
+  "after": 0.6758526999983587,
+  "rows": 14901
+ },
+ {
+  "report": "balances",
+  "case": "أول يناير",
+  "same": true,
+  "before": 1.9074706999963382,
+  "after": 0.5097231999970973,
+  "rows": 14901
+ },
+ {
+  "report": "balances",
+  "case": "أول أسبوع",
+  "same": true,
+  "before": 0.23777659999905154,
+  "after": 0.22131629999785218,
+  "rows": 14901
+ },
+ {
+  "report": "balances",
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.11892999999690801,
+  "after": 0.13002870000491384,
+  "rows": 14901
+ },
+ {
+  "report": "stagnant",
+  "case": "الفتح العادي (90 يوم)",
+  "same": true,
+  "before": 14.947843900001317,
+  "after": 0.796008699995582,
+  "rows": 10
+ },
+ {
+  "report": "stagnant",
+  "case": "كل الأصناف",
+  "same": true,
+  "before": 14.093825700001616,
+  "after": 0.7884475000028033,
+  "rows": 1811
+ },
+ {
+  "report": "stagnant",
+  "case": "30 يوم نص 2024",
+  "same": true,
+  "before": 2.8444516000017757,
+  "after": 1.0704220999978133,
+  "rows": 6437
+ },
+ {
+  "report": "stagnant",
+  "case": "يوم واحد",
+  "same": true,
+  "before": 27.83778990000428,
+  "after": 6.519044199994823,
+  "rows": 5
+ },
+ {
+  "report": "stagnant",
+  "case": "مخزن واحد",
+  "same": true,
+  "before": 2.3491287999931956,
+  "after": 0.928807099997357,
+  "rows": 7399
+ },
+ {
+  "report": "stagnant",
+  "case": "المخزن الوهمي",
+  "same": true,
+  "before": 0.013169700003345497,
+  "after": 0.019963600003393367,
+  "rows": 0
+ },
+ {
+  "report": "stagnant",
+  "case": "صنف واحد",
+  "same": true,
+  "before": 0.050150099996244535,
+  "after": 0.04730879999988247,
+  "rows": 1
+ },
+ {
+  "report": "stagnant",
+  "case": "لم يُصرف",
+  "same": true,
+  "before": 9.670878800003265,
+  "after": 0.40853169999900274,
+  "rows": 0
+ },
+ {
+  "report": "stagnant",
+  "case": "سبق صرفه + وحدة",
+  "same": true,
+  "before": 22.7697002000059,
+  "after": 2.9030535999991116,
+  "rows": 12060
+ },
+ {
+  "report": "stagnant",
+  "case": "نوع فاتورة",
+  "same": true,
+  "before": 2.589718700000958,
+  "after": 0.8214173000014853,
+  "rows": 10
+ },
+ {
+  "report": "stagnant",
+  "case": "أول أسبوع",
+  "same": true,
+  "before": 0.16133589999662945,
+  "after": 0.17678300000261515,
+  "rows": 5465
+ },
+ {
+  "report": "stagnant",
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.014046799995412584,
+  "after": 0.011728599994967226,
+  "rows": 0
+ }
+]

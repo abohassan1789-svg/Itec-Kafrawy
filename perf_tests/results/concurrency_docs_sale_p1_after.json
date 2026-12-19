@@ -1,0 +1,72 @@
+[
+ {
+  "kind": "sale_post_mix",
+  "devices": 5,
+  "total": 50,
+  "saved": 46,
+  "errors": 4,
+  "error_types": {
+   "DeadlockDetected": 4
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 27244 waits for ShareLock on transaction 7645824; blocked by process 26544. Process 26544 waits for ShareLock on transaction 7",
+   "DeadlockDetected: deadlock detected DETAIL: Process 27244 waits for ShareLock on transaction 7645829; blocked by process 26544. Process 26544 waits for ShareLock on transaction 7"
+  ],
+  "avg": 1.1287692456522642,
+  "max": 2.087162800000442,
+  "wall": 12.02335238456726
+ },
+ {
+  "kind": "sale_post_mix",
+  "devices": 20,
+  "total": 200,
+  "saved": 129,
+  "errors": 71,
+  "error_types": {
+   "DeadlockDetected": 30,
+   "LockNotAvailable": 41
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 21272 waits for ShareLock on transaction 7646031; blocked by process 12816. Process 12816 waits for ShareLock on transaction 7",
+   "DeadlockDetected: deadlock detected DETAIL: Process 21272 waits for ShareLock on transaction 7646048; blocked by process 12816. Process 12816 waits for ShareLock on transaction 7"
+  ],
+  "avg": 5.290165079069782,
+  "max": 7.492009499999767,
+  "wall": 57.725396156311035
+ },
+ {
+  "kind": "sale_edit_mix",
+  "devices": 5,
+  "total": 50,
+  "saved": 39,
+  "errors": 11,
+  "error_types": {
+   "DeadlockDetected": 11
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 628 waits for AccessExclusiveLock on tuple (0,2) of relation 149833636 of database 149832870; blocked by process 25608. Proces",
+   "DeadlockDetected: deadlock detected DETAIL: Process 628 waits for AccessExclusiveLock on tuple (0,3) of relation 149833636 of database 149832870; blocked by process 25608. Proces"
+  ],
+  "avg": 1.1917156923076477,
+  "max": 2.331532700000025,
+  "wall": 12.56907343864441
+ },
+ {
+  "kind": "sale_edit_mix",
+  "devices": 20,
+  "total": 200,
+  "saved": 53,
+  "errors": 147,
+  "error_types": {
+   "DeadlockDetected": 127,
+   "LockNotAvailable": 20
+  },
+  "error_sample": [
+   "DeadlockDetected: deadlock detected DETAIL: Process 23712 waits for ShareLock on transaction 7646484; blocked by process 20016. Process 20016 waits for ExclusiveLock on tuple (57",
+   "DeadlockDetected: deadlock detected DETAIL: Process 23712 waits for ExclusiveLock on tuple (57,45) of relation 149834434 of database 149832870; blocked by process 18304. Process "
+  ],
+  "avg": 3.716763820754664,
+  "max": 8.05127419999917,
+  "wall": 36.80815672874451
+ }
+]

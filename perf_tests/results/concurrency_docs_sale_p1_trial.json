@@ -1,0 +1,50 @@
+[
+ {
+  "kind": "sale_post_mix",
+  "devices": 5,
+  "total": 50,
+  "saved": 50,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 0.6886548880000555,
+  "max": 1.4399752000008448,
+  "wall": 7.251276254653931
+ },
+ {
+  "kind": "sale_post_mix",
+  "devices": 20,
+  "total": 200,
+  "saved": 200,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 3.2398534515000303,
+  "max": 5.538763300000937,
+  "wall": 33.89935278892517
+ },
+ {
+  "kind": "sale_edit_mix",
+  "devices": 5,
+  "total": 50,
+  "saved": 50,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 0.5705440000000818,
+  "max": 1.0254975999996532,
+  "wall": 6.050198554992676
+ },
+ {
+  "kind": "sale_edit_mix",
+  "devices": 20,
+  "total": 200,
+  "saved": 200,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 3.3316745160000663,
+  "max": 5.4636869999994815,
+  "wall": 34.921120166778564
+ }
+]

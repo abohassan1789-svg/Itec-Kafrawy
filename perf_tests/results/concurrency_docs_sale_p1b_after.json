@@ -1,0 +1,55 @@
+[
+ {
+  "kind": "sale_post_mix",
+  "devices": 5,
+  "total": 50,
+  "saved": 50,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 0.5955762060001507,
+  "max": 0.9272421000005124,
+  "wall": 6.296885013580322
+ },
+ {
+  "kind": "sale_post_mix",
+  "devices": 20,
+  "total": 200,
+  "saved": 198,
+  "errors": 2,
+  "error_types": {
+   "LockNotAvailable": 2
+  },
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout"
+  ],
+  "avg": 3.404125574747454,
+  "max": 6.059644599999956,
+  "wall": 35.857616901397705
+ },
+ {
+  "kind": "sale_edit_mix",
+  "devices": 5,
+  "total": 50,
+  "saved": 50,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 0.6409863000000041,
+  "max": 1.3871572999996715,
+  "wall": 6.854182243347168
+ },
+ {
+  "kind": "sale_edit_mix",
+  "devices": 20,
+  "total": 200,
+  "saved": 200,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 3.5796868564999293,
+  "max": 5.830460900000617,
+  "wall": 37.43848538398743
+ }
+]

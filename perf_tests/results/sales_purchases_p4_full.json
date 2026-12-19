@@ -1,0 +1,666 @@
+[
+ {
+  "report": "sales",
+  "case": "آخر شهرين",
+  "same": true,
+  "before": 0.9072971000023244,
+  "after": 0.38674209999953746,
+  "lines": 43965
+ },
+ {
+  "report": "sales",
+  "case": "آخر شهرين صفحة 7",
+  "same": true,
+  "before": 0.9799514999976964,
+  "after": 0.38084059999891906,
+  "lines": 43965
+ },
+ {
+  "report": "sales",
+  "case": "آخر شهرين آخر صفحة",
+  "same": true,
+  "before": 0.9984167999973579,
+  "after": 0.40417410000009113,
+  "lines": 43965
+ },
+ {
+  "report": "sales",
+  "case": "آخر شهرين كله (طباعة وإكسل)",
+  "same": true,
+  "before": 1.368543900000077,
+  "after": 1.080611700002919,
+  "lines": 43965
+ },
+ {
+  "report": "sales",
+  "case": "شهر مع المسودات",
+  "same": true,
+  "before": 0.6224465000013879,
+  "after": 0.31837159999849973,
+  "lines": 22495
+ },
+ {
+  "report": "sales",
+  "case": "شهر صفحات 37 سطر",
+  "same": true,
+  "before": 0.5695454999986396,
+  "after": 0.27148790000137524,
+  "lines": 22495
+ },
+ {
+  "report": "sales",
+  "case": "صفحة مش موجودة",
+  "same": true,
+  "before": 0.9394097000003967,
+  "after": 0.42249290000108886,
+  "lines": 22495
+ },
+ {
+  "report": "sales",
+  "case": "شهر فواتير بس",
+  "same": true,
+  "before": 0.5662374999992608,
+  "after": 0.29563620000044466,
+  "lines": 22182
+ },
+ {
+  "report": "sales",
+  "case": "سنة مرتجعات بس",
+  "same": true,
+  "before": 0.17763489999924786,
+  "after": 0.13162970000121277,
+  "lines": 3431
+ },
+ {
+  "report": "sales",
+  "case": "شهر بيان",
+  "same": true,
+  "before": 0.05194420000043465,
+  "after": 0.04278170000179671,
+  "lines": 0
+ },
+ {
+  "report": "sales",
+  "case": "شهر نقدي",
+  "same": true,
+  "before": 0.3583037999997032,
+  "after": 0.13702120000016293,
+  "lines": 371
+ },
+ {
+  "report": "sales",
+  "case": "شهر من غير رقم إلكتروني",
+  "same": true,
+  "before": 0.4565963999993983,
+  "after": 0.20521740000185673,
+  "lines": 22182
+ },
+ {
+  "report": "sales",
+  "case": "شهر مخزن",
+  "same": true,
+  "before": 0.2916631000007328,
+  "after": 0.19322880000254372,
+  "lines": 13705
+ },
+ {
+  "report": "sales",
+  "case": "طرف سنة",
+  "same": true,
+  "before": 0.18496830000003683,
+  "after": 0.1764703999979247,
+  "lines": 4781
+ },
+ {
+  "report": "sales",
+  "case": "صنف سنة",
+  "same": true,
+  "before": 0.26532460000089486,
+  "after": 0.2390720000003057,
+  "lines": 1039
+ },
+ {
+  "report": "sales",
+  "case": "فئة شهر",
+  "same": true,
+  "before": 0.4823514999989129,
+  "after": 0.20055330000104732,
+  "lines": 1736
+ },
+ {
+  "report": "sales",
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.0677149000002828,
+  "after": 0.05918869999732124,
+  "lines": 0
+ },
+ {
+  "report": "sales",
+  "case": "بحث رقم مستند",
+  "same": true,
+  "before": 0.9540265999967232,
+  "after": 0.3009158999993815,
+  "lines": 2
+ },
+ {
+  "report": "sales",
+  "case": "بحث الفاتورة الأصلية",
+  "same": true,
+  "before": 0.9151870000023337,
+  "after": 0.29268819999924744,
+  "lines": 1
+ },
+ {
+  "report": "sales",
+  "case": "بحث اسم الطرف",
+  "same": true,
+  "before": 1.1482031999985338,
+  "after": 0.5980342000002565,
+  "lines": 692
+ },
+ {
+  "report": "sales",
+  "case": "بحث اسم الطرف وكوده",
+  "same": true,
+  "before": 1.337289499999315,
+  "after": 0.7122053999992204,
+  "lines": 692
+ },
+ {
+  "report": "sales",
+  "case": "بحث كلمة من صنف",
+  "same": true,
+  "before": 1.185556299999007,
+  "after": 0.9820368000000599,
+  "lines": 4101
+ },
+ {
+  "report": "sales",
+  "case": "بحث صنف كامل",
+  "same": true,
+  "before": 0.8269618000012997,
+  "after": 0.5095331000011356,
+  "lines": 86
+ },
+ {
+  "report": "sales",
+  "case": "بحث كود صنف",
+  "same": true,
+  "before": 1.089901800001826,
+  "after": 0.44702630000028876,
+  "lines": 1325
+ },
+ {
+  "report": "sales",
+  "case": "بحث كلمتين بمسافة زيادة",
+  "same": true,
+  "before": 0.7574679999997898,
+  "after": 0.3076388000008592,
+  "lines": 0
+ },
+ {
+  "report": "sales",
+  "case": "بحث بعلامة %",
+  "same": true,
+  "before": 0.746116999998776,
+  "after": 0.5011605999970925,
+  "lines": 157
+ },
+ {
+  "report": "sales",
+  "case": "بحث بعلامة _",
+  "same": true,
+  "before": 0.7087176999993972,
+  "after": 0.2519103000013274,
+  "lines": 0
+ },
+ {
+  "report": "sales",
+  "case": "بحث % لوحدها",
+  "same": true,
+  "before": 0.931426699997246,
+  "after": 0.4062754999977187,
+  "lines": 22495
+ },
+ {
+  "report": "sales",
+  "case": "بحث مسودة",
+  "same": true,
+  "before": 0.7296846999997797,
+  "after": 0.4014695000005304,
+  "lines": 0
+ },
+ {
+  "report": "sales",
+  "case": "بحث مالوش نتيجة",
+  "same": true,
+  "before": 1.104168199999549,
+  "after": 0.3088380999979563,
+  "lines": 0
+ },
+ {
+  "report": "sales",
+  "case": "شهر وهمي",
+  "same": true,
+  "before": 0.061451300000044284,
+  "after": 0.054570699998294,
+  "lines": 0
+ },
+ {
+  "report": "sales",
+  "case": "سنة صفحة 50",
+  "same": true,
+  "before": 14.779899400000431,
+  "after": 1.2468278999986069,
+  "lines": 271274
+ },
+ {
+  "report": "sales",
+  "case": "5 سنين",
+  "same": true,
+  "before": 63.915430600001855,
+  "after": 2.1083757000014884,
+  "lines": 1224548
+ },
+ {
+  "report": "sales",
+  "case": "5 سنين صفحة 400",
+  "same": true,
+  "before": 81.90595310000208,
+  "after": 1.9989566000003833,
+  "lines": 1224548
+ },
+ {
+  "report": "sales",
+  "case": "5 سنين آخر صفحة",
+  "same": true,
+  "before": 85.84460699999909,
+  "after": 1.850797600000078,
+  "lines": 1224548
+ },
+ {
+  "report": "sales",
+  "case": "5 سنين طرف",
+  "same": true,
+  "before": 0.6138570000002801,
+  "after": 0.3768887999976869,
+  "lines": 21660
+ },
+ {
+  "report": "sales",
+  "case": "5 سنين صنف",
+  "same": true,
+  "before": 0.3774630000007164,
+  "after": 0.36504620000050636,
+  "lines": 6104
+ },
+ {
+  "report": "sales",
+  "case": "5 سنين بحث اسم الطرف",
+  "same": true,
+  "before": 57.54903710000144,
+  "after": 5.021724399997765,
+  "lines": 21660
+ },
+ {
+  "report": "sales",
+  "case": "5 سنين بحث كلمة من صنف",
+  "same": true,
+  "before": 59.21727720000126,
+  "after": 2.8033338000022923,
+  "lines": 92747
+ },
+ {
+  "report": "sales",
+  "case": "5 سنين بحث صنف كامل",
+  "same": true,
+  "before": 65.03286680000019,
+  "after": 4.960615100000723,
+  "lines": 6104
+ },
+ {
+  "report": "sales",
+  "case": "5 سنين بحث رقم مستند",
+  "same": true,
+  "before": 50.84181230000104,
+  "after": 2.188602800000808,
+  "lines": 2
+ },
+ {
+  "report": "sales",
+  "case": "5 سنين بحث مالوش نتيجة",
+  "same": true,
+  "before": 50.256870699999126,
+  "after": 2.105935799998406,
+  "lines": 0
+ },
+ {
+  "report": "purchase",
+  "case": "آخر شهرين",
+  "same": true,
+  "before": 0.3455690999981016,
+  "after": 0.16835740000169608,
+  "lines": 20918
+ },
+ {
+  "report": "purchase",
+  "case": "آخر شهرين صفحة 7",
+  "same": true,
+  "before": 0.3229499000008218,
+  "after": 0.18066800000087824,
+  "lines": 20918
+ },
+ {
+  "report": "purchase",
+  "case": "آخر شهرين آخر صفحة",
+  "same": true,
+  "before": 0.31962900000144145,
+  "after": 0.1740855999996711,
+  "lines": 20918
+ },
+ {
+  "report": "purchase",
+  "case": "آخر شهرين كله (طباعة وإكسل)",
+  "same": true,
+  "before": 0.47189959999741404,
+  "after": 0.5292641000014555,
+  "lines": 20918
+ },
+ {
+  "report": "purchase",
+  "case": "شهر مع المسودات",
+  "same": true,
+  "before": 0.20832449999943492,
+  "after": 0.14996009999958915,
+  "lines": 12136
+ },
+ {
+  "report": "purchase",
+  "case": "شهر صفحات 37 سطر",
+  "same": true,
+  "before": 0.2572232000020449,
+  "after": 0.14844189999712398,
+  "lines": 12136
+ },
+ {
+  "report": "purchase",
+  "case": "صفحة مش موجودة",
+  "same": true,
+  "before": 0.36739070000112406,
+  "after": 0.1534166000019468,
+  "lines": 12136
+ },
+ {
+  "report": "purchase",
+  "case": "شهر فواتير بس",
+  "same": true,
+  "before": 0.20483389999935753,
+  "after": 0.14931269999942742,
+  "lines": 12043
+ },
+ {
+  "report": "purchase",
+  "case": "سنة مرتجعات بس",
+  "same": true,
+  "before": 0.06395730000076583,
+  "after": 0.053147300001000986,
+  "lines": 1065
+ },
+ {
+  "report": "purchase",
+  "case": "شهر بيان",
+  "same": true,
+  "before": 0.038154000001668464,
+  "after": 0.02738859999954002,
+  "lines": 0
+ },
+ {
+  "report": "purchase",
+  "case": "شهر نقدي",
+  "same": true,
+  "before": 0.04121379999924102,
+  "after": 0.02940899999885005,
+  "lines": 0
+ },
+ {
+  "report": "purchase",
+  "case": "شهر من غير رقم إلكتروني",
+  "same": true,
+  "before": 0.1449627000001783,
+  "after": 0.09545520000028773,
+  "lines": 12043
+ },
+ {
+  "report": "purchase",
+  "case": "شهر مخزن",
+  "same": true,
+  "before": 0.17771079999874928,
+  "after": 0.1465262999990955,
+  "lines": 7360
+ },
+ {
+  "report": "purchase",
+  "case": "طرف سنة",
+  "same": true,
+  "before": 0.07056029999876046,
+  "after": 0.057468700000754325,
+  "lines": 2409
+ },
+ {
+  "report": "purchase",
+  "case": "صنف سنة",
+  "same": true,
+  "before": 0.04747320000024047,
+  "after": 0.07848369999919669,
+  "lines": 212
+ },
+ {
+  "report": "purchase",
+  "case": "فئة شهر",
+  "same": true,
+  "before": 0.26298339999993914,
+  "after": 0.20969379999951343,
+  "lines": 1010
+ },
+ {
+  "report": "purchase",
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.030148499998176703,
+  "after": 0.025099200000113342,
+  "lines": 0
+ },
+ {
+  "report": "purchase",
+  "case": "بحث رقم مستند",
+  "same": true,
+  "before": 0.31223189999946044,
+  "after": 0.29250820000015665,
+  "lines": 2
+ },
+ {
+  "report": "purchase",
+  "case": "بحث الفاتورة الأصلية",
+  "same": true,
+  "before": 0.3059873999991396,
+  "after": 0.17301829999996698,
+  "lines": 1
+ },
+ {
+  "report": "purchase",
+  "case": "بحث اسم الطرف",
+  "same": true,
+  "before": 0.3669831000006525,
+  "after": 0.36851889999888954,
+  "lines": 351
+ },
+ {
+  "report": "purchase",
+  "case": "بحث اسم الطرف وكوده",
+  "same": true,
+  "before": 0.37280159999863827,
+  "after": 0.38261669999701553,
+  "lines": 0
+ },
+ {
+  "report": "purchase",
+  "case": "بحث كلمة من صنف",
+  "same": true,
+  "before": 0.3420599000019138,
+  "after": 0.3805190000020957,
+  "lines": 1633
+ },
+ {
+  "report": "purchase",
+  "case": "بحث صنف كامل",
+  "same": true,
+  "before": 0.25401050000073155,
+  "after": 0.2836663000016415,
+  "lines": 20
+ },
+ {
+  "report": "purchase",
+  "case": "بحث كود صنف",
+  "same": true,
+  "before": 0.3124041000010038,
+  "after": 0.21126010000079987,
+  "lines": 258
+ },
+ {
+  "report": "purchase",
+  "case": "بحث كلمتين بمسافة زيادة",
+  "same": true,
+  "before": 0.2583784000016749,
+  "after": 0.18807600000218372,
+  "lines": 0
+ },
+ {
+  "report": "purchase",
+  "case": "بحث بعلامة %",
+  "same": true,
+  "before": 0.2722168000000238,
+  "after": 0.24766699999963748,
+  "lines": 62
+ },
+ {
+  "report": "purchase",
+  "case": "بحث بعلامة _",
+  "same": true,
+  "before": 0.24096420000205399,
+  "after": 0.16366389999893727,
+  "lines": 0
+ },
+ {
+  "report": "purchase",
+  "case": "بحث % لوحدها",
+  "same": true,
+  "before": 0.2823227000008046,
+  "after": 0.22183039999799803,
+  "lines": 12136
+ },
+ {
+  "report": "purchase",
+  "case": "بحث مسودة",
+  "same": true,
+  "before": 0.25247200000012526,
+  "after": 0.2415819999987434,
+  "lines": 0
+ },
+ {
+  "report": "purchase",
+  "case": "بحث مالوش نتيجة",
+  "same": true,
+  "before": 0.30297090000021853,
+  "after": 0.16423129999748198,
+  "lines": 0
+ },
+ {
+  "report": "purchase",
+  "case": "سنة صفحة 50",
+  "same": true,
+  "before": 1.0498661999990873,
+  "after": 0.45424480000292533,
+  "lines": 142880
+ },
+ {
+  "report": "purchase",
+  "case": "5 سنين",
+  "same": true,
+  "before": 11.483367000000726,
+  "after": 0.6466829999990296,
+  "lines": 652387
+ },
+ {
+  "report": "purchase",
+  "case": "5 سنين صفحة 400",
+  "same": true,
+  "before": 15.856667700001708,
+  "after": 0.5763465000018186,
+  "lines": 652387
+ },
+ {
+  "report": "purchase",
+  "case": "5 سنين آخر صفحة",
+  "same": true,
+  "before": 15.647010699998646,
+  "after": 0.5904372999975749,
+  "lines": 652387
+ },
+ {
+  "report": "purchase",
+  "case": "5 سنين طرف",
+  "same": true,
+  "before": 0.13819130000047153,
+  "after": 0.14483729999847128,
+  "lines": 10524
+ },
+ {
+  "report": "purchase",
+  "case": "5 سنين صنف",
+  "same": true,
+  "before": 0.07625310000003083,
+  "after": 0.14200410000194097,
+  "lines": 1228
+ },
+ {
+  "report": "purchase",
+  "case": "5 سنين بحث اسم الطرف",
+  "same": true,
+  "before": 25.63454339999953,
+  "after": 1.9125746999998228,
+  "lines": 10524
+ },
+ {
+  "report": "purchase",
+  "case": "5 سنين بحث كلمة من صنف",
+  "same": true,
+  "before": 21.180266100000154,
+  "after": 1.3943270999989181,
+  "lines": 46016
+ },
+ {
+  "report": "purchase",
+  "case": "5 سنين بحث صنف كامل",
+  "same": true,
+  "before": 24.342923500000325,
+  "after": 1.8426045999985945,
+  "lines": 1228
+ },
+ {
+  "report": "purchase",
+  "case": "5 سنين بحث رقم مستند",
+  "same": true,
+  "before": 17.98636130000159,
+  "after": 1.1322605999994266,
+  "lines": 2
+ },
+ {
+  "report": "purchase",
+  "case": "5 سنين بحث مالوش نتيجة",
+  "same": true,
+  "before": 18.019126200000755,
+  "after": 1.0386095000030764,
+  "lines": 0
+ }
+]

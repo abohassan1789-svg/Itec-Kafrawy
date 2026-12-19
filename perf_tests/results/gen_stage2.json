@@ -1,0 +1,50 @@
+{
+ "stage": 2,
+ "docs_before": 10212,
+ "docs_after": 99986,
+ "elapsed_s": 1188.4906453,
+ "workers": 3,
+ "master": {
+  "customers": [
+   2000,
+   2.406369600000062
+  ],
+  "suppliers": [
+   300,
+   0.41259530000002087
+  ],
+  "items": [
+   2500,
+   5.68215669999995
+  ]
+ },
+ "results": [
+  {
+   "wid": 0,
+   "elapsed": 1178.6138321,
+   "docs": 29926,
+   "errors": {
+    "sale": 4
+   },
+   "samples": {}
+  },
+  {
+   "wid": 1,
+   "elapsed": 1187.5375522999998,
+   "docs": 29925,
+   "errors": {
+    "sale": 4
+   },
+   "samples": {}
+  },
+  {
+   "wid": 2,
+   "elapsed": 1180.1863270000001,
+   "docs": 29923,
+   "errors": {
+    "sale": 6
+   },
+   "samples": {}
+  }
+ ]
+}

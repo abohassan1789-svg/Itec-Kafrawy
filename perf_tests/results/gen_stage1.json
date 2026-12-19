@@ -1,0 +1,26 @@
+{
+ "stage": 1,
+ "docs_before": 9890,
+ "docs_after": 10000,
+ "elapsed_s": 7.12193149999996,
+ "workers": 1,
+ "master": {
+  "customers": [
+   300,
+   0.005357199999934892
+  ],
+  "suppliers": [
+   80,
+   0.005467899999985093
+  ]
+ },
+ "results": [
+  {
+   "wid": 0,
+   "elapsed": 6.8554472000000715,
+   "docs": 110,
+   "errors": {},
+   "samples": {}
+  }
+ ]
+}

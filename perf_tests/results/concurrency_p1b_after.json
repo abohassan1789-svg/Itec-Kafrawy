@@ -1,0 +1,17 @@
+[
+ {
+  "kind": "sale",
+  "devices": 20,
+  "saves": 199,
+  "errors": 1,
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout\nCONTEXT:  while locking tuple (58,8) in relation \"items\""
+  ],
+  "avg": 1.3963555462311006,
+  "p95": 3.5999690999997256,
+  "max": 7.0431055999997625,
+  "wall": 15.853693008422852,
+  "per_sec": 12.552280398912355,
+  "treasury_lines": 22233
+ }
+]

@@ -1,0 +1,47 @@
+[
+ {
+  "case": "5 سنين",
+  "same": true,
+  "before": 22.037179599999945,
+  "after_first": 2.782101700000567,
+  "after": 2.842458799999804,
+  "customers": 10001,
+  "without_customer": 0
+ },
+ {
+  "case": "5 سنين مع قيود الإقفال",
+  "same": true,
+  "before": 28.4859120000001,
+  "after_first": 2.561653299999307,
+  "after": 2.6961210000008577,
+  "customers": 10001,
+  "without_customer": 0
+ },
+ {
+  "case": "سنة 2026",
+  "same": true,
+  "before": 29.20986080000148,
+  "after_first": 2.9213996999988012,
+  "after": 2.888808699999572,
+  "customers": 10001,
+  "without_customer": 0
+ },
+ {
+  "case": "شهر",
+  "same": true,
+  "before": 27.327474800000346,
+  "after_first": 2.525841099999525,
+  "after": 2.4335043000010046,
+  "customers": 10001,
+  "without_customer": 0
+ },
+ {
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.21708349999971688,
+  "after_first": 0.27327060000061465,
+  "after": 0.20653809999930672,
+  "customers": 10001,
+  "without_customer": 0
+ }
+]

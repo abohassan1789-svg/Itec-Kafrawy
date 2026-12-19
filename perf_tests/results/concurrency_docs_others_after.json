@@ -1,0 +1,111 @@
+[
+ {
+  "kind": "purchase",
+  "devices": 5,
+  "total": 50,
+  "saved": 50,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 0.6510143000000972,
+  "max": 1.1376502999992226,
+  "wall": 6.874485492706299
+ },
+ {
+  "kind": "purchase",
+  "devices": 20,
+  "total": 200,
+  "saved": 200,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 3.5116153735000264,
+  "max": 5.884878699998808,
+  "wall": 36.822115659713745
+ },
+ {
+  "kind": "purchase_return",
+  "devices": 5,
+  "total": 50,
+  "saved": 50,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 0.669238716000109,
+  "max": 1.4253798999998253,
+  "wall": 7.0420982837677
+ },
+ {
+  "kind": "purchase_return",
+  "devices": 20,
+  "total": 200,
+  "saved": 199,
+  "errors": 1,
+  "error_types": {
+   "LockNotAvailable": 1
+  },
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout"
+  ],
+  "avg": 3.71868860854272,
+  "max": 6.092214700001932,
+  "wall": 38.84791946411133
+ },
+ {
+  "kind": "sale_return",
+  "devices": 5,
+  "total": 50,
+  "saved": 50,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 0.7339174560001993,
+  "max": 1.4468708000022161,
+  "wall": 7.667150259017944
+ },
+ {
+  "kind": "sale_return",
+  "devices": 20,
+  "total": 200,
+  "saved": 199,
+  "errors": 1,
+  "error_types": {
+   "LockNotAvailable": 1
+  },
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout"
+  ],
+  "avg": 4.044148145728583,
+  "max": 6.838982400000532,
+  "wall": 42.13864874839783
+ },
+ {
+  "kind": "transfer",
+  "devices": 5,
+  "total": 50,
+  "saved": 50,
+  "errors": 0,
+  "error_types": {},
+  "error_sample": [],
+  "avg": 0.5316634240000713,
+  "max": 1.1049516999992193,
+  "wall": 5.630451440811157
+ },
+ {
+  "kind": "transfer",
+  "devices": 20,
+  "total": 200,
+  "saved": 198,
+  "errors": 2,
+  "error_types": {
+   "LockNotAvailable": 2
+  },
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout"
+  ],
+  "avg": 3.437292227777851,
+  "max": 6.481477899997117,
+  "wall": 36.088857889175415
+ }
+]

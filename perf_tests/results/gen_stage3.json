@@ -1,0 +1,75 @@
+{
+ "stage": 3,
+ "docs_before": 687219,
+ "docs_after": 1000996,
+ "elapsed_s": 3290.3846568999998,
+ "workers": 8,
+ "master": {
+  "customers": [
+   10000,
+   0.012336499999946682
+  ],
+  "suppliers": [
+   1000,
+   0.0058639999997467385
+  ]
+ },
+ "results": [
+  {
+   "wid": 0,
+   "elapsed": 3227.4287240999993,
+   "docs": 40106,
+   "errors": {},
+   "samples": {}
+  },
+  {
+   "wid": 1,
+   "elapsed": 3141.2407734,
+   "docs": 40026,
+   "errors": {},
+   "samples": {}
+  },
+  {
+   "wid": 2,
+   "elapsed": 3236.9095616000004,
+   "docs": 39628,
+   "errors": {},
+   "samples": {}
+  },
+  {
+   "wid": 3,
+   "elapsed": 3167.1693643999997,
+   "docs": 39230,
+   "errors": {},
+   "samples": {}
+  },
+  {
+   "wid": 4,
+   "elapsed": 3278.8122569999996,
+   "docs": 40185,
+   "errors": {},
+   "samples": {}
+  },
+  {
+   "wid": 5,
+   "elapsed": 2736.7087470000006,
+   "docs": 33915,
+   "errors": {},
+   "samples": {}
+  },
+  {
+   "wid": 6,
+   "elapsed": 3289.227392500001,
+   "docs": 40502,
+   "errors": {},
+   "samples": {}
+  },
+  {
+   "wid": 7,
+   "elapsed": 3204.4760272999993,
+   "docs": 40185,
+   "errors": {},
+   "samples": {}
+  }
+ ]
+}

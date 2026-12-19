@@ -1,0 +1,506 @@
+[
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "الفتح العادي (آخر شهرين)",
+  "same": true,
+  "before": 0.8588778000048478,
+  "after": 0.6302030000006198,
+  "rows": 24855
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين",
+  "same": true,
+  "before": 19.309670900001947,
+  "after": 0.7234440999964136,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين صفحة 300",
+  "same": true,
+  "before": 23.8613669999977,
+  "after": 0.7288824999995995,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين آخر صفحة",
+  "same": true,
+  "before": 27.04491849999613,
+  "after": 0.786524900002405,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين صفحة مش موجودة",
+  "same": true,
+  "before": 59.94843689999834,
+  "after": 0.6610514999993029,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين صفحات 37 سطر",
+  "same": true,
+  "before": 25.706150099998922,
+  "after": 0.7464514000021154,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين فواتير بس صفحة 50",
+  "same": true,
+  "before": 19.20952839999518,
+  "after": 0.7153747000047588,
+  "rows": 405912
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين سندات بس آخر صفحة",
+  "same": true,
+  "before": 12.167910399999528,
+  "after": 0.7120460000005551,
+  "rows": 180121
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين بحث باسم طرف",
+  "same": true,
+  "before": 40.42329690000042,
+  "after": 4.438783199999307,
+  "rows": 14210
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين بحث بكود طرف صفحة 2",
+  "same": true,
+  "before": 31.218702199999825,
+  "after": 2.5044827000019723,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين بحث برقم قيد",
+  "same": true,
+  "before": 22.654173900002206,
+  "after": 0.7264292999971076,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين بحث + نوع",
+  "same": true,
+  "before": 24.849107399997592,
+  "after": 2.8084707999951206,
+  "rows": 7105
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين بحث مالوش نتيجة",
+  "same": true,
+  "before": 36.08062030000292,
+  "after": 2.9823767999987467,
+  "rows": 0
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين جنيه",
+  "same": true,
+  "before": 26.640299099999538,
+  "after": 1.5780200000008335,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين دولار",
+  "same": true,
+  "before": 2.745295399996394,
+  "after": 2.0926952000008896,
+  "rows": 0
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "سنة مع المسودات",
+  "same": true,
+  "before": 1.9853613000013866,
+  "after": 0.63439279999875,
+  "rows": 134243
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "شهر",
+  "same": true,
+  "before": 0.7213262000004761,
+  "after": 0.7249173000018345,
+  "rows": 11211
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "شهرين صفحة 5",
+  "same": true,
+  "before": 0.9404845999961253,
+  "after": 0.6027380000014091,
+  "rows": 24855
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.3668515000026673,
+  "after": 0.49307360000238987,
+  "rows": 0
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "طرف واحد 5 سنين (مااتغيّرش)",
+  "same": true,
+  "before": 0.21960740000213264,
+  "after": 0.22110990000510355,
+  "rows": 14210
+ },
+ {
+  "party": "customer",
+  "detail": true,
+  "case": "الفتح العادي (آخر شهرين)",
+  "same": true,
+  "before": 1.0717667999997502,
+  "after": 0.8938505000041914,
+  "rows": 24855
+ },
+ {
+  "party": "customer",
+  "detail": true,
+  "case": "5 سنين",
+  "same": true,
+  "before": 32.81698349999351,
+  "after": 1.6992880999969202,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": true,
+  "case": "5 سنين صفحة 300",
+  "same": true,
+  "before": 37.00678609999886,
+  "after": 1.6142506999967736,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": true,
+  "case": "5 سنين آخر صفحة",
+  "same": true,
+  "before": 36.543239200000244,
+  "after": 1.730688800002099,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": true,
+  "case": "5 سنين فواتير بس صفحة 50",
+  "same": true,
+  "before": 29.51683019999473,
+  "after": 1.6121907000051579,
+  "rows": 405912
+ },
+ {
+  "party": "customer",
+  "detail": true,
+  "case": "5 سنين بحث باسم طرف",
+  "same": true,
+  "before": 43.55130060000374,
+  "after": 4.805486600002041,
+  "rows": 14210
+ },
+ {
+  "party": "customer",
+  "detail": true,
+  "case": "سنة مع المسودات",
+  "same": true,
+  "before": 2.647321099997498,
+  "after": 1.075402500006021,
+  "rows": 134243
+ },
+ {
+  "party": "customer",
+  "detail": true,
+  "case": "طرف واحد 5 سنين (مااتغيّرش)",
+  "same": true,
+  "before": 0.38819270000385586,
+  "after": 0.2988887999963481,
+  "rows": 14210
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "الفتح العادي (آخر شهرين)",
+  "same": true,
+  "before": 0.4581813999975566,
+  "after": 0.3186390000046231,
+  "rows": 8886
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين",
+  "same": true,
+  "before": 2.6535877999995137,
+  "after": 0.3937990000049467,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين صفحة 300",
+  "same": true,
+  "before": 14.420420499998727,
+  "after": 0.36036710000189487,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين آخر صفحة",
+  "same": true,
+  "before": 2.8791597000017646,
+  "after": 0.3489239999980782,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين صفحة مش موجودة",
+  "same": true,
+  "before": 14.002749200000835,
+  "after": 0.36036800000147196,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين صفحات 37 سطر",
+  "same": true,
+  "before": 2.783614200001466,
+  "after": 0.40320510000310605,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين فواتير بس صفحة 50",
+  "same": true,
+  "before": 2.397275499999523,
+  "after": 0.3562335000024177,
+  "rows": 171140
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين سندات بس آخر صفحة",
+  "same": true,
+  "before": 2.025494500005152,
+  "after": 0.32702440000139177,
+  "rows": 90125
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين بحث باسم طرف",
+  "same": true,
+  "before": 9.958064500002365,
+  "after": 2.8688785000049393,
+  "rows": 3343
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين بحث بكود طرف صفحة 2",
+  "same": true,
+  "before": 3.4465060000002268,
+  "after": 2.2342491000017617,
+  "rows": 3343
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين بحث برقم قيد",
+  "same": true,
+  "before": 2.5778645999962464,
+  "after": 0.4247733000011067,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين بحث + نوع",
+  "same": true,
+  "before": 2.749520899997151,
+  "after": 1.0118338000029325,
+  "rows": 30201
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين بحث مالوش نتيجة",
+  "same": true,
+  "before": 3.5118949999960023,
+  "after": 1.5235201000032248,
+  "rows": 0
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين جنيه",
+  "same": true,
+  "before": 11.794421099999454,
+  "after": 1.161937199998647,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين دولار",
+  "same": true,
+  "before": 2.937347899998713,
+  "after": 1.6962155000001076,
+  "rows": 0
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "سنة مع المسودات",
+  "same": true,
+  "before": 1.1515691000022343,
+  "after": 0.40708489999815356,
+  "rows": 58843
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "شهر",
+  "same": true,
+  "before": 0.38306579999334645,
+  "after": 0.41496630000619916,
+  "rows": 4975
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "شهرين صفحة 5",
+  "same": true,
+  "before": 0.4978830999971251,
+  "after": 0.39631549999467097,
+  "rows": 8886
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.1444069999997737,
+  "after": 0.26160060000256635,
+  "rows": 0
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "طرف واحد 5 سنين (مااتغيّرش)",
+  "same": true,
+  "before": 0.13641359999746783,
+  "after": 0.13315010000223992,
+  "rows": 3343
+ },
+ {
+  "party": "supplier",
+  "detail": true,
+  "case": "الفتح العادي (آخر شهرين)",
+  "same": true,
+  "before": 0.561845500000345,
+  "after": 0.5622072000041953,
+  "rows": 8886
+ },
+ {
+  "party": "supplier",
+  "detail": true,
+  "case": "5 سنين",
+  "same": true,
+  "before": 6.939160800000536,
+  "after": 0.8876476999939769,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": true,
+  "case": "5 سنين صفحة 300",
+  "same": true,
+  "before": 19.37759989999904,
+  "after": 0.9598093000022345,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": true,
+  "case": "5 سنين آخر صفحة",
+  "same": true,
+  "before": 8.797255400000722,
+  "after": 0.8768048999991152,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": true,
+  "case": "5 سنين فواتير بس صفحة 50",
+  "same": true,
+  "before": 5.566933699999936,
+  "after": 0.9137577000001329,
+  "rows": 171140
+ },
+ {
+  "party": "supplier",
+  "detail": true,
+  "case": "5 سنين بحث باسم طرف",
+  "same": true,
+  "before": 15.498017500001879,
+  "after": 4.267780700000003,
+  "rows": 3343
+ },
+ {
+  "party": "supplier",
+  "detail": true,
+  "case": "سنة مع المسودات",
+  "same": true,
+  "before": 1.5590490999966278,
+  "after": 0.7660293000008096,
+  "rows": 58843
+ },
+ {
+  "party": "supplier",
+  "detail": true,
+  "case": "طرف واحد 5 سنين (مااتغيّرش)",
+  "same": true,
+  "before": 0.4612965999986045,
+  "after": 0.36176610000256915,
+  "rows": 3343
+ }
+]

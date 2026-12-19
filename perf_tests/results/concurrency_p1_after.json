@@ -1,0 +1,56 @@
+[
+ {
+  "kind": "sale",
+  "devices": 2,
+  "saves": 20,
+  "errors": 0,
+  "error_sample": [],
+  "avg": 0.16071439999996073,
+  "p95": 0.23602529999880062,
+  "max": 0.34516570000050706,
+  "wall": 1.6379199028015137,
+  "per_sec": 12.210609301341178,
+  "treasury_lines": 22231
+ },
+ {
+  "kind": "sale",
+  "devices": 5,
+  "saves": 50,
+  "errors": 0,
+  "error_sample": [],
+  "avg": 0.31074312200005805,
+  "p95": 0.5839195999997173,
+  "max": 1.0894149000014295,
+  "wall": 3.7691662311553955,
+  "per_sec": 13.265533259506324,
+  "treasury_lines": 22231
+ },
+ {
+  "kind": "sale",
+  "devices": 10,
+  "saves": 100,
+  "errors": 0,
+  "error_sample": [],
+  "avg": 0.7438428060000297,
+  "p95": 1.6007886999996117,
+  "max": 2.4920736999993096,
+  "wall": 8.801033973693848,
+  "per_sec": 11.362301327196148,
+  "treasury_lines": 22231
+ },
+ {
+  "kind": "sale",
+  "devices": 20,
+  "saves": 199,
+  "errors": 1,
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout\nCONTEXT:  while locking tuple (58,25) in relation \"items\""
+  ],
+  "avg": 1.3950580894472853,
+  "p95": 4.138179499999751,
+  "max": 9.223809099999926,
+  "wall": 16.260029077529907,
+  "per_sec": 12.23860050010627,
+  "treasury_lines": 22231
+ }
+]

@@ -1,0 +1,50 @@
+[
+ {
+  "report": "valuation",
+  "case": "الفتح العادي (كل المخازن)",
+  "same": true,
+  "before": 6.839613700001792,
+  "after": 1.394089500005066,
+  "rows": 44686
+ },
+ {
+  "report": "valuation",
+  "case": "مخزن واحد",
+  "same": true,
+  "before": 4.229637799995544,
+  "after": 0.48618960000021616,
+  "rows": 14898
+ },
+ {
+  "report": "balances",
+  "case": "الفتح العادي (المخزن الرئيسي)",
+  "same": true,
+  "before": 4.851311200000055,
+  "after": 0.6643374999985099,
+  "rows": 14901
+ },
+ {
+  "report": "balances",
+  "case": "مخزن الفرع",
+  "same": true,
+  "before": 4.403900900004373,
+  "after": 0.5582097999940743,
+  "rows": 14901
+ },
+ {
+  "report": "stagnant",
+  "case": "الفتح العادي (90 يوم)",
+  "same": true,
+  "before": 14.419256200002565,
+  "after": 0.7793641000025673,
+  "rows": 10
+ },
+ {
+  "report": "stagnant",
+  "case": "كل الأصناف",
+  "same": true,
+  "before": 14.76334389999829,
+  "after": 0.7777519000010216,
+  "rows": 1811
+ }
+]

@@ -1,0 +1,74 @@
+[
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "الفتح العادي (آخر شهرين)",
+  "same": true,
+  "before": 0.8213462000057916,
+  "after": 0.6452043999961461,
+  "rows": 24855
+ },
+ {
+  "party": "customer",
+  "detail": false,
+  "case": "5 سنين",
+  "same": true,
+  "before": 19.2891321000061,
+  "after": 0.7529441000006045,
+  "rows": 608791
+ },
+ {
+  "party": "customer",
+  "detail": true,
+  "case": "الفتح العادي (آخر شهرين)",
+  "same": true,
+  "before": 1.0866574000028777,
+  "after": 0.8190163999970537,
+  "rows": 24855
+ },
+ {
+  "party": "customer",
+  "detail": true,
+  "case": "5 سنين",
+  "same": true,
+  "before": 32.278486000002886,
+  "after": 1.6010240000032354,
+  "rows": 608791
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "الفتح العادي (آخر شهرين)",
+  "same": true,
+  "before": 0.425775200004864,
+  "after": 0.40655490000062855,
+  "rows": 8886
+ },
+ {
+  "party": "supplier",
+  "detail": false,
+  "case": "5 سنين",
+  "same": true,
+  "before": 2.5879503000032855,
+  "after": 0.3940895999985514,
+  "rows": 266392
+ },
+ {
+  "party": "supplier",
+  "detail": true,
+  "case": "الفتح العادي (آخر شهرين)",
+  "same": true,
+  "before": 0.6283163000043714,
+  "after": 0.4739876000021468,
+  "rows": 8886
+ },
+ {
+  "party": "supplier",
+  "detail": true,
+  "case": "5 سنين",
+  "same": true,
+  "before": 7.575579500000458,
+  "after": 1.0660222000005888,
+  "rows": 266392
+ }
+]

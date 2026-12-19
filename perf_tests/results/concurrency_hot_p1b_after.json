@@ -1,0 +1,31 @@
+[
+ {
+  "kind": "sale",
+  "devices": 5,
+  "saves": 50,
+  "errors": 0,
+  "error_sample": [],
+  "avg": 0.69623895800014,
+  "p95": 1.208324100000027,
+  "max": 1.3374740999988717,
+  "wall": 7.282254695892334,
+  "per_sec": 6.866005390913237,
+  "treasury_lines": 22233
+ },
+ {
+  "kind": "sale",
+  "devices": 20,
+  "saves": 198,
+  "errors": 2,
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout"
+  ],
+  "avg": 3.6223396686869322,
+  "p95": 5.349930399999721,
+  "max": 5.899542900000597,
+  "wall": 37.997801542282104,
+  "per_sec": 5.210827783804156,
+  "treasury_lines": 22233
+ }
+]

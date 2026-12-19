@@ -1,0 +1,922 @@
+[
+ {
+  "report": "receipts",
+  "case": "آخر شهرين",
+  "same": true,
+  "before": 0.07359049999649869,
+  "after": 0.05828920000203652,
+  "docs": 6105
+ },
+ {
+  "report": "receipts",
+  "case": "آخر شهرين صفحة 2",
+  "same": true,
+  "before": 0.0722916999948211,
+  "after": 0.05156669999996666,
+  "docs": 6105
+ },
+ {
+  "report": "receipts",
+  "case": "آخر شهرين آخر صفحة",
+  "same": true,
+  "before": 0.09601429999747779,
+  "after": 0.04455270000471501,
+  "docs": 6105
+ },
+ {
+  "report": "receipts",
+  "case": "آخر شهرين كله (طباعة وإكسل)",
+  "same": true,
+  "before": 0.12760850000631763,
+  "after": 0.1297714999964228,
+  "docs": 6105
+ },
+ {
+  "report": "receipts",
+  "case": "شهر مع المسودات",
+  "same": true,
+  "before": 0.07289879999734694,
+  "after": 0.07249550000415184,
+  "docs": 3341
+ },
+ {
+  "report": "receipts",
+  "case": "شهر صفحات 37 سطر",
+  "same": true,
+  "before": 0.05462670000270009,
+  "after": 0.03623610000067856,
+  "docs": 3341
+ },
+ {
+  "report": "receipts",
+  "case": "صفحة مش موجودة",
+  "same": true,
+  "before": 0.08247839999967255,
+  "after": 0.04516120000334922,
+  "docs": 3341
+ },
+ {
+  "report": "receipts",
+  "case": "شهر خزائن",
+  "same": true,
+  "before": 0.06193070000153966,
+  "after": 0.045853999996325,
+  "docs": 1814
+ },
+ {
+  "report": "receipts",
+  "case": "سنة بنوك آخر صفحة",
+  "same": true,
+  "before": 0.20582859999558423,
+  "after": 0.07535680000000866,
+  "docs": 18022
+ },
+ {
+  "report": "receipts",
+  "case": "سنة خزنة",
+  "same": true,
+  "before": 0.06021879999752855,
+  "after": 0.055903599997691344,
+  "docs": 1981
+ },
+ {
+  "report": "receipts",
+  "case": "سنة حساب بنكي",
+  "same": true,
+  "before": 0.04307859999971697,
+  "after": 0.04303849999996601,
+  "docs": 911
+ },
+ {
+  "report": "receipts",
+  "case": "سنة جنيه",
+  "same": true,
+  "before": 0.40262559999973746,
+  "after": 0.12529680000443477,
+  "docs": 40056
+ },
+ {
+  "report": "receipts",
+  "case": "سنة دولار",
+  "same": true,
+  "before": 0.05225809999683406,
+  "after": 0.03685960000439081,
+  "docs": 0
+ },
+ {
+  "report": "receipts",
+  "case": "سنة أمر توريد",
+  "same": true,
+  "before": 0.3361275999995996,
+  "after": 0.11060630000429228,
+  "docs": 40056
+ },
+ {
+  "report": "receipts",
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.024281300000438932,
+  "after": 0.009183299996948335,
+  "docs": 0
+ },
+ {
+  "report": "receipts",
+  "case": "بحث مسودة",
+  "same": true,
+  "before": 0.08548340000561439,
+  "after": 0.06880310000269674,
+  "docs": 3341
+ },
+ {
+  "report": "receipts",
+  "case": "بحث مالوش نتيجة",
+  "same": true,
+  "before": 0.09824130000197329,
+  "after": 0.058335299996542744,
+  "docs": 0
+ },
+ {
+  "report": "receipts",
+  "case": "بحث % لوحدها",
+  "same": true,
+  "before": 0.08447270000033313,
+  "after": 0.06389240000135032,
+  "docs": 3341
+ },
+ {
+  "report": "receipts",
+  "case": "بحث بعلامة _",
+  "same": true,
+  "before": 0.07901299999502953,
+  "after": 0.06322500000533182,
+  "docs": 3341
+ },
+ {
+  "report": "receipts",
+  "case": "سنة طرف",
+  "same": true,
+  "before": 0.05568580000544898,
+  "after": 0.05625260000670096,
+  "docs": 80
+ },
+ {
+  "report": "receipts",
+  "case": "شهر فيها دفعة مقدمة",
+  "same": true,
+  "before": 0.0635206000006292,
+  "after": 0.05648729999666102,
+  "docs": 3341
+ },
+ {
+  "report": "receipts",
+  "case": "سنة طرف ودفعة مقدمة وبنوك",
+  "same": true,
+  "before": 0.07045999999536434,
+  "after": 0.05843959999765502,
+  "docs": 50
+ },
+ {
+  "report": "receipts",
+  "case": "بحث اسم الطرف",
+  "same": true,
+  "before": 0.10897730000579031,
+  "after": 0.06743090000236407,
+  "docs": 11
+ },
+ {
+  "report": "receipts",
+  "case": "بحث رقم مستند",
+  "same": true,
+  "before": 0.09999149999930523,
+  "after": 0.05700260000594426,
+  "docs": 1
+ },
+ {
+  "report": "receipts",
+  "case": "بحث رقم ناقص حرف",
+  "same": true,
+  "before": 0.10084800000186078,
+  "after": 0.06341890000476269,
+  "docs": 10
+ },
+ {
+  "report": "receipts",
+  "case": "سنة صفحة 20",
+  "same": true,
+  "before": 0.3338122999994084,
+  "after": 0.10985199999413453,
+  "docs": 40056
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين",
+  "same": true,
+  "before": 1.2731534999984433,
+  "after": 0.17812070000218228,
+  "docs": 180121
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين صفحة 100",
+  "same": true,
+  "before": 1.3430765000011888,
+  "after": 0.2119070999979158,
+  "docs": 180121
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين آخر صفحة",
+  "same": true,
+  "before": 1.3989061000029324,
+  "after": 0.24000679999880958,
+  "docs": 180121
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين مع المسودات",
+  "same": true,
+  "before": 1.2928876000005403,
+  "after": 0.1887748000008287,
+  "docs": 180121
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين خزائن",
+  "same": true,
+  "before": 0.7168177000057767,
+  "after": 0.1362576999963494,
+  "docs": 99391
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين دولار",
+  "same": true,
+  "before": 0.10961310000129743,
+  "after": 0.09109159999934491,
+  "docs": 0
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين أمر توريد",
+  "same": true,
+  "before": 1.2946031000028597,
+  "after": 0.2024678999950993,
+  "docs": 180121
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين بحث رقم مستند",
+  "same": true,
+  "before": 2.1651993000050425,
+  "after": 0.9006293999991613,
+  "docs": 1
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين بحث مالوش نتيجة",
+  "same": true,
+  "before": 2.1831963999939035,
+  "after": 0.8915720999939367,
+  "docs": 0
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين طرف",
+  "same": true,
+  "before": 0.06558360000053653,
+  "after": 0.06649179999658372,
+  "docs": 331
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين فيها دفعة مقدمة",
+  "same": true,
+  "before": 1.390040999998746,
+  "after": 0.1918165000024601,
+  "docs": 180121
+ },
+ {
+  "report": "receipts",
+  "case": "5 سنين بحث اسم الطرف",
+  "same": true,
+  "before": 2.574556699997629,
+  "after": 1.1112242000017432,
+  "docs": 331
+ },
+ {
+  "report": "payments",
+  "case": "آخر شهرين",
+  "same": true,
+  "before": 0.05561450000095647,
+  "after": 0.05070680000062566,
+  "docs": 2787
+ },
+ {
+  "report": "payments",
+  "case": "آخر شهرين صفحة 2",
+  "same": true,
+  "before": 0.05436090000148397,
+  "after": 0.043278299999656156,
+  "docs": 2787
+ },
+ {
+  "report": "payments",
+  "case": "آخر شهرين آخر صفحة",
+  "same": true,
+  "before": 0.04973710000194842,
+  "after": 0.041497700003674254,
+  "docs": 2787
+ },
+ {
+  "report": "payments",
+  "case": "آخر شهرين كله (طباعة وإكسل)",
+  "same": true,
+  "before": 0.06341450000036275,
+  "after": 0.05729979999887291,
+  "docs": 2787
+ },
+ {
+  "report": "payments",
+  "case": "شهر مع المسودات",
+  "same": true,
+  "before": 0.05147749999741791,
+  "after": 0.0542905000038445,
+  "docs": 1675
+ },
+ {
+  "report": "payments",
+  "case": "شهر صفحات 37 سطر",
+  "same": true,
+  "before": 0.05382129999634344,
+  "after": 0.03078789999563014,
+  "docs": 1675
+ },
+ {
+  "report": "payments",
+  "case": "صفحة مش موجودة",
+  "same": true,
+  "before": 0.07110100000136299,
+  "after": 0.06975499999680324,
+  "docs": 1675
+ },
+ {
+  "report": "payments",
+  "case": "شهر خزائن",
+  "same": true,
+  "before": 0.038567800002056174,
+  "after": 0.03249089999735588,
+  "docs": 485
+ },
+ {
+  "report": "payments",
+  "case": "سنة بنوك آخر صفحة",
+  "same": true,
+  "before": 0.13317580000148155,
+  "after": 0.06544969999958994,
+  "docs": 14120
+ },
+ {
+  "report": "payments",
+  "case": "سنة خزنة",
+  "same": true,
+  "before": 0.03487250000034692,
+  "after": 0.03762210000422783,
+  "docs": 494
+ },
+ {
+  "report": "payments",
+  "case": "سنة حساب بنكي",
+  "same": true,
+  "before": 0.04307569999946281,
+  "after": 0.045528800001193304,
+  "docs": 673
+ },
+ {
+  "report": "payments",
+  "case": "سنة جنيه",
+  "same": true,
+  "before": 0.209383200002776,
+  "after": 0.09291859999939334,
+  "docs": 20202
+ },
+ {
+  "report": "payments",
+  "case": "سنة دولار",
+  "same": true,
+  "before": 0.04789679999521468,
+  "after": 0.02044469999964349,
+  "docs": 0
+ },
+ {
+  "report": "payments",
+  "case": "سنة أمر توريد",
+  "same": true,
+  "before": 0.18554199999925913,
+  "after": 0.07421559999784222,
+  "docs": 20202
+ },
+ {
+  "report": "payments",
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.027665599998726975,
+  "after": 0.00889399999869056,
+  "docs": 0
+ },
+ {
+  "report": "payments",
+  "case": "بحث مسودة",
+  "same": true,
+  "before": 0.04548620000423398,
+  "after": 0.038158800001838244,
+  "docs": 0
+ },
+ {
+  "report": "payments",
+  "case": "بحث مالوش نتيجة",
+  "same": true,
+  "before": 0.054629099999147,
+  "after": 0.03995720000239089,
+  "docs": 0
+ },
+ {
+  "report": "payments",
+  "case": "بحث % لوحدها",
+  "same": true,
+  "before": 0.056314200002816506,
+  "after": 0.04985529999976279,
+  "docs": 1675
+ },
+ {
+  "report": "payments",
+  "case": "بحث بعلامة _",
+  "same": true,
+  "before": 0.056319200004509185,
+  "after": 0.05029780000040773,
+  "docs": 1675
+ },
+ {
+  "report": "payments",
+  "case": "سنة طرف",
+  "same": true,
+  "before": 0.043861500002094544,
+  "after": 0.030223999994632322,
+  "docs": 136
+ },
+ {
+  "report": "payments",
+  "case": "شهر فيها دفعة مقدمة",
+  "same": true,
+  "before": 0.04576380000071367,
+  "after": 0.04329180000058841,
+  "docs": 1675
+ },
+ {
+  "report": "payments",
+  "case": "سنة طرف ودفعة مقدمة وبنوك",
+  "same": true,
+  "before": 0.029359100000874605,
+  "after": 0.03245079999760492,
+  "docs": 99
+ },
+ {
+  "report": "payments",
+  "case": "بحث اسم الطرف",
+  "same": true,
+  "before": 0.060287799999059644,
+  "after": 0.05270819999714149,
+  "docs": 16
+ },
+ {
+  "report": "payments",
+  "case": "بحث رقم مستند",
+  "same": true,
+  "before": 0.058438700005353894,
+  "after": 0.042179900003247894,
+  "docs": 1
+ },
+ {
+  "report": "payments",
+  "case": "بحث رقم ناقص حرف",
+  "same": true,
+  "before": 0.05702739999833284,
+  "after": 0.04182720000244444,
+  "docs": 10
+ },
+ {
+  "report": "payments",
+  "case": "سنة صفحة 20",
+  "same": true,
+  "before": 0.19097100000362843,
+  "after": 0.0787311999956728,
+  "docs": 20202
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين",
+  "same": true,
+  "before": 0.6594889999978477,
+  "after": 0.13792500000272412,
+  "docs": 90125
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين صفحة 100",
+  "same": true,
+  "before": 1.1329006000014488,
+  "after": 0.16154729999834672,
+  "docs": 90125
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين آخر صفحة",
+  "same": true,
+  "before": 0.7014242000004742,
+  "after": 0.14419310000084806,
+  "docs": 90125
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين مع المسودات",
+  "same": true,
+  "before": 0.6524089000013191,
+  "after": 0.13646799999696668,
+  "docs": 90125
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين خزائن",
+  "same": true,
+  "before": 0.238224499997159,
+  "after": 0.0912155000041821,
+  "docs": 27199
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين دولار",
+  "same": true,
+  "before": 0.06588909999845782,
+  "after": 0.04828619999898365,
+  "docs": 0
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين أمر توريد",
+  "same": true,
+  "before": 0.6569289000035496,
+  "after": 0.13207469999906607,
+  "docs": 90125
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين بحث رقم مستند",
+  "same": true,
+  "before": 1.0504523999989033,
+  "after": 0.44872770000074524,
+  "docs": 1
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين بحث مالوش نتيجة",
+  "same": true,
+  "before": 1.0563586999996915,
+  "after": 0.44463440000254195,
+  "docs": 0
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين طرف",
+  "same": true,
+  "before": 0.038780800001404714,
+  "after": 0.03887159999430878,
+  "docs": 554
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين فيها دفعة مقدمة",
+  "same": true,
+  "before": 0.6906045999930939,
+  "after": 0.14428229999612086,
+  "docs": 90125
+ },
+ {
+  "report": "payments",
+  "case": "5 سنين بحث اسم الطرف",
+  "same": true,
+  "before": 1.2671546999990824,
+  "after": 0.5604321999999229,
+  "docs": 554
+ },
+ {
+  "report": "expenses",
+  "case": "آخر شهرين",
+  "same": true,
+  "before": 0.04526400000031572,
+  "after": 0.044118599995272234,
+  "docs": 3556
+ },
+ {
+  "report": "expenses",
+  "case": "آخر شهرين صفحة 2",
+  "same": true,
+  "before": 0.04093070000089938,
+  "after": 0.035618499998236075,
+  "docs": 3556
+ },
+ {
+  "report": "expenses",
+  "case": "آخر شهرين آخر صفحة",
+  "same": true,
+  "before": 0.04214669999782927,
+  "after": 0.02981079999881331,
+  "docs": 3556
+ },
+ {
+  "report": "expenses",
+  "case": "آخر شهرين كله (طباعة وإكسل)",
+  "same": true,
+  "before": 0.06266700000560377,
+  "after": 0.057693700000527315,
+  "docs": 3556
+ },
+ {
+  "report": "expenses",
+  "case": "شهر مع المسودات",
+  "same": true,
+  "before": 0.04450560000259429,
+  "after": 0.04115080000337912,
+  "docs": 2054
+ },
+ {
+  "report": "expenses",
+  "case": "شهر صفحات 37 سطر",
+  "same": true,
+  "before": 0.03515469999547349,
+  "after": 0.02300190000096336,
+  "docs": 2054
+ },
+ {
+  "report": "expenses",
+  "case": "صفحة مش موجودة",
+  "same": true,
+  "before": 0.04547109999839449,
+  "after": 0.036394900002051145,
+  "docs": 2054
+ },
+ {
+  "report": "expenses",
+  "case": "شهر خزائن",
+  "same": true,
+  "before": 0.0361611999978777,
+  "after": 0.03442410000570817,
+  "docs": 1657
+ },
+ {
+  "report": "expenses",
+  "case": "سنة بنوك آخر صفحة",
+  "same": true,
+  "before": 0.08206549999886192,
+  "after": 0.05364189999818336,
+  "docs": 4818
+ },
+ {
+  "report": "expenses",
+  "case": "سنة خزنة",
+  "same": true,
+  "before": 0.03917649999493733,
+  "after": 0.04172429999744054,
+  "docs": 1650
+ },
+ {
+  "report": "expenses",
+  "case": "سنة حساب بنكي",
+  "same": true,
+  "before": 0.03303149999555899,
+  "after": 0.03125119999458548,
+  "docs": 238
+ },
+ {
+  "report": "expenses",
+  "case": "سنة جنيه",
+  "same": true,
+  "before": 0.1751347999961581,
+  "after": 0.06727289999980712,
+  "docs": 24416
+ },
+ {
+  "report": "expenses",
+  "case": "سنة دولار",
+  "same": true,
+  "before": 0.040546899996115826,
+  "after": 0.022455999998783227,
+  "docs": 0
+ },
+ {
+  "report": "expenses",
+  "case": "سنة أمر توريد",
+  "same": true,
+  "before": 0.1375116999988677,
+  "after": 0.06332210000255145,
+  "docs": 24416
+ },
+ {
+  "report": "expenses",
+  "case": "قبل أي حركة",
+  "same": true,
+  "before": 0.01870749999943655,
+  "after": 0.008737100004509557,
+  "docs": 0
+ },
+ {
+  "report": "expenses",
+  "case": "بحث مسودة",
+  "same": true,
+  "before": 0.03861740000138525,
+  "after": 0.03050010000151815,
+  "docs": 1
+ },
+ {
+  "report": "expenses",
+  "case": "بحث مالوش نتيجة",
+  "same": true,
+  "before": 0.04930200000671903,
+  "after": 0.03545490000396967,
+  "docs": 0
+ },
+ {
+  "report": "expenses",
+  "case": "بحث % لوحدها",
+  "same": true,
+  "before": 0.05129460000171093,
+  "after": 0.041577999996661674,
+  "docs": 2054
+ },
+ {
+  "report": "expenses",
+  "case": "بحث بعلامة _",
+  "same": true,
+  "before": 0.046520399999280926,
+  "after": 0.04233139999996638,
+  "docs": 2054
+ },
+ {
+  "report": "expenses",
+  "case": "سنة نوع",
+  "same": true,
+  "before": 0.0622464999978547,
+  "after": 0.05315390000032494,
+  "docs": 2850
+ },
+ {
+  "report": "expenses",
+  "case": "شهر عليها ضريبة",
+  "same": true,
+  "before": 0.023797999994712882,
+  "after": 0.011843899999803398,
+  "docs": 0
+ },
+ {
+  "report": "expenses",
+  "case": "سنة نوع وضريبة وخزائن",
+  "same": true,
+  "before": 0.035928299999795854,
+  "after": 0.02423809999891091,
+  "docs": 0
+ },
+ {
+  "report": "expenses",
+  "case": "بحث اسم النوع",
+  "same": true,
+  "before": 0.055121400000643916,
+  "after": 0.04478309999831254,
+  "docs": 386
+ },
+ {
+  "report": "expenses",
+  "case": "بحث المستلم",
+  "same": true,
+  "before": 0.05445080000208691,
+  "after": 0.03540950000024168,
+  "docs": 0
+ },
+ {
+  "report": "expenses",
+  "case": "بحث رقم مستند",
+  "same": true,
+  "before": 0.051671200002601836,
+  "after": 0.034413100001984276,
+  "docs": 1
+ },
+ {
+  "report": "expenses",
+  "case": "بحث رقم ناقص حرف",
+  "same": true,
+  "before": 0.0551904999956605,
+  "after": 0.040914299999712966,
+  "docs": 10
+ },
+ {
+  "report": "expenses",
+  "case": "سنة صفحة 20",
+  "same": true,
+  "before": 0.13653570000315085,
+  "after": 0.061315699997066986,
+  "docs": 24416
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين",
+  "same": true,
+  "before": 0.4681343000047491,
+  "after": 0.08433019999938551,
+  "docs": 109445
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين صفحة 100",
+  "same": true,
+  "before": 0.583216099999845,
+  "after": 0.20203089999995427,
+  "docs": 109445
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين آخر صفحة",
+  "same": true,
+  "before": 0.580470000000787,
+  "after": 0.10096870000415947,
+  "docs": 109445
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين مع المسودات",
+  "same": true,
+  "before": 0.4646026000045822,
+  "after": 0.07526340000185883,
+  "docs": 109445
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين خزائن",
+  "same": true,
+  "before": 0.38401080000039656,
+  "after": 0.08333970000239788,
+  "docs": 87969
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين دولار",
+  "same": true,
+  "before": 0.0755907999991905,
+  "after": 0.05851290000282461,
+  "docs": 0
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين أمر توريد",
+  "same": true,
+  "before": 0.46716100000048755,
+  "after": 0.18466069999703905,
+  "docs": 109445
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين بحث رقم مستند",
+  "same": true,
+  "before": 0.8698523999992176,
+  "after": 0.42755429999670014,
+  "docs": 1
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين بحث مالوش نتيجة",
+  "same": true,
+  "before": 0.838814499998989,
+  "after": 0.44344119999732357,
+  "docs": 0
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين نوع",
+  "same": true,
+  "before": 0.12236010000196984,
+  "after": 0.07071109999378677,
+  "docs": 12572
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين عليها ضريبة",
+  "same": true,
+  "before": 0.06351089999952819,
+  "after": 0.05032070000015665,
+  "docs": 0
+ },
+ {
+  "report": "expenses",
+  "case": "5 سنين بحث اسم النوع",
+  "same": true,
+  "before": 0.9572628999958397,
+  "after": 0.47977349999564467,
+  "docs": 12572
+ }
+]

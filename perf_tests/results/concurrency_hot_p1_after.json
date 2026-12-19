@@ -1,0 +1,43 @@
+[
+ {
+  "kind": "sale",
+  "devices": 2,
+  "saves": 20,
+  "errors": 0,
+  "error_sample": [],
+  "avg": 0.1776224899999761,
+  "p95": 0.2786904999993567,
+  "max": 0.40060169999924256,
+  "wall": 1.8077070713043213,
+  "per_sec": 11.063739428517769,
+  "treasury_lines": 22231
+ },
+ {
+  "kind": "sale",
+  "devices": 5,
+  "saves": 50,
+  "errors": 0,
+  "error_sample": [],
+  "avg": 0.5700175659999878,
+  "p95": 0.7777256999997917,
+  "max": 0.9152254000000539,
+  "wall": 5.997464895248413,
+  "per_sec": 8.33685580045884,
+  "treasury_lines": 22231
+ },
+ {
+  "kind": "sale",
+  "devices": 20,
+  "saves": 199,
+  "errors": 1,
+  "error_sample": [
+   "LockNotAvailable: canceling statement due to lock timeout"
+  ],
+  "avg": 3.2948791472362013,
+  "p95": 5.11144460000105,
+  "max": 5.989227300000493,
+  "wall": 34.69271421432495,
+  "per_sec": 5.7360746919545145,
+  "treasury_lines": 22231
+ }
+]
