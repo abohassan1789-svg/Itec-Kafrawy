@@ -70,7 +70,7 @@ class CustomerService:
         if row is not None:                                # خانة «رصيد أول المدة» (مستند الأرصدة الافتتاحية)
             opening = self.opening.party_balance("customer", int(customer_id))
             row.update({"opening_debit": opening["debit"], "opening_credit": opening["credit"],
-                        "opening_status": opening["status"], "opening_date": opening["balance_date"]})
+                        "opening_direct": opening["direct"], "opening_status": opening["status"], "opening_date": opening["balance_date"]})
         return row
 
     def group_choices(self) -> list[dict[str, Any]]:

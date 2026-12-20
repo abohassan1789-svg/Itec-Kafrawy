@@ -6,14 +6,14 @@
 * الافتراضي حسابات الميزانية — وتشيك بوكس «كل الحسابات» في الشاشة بيفتح الإيرادات والمصروفات · بالجنيه.
 * «حفظ مسودة» + «ترحيل» + «إلغاء الترحيل» **بالصلاحية بس** (زي القيد اليدوي).
 * **خانة «رصيد أول المدة» في شاشتي العملاء والموردين** (``set_party_balance``) بتعدّل **نفس السطر** — والطرف ليه
-  سطر واحد بس على حساب رقابته (مايتكررش). بعد الترحيل الخانة بتتقفل.
+  سطر واحد بس على حساب رقابته (مايتكررش). الحفظ بيرحّل السطر فورًا، والترحيل العام بيقفل السطور اللي شملها بس.
 
 **جهازين على نفس المستند (10–20 جهاز):** كل تغيير في سطر بييجي معاه **القيمة اللي الشاشة شافتها** — لو جهاز تاني
 غيّر **نفس السطر** ← تعارض على السطر ده بس (مش المستند كله)، وتعديل الرأس (التاريخ / الملاحظات) بيتأكد من
 ``row_version``. الرأس مقفول ``FOR UPDATE`` طول الحفظ، والقاعدة (0033) بترفض أي تعديل في سطور المستند المرحّل.
 
 الترحيل = **محرك الترحيل** (``PostingService.post_document``): سطر «line» لكل رصيد + «opening» بالمجموع ← قيد
-أوتوماتيك واحد ``OB`` بيظهر في «القيود اليومية» قراية بس · إلغاء الترحيل بيمسح القيد.
+أوتوماتيك مرقّم مصدره OB، وكل تعديل لاحق بقيد فرق مستقل وإلغاء الترحيل بقيد عكسي.
 
 **بضاعة أول المدة (المرحلة 6 — 0045، رد المستخدم 2026-11-23):** بتترحّل **مع** المستند ده: كل سطر مش وهمي قيمته
 على حساب المخزون (من نوع الصنف ← الافتراضي 1105) في نفس القيد، والسطور كلها بتدخل «دفتر المخزون» (``opening_stock``)
@@ -100,8 +100,10 @@ class OpeningBalanceService:
                        "opening_account": self.repository.opening_account(), "entry_id": None,
                        "inventory_value": Decimal(stock["value"]), "inventory_account": self.stock.inventory_account()})
         if header["status"] == "posted":
-            entry = self.posting.entry_for(DOC_TYPE, SOURCE_ID)
+            entry = self.repository.latest_operation(header["balance_date"])
+            header["entry_no"] = entry["entry_no"] if entry else None
             header["entry_id"] = entry["id"] if entry else None
+        header["direct_count"] = len(self.repository.direct_sources())
         return header
 
     def section_rows(self, section: str) -> list[dict[str, Any]]:
@@ -131,12 +133,35 @@ class OpeningBalanceService:
     def lines(self) -> list[dict[str, Any]]:
         return self.repository.lines()
 
+    @staticmethod
+    def _supplement_source(kind: str, party_id: int) -> int:
+        # Negative keys are independent of OB (1) and draft line entries (>1).
+        return -2 * int(party_id) + int(kind == "supplier")
+
+    def _party_state(self, kind: str, party_id: int, header: dict, tx: Executor | None = None
+                     ) -> tuple[str, dict | None]:
+        """One routing decision for display and save. Saves already hold the document lock."""
+        lines = self.repository.party_lines(kind, party_id, ex=tx, for_update=tx is not None)
+        extra = self.repository.supplement(kind, party_id, self._supplement_source(kind, party_id), ex=tx)
+        if len(lines) > 1 or (lines and extra):
+            raise BusinessError("فيه أكتر من رصيد افتتاحي لنفس الطرف. راجع السطور قبل تعديل الرصيد.")
+        if lines:
+            return header.get("status", "draft"), lines[0]
+        if extra or header.get("status") == "posted":
+            return "supplement", extra
+        return "draft", None
+
     def party_balance(self, kind: str, party_id: int | None) -> dict[str, Any]:
-        """لخانة «رصيد أول المدة» في شاشة العميل / المورد: الرصيد + حالة المستند وتاريخه."""
         header = self.repository.header() or {}
-        line = self.repository.party_line(kind, int(party_id)) if party_id else None
-        return {"debit": Decimal((line or {}).get("debit") or 0), "credit": Decimal((line or {}).get("credit") or 0),
-                "status": header.get("status", "draft"), "balance_date": header.get("balance_date")}
+        state, line = self._party_state(kind, party_id, header) if party_id else ("draft", None)
+        if state == "supplement":
+            direct, date = bool(line), (line or {}).get("entry_date")
+        else:
+            direct = bool(line and self.posting.repository.entry_id_for_source(DOC_TYPE, line["id"] + 1))
+            date = header.get("balance_date")
+        return {"direct": direct, "status": state, "balance_date": date,
+                "debit": Decimal(line["debit"]) if line else ZERO,
+                "credit": Decimal(line["credit"]) if line else ZERO}
 
     # ---- مساعدات -------------------------------------------------------------
     def _lock(self, tx: Executor, *, draft: bool = True, seed_missing: bool = False) -> dict[str, Any]:
@@ -217,7 +242,13 @@ class OpeningBalanceService:
             if current is not None:
                 self.repository.delete_line(int(current["id"]), ex=tx)
             return current, None
-        data = self._data(account_id, party, debit, credit, change)
+        if party and party[0] in ("customer", "supplier") and self.repository.is_control(party[0], account_id, tx):
+            if self.repository.supplement(*party, self._supplement_source(*party), ex=tx):
+                raise BusinessError("الطرف له قيد افتتاحي مستقل. عدّل الرصيد من بطاقة الطرف.")
+            existing = self.repository.party_lines(*party, ex=tx)
+            if any(row["id"] != (current or {}).get("id") for row in existing):
+                raise BusinessError("رصيد الطرف مايتكررش على أكتر من حساب رقابة.")
+        data = self._data(account_id, party, debit, credit, {**(current or {}), **change})
         if current is None:
             new_id = self.repository.insert_line(data, SESSION.user_id, ex=tx)
         else:
@@ -247,7 +278,17 @@ class OpeningBalanceService:
             PermissionService.require(f"{PERM}.post")
         try:
             with self.db.atomic() as tx:
+                # Version zero is the unsaved draft shown when the singleton is absent.
+                if expected_version == 0:
+                    if not self.repository.seed_missing_draft(tx):
+                        if self.repository.header(ex=tx):
+                            raise self._conflict(tx, "مستند الأرصدة الافتتاحية")
+                        raise BusinessError("فيه بيانات افتتاحية بدون مستند. راجع الأرصدة الافتتاحية قبل حفظ الرصيد.")
+                    expected_version = 1
                 before = self._lock(tx)
+                if post:
+                    self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=SOURCE_ID)
+                balance_date = before["balance_date"]
                 lines_before: list[dict] = []
                 lines_after: list[dict] = []
                 head = dict(before)
@@ -263,10 +304,19 @@ class OpeningBalanceService:
                     if (d, notes) != (before["balance_date"], before["notes"]):
                         self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=SOURCE_ID)
                         self._check_year(tx, d)
+                        if d != balance_date:
+                            balance_date = d
+                            for source in self.repository.direct_sources(tx):
+                                line = self.repository.line(source - 1, ex=tx, for_update=True)
+                                if line is None:
+                                    raise BusinessError("فيه قيد افتتاحي من غير سطر مطابق في المستند.")
+                                self._sync_direct(tx, d, line, line)
                         self.repository.update_header({"balance_date": d, "notes": notes}, SESSION.user_id, ex=tx)
                 for n, change in enumerate(changes or [], start=1):
                     old, new = self._apply(tx, change, n)
                     if old is not None:
+                        if self.posting.repository.entry_id_for_source(DOC_TYPE, old["id"] + 1, ex=tx):
+                            self._sync_direct(tx, balance_date, old, new)
                         lines_before.append(old)
                     if new is not None:
                         lines_after.append(new)
@@ -284,6 +334,71 @@ class OpeningBalanceService:
             raise _db_message(exc) from exc
 
     # ---- من شاشة العميل / المورد (جوه transaction الحفظ بتاعها) ------------------------
+    def _check_direct(self, tx: Executor, source: int, old: dict | None, date: dt.date | None = None) -> bool:
+        """Never replace a journal on a numeric source match alone."""
+        entry = self.posting.repository.entry_for_source(DOC_TYPE, source, ex=tx)
+        if not entry:
+            return False
+        fields = ("account_id", "cost_center_id", *PARTY_COLUMNS.values(), "debit", "credit")
+        valid = (old is not None and entry["source_no"] == f"OB-{old['id']}"
+                 and entry["status"] == "posted" and not entry["entry_no"] and entry["lines_count"] == 2
+                 and (date is None or entry["entry_date"] == date))
+        if valid:
+            lines = self.posting.journal.entry_lines(entry["id"], ex=tx)
+            opening = self.repository.opening_account(ex=tx)
+            valid = (opening and any(row["account_id"] == opening["id"] for row in lines)
+                     and any(all(row[k] == old[k] for k in fields) for row in lines))
+        if not valid:
+            raise BusinessError("قيد الطرف مش مطابق لسطر الافتتاح. راجع اليومية قبل تعديل الرصيد.")
+        return True
+
+    def _sync_direct(self, tx: Executor, date: dt.date, old: dict | None, new: dict | None) -> None:
+        """Under the singleton lock, replace only this line's journal in the caller's transaction."""
+        source = (new or old)["id"] + 1
+        if self._check_direct(tx, source, old):
+            PermissionService.require(f"{PERM}.unpost")
+        self._check_year(tx, date)
+        if not new:
+            self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=source)
+            return
+        PermissionService.require(f"{PERM}.post")
+        amount = new["debit"] - new["credit"]
+        party = next(((k, new[c]) for k, c in PARTY_COLUMNS.items() if new.get(c)), None)
+        self.posting.post_document(
+            tx, doc_type=DOC_TYPE, source_id=source, source_no=f"OB-{new['id']}",
+            entry_date=date, description=DESCRIPTION,
+            lines=[PostingLine("line", amount, account_id=new["account_id"], party=party,
+                               cost_center_id=new["cost_center_id"], description=new["description"]),
+                   PostingLine("opening", amount)])
+
+    def _save_supplement(self, tx, kind, party_id, source, current, account_id, d, c, old_debit, old_credit, label):
+        """A later party is outside the frozen OB. Keep its original journal date on edits."""
+        amounts = (current["debit"], current["credit"]) if current else (ZERO, ZERO)
+        if amounts == (d, c) and (not current or current["account_id"] == account_id):
+            return False
+        if old_debit is not None or old_credit is not None:
+            if amounts != money_pair(old_debit, old_credit, label):
+                raise self._conflict(tx, f"رصيد أول المدة لـ «{label}»")
+        PermissionService.require(f"{PERM}.edit")
+        PermissionService.require(f"{PERM}.save")
+        if current:
+            PermissionService.require(f"{PERM}.unpost")
+        elif self.posting.repository.entry_id_for_source(DOC_TYPE, source, ex=tx):
+            raise BusinessError("قيد الافتتاح المستقل مش مطابق للطرف. راجع اليومية.")
+        date = current["entry_date"] if current else self.repository.today(tx)
+        self._check_year(tx, date)
+        if not (d or c):
+            return self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=source)
+        PermissionService.require(f"{PERM}.post")
+        if not account_id:
+            raise BusinessError("اختار مجموعة لها حساب رقابة.")
+        self.posting.post_document(
+            tx, doc_type=DOC_TYPE, source_id=source, source_no=f"OB-{kind[0].upper()}-{party_id}",
+            entry_date=date, description=f"رصيد أول المدة — {label}",
+            lines=[PostingLine("line", d - c, account_id=account_id, party=(kind, party_id)),
+                   PostingLine("opening", d - c)])
+        return True
+
     def set_party_balance(self, tx: Executor, kind: str, party_id: int, debit: Any, credit: Any,
                           old_debit: Any = None, old_credit: Any = None, label: str = "") -> bool:
         """خانة «رصيد أول المدة»: نفس سطر الطرف على حساب رقابة مجموعته (بيتنقل لو المجموعة اتغيّرت).
@@ -295,29 +410,38 @@ class OpeningBalanceService:
         label = label or PARTY_LABELS[kind]
         d, c = money_pair(debit, credit, f"رصيد أول المدة ({label})")
         # شاشات العملاء والموردين بتبعت الخانة حتى وهي فاضية. تصفير رصيد موجود يفضل خاضع لقفل المستند.
-        if not d and not c and self.repository.party_line(kind, int(party_id), ex=tx) is None:
+        source = self._supplement_source(kind, party_id)
+        if (not d and not c and self.repository.party_line(kind, int(party_id), ex=tx) is None
+                and not self.repository.supplement(kind, party_id, source, ex=tx)):
             return False
         try:
             header = self._lock(tx, draft=False, seed_missing=bool(d or c))
-            current = self.repository.party_line(kind, int(party_id), ex=tx, for_update=True)
+            state, current = self._party_state(kind, party_id, header, tx)
             account_id = self.repository.party_control_account(kind, int(party_id), ex=tx)
+            if state == "supplement":
+                return self._save_supplement(tx, kind, party_id, source, current, account_id, d, c,
+                                             old_debit, old_credit, label)
             cur_d = Decimal(current["debit"]) if current else ZERO
             cur_c = Decimal(current["credit"]) if current else ZERO
             same_amount = (cur_d, cur_c) == (d, c)
-            if same_amount and (current is None or current["account_id"] == account_id or header["status"] == "posted"):
+            if same_amount and (current is None or current["account_id"] == account_id or state == "posted"):
                 return False
-            if header["status"] == "posted":
+            if state == "posted":
                 raise BusinessError("مستند الأرصدة الافتتاحية مرحّل — رصيد أول المدة مايتعدّلش "
-                                    "(الغي ترحيل المستند الأول).")
+                                    "(عدّله من شاشة الأرصدة الافتتاحية بترحيل الفرق).")
             if old_debit is not None or old_credit is not None:
                 old = money_pair(old_debit, old_credit, f"رصيد أول المدة ({label})")
                 if old != (cur_d, cur_c):
                     raise self._conflict(tx, f"رصيد أول المدة لـ «{label}»")
-            change = {"line_id": current["id"] if current else None, "account_id": account_id,
+            PermissionService.require(f"{PERM}.edit")
+            PermissionService.require(f"{PERM}.save")
+            change = {"cost_center_id": (current or {}).get("cost_center_id"),
+                      "line_id": current["id"] if current else None, "account_id": account_id,
                       "party_kind": kind, "party_id": party_id, "debit": d, "credit": c,
                       "old_debit": cur_d, "old_credit": cur_c, "label": label,
                       "description": (current or {}).get("description")}
             old_line, new_line = self._apply(tx, change, 1)
+            self._sync_direct(tx, header["balance_date"], old_line, new_line)
             self.repository.touch(SESSION.user_id, ex=tx)
             after = self.repository.header(ex=tx)
             self._record(tx, "update", header, after, [old_line] if old_line else [], [new_line] if new_line else [])
@@ -328,12 +452,89 @@ class OpeningBalanceService:
         return True
 
     # ---- الترحيل / إلغاء الترحيل -------------------------------------------------
+    @staticmethod
+    def _journal_line(row: dict, amount: Decimal) -> PostingLine:
+        party = next(((k, row[c]) for k, c in PARTY_COLUMNS.items() if row.get(c)), None)
+        return PostingLine("line", amount, account_id=row["account_id"], party=party,
+                           cost_center_id=row["cost_center_id"], description=row.get("description"))
+
+    def _operation(self, tx: Executor, head: dict, description: str, lines: list[PostingLine]) -> int:
+        return self.posting.post_document(
+            tx, doc_type=DOC_TYPE, source_id=self.repository.operation_source(tx), source_no=SOURCE_NO,
+            entry_date=head["balance_date"], description=description, lines=lines, numbered=True)
+
+    def _verify_screen(self, tx: Executor, head: dict) -> None:
+        if not self.repository.screen_matches(head["balance_date"], tx):
+            raise BusinessError("صافي قيود الافتتاح مش مطابق للمستند. راجع اليومية والأرصدة قبل الترحيل.")
+
+    def adjust(self, changes: list[dict], expected_version: int) -> int | None:
+        """Post the net change per account, party and cost center without replacing earlier journals."""
+        for action in ("edit", "save", "post"):
+            PermissionService.require(f"{PERM}.{action}")
+        try:
+            with self.db.atomic() as tx:
+                head = self._lock(tx, draft=False)
+                self.guard.check(tx, head, expected_version, entity=ENTITY, entity_id=SOURCE_ID)
+                if head["status"] != "posted" or not expected_version:
+                    raise BusinessError("تعديل الفرق محتاج مستند مرحّل. حدّث الشاشة.")
+                if not changes:
+                    return None
+                self._check_year(tx, head["balance_date"])
+                # Only this transaction sees the temporary draft. No inventory or journal is unposted.
+                self.repository.set_status("draft", SESSION.user_id, ex=tx)
+                before, after = [], []
+                for i, change in enumerate(changes, 1):
+                    old, new = self._apply(tx, change, i)
+                    if old:
+                        before.append(old)
+                    if new:
+                        after.append(new)
+                totals = {}
+                rows = {}
+                for sign, batch in ((-1, before), (1, after)):
+                    for row in batch:
+                        key = (row["account_id"], row["cost_center_id"], *(row[c] for c in PARTY_COLUMNS.values()))
+                        totals[key] = totals.get(key, ZERO) + sign * (row["debit"] - row["credit"])
+                        rows[key] = row
+                posting = [self._journal_line(rows[k], amount) for k, amount in totals.items() if amount]
+                entry_id = None
+                if posting:
+                    posting.append(PostingLine("opening", sum(totals.values(), ZERO)))
+                    entry_id = self._operation(tx, head, "تعديل الأرصدة الافتتاحية", posting)
+                self._verify_screen(tx, head)
+                self.repository.finish_adjustment(head, SESSION.user_id, ex=tx)
+                self._record(tx, "update", head, self.repository.header(ex=tx), before, after)
+                return entry_id
+        except psycopg.errors.UniqueViolation as exc:
+            raise BusinessError("الرصيد مكرر. حدّث الشاشة وراجع السطور.") from exc
+        except psycopg.errors.RaiseException as exc:
+            raise _db_message(exc) from exc
+
     def _post(self, tx: Executor, head: dict[str, Any]) -> None:
         lines = self.repository.lines(ex=tx)
         stock = self.stock.lines(ex=tx)
         if not lines and not stock:
             raise BusinessError("مفيش ولا رصيد في المستند — اكتب الأرصدة الأول.")
         self._check_year(tx, head["balance_date"])
+        # Check older data before replacing any direct journals. No per-party queries here.
+        seen = self.repository.supplement_sources(tx)
+        for line in lines:
+            if line["section"] in ("cus", "sup"):
+                kind = "customer" if line["section"] == "cus" else "supplier"
+                key = self._supplement_source(kind, line[PARTY_COLUMNS[kind]])
+                if key in seen:
+                    raise BusinessError(f"رصيد افتتاحي مكرر للطرف «{line['party_name']}». راجع السطور قبل الترحيل.")
+                seen.add(key)
+        if not self.repository.screen_is_clear(tx):
+            raise BusinessError("فيه رصيد سابق باليومية مش مطابق لحالة المسودة. راجع قيود الافتتاح قبل الترحيل.")
+        direct = self.repository.direct_sources(tx)
+        if direct:
+            PermissionService.require(f"{PERM}.unpost")
+            by_source = {line["id"] + 1: line for line in lines}
+            for source in direct:
+                if not self._check_direct(tx, source, by_source.get(source), head["balance_date"]):
+                    raise BusinessError("فيه قيد افتتاحي من غير سطر مطابق في المستند.")
+                self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=source)
         posting: list[PostingLine] = []
         total = ZERO
         for s in stock:                                          # بضاعة أول المدة ← حساب المخزون من نوع الصنف
@@ -344,19 +545,17 @@ class OpeningBalanceService:
         for line in lines:
             amount = Decimal(line["debit"]) - Decimal(line["credit"])
             total += amount
-            party = next(((k, line[c]) for k, c in PARTY_COLUMNS.items() if line.get(c)), None)
-            posting.append(PostingLine("line", amount, account_id=line["account_id"], party=party,
-                                       cost_center_id=line["cost_center_id"], description=line["description"]))
+            posting.append(self._journal_line(line, amount))
         posting.append(PostingLine("opening", total))
         if any(Decimal(p.amount) for p in posting):              # كله صفر (بضاعة وهمي / بسعر صفر بس) ← مفيش قيد
-            self.posting.post_document(tx, doc_type=DOC_TYPE, source_id=SOURCE_ID, source_no=SOURCE_NO,
-                                       entry_date=head["balance_date"], description=DESCRIPTION, lines=posting)
+            self._operation(tx, head, DESCRIPTION, posting)
         if stock:
             self.ledger.post(tx, doc_type=STOCK_DOC, source_id=SOURCE_ID, source_no=SOURCE_NO,
                              movement_date=head["balance_date"],
                              lines=[StockLine(int(s["item_id"]), int(s["warehouse_id"]), Decimal(s["qty"]),
                                               s["stock_kind"], unit_cost=None if s["is_virtual"] else s["unit_cost"])
                                     for s in stock])
+        self._verify_screen(tx, head)
         self.repository.set_status("posted", SESSION.user_id, ex=tx)
         after = self.repository.header(ex=tx)
         self._record(tx, "post", head, after, [], [])
@@ -373,7 +572,7 @@ class OpeningBalanceService:
             raise _db_message(exc) from exc
 
     def unpost(self, expected_version: int | None = None) -> None:
-        """إلغاء الترحيل (بالصلاحية بس): القيد بيتمسح والمستند يرجع مسودة ويتعدّل."""
+        """إلغاء الترحيل (بالصلاحية بس): قيد عكسي والمستند يرجع مسودة ويتعدّل."""
         PermissionService.require(f"{PERM}.unpost")
         try:
             with self.db.atomic() as tx:
@@ -381,7 +580,14 @@ class OpeningBalanceService:
                 self.guard.check(tx, head, expected_version, entity=ENTITY, entity_id=SOURCE_ID)
                 if head["status"] != "posted":
                     raise BusinessError("مستند الأرصدة الافتتاحية مش مرحّل.")
-                self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=SOURCE_ID)
+                self._check_year(tx, head["balance_date"])
+                self._verify_screen(tx, head)
+                reverse = [self._journal_line(row, row["amount"])
+                           for row in self.repository.reversal_lines(head["balance_date"], tx)]
+                if reverse:
+                    self._operation(tx, head, "عكس الأرصدة الافتتاحية", reverse)
+                if not self.repository.screen_is_clear(tx):
+                    raise BusinessError("صافي قيود الافتتاح ما اتصفّرش بعد العكس. تم إلغاء العملية.")
                 self.ledger.remove(tx, doc_type=STOCK_DOC, source_id=SOURCE_ID,
                                    allow_negative=SESSION.can(f"{PERM}.negative"))
                 self.repository.set_status("draft", SESSION.user_id, ex=tx)

@@ -3,6 +3,20 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — إصدار ITEC 1.0.2 في app/__init__.py وتحديث packaging_win/verify_install.py وREADME. اختبار الترقية من 1.0.1 على قاعدة معزولة مع حفظ العميل والشعار والإعدادات واسترجاع SQL وإزالة التثبيت التجريبي. المثبّت محفوظ محليًا فقط.
+
+- 2026-12-20 — مراجعة معمارية الافتتاح في opening_balance_repository وopening_balance_service. إصلاح العكس مع اختلاف كود المصدر القديم ومنع اعتماد الفروق على أصل مفقود أو طرف غير مطابق. نجح 245 اختبارًا واختبار دورات مختلطة إضافي في test_opening_balances، بما فيها اختبارات المخزون وميزان المراجعة.
+
+- 2026-12-20 — ترقيم قيود شاشة الافتتاح من عداد اليومية وتسجيل الفروق والعكس مع الاحتفاظ بالأصل في opening_balance_service وposting_service وطبقة المستودعات وشاشتي الافتتاح واليومية. اختبارات الشاشة والميزان والتزامن في test_opening_balances وtest_opening_stock وقياس direct_opening.
+
+- 2026-12-20 — تثبيت هوية رصيد العميل والمورد عند تغيير حساب رقابة المجموعة في opening_balance_repository وopening_balance_service، واختبار منع تكرار الرصيد وتغيّر الحساب في test_opening_balances.
+
+- 2026-12-20 — إصلاح حفظ عميل أو مورد جديد بمبلغ 1650 بعد ترحيل OB في opening_balance_service وopening_balance_repository وopening_field. اختبارات الشاشة وإعادة الترحيل في test_opening_balances وقياس direct_opening.
+
+- 2026-12-20 — ترحيل أول المدة من العميل والمورد في opening_balance_service وopening_balance_repository وopening_field وشاشة الافتتاح وخدمات الطرفين. اختبارات test_opening_balances وقياس perf_tests/direct_opening.py.
+
+- 2026-12-20 — إصلاح الدخول المباشر للأرصدة الافتتاحية بدون رأس في opening_balances_screen وopening_balance_service وopening_balance_repository. اختبار إدخال 5000 بالماوس والكيبورد والحفظ والترحيل والتعارض في test_opening_balances.py.
+
 - 2026-12-20 — ITEC 1.0.1 على main. تضمين pg_dump في packaging_win وتحديث اختبار التثبيت والاسترجاع. إصلاح أول رصيد مدين أو دائن في opening_balance_repository وopening_balance_service مع اختبار 5000 من الشاشتين والتزامن بجهازين.
 
 - 2026-12-20 — إصلاح حفظ العميل والمورد بدون رصيد عند غياب مستند الافتتاح في opening_balance_service.py مع اختبارات test_opening_balances.py. زمن فحص الخانة الفارغة على erp_perf_test بالمللي ثانية أول مرة ثم التكرار للعميل 6.25 و0.25 وللمورد 4.39 و0.22.

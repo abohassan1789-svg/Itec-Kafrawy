@@ -53,7 +53,7 @@ class OpeningBalanceField(QWidget):
         self._posted = False
         self.amount.clear()
         self.side.setCurrentIndex(self.side.findData(self.default_side))
-        self.note.setText("بيتسجل سطر في مستند «الأرصدة الافتتاحية» (نفس السطر لو اتعدّل من هناك).")
+        self.note.setText("الرصيد بيترحّل تلقائي. لو الافتتاح العام مرحّل، القيد الجديد بتاريخ اليوم.")
         self.note.setStyleSheet(f"color:{MUTED}; font-weight:600;")
 
     def load(self, record: dict[str, Any]) -> None:
@@ -66,10 +66,13 @@ class OpeningBalanceField(QWidget):
         when = record.get("opening_date")
         date_text = f" بتاريخ ⁦{when:%d/%m/%Y}⁩" if when else ""
         if self._posted:
-            self.note.setText(f"🔒 مستند الأرصدة الافتتاحية مرحّل{date_text} — الرصيد مايتعدّلش (الغي ترحيل المستند الأول).")
+            self.note.setText(f"🔒 مستند الأرصدة الافتتاحية مرحّل{date_text} — عدّل الرصيد من شاشة الأرصدة الافتتاحية بترحيل الفرق.")
             self.note.setStyleSheet(f"color:{LOCKED}; font-weight:800;")
         else:
-            self.note.setText(f"سطر في مستند «الأرصدة الافتتاحية»{date_text} (مسودة) — التعديل هنا = نفس السطر هناك.")
+            state = "مرحّل لليومية" if record.get("opening_direct") else ("مسودة" if d or c else "رصيد أول المدة")
+            if record.get("opening_status") == "supplement":
+                state = "قيد مستقل مرحّل" if d or c else "الرصيد الجديد هيترحّل بتاريخ اليوم"
+            self.note.setText(f"{state}{date_text} — تغيير الرصيد هنا بيحدّث اليومية تلقائي.")
             self.note.setStyleSheet(f"color:{MUTED}; font-weight:600;")
 
     def set_editing(self, editing: bool) -> None:

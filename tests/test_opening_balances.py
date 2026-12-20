@@ -209,7 +209,7 @@ def test_post_and_unpost(env):
     h = header(db)
     assert h["status"] == "posted" and h["posted_at"] is not None
     entry = db.fetch_one("SELECT * FROM acc.journal_entries WHERE source_type = 'opening_balance'")
-    assert entry["status"] == "posted" and entry["source_no"] == "OB" and entry["entry_no"] is None
+    assert entry["status"] == "posted" and entry["source_no"] == "OB" and entry["entry_no"].startswith("JV-")
     assert entry["entry_date"] == D and entry["total_debit"] == Decimal("29300.00")
     plug = db.fetch_one("SELECT l.debit, l.credit FROM acc.journal_lines l JOIN acc.accounts a ON a.id = l.account_id "
                         "WHERE l.entry_id = %s AND a.code = '34'", [entry["id"]])
@@ -218,10 +218,10 @@ def test_post_and_unpost(env):
     # المرحّل مقفول
     with pytest.raises(BusinessError, match="الغي ترحيله الأول"):
         service.save(None, [change(service.section_rows("trs")[0], "1")], None)
-    # إلغاء الترحيل ← القيد اتمسح والمستند مسودة
+    # إلغاء الترحيل يحفظ القيد وعكسه
     service.unpost(header(db)["row_version"])
     assert header(db)["status"] == "draft"
-    assert one(db, "SELECT count(*) FROM acc.journal_entries WHERE source_type = 'opening_balance'") == 0
+    assert one(db, "SELECT count(*) FROM acc.journal_entries WHERE source_type = 'opening_balance'") == 2
     # حفظ + ترحيل مرة واحدة
     service.save(None, [change(service.section_rows("trs")[0], "30000")], header(db)["row_version"], post=True)
     assert header(db)["status"] == "posted"
@@ -266,11 +266,36 @@ def test_party_screen_without_opening_document(env, party):
         side = "debit" if party == "customer" else "credit"
         assert screen.current_record["opening_" + side] == Decimal("5000.00")
         assert header(db)["status"] == "draft"
-        screen.edit_record()
-        screen.opening_field.amount.setText("5500")
-        screen.save()
+        from app.services.statement_service import StatementService
+        from app.services.customer_statement_service import CustomerStatementService
+        from app.services.supplier_statement_service import SupplierStatementService
+        detailed = CustomerStatementService(db) if party == "customer" else SupplierStatementService(db)
+        day = header(db)["balance_date"]
+        for amount in (5000, 5500):
+            if amount == 5500:
+                screen.edit_record()
+                screen.opening_field.amount.setText("5500")
+                screen.save()
+            entry = db.fetch_one("SELECT * FROM acc.journal_entries WHERE source_type='opening_balance'")
+            assert entry["status"] == "posted" and entry["total_debit"] == entry["total_credit"] == amount
+            plug = db.fetch_one("SELECT l.* FROM acc.journal_lines l JOIN acc.accounts a ON a.id=l.account_id "
+                                "WHERE a.code='34' AND l.entry_id=%s", [entry["id"]])
+            assert plug["credit" if side == "debit" else "debit"] == amount
+            report = StatementService(db).statement(party, saved, day, day)
+            assert detailed.statement(saved, day, day)["end"] == amount  # المورد دائن بالموجب في كشفه
+            assert report[side] == amount and report["end"] == (amount if side == "debit" else -amount)
+
         assert screen.load(saved) and screen.current_record["opening_" + side] == Decimal("5500.00")
         assert db.fetch_value("SELECT count(*) FROM acc.opening_balance_lines") == 1
+        assert db.fetch_value("SELECT count(*) FROM acc.journal_entries WHERE source_type='opening_balance'") == 1
+        screen.edit_record()
+        screen.opening_field.side.setCurrentIndex(1 - screen.opening_field.side.currentIndex())
+        screen.save()
+        assert detailed.statement(saved, day, day)["end"] == -5500
+        screen.edit_record()
+        screen.opening_field.amount.clear()
+        screen.save()
+        assert detailed.statement(saved, day, day)["end"] == 0
         assert not db.fetch_value("SELECT count(*) FROM acc.journal_entries WHERE source_type='opening_balance'")
     finally:
         screen.deleteLater()
@@ -325,6 +350,7 @@ def test_zero_still_clears_existing_party_balance(env):
     with db.atomic() as tx:
         assert service.set_party_balance(tx, "customer", cid, "", "", 100, 0)
     assert service.repository.party_line("customer", cid) is None
+    assert not service.repository.direct_sources()
 
 
 def test_party_screens(env):
@@ -442,8 +468,495 @@ def test_screen(env):
     assert [r["account_code"] for r in OpeningBalanceService(db).section_rows("oth")] == ["1201"]
     # ترحيل من العرض ← القيد · وإلغاء الترحيل
     screen.post_document()
-    assert header(db)["status"] == "posted" and not screen.edit_button.isEnabled()
+    assert header(db)["status"] == "posted" and screen.edit_button.isEnabled()
     assert screen.unpost_button.isEnabled()
     screen.unpost_document()
     assert header(db)["status"] == "draft"
     screen.close()
+
+
+def test_first_opening_direct_from_screen(env, qapp):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QLineEdit
+    from PySide6.QtCore import Qt
+    from app.ui.screens.opening_balances_screen import OpeningBalancesScreen, M_DR, M_CR
+
+    db = env["db"]
+    db.execute("TRUNCATE acc.opening_balances")
+    screen = OpeningBalancesScreen(env["service"])
+    try:
+        screen.show()
+        qapp.processEvents()
+        assert screen.edit_button.isEnabled() and not screen.post_button.isEnabled()
+        assert not header(db)
+        screen.show_section("cus")
+        screen.edit_button.click()
+        assert screen.mode == "edit"
+        assert screen.section_table.item(0, M_DR).flags() & Qt.ItemIsEditable
+        screen.set_amount(0, "dr", "5000")
+        screen.cancel()
+        assert not header(db) and not screen.post_button.isEnabled()
+        screen.edit_button.click()
+        screen.date_edit.setDate(D)
+        screen.show_section("cus")
+        table = screen.section_table
+        cell = table.visualItemRect(table.item(0, M_DR)).center()
+        QTest.mouseClick(table.viewport(), Qt.LeftButton, pos=cell)
+        editor = table.findChild(QLineEdit)
+        assert editor is not None
+        QTest.keyClicks(editor, "5000")
+        QTest.keyClick(editor, Qt.Key_Return)
+        qapp.processEvents()
+        assert "5,000.00" in screen.balance_label.text()
+        screen.show_section("sup")
+        assert screen.section_table.item(0, M_CR).flags() & Qt.ItemIsEditable
+        screen.set_amount(0, "cr", "700")
+        screen.save_button.click()
+        assert env["shown"][-1] == "saved" and screen.mode == "view"
+        assert header(db)["balance_date"] == D and header(db)["status"] == "draft"
+        assert screen.post_button.isEnabled()
+        screen.refresh_screen()
+        doc = env["service"].get_document()
+        assert doc["total_debit"] == 5000 and doc["total_credit"] == 700
+        screen.post_button.click()
+        assert header(db)["status"] == "posted" and screen.edit_button.isEnabled()
+    finally:
+        screen.deleteLater()
+
+def test_first_opening_rejects_stale_unsaved_screen(env):
+    db, service = env["db"], env["service"]
+    db.execute("TRUNCATE acc.opening_balances")
+    service.save({"balance_date": D, "notes": "أول جهاز"}, [], expected_version=0)
+    with pytest.raises(ConcurrentEditError):
+        service.save({"balance_date": D, "notes": "تاني جهاز"}, [], expected_version=0)
+    assert header(db)["notes"] == "أول جهاز"
+
+
+def test_direct_isolation_and_consolidation(env):
+    db, service = env["db"], env["service"]
+    cid = cash_customer(db)
+    service.save(None, [change(service.section_rows("sup")[0], "", "700")])
+    with db.atomic() as tx:
+        assert service.set_party_balance(tx, "customer", cid, "", "5000", 0, 0)
+        assert not service.set_party_balance(tx, "customer", cid, "", "5000", 0, 5000)
+    assert len(service.repository.direct_sources()) == 1
+    assert not db.fetch_value("SELECT count(*) FROM acc.journal_lines WHERE supplier_id IS NOT NULL")
+    version = header(db)["row_version"]
+    moved = dt.date(2026, 2, 1)
+    service.save({"balance_date": moved}, [], version)
+    assert db.fetch_value("SELECT entry_date FROM acc.journal_entries WHERE source_type='opening_balance'") == moved
+    with pytest.raises(ConcurrentEditError):
+        service.save(None, [], version, post=True)
+    service.save(None, [change(row_of(service.section_rows("cus"), code="0"), "5100")])
+    assert db.fetch_value("SELECT sum(debit-credit) FROM acc.journal_lines WHERE customer_id=%s", [cid]) == 5100
+    service.post(header(db)["row_version"])
+    assert not service.repository.direct_sources()
+    assert db.fetch_value("SELECT count(*) FROM acc.journal_entries WHERE source_type='opening_balance'") == 1
+    assert db.fetch_value("SELECT sum(debit-credit) FROM acc.journal_lines WHERE customer_id=%s", [cid]) == 5100
+    assert db.fetch_value("SELECT sum(credit-debit) FROM acc.journal_lines WHERE supplier_id IS NOT NULL") == 700
+    service.unpost(header(db)["row_version"])
+    assert db.fetch_value("SELECT count(*) FROM acc.journal_entries WHERE source_type='opening_balance'") == 2
+    assert db.fetch_value("SELECT sum(debit-credit) FROM acc.journal_lines WHERE customer_id=%s", [cid]) == 0
+
+
+def test_direct_permission_rollback(env):
+    db, service = env["db"], env["service"]
+    cid = cash_customer(db)
+    user = {"id": SESSION.user_id, "username": "clerk", "is_admin": False, "full_access": False}
+    codes = {"acc.opening_balances.edit", "acc.opening_balances.save"}
+    SESSION.start(user, codes)
+    with pytest.raises(PermissionDenied), db.atomic() as tx:
+        service.set_party_balance(tx, "customer", cid, 5000, 0, 0, 0)
+    assert not service.repository.party_line("customer", cid)
+    SESSION.start(user, codes | {"acc.opening_balances.post"})
+    with db.atomic() as tx:
+        service.set_party_balance(tx, "customer", cid, 5000, 0, 0, 0)
+    with pytest.raises(PermissionDenied), db.atomic() as tx:
+        service.set_party_balance(tx, "customer", cid, 0, 0, 5000, 0)
+    assert service.party_balance("customer", cid)["debit"] == 5000
+    assert len(service.repository.direct_sources()) == 1
+
+
+def test_direct_closed_year(env):
+    from tests.helpers import raw_close_year
+    db, service = env["db"], env["service"]
+    raw_close_year(db, "2026")
+    with pytest.raises(BusinessError, match="مقفولة"), db.atomic() as tx:
+        service.set_party_balance(tx, "supplier", cash_supplier(db), 5000, 0, 0, 0)
+    assert not service.repository.direct_sources()
+    assert not service.repository.lines()
+
+
+def test_direct_same_party_devices(env):
+    from tests.helpers import run_two_devices
+    db, first = env["db"], env["service"]
+    cid = cash_customer(db)
+    second = OpeningBalanceService(Database(db.settings))
+
+    def save(service, amount):
+        with service.db.atomic() as tx:
+            service.set_party_balance(tx, "customer", cid, amount, 0, 0, 0)
+
+    try:
+        results = run_two_devices(
+            (lambda: save(first, 5000), first.repository, "header"),
+            (lambda: save(second, 6000), second.repository, "header"))
+        assert results.count("ok") == 1 and any("ConcurrentEditError" in r for r in results)
+        assert len(first.repository.direct_sources()) == 1
+        assert first.party_balance("customer", cid)["debit"] == db.fetch_value(
+            "SELECT sum(debit) FROM acc.journal_lines WHERE customer_id=%s", [cid])
+    finally:
+        second.db.close()
+
+
+@pytest.mark.parametrize("kind", ["customer", "supplier"])
+def test_new_party_after_posted_ob(env, kind):
+    from app.ui.screens.customers_screen import CustomersScreen
+    from app.ui.screens.suppliers_screen import SuppliersScreen
+    from app.services.statement_service import StatementService
+    from tests.helpers import raw_close_year
+
+    db, service = env["db"], env["service"]
+    fill(env)
+    service.save({"balance_date": dt.date(2025, 1, 1)}, [], header(db)["row_version"], post=True)
+    raw_close_year(db, "2025")
+    original = header(db)
+    journal = service.posting.entry_for("opening_balance", 1)
+    screen = CustomersScreen(CustomerService(db)) if kind == "customer" else SuppliersScreen(SupplierService(db))
+    try:
+        screen.new_record()
+        screen.name_ar.setText("طرف جديد بعد الترحيل")
+        screen.opening_field.amount.setText("1650")
+        screen.save()
+        assert screen.mode == "view", env["shown"]
+        key = screen.current_id
+        today = db.fetch_value("SELECT CURRENT_DATE")
+        for amount in (1650, 1650, 5000, 0):
+            assert screen.load(key)
+            screen.edit_record()
+            assert screen.opening_field.amount.isEnabled()
+            screen.opening_field.amount.setText(str(amount))
+            screen.save()
+            assert screen.mode == "view", env["shown"]
+            assert screen.load(key)
+            side = "debit" if kind == "customer" else "credit"
+            assert screen.current_record["opening_" + side] == amount
+            assert StatementService(db).statement(kind, key, today, today)[side] == amount
+            entries = db.fetch_all("SELECT * FROM acc.journal_entries WHERE source_type='opening_balance' AND source_id<>1")
+            assert len(entries) == int(bool(amount))
+            if amount:
+                assert entries[0]["status"] == "posted" and entries[0]["entry_date"] == today
+                assert entries[0]["total_debit"] == entries[0]["total_credit"] == amount
+            assert original == header(db)
+            assert journal == service.posting.entry_for("opening_balance", 1)
+    finally:
+        screen.deleteLater()
+
+
+def test_supplement_survives_ob_cycle(env):
+    db, service = env["db"], env["service"]
+    cid = cash_customer(db)
+    service.save(None, [change(service.section_rows("trs")[0], "100")], post=True)
+    with db.atomic() as tx:
+        service.set_party_balance(tx, "customer", cid, 1650, 0, 0, 0)
+    with pytest.raises(ConcurrentEditError), db.atomic() as tx:
+        service.set_party_balance(tx, "customer", cid, 2000, 0, 0, 0)
+    service.unpost(header(db)["row_version"])
+    with pytest.raises(BusinessError, match="مستقل"):
+        service.save(None, [change(row_of(service.section_rows("cus"), code="0"), "1650")])
+    service.post(header(db)["row_version"])
+    assert db.fetch_value("SELECT sum(debit-credit) FROM acc.journal_lines WHERE customer_id=%s", [cid]) == 1650
+    assert service.party_balance("customer", cid)["debit"] == 1650
+    assert db.fetch_value("SELECT sum(l.credit-l.debit) FROM acc.journal_lines l JOIN acc.accounts a "
+                          "ON a.id=l.account_id JOIN acc.journal_entries e ON e.id=l.entry_id "
+                          "WHERE a.code='34' AND e.source_id<0") == 1650
+    SESSION.start({"id": SESSION.user_id, "username": "clerk", "is_admin": False, "full_access": False},
+                  {"acc.opening_balances.edit", "acc.opening_balances.save", "acc.opening_balances.post"})
+    with pytest.raises(PermissionDenied), db.atomic() as tx:
+        service.set_party_balance(tx, "customer", cid, 0, 0, 1650, 0)
+    assert service.party_balance("customer", cid)["debit"] == 1650
+
+
+@pytest.mark.parametrize("kind,section,code", [("customer", "cus", "1103"), ("supplier", "sup", "2101")])
+@pytest.mark.parametrize("posted", [True, False])
+def test_control_change_preserves_identity(env, kind, section, code, posted):
+    from tests.test_customer_groups import sub_account as customer_accounts
+    from tests.test_supplier_groups import sub_account as supplier_accounts
+    from app.services.statement_service import StatementService
+
+    db, service = env["db"], env["service"]
+    customer = kind == "customer"
+    setup = customer_accounts if customer else supplier_accounts
+    old, new = setup(db, {code: acc(db, code)})
+    key = cash_customer(db) if customer else cash_supplier(db)
+    side = "debit" if customer else "credit"
+    with db.atomic() as tx:
+        service.set_party_balance(tx, kind, key, 5000 if customer else 0, 0 if customer else 5000, 0, 0)
+    if posted:
+        service.post(header(db)["row_version"])
+    before = service.repository.party_line(kind, key)
+    db.execute(f"UPDATE party.{kind}_groups SET control_account_id=%s WHERE control_account_id=%s", [new, old])
+    card = CustomerService(db).get_customer(key) if customer else SupplierService(db).get_supplier(key)
+    assert card["opening_" + side] == 5000
+    assert card["opening_status"] == ("posted" if posted else "draft")
+    row = row_of(service.section_rows(section), ref_id=key)
+    assert row["account_id"] == old and row["line_id"] == before["id"] and row[side] == 5000
+    assert service.get_document()["sections"][section][side] == 5000
+    assert not service.section_rows("oth")
+    with pytest.raises(BusinessError), db.atomic() as tx:
+        service.set_party_balance(tx, kind, key, 1650, 0, 0, 0)
+    assert StatementService(db).statement(kind, key, D, D)[side] == 5000
+    if not posted:
+        with pytest.raises(BusinessError, match="مايتكررش"):
+            service.save(None, [{"account_id": new, "party_kind": kind, "party_id": key,
+                                 "debit": 1650, "new_row": True}])
+        with db.atomic() as tx:
+            service.set_party_balance(tx, kind, key, 1650, 0, before["debit"], before["credit"])
+        updated = service.repository.party_line(kind, key)
+        assert updated["id"] == before["id"] and updated["account_id"] == new
+        assert StatementService(db).statement(kind, key, D, D)["end"] == 1650
+    assert len(service.repository.party_lines(kind, key)) == 1
+    assert db.fetch_value("SELECT count(*) FROM acc.journal_entries WHERE source_type='opening_balance'") == 1
+
+
+def test_legacy_duplicate_control_rows_fail_closed(env):
+    from tests.test_customer_groups import sub_account
+    db, service = env["db"], env["service"]
+    cid = cash_customer(db)
+    first, second = sub_account(db, {"1103": acc(db, "1103")})
+    for account in (first, second):
+        db.execute("INSERT INTO acc.opening_balance_lines (customer_id, account_id, debit) VALUES (%s,%s,5000)",
+                   [cid, account])
+    with pytest.raises(BusinessError, match="أكتر من رصيد"):
+        service.party_balance("customer", cid)
+    with pytest.raises(BusinessError, match="مكرر"):
+        service.post(header(db)["row_version"])
+    assert header(db)["status"] == "draft"
+    assert not db.fetch_value("SELECT count(*) FROM acc.journal_entries WHERE source_type='opening_balance'")
+
+
+def test_numbered_screen_deltas_and_trial_balance(env):
+    from app.services.trial_balance_service import TrialBalanceService
+    from app.services.statement_service import StatementService
+    from app.ui.screens.opening_balances_screen import OpeningBalancesScreen
+    from tests.test_journal_entries import raw_entry, post_sql
+
+    db, service = env["db"], env["service"]
+    cid = cash_customer(db)
+    post_sql(db, raw_entry(db, D))
+    service.save(None, [change(row_of(service.section_rows("cus"), code="0"), "5000")], post=True)
+    original = service.posting.entry_for("opening_balance", 1)
+    screen = OpeningBalancesScreen(service)
+    try:
+        numbers = [screen.number_edit.text()]
+        assert original["entry_no"] == numbers[0]
+        for amount, delta in [(6500, 1500), (6500, 0), (4200, -2300), (-300, -4500), (0, 300)]:
+            screen.edit_button.click()
+            assert screen.mode == "edit" and not screen.date_edit.isEnabled()
+            screen.show_section("cus")
+            i = next(i for i, row in enumerate(screen.section_rows) if row["ref_id"] == cid)
+            screen.set_amount(i, "dr" if amount >= 0 else "cr", str(abs(amount)))
+            screen.save_button.click()
+            assert screen.mode == "view", env["shown"]
+            if delta:
+                number = screen.number_edit.text()
+                assert number not in numbers and number.startswith("JV-")
+                numbers.append(number)
+                rows = db.fetch_all("SELECT a.code, l.debit-l.credit AS net FROM acc.journal_entries e "
+                                    "JOIN acc.journal_lines l ON l.entry_id=e.id JOIN acc.accounts a ON a.id=l.account_id "
+                                    "WHERE e.entry_no=%s AND e.status='posted'", [number])
+                assert {r["code"]: r["net"] for r in rows} == {"1103": delta, "34": -delta}
+            assert db.fetch_value("SELECT count(*) FROM acc.journal_entries WHERE source_no='OB'") == len(numbers)
+            assert service.posting.entry_for("opening_balance", 1) == original
+            assert StatementService(db).statement("customer", cid, D, D)["end"] == amount
+            trial = TrialBalanceService(db).trial_balance(D, D, show_zero=True)
+            assert trial["balanced"]
+            account = row_of(trial["accounts"], code="1103")
+            assert account["ed"] - account["ec"] == amount
+        assert db.fetch_value("SELECT count(DISTINCT entry_no) FROM acc.journal_entries") == len(numbers) + 1
+    finally:
+        screen.deleteLater()
+
+
+def test_numbered_adjustment_concurrency_and_reversal(env):
+    from tests.helpers import run_two_devices
+    db, first = env["db"], env["service"]
+    first.post(fill(env))
+    version = header(db)["row_version"]
+    other = OpeningBalanceService(Database(db.settings))
+    row = row_of(first.section_rows("cus"), code="0")
+    try:
+        results = run_two_devices(
+            (lambda: first.adjust([change(row, "6500")], version), first.repository, "header"),
+            (lambda: other.adjust([change(row, "7000")], version), other.repository, "header"))
+        assert results.count("ok") == 1 and any("ConcurrentEditError" in r for r in results)
+    finally:
+        other.db.close()
+    first.unpost(header(db)["row_version"])
+    assert not db.fetch_all("SELECT account_id FROM acc.journal_lines GROUP BY account_id HAVING sum(debit-credit)<>0")
+    first.post(header(db)["row_version"])
+    assert db.fetch_value("SELECT count(DISTINCT entry_no) FROM acc.journal_entries") == 4
+    assert db.fetch_value("SELECT sum(debit-credit) FROM acc.journal_lines WHERE customer_id=%s",
+                          [cash_customer(db)]) == first.party_balance("customer", cash_customer(db))["debit"]
+
+
+def test_numbered_manual_and_opening_simultaneous(env):
+    from app.services.journal_service import JournalService
+    from app.ui.screens.journal_entries_screen import JournalEntriesScreen
+    from tests.helpers import run_two_devices
+    from tests.test_journal_entries import raw_entry
+    db, service = env["db"], env["service"]
+    version = fill(env)
+    manual_id = raw_entry(db, D)
+    second = Database(db.settings)
+    manual = JournalService(second)
+    try:
+        assert run_two_devices(
+            (lambda: service.post(version), service.repository, "header"),
+            (lambda: manual.post(manual_id), manual.repository, "get_entry")) == ["ok", "ok"]
+    finally:
+        second.close()
+    entries = db.fetch_all("SELECT * FROM acc.journal_entries ORDER BY entry_no")
+    assert [e["entry_no"] for e in entries] == ["JV-2026-00001", "JV-2026-00002"]
+    entry = row_of(entries, source_no="OB")
+    screen = JournalEntriesScreen(JournalService(db))
+    try:
+        assert screen.load(entry["id"])
+        assert screen.number_edit.text() == entry["entry_no"]
+        assert screen.format_cell("entry_no", entry["entry_no"], entry) == entry["entry_no"]
+    finally:
+        screen.deleteLater()
+
+
+def test_adjustment_atomicity_permission_and_year(env):
+    from tests.helpers import raw_close_year
+    db, service = env["db"], env["service"]
+    service.post(fill(env))
+    before = header(db)
+    changes = [change(service.section_rows("trs")[0], "100")]
+    with pytest.raises(BusinessError):
+        service.adjust(changes + [{"debit": 100}], before["row_version"])
+    assert header(db) == before
+    assert service.section_rows("trs")[0]["debit"] == 24300
+    raw_close_year(db, "2026")
+    with pytest.raises(BusinessError, match="مقفولة"):
+        service.adjust(changes, before["row_version"])
+    SESSION.start({"id": SESSION.user_id, "username": "clerk", "is_admin": False, "full_access": False},
+                  {"acc.opening_balances.edit", "acc.opening_balances.save"})
+    with pytest.raises(PermissionDenied):
+        service.adjust(changes, before["row_version"])
+    assert header(db) == before
+    assert db.fetch_value("SELECT count(*) FROM acc.journal_entries") == 1
+
+
+def test_adjust_rejects_missing_initial_journal(env):
+    db, service = env["db"], env["service"]
+    service.save(None, [change(row_of(service.section_rows("cus"), code="0"), "5000")])
+    # An inconsistent imported document must never result in just the delta reaching the ledger.
+    db.execute("UPDATE acc.opening_balances SET status='posted', posted_at=now()")
+    head = header(db)
+    row = row_of(service.section_rows("cus"), code="0")
+    with pytest.raises(BusinessError, match="مطابق"):
+        service.adjust([change(row, "6500")], head["row_version"])
+    assert header(db) == head
+    assert service.party_balance("customer", cash_customer(db))["debit"] == 5000
+    assert not db.fetch_value("SELECT count(*) FROM acc.journal_entries")
+
+
+def test_legacy_source_label_cannot_double_balance(env):
+    from app.services.posting_service import PostingLine
+    from app.services.trial_balance_service import TrialBalanceService
+    db, service = env["db"], env["service"]
+    cid = cash_customer(db)
+    service.save(None, [change(row_of(service.section_rows("cus"), code="0"), "5000")])
+    with db.atomic() as tx:
+        service.posting.post_document(
+            tx, doc_type="opening_balance", source_id=1, source_no="OB-2026", entry_date=D,
+            description="افتتاح", lines=[
+                PostingLine("line", 5000, account_id=acc(db, "1103"), party=("customer", cid)),
+                PostingLine("opening", 5000)])
+        service.repository.set_status("posted", SESSION.user_id, tx)
+    service.adjust([change(row_of(service.section_rows("cus"), code="0"), "6500")], header(db)["row_version"])
+    service.unpost(header(db)["row_version"])
+    service.post(header(db)["row_version"])
+    trial = TrialBalanceService(db).trial_balance(D, D)
+    assert trial["balanced"]
+    assert row_of(trial["accounts"], code="1103")["ed"] == 6500
+    assert row_of(trial["accounts"], code="34")["ec"] == 6500
+
+
+def test_wrong_direct_party_same_amount_is_not_consolidated(env):
+    from app.services.posting_service import PostingLine
+    db, service = env["db"], env["service"]
+    cid = cash_customer(db)
+    service.save(None, [change(row_of(service.section_rows("cus"), code="0"), "5000")])
+    line_id = service.repository.party_line("customer", cid)["id"]
+    other = one(db, "INSERT INTO party.customers (code, name_ar, group_id, currency_code) "
+                    "VALUES ('99', 'طرف آخر', (SELECT group_id FROM party.customers WHERE code='0'), 'EGP') "
+                    "RETURNING id")
+    with db.atomic() as tx:
+        service.posting.post_document(tx, doc_type="opening_balance", source_id=line_id+1,
+            source_no=f"OB-{line_id}", entry_date=D, description="افتتاح",
+            lines=[PostingLine("line", 5000, account_id=acc(db, "1103"), party=("customer", other)),
+                   PostingLine("opening", 5000)])
+    with pytest.raises(BusinessError, match="مطابق"):
+        service.post(header(db)["row_version"])
+    assert header(db)["status"] == "draft"
+    assert db.fetch_value("SELECT sum(debit-credit) FROM acc.journal_lines WHERE customer_id=%s", [other]) == 5000
+    assert not db.fetch_value("SELECT count(*) FROM acc.journal_lines WHERE customer_id=%s", [cid])
+
+
+def test_equal_totals_wrong_party_rejected_on_adjust_and_reverse(env):
+    from app.services.posting_service import PostingLine
+    db, service = env["db"], env["service"]
+    service.save(None, [change(row_of(service.section_rows("cus"), code="0"), "5000")])
+    with db.atomic() as tx:
+        service.posting.post_document(tx, doc_type="opening_balance", source_id=1, source_no="OB",
+            entry_date=D, description="افتتاح", lines=[
+                PostingLine("line", 5000, account_id=acc(db, "110101")), PostingLine("opening", 5000)])
+        service.repository.set_status("posted", SESSION.user_id, tx)
+    original = header(db)
+    with pytest.raises(BusinessError, match="مطابق"):
+        service.adjust([change(row_of(service.section_rows("cus"), code="0"), "6500")], original["row_version"])
+    with pytest.raises(BusinessError, match="مطابق"):
+        service.unpost(original["row_version"])
+    assert header(db) == original
+    assert db.fetch_value("SELECT count(*) FROM acc.journal_entries") == 1
+
+
+def test_mixed_opening_cycles_match_each_trial_account(env):
+    """Equal opposing edits, fractions and sign changes must survive repeated reversals."""
+    from app.services.trial_balance_service import TrialBalanceService
+    from app.services.statement_service import StatementService
+    db, service = env["db"], env["service"]
+    ledger = StatementService(db)
+    trial = TrialBalanceService(db)
+    cid, sid = cash_customer(db), cash_supplier(db)
+    service.post(fill(env))
+    keys = ("1103", "2101", "110101")
+
+    def check(values):
+        result = trial.trial_balance(D, D, show_zero=True)
+        assert result["balanced"]
+        for code, expected in zip((*keys, "34"), (*values, -sum(values))):
+            account = row_of(result["accounts"], code=code)
+            assert account["ed"] - account["ec"] == expected, code
+        assert ledger.statement("customer", cid, D, D)["end"] == values[0]
+        assert ledger.statement("supplier", sid, D, D)["end"] == values[1]
+
+    for raw in (("6500", "-3300", "24300"), ("6500.01", "-6500.01", "0"),
+                ("-250.15", "250.15", "100"), ("0", "0", "0"), ("5000", "-1800", "24300")):
+        values = tuple(map(Decimal, raw))
+        rows = (row_of(service.section_rows("cus"), ref_id=cid), row_of(service.section_rows("sup"), ref_id=sid),
+                row_of(service.section_rows("trs"), account_code=keys[2]))
+        changes = [change(r, max(v, 0), max(-v, 0)) for r, v in zip(rows, values)]
+        service.adjust(changes, header(db)["row_version"])
+        check(values)
+        if any(values):
+            service.unpost(header(db)["row_version"])
+            check((0, 0, 0))
+            service.post(header(db)["row_version"])
+            check(values)
+    entries = db.fetch_all("SELECT entry_no, total_debit, total_credit FROM acc.journal_entries")
+    assert all(e["entry_no"] and e["total_debit"] == e["total_credit"] > 0 for e in entries)
+    assert len({e["entry_no"] for e in entries}) == len(entries)

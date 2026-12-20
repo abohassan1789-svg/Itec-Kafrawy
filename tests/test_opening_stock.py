@@ -254,7 +254,8 @@ def test_post_with_opening_balances(env):
     # إلغاء الترحيل بيطلّع الحركات
     env["ob"].unpost()
     assert db.fetch_value("SELECT count(*) FROM inv.stock_movements WHERE source_type = 'opening_stock'") == 0
-    assert db.fetch_value("SELECT count(*) FROM acc.journal_entries WHERE source_type = 'opening_balance'") == 0
+    assert db.fetch_value("SELECT count(*) FROM acc.journal_entries WHERE source_type = 'opening_balance'") == 2
+    assert not db.fetch_all("SELECT account_id FROM acc.journal_lines GROUP BY account_id HAVING sum(debit-credit)<>0")
     put(env, env["item"], "11", "100")
 
 
@@ -584,3 +585,21 @@ def test_opening_balances_screen_inventory_section(env):
     assert "بضاعة أول المدة" in screen.section_hint.text()
     screen.cancel()
     screen.close()
+
+
+def test_adjust_money_without_reposting_stock(env):
+    from app.services.trial_balance_service import TrialBalanceService
+    db, service = env["db"], env["ob"]
+    put(env, env["item"], "10", "100")
+    post(env)
+    movements = db.fetch_all("SELECT * FROM inv.stock_movements ORDER BY id")
+    row = service.section_rows("trs")[0]
+    service.adjust([{"account_id": row["account_id"], "debit": 1650}], service.get_document()["row_version"])
+    assert db.fetch_all("SELECT * FROM inv.stock_movements ORDER BY id") == movements
+    trial = TrialBalanceService(db).trial_balance(D, D)
+    assert trial["balanced"]
+    accounts = {r["code"]: r for r in trial["accounts"]}
+    assert accounts["1105"]["ed"] == 1000 and accounts["34"]["ec"] == 2650
+    service.unpost()
+    assert not db.fetch_all("SELECT * FROM inv.stock_movements")
+    assert not db.fetch_all("SELECT account_id FROM acc.journal_lines GROUP BY account_id HAVING sum(debit-credit)<>0")

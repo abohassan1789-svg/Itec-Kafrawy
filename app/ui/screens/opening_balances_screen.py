@@ -3,7 +3,7 @@
 ```
 ┌ [تعديل][حفظ مسودة][ترحيل ✔][إلغاء الترحيل][إلغاء][تحديث][تصدير إكسل][خروج]                  (عرض) ┐
 ├────────────┬────────────────────────────────────────────────────────────────────────────┤
-│ الأقسام     │ ┌ المستند ┐ الرقم OB · التاريخ * · الحالة · ملاحظات                              │
+│ الأقسام     │ ┌ المستند ┐ آخر رقم قيد · التاريخ * · الحالة · ملاحظات                              │
 │ 💵 الخزائن 1│ ┌ 👥 العملاء ┐ 🔍 كود / اسم                                                    │
 │ 🏦 البنوك   │   الكود │ الاسم │ الحساب │ مدين │ دائن      ← كل العملاء بخانة فاضية           │
 │ 👥 العملاء 3│   («حسابات تانية»: الحساب │ الطرف │ مركز التكلفة │ البيان │ مدين │ دائن │ ✕ + سطر)   │
@@ -13,7 +13,7 @@
 * مستند واحد بس — «تعديل» بيفتح كل الأقسام، والتنقل بين الأقسام وانت بتعدّل بيحفظ اللي كتبته لحد «حفظ مسودة».
 * الحفظ بيبعت **السطور اللي اتغيّرت بس** ومعاها القيمة اللي الشاشة شافتها (جهاز تاني غيّر نفس السطر ← تعارض).
 * «حسابات تانية»: الافتراضي حسابات الميزانية، والتشيك بوكس «كل الحسابات» بيفتح الإيرادات والمصروفات.
-* بعد الترحيل كله مقفول لحد «إلغاء الترحيل» (بالصلاحية بس).
+* بعد الترحيل كل تعديل مالي بقيد فرق مستقل. التاريخ والمخزون يفضلوا مقفولين.
 """
 
 from __future__ import annotations
@@ -125,9 +125,10 @@ class OpeningBalancesScreen(BaseScreen):
         form = QFormLayout(box)
         form.setSpacing(7)
         form.setContentsMargins(14, 18, 14, 10)
-        self.number_edit = QLineEdit("OB")
+        self.number_edit = QLineEdit("—")
         self.number_edit.setReadOnly(True)
-        self.number_edit.setMaximumWidth(90)
+        self.number_edit.setMinimumWidth(180)
+        self.number_edit.setLayoutDirection(Qt.LeftToRight)
         self.date_edit = QDateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("dd/MM/yyyy")
@@ -146,7 +147,7 @@ class OpeningBalancesScreen(BaseScreen):
         top.addWidget(QLabel("الحالة"))
         top.addWidget(self.status_label)
         top.addStretch(1)
-        form.addRow("رقم المستند", top)
+        form.addRow("آخر رقم قيد", top)
         form.addRow("ملاحظات", self.notes)
         form.addRow(self.status_note)
 
@@ -246,9 +247,9 @@ class OpeningBalancesScreen(BaseScreen):
 
     def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
         self.post_button = self._button("ترحيل ✔", "primary", self.post_document)
-        self.post_button.setToolTip("بيعمل قيد أوتوماتيك واحد OB والفرق على «34 أرصدة افتتاحية» — وانت بتعدّل = حفظ + ترحيل")
+        self.post_button.setToolTip("ترحيل الافتتاح برقم يومية جديد والفرق على «34 أرصدة افتتاحية»")
         self.unpost_button = self._button("إلغاء الترحيل", "lock", self.unpost_document)
-        self.unpost_button.setToolTip("القيد بيتمسح والمستند يرجع مسودة ويتعدّل (السنة لازم مفتوحة)")
+        self.unpost_button.setToolTip("قيد عكسي برقم جديد والمستند يرجع مسودة (السنة لازم مفتوحة)")
         self.post_button.setVisible(self.has_action("post"))
         self.unpost_button.setVisible(self.has_action("unpost"))
         index = layout.indexOf(self.save_button)
@@ -537,7 +538,18 @@ class OpeningBalancesScreen(BaseScreen):
     def set_mode(self, mode: str) -> None:
         super().set_mode(mode)
         editing = mode in EDITING
-        self.edit_button.setEnabled(self.edit_button.isEnabled() and not self._posted())
+        posted = self._posted()
+        self.edit_button.setText("تعديل الأرصدة" if posted else "تعديل")
+        self.save_button.setText("ترحيل الفرق" if posted else "حفظ مسودة")
+        if posted:
+            closed = self.current_record.get("year_status") == "closed"
+            allowed = not closed and self.can("post") and self.can("save") and self.can("edit")
+            self.edit_button.setEnabled(self.edit_button.isEnabled() and allowed)
+            self.save_button.setEnabled(editing and allowed)
+            self.date_edit.setEnabled(False)
+            self.notes.setEnabled(False)
+        if editing and self.current_version == 0:
+            self.status_note.setText("حدّد التاريخ واختار القسم. اكتب المبلغ في مدين أو دائن، ثم اضغط «حفظ مسودة».")
         if not hasattr(self, "section_table"):
             return
         if self.section != "oth" and not self._filling:
@@ -553,43 +565,45 @@ class OpeningBalancesScreen(BaseScreen):
     def update_extra_buttons(self) -> None:
         editing = self.mode in EDITING
         posted = self._posted()
-        self.post_button.setEnabled(self.can("post") and not posted and (
+        self.post_button.setEnabled(bool(self.current_version) and self.can("post") and not posted and (
             (editing and self.can("save")) or not editing))
         self.unpost_button.setEnabled(self.can("unpost") and not editing and posted)
 
     def edit_record(self) -> None:
-        if self._posted():
-            messages.warn(self, "تعديل", "المستند مرحّل — الغي ترحيله الأول عشان تعدّله.")
-            return
         self._load_choices()
         super().edit_record()
-        if self.mode == "edit" and self._posted():                # جهاز تاني رحّله في الوقت ده
-            self.load(1)
-            messages.warn(self, "تعديل", "المستند اترحّل من جهاز تاني — الغي ترحيله الأول عشان تعدّله.")
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
         return []
 
     def fetch_record(self, record_id: Any) -> dict | None:
-        return self.service.get_document()
+        return self.service.get_document() or {
+            "id": 1, "status": "draft", "balance_date": dt.date.today(), "row_version": 0,
+        }
 
     def fill_form(self, record: dict) -> None:
         self._filling = True
+        self.number_edit.setText(record.get("entry_no") or ("OB" if record["status"] == "posted" else "—"))
         self.date_edit.setDate(_qdate(record["balance_date"]))
         self.notes.setText(record.get("notes") or "")
         text, bg, fg, bd = STATUS_BADGES[record["status"]]
         self.status_label.setText(text)
         self.status_label.setStyleSheet(BADGE.format(bg=bg, fg=fg, bd=bd))
         if record["status"] == "posted":
-            when = record["posted_at"].astimezone().strftime("%d/%m/%Y %H:%M") if record.get("posted_at") else ""
-            note = (f"✔ اترحّل بقيد أوتوماتيك {ltr('OB')} بواسطة {ltr(record.get('posted_by_name') or '')} — {ltr(when)} · "
-                    "مقفول لحد «إلغاء الترحيل».")
+            note = "المصدر OB · عدّل الأرصدة واضغط «ترحيل الفرق» لقيد جديد بتاريخ الافتتاح. القيود السابقة محفوظة."
+            if record.get("year_status") == "closed":
+                note = "السنة المالية مقفولة. قيود الافتتاح للعرض فقط."
             color = LOCKED
+        elif record["row_version"] == 0:
+            self.status_label.setText("مسودة جديدة")
+            note, color = "المستند لسه ما اتحفظش. اضغط «تعديل» وحدد تاريخ أول المدة، ثم اكتب الأرصدة واحفظ المسودة.", MUTED
         elif record.get("year_code") is None:
             note, color = "⚠ مفيش سنة مالية فيها التاريخ ده — ضيفها من «السنة المالية والفترات» قبل الترحيل.", BAD
         else:
             note = f"مسودة · السنة المالية {record['year_code']} · الفرق بيتحسب على «34 أرصدة افتتاحية» لوحده مع الترحيل."
+            if record.get("direct_count"):
+                note = f"مسودة · {record['direct_count']} قيد طرف مرحّل. تعديل أرصدتهم بيحدّث اليومية، والترحيل العام بيدمجهم في OB."
             color = MUTED
         self.status_note.setText(note)
         self.status_note.setStyleSheet(f"color:{color}; font-weight:800;")
@@ -644,7 +658,10 @@ class OpeningBalancesScreen(BaseScreen):
                 "changes": changes}
 
     def save_record(self, payload: dict, record_id: Any) -> Any:
-        self.service.save(payload["header"], payload["changes"], expected_version=self.current_version)
+        if self._posted():
+            self.service.adjust(payload["changes"], self.current_version)
+        else:
+            self.service.save(payload["header"], payload["changes"], expected_version=self.current_version)
         return 1
 
     # ---- الترحيل / إلغاء الترحيل --------------------------------------------------
@@ -657,8 +674,8 @@ class OpeningBalancesScreen(BaseScreen):
             except Exception as exc:  # noqa: BLE001
                 messages.show_error(self, "تعذّر الترحيل", exc)
                 return
-            if not messages.ask_yes_no(self, "ترحيل", "هيتحفظ المستند ويترحّل بقيد أوتوماتيك واحد (OB) — بعد الترحيل "
-                                                       "مايتعدّلش غير بـ «إلغاء الترحيل». تكمّل؟"):
+            if not messages.ask_yes_no(self, "ترحيل", "هيتحفظ المستند ويترحّل برقم قيد جديد. "
+                                                       "أي تعديل بعد كده هيترحّل بالفرق. تكمّل؟"):
                 return
             try:
                 self.service.save(payload["header"], payload["changes"], expected_version=self.current_version,
@@ -671,7 +688,7 @@ class OpeningBalancesScreen(BaseScreen):
                 return
             self.mode = "view"
         else:
-            if not messages.ask_yes_no(self, "ترحيل", "ترحيل مستند الأرصدة الافتتاحية بقيد أوتوماتيك واحد (OB)؟"):
+            if not messages.ask_yes_no(self, "ترحيل", "ترحيل مستند الأرصدة الافتتاحية برقم قيد جديد؟"):
                 return
             try:
                 self.service.post(expected_version=self.current_version)
@@ -680,13 +697,13 @@ class OpeningBalancesScreen(BaseScreen):
                 return
         self.load(1)
         self.record_saved.emit(1)
-        messages.info(self, "تم الترحيل", "اترحّل المستند — القيد OB بيظهر في «القيود اليومية» (قراية بس).")
+        messages.info(self, "تم الترحيل", "اترحّل المستند. رقم القيد بيظهر في الشاشة وفي اليومية لو فيه أثر مالي.")
 
     def unpost_document(self) -> None:
         if not self.unpost_button.isEnabled():
             return
         if not messages.ask_yes_no(self, "إلغاء الترحيل",
-                                   "قيد الأرصدة الافتتاحية هيتمسح والمستند يرجع مسودة وتقدر تعدّله. تكمّل؟"):
+                                   "هيترحّل عكس صافي الأرصدة بقيد جديد لو فيه رصيد، والمستند يرجع مسودة. تكمّل؟"):
             return
         try:
             self.service.unpost(expected_version=self.current_version)

@@ -562,7 +562,7 @@ class JournalEntriesScreen(BaseScreen):
     def format_cell(self, key: str, value: Any, row: dict) -> str:
         if key == "entry_no":
             if row.get("source_type") != "manual":
-                return row.get("source_no") or value or ""
+                return value or row.get("source_no") or ""
             return value or f"مسودة {row.get('draft_no')}"
         if key == "total_debit":
             return money(value)
@@ -622,7 +622,7 @@ class JournalEntriesScreen(BaseScreen):
     def fill_form(self, record: dict) -> None:
         number = record.get("entry_no") or f"مسودة {record.get('draft_no')} — الرقم الرسمي بيتاخد مع الترحيل"
         if record.get("source_type") not in (None, "manual"):
-            number = record.get("source_no") or record.get("label") or f"#{record['id']}"
+            number = record.get("entry_no") or record.get("source_no") or record.get("label") or f"#{record['id']}"
         self.number_edit.setText(number)
         self.date_edit.setDate(_qdate(record["entry_date"]))
         self.description.setText(record.get("description") or "")

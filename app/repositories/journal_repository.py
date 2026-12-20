@@ -156,6 +156,13 @@ class JournalRepository:
             "      FROM acc.journal_lines WHERE entry_id = %s) t WHERE e.id = %s",
             [entry_id, entry_id])
 
+    def post_numbered(self, entry_id: int, user_id: int | None, ex: Executor) -> int:
+        """Allocate from the same transactional counter as manual entries."""
+        return ex.execute(
+            "UPDATE acc.journal_entries SET status='posted', posted_by=%s, "
+            "entry_no=core.next_document_no('journal', entry_date) "
+            "WHERE id=%s AND status='draft' AND entry_no IS NULL", [user_id, entry_id])
+
     def set_status(self, entry_id: int, status: str, user_id: int | None, ex: Executor,
                    expected_version: int | None = None) -> int:
         clause, extra = version_clause(expected_version)

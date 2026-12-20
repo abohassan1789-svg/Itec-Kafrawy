@@ -22,6 +22,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from app import APP_VERSION
 from app.config import connection_config as cc
 from app.services.backup_service import BackupService, pg_environment, pg_tool
 from app.config.settings import get_settings
@@ -121,14 +122,18 @@ def launch(exe, env, name, expected="تسجيل الدخول", login=False):
 
 def check_upgrade(exe, setup, env, db, before, config, original, logo):
     # Only upgrade our own isolated install, never an existing customer installation.
-    if exe.parent != ROOT / "build/sandbox-install" or setup != ROOT / "dist/ITEC-Setup-1.0.1.exe":
+    if exe.parent != ROOT / "build/sandbox-install" or setup != ROOT / f"dist/ITEC-Setup-{APP_VERSION}.exe":
         raise ValueError("Unexpected sandbox or installer path")
     args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NOICONS", "/MERGETASKS=!desktopicon",
             "/NORESTART", "/NOCLOSEAPPLICATIONS", "/DIR="+str(exe.parent)]
     history = migrator.applied(db)
+    previous_files = set((config.parent / "exports").glob("*.sql"))
     subprocess.run([setup, *args], check=True, timeout=180)
     assert (exe.parent / "_internal/pgtools/pg_dump.exe").is_file()
-    assert win32api.GetFileVersionInfo(str(exe), chr(92))["FileVersionLS"] == 65536
+    version = win32api.GetFileVersionInfo(str(exe), chr(92))
+    major, minor, patch = map(int, APP_VERSION.split("."))
+    assert version["FileVersionMS"] == (major << 16) | minor
+    assert version["FileVersionLS"] == patch << 16
 
     def row():
         return db.fetch_one("SELECT * FROM party.customers WHERE code='987'")
@@ -139,7 +144,7 @@ def check_upgrade(exe, setup, env, db, before, config, original, logo):
     assert row() == before and config.read_bytes() == original
     assert db.fetch_value("SELECT logo FROM core.company_settings") == logo
     assert migrator.applied(db) == history
-    files = list((config.parent / "exports").glob("*.sql"))
+    files = list(set((config.parent / "exports").glob("*.sql")) - previous_files)
     assert len(files) == 1 and "_startup_" in files[0].name
     assert db.fetch_value("SELECT count(*) FROM sec.permissions WHERE permission_code LIKE 'sys.backup.%'") == 4
     restore_name = "itec_test_restore_" + uuid4().hex[:12]
@@ -152,7 +157,7 @@ def check_upgrade(exe, setup, env, db, before, config, original, logo):
         assert dest.fetch_one("SELECT * FROM party.customers WHERE code='987'") == before
         assert dest.fetch_value("SELECT logo FROM core.company_settings") == logo
         assert migrator.applied(dest) == history
-        print("PASS 1.0.0 -> 1.0.1, profile, customer, logo, backup permissions, bundled dump and actual restore", flush=True)
+        print(f"PASS upgrade to {APP_VERSION}, profile, customer, logo, backup permissions, bundled dump and actual restore", flush=True)
     finally:
         dest.close()
         _drop(db.settings, restore_name)

@@ -341,7 +341,7 @@ class PostingService:
     def post_document(self, tx: Executor, *, doc_type: str, source_id: int, source_no: str,
                       entry_date: dt.date, description: str, lines: list[PostingLine],
                       reference: str | None = None, cost_center_id: int | None = None,
-                      project_id: int | None = None) -> int:
+                      project_id: int | None = None, numbered: bool = False) -> int:
         """يعمل قيد المستند (أو يعدّل قيده القديم) ويرحّله ← رقم القيد. لازم يتنادى جوه ``db.atomic()`` المستند."""
         if isinstance(entry_date, dt.datetime):
             entry_date = entry_date.date()
@@ -358,6 +358,8 @@ class PostingService:
                       "source_type": doc_type, "source_id": int(source_id), "source_no": source_no,
                       "user_id": SESSION.user_id}
             existing = self.repository.entry_for_source(doc_type, int(source_id), ex=tx)
+            if existing and (numbered or existing.get("entry_no")):
+                raise BusinessError("القيد المرقّم محفوظ. سجّل الفرق بقيد جديد.")
             before = None
             if existing is None:
                 entry_id = self.repository.insert_entry(header, ex=tx)
@@ -368,7 +370,11 @@ class PostingService:
                     self.journal.set_status(entry_id, "draft", None, ex=tx)
                 self.repository.update_header(entry_id, header, ex=tx)
             self.journal.replace_lines(entry_id, built, ex=tx)
-            self.journal.set_status(entry_id, "posted", SESSION.user_id, ex=tx)
+            if numbered:
+                if self.journal.post_numbered(entry_id, SESSION.user_id, ex=tx) != 1:
+                    raise BusinessError("تعذّر تخصيص رقم القيد.")
+            else:
+                self.journal.set_status(entry_id, "posted", SESSION.user_id, ex=tx)
             self._record(tx, "post", entry_id, before, self._snapshot(tx, entry_id))
         except psycopg.errors.UniqueViolation as exc:
             raise BusinessError("المستند ده اترحّل من جهاز تاني في نفس اللحظة — دوس «تحديث» وجرّب تاني.") from exc
@@ -383,6 +389,8 @@ class PostingService:
             existing = self.repository.entry_for_source(doc_type, int(source_id), ex=tx)
             if existing is None:
                 return False
+            if existing.get("entry_no"):
+                raise BusinessError("القيد المرقّم مايتحذفش. استخدم قيد عكسي.")
             entry_id = int(existing["id"])
             before = self._snapshot(tx, entry_id)
             if existing["status"] == "posted":
