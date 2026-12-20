@@ -36,7 +36,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -94,10 +94,14 @@ class BaseScreen(QWidget):
     EXIT_LAST = False              # True = «خروج» آخر زرار (بعد الأزرار الإضافية و«تصدير إكسل»)
     VERSION_FIELD = "row_version"  # عمود الإصدار في السجل (Optimistic Locking — المرحلة 1ج)
 
+    _timer: QTimer | None = None
     record_saved = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        # Subclasses create their debounce timer before QWidget is initialized.
+        if self._timer is not None and self._timer.parent() is None:
+            self._timer.setParent(self)
         self.mode = "view"
         self.current_id: Any = None
         self.current_record: dict | None = None

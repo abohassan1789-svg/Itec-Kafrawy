@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -74,6 +75,11 @@ def discover(folder: Path | None = None) -> list[Migration]:
         if version in found:
             raise MigrationError(f"رقم migration متكرر: {version:04d}")
         found[version] = Migration(version, match.group(2), path)
+    if getattr(sys, "frozen", False):
+        from itec_release import MIGRATIONS
+
+        if {m.path.name: m.checksum for m in found.values()} != MIGRATIONS:
+            raise MigrationError("ملفات تحديث قاعدة البيانات ناقصة أو مختلفة عن الإصدار. أعد تثبيت البرنامج.")
     return [found[v] for v in sorted(found)]
 
 

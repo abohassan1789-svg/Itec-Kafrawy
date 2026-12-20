@@ -36,12 +36,12 @@ def prepare_database(db: Database, step: StepFn | None = None) -> StartupResult:
         version = db.server_version()
 
         step(40, "تحديث هيكل قاعدة البيانات…")
-        todo = migrator.pending(db)
+        # Validate already-applied scripts and reject newer schemas even when nothing is pending.
 
         def progress(index: int, total: int, name: str) -> None:
             step(40 + int(50 * index / max(total, 1)), f"تنفيذ سكريبت {index} من {total}: {name}")
 
-        applied = migrator.migrate(db, progress=progress) if todo else []
+        applied = migrator.migrate(db, progress=progress)
         schema_version = migrator.current_version(db)
 
         from app.services.auth_service import AuthService

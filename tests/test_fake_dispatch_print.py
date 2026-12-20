@@ -100,3 +100,15 @@ def test_batch_and_wrap(screen, env, tmp_path, monkeypatch):
         text = "".join(p.get_text() for p in pdf)
         assert len(pdf) > 1 and text.count("123.456789") == 1 and "ENDITEM" in text
     check_batches(screen, dto, tmp_path, monkeypatch, TOTALS)
+
+
+def test_close_with_pending_review(env, qapp):
+    from PySide6.QtCore import QEvent
+    from shiboken6 import isValid
+
+    screen = FakeDispatchesScreen(env["service"])
+    timer = screen._timer
+    timer.start()
+    screen.deleteLater()
+    qapp.sendPostedEvents(None, QEvent.DeferredDelete)
+    assert not isValid(timer)

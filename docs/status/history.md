@@ -3,6 +3,8 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — تغليف 1.0.0 على main [طريقة البناء](../../packaging_win/README.md) في packaging_win، فحص سجل الترقية في startup_service وmigrator، وربط مؤقتات المراجعة بالشاشة في base_screen. 1322 اختبار ناجح وتجربة تثبيت وترقية مع عمود إضافي على قاعدة مؤقتة وإزالة النسخة التجريبية.
+
 - 2026-12-20 — طباعة الصرف الوهمي على main من fake_dispatches_screen مع fake_dispatch_print_service وقالب fake_dispatch.py وقراءة مشتركة مع البيع. [العينة](../../output/pdf/fake-dispatch-model5-tracking.pdf) و[الأداء](../../perf_tests/results/fake_dispatch_print.md) واختبارات test_fake_dispatch_print.py.
 
 - 2026-12-20 — طباعة مرتجعي البيع والشراء على main من الشاشتين، return_print_repository وreturn_print_service وprinting/returns.py مع القالب المشترك. [الأداء](../../perf_tests/results/return_print.md) واختبارات test_return_print.py. [عينة البيع](../../output/pdf/sales-return-model5.pdf) و[عينة الشراء](../../output/pdf/purchase-return-model5.pdf).

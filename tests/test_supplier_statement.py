@@ -648,8 +648,12 @@ def supplier_print(env, monkeypatch, tmp_path):
         screen.print_button.click()
         assert len(snapshots) == count + 1, env["shown"]
         assert target.read_bytes() == snapshots[-1]
-        assert b"ArialMT" in snapshots[-1] and b"Arial-BoldMT" in snapshots[-1]
-        assert b"Tahoma" not in snapshots[-1] and b"Helvetica" not in snapshots[-1]
+        # MuPDF can compress PDF object streams, so inspect the actual page font resources.
+        import pymupdf
+        with pymupdf.open(stream=snapshots[-1]) as doc:
+            fonts = {f[3].split("+")[-1] for page in doc for f in page.get_fonts()}
+            assert {"ArialMT", "Arial-BoldMT"} <= fonts
+            assert not any(f.startswith(("Tahoma", "Helvetica")) for f in fonts)
         labels = [s for _, _, _, s, _ in calls]
         assert screen.TITLE in labels and "البيان" in labels
         assert f"{screen.result['end']:,.2f}" in labels
