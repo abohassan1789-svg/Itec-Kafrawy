@@ -9,6 +9,9 @@ from PySide6.QtWidgets import (
     QLabel, QPushButton, QVBoxLayout,
 )
 
+from app.printing.depreciation_report import depreciation_pdf
+from app.printing.statement_job import StatementRequest
+from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.services.depreciation_report_service import AMOUNTS, DepreciationReportService
 from app.services.depreciation_service import month_name, month_start
 from app.services.fixed_asset_service import add_months
@@ -80,7 +83,7 @@ def write_excel(path, result, columns):
     wb.save(path)
 
 
-class DepreciationReportScreen(ColumnChooserMixin, BaseScreen):
+class DepreciationReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
     MODULE = "rep"
     TARGET = "depreciation_report"
     ICON = "📉"
@@ -105,11 +108,7 @@ class DepreciationReportScreen(ColumnChooserMixin, BaseScreen):
         self._ready = False
         self._init_columns(prefs, self.service.db)
         super().__init__(parent)
-        toolbar = self.run_button.parentWidget().layout()
-        for i, button in enumerate((self.run_button, self.export_button, self.columns_button,
-                                    self.refresh_button, self.exit_button)):
-            toolbar.removeWidget(button)
-            toolbar.insertWidget(i, button)
+        self._order_toolbar()
         self.table.setWordWrap(False)
         self.table.verticalHeader().setDefaultSectionSize(35)
         self.table.horizontalHeader().setStyleSheet(
@@ -137,10 +136,18 @@ class DepreciationReportScreen(ColumnChooserMixin, BaseScreen):
         self.search.setFocus()
         self.search.selectAll()
 
-    def add_toolbar_buttons(self, layout):
-        self.run_button = self._button("عرض ▶", "primary", self.run)
-        layout.addWidget(self.run_button)
-        layout.addWidget(self.make_columns_button())
+    def _make_print_request(self):
+        service = type(self.service)
+        keyword = self.search.text().strip()
+        scope = self.category_combo.currentText()
+        if keyword:
+            scope += f"  •  بحث «{keyword}»"
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.report,
+            filters=dict(date_from=self.result["first"], date_to=self.result["last"],
+                         category_id=self.category_combo.currentData(), keyword=keyword),
+            columns=tuple(self.shown_columns()), render=depreciation_pdf, options=dict(scope=scope),
+        )
 
     def add_list_filters(self, layout):
         layout.removeWidget(self.search)
@@ -271,6 +278,7 @@ class DepreciationReportScreen(ColumnChooserMixin, BaseScreen):
 
     def _clear(self):
         self.result = None
+        self.update_extra_buttons()
         self.table.set_rows([])
         self.note.clear()
         self.count_label.clear()
@@ -355,6 +363,7 @@ class DepreciationReportScreen(ColumnChooserMixin, BaseScreen):
         self.next_button.setEnabled(self.page < pages)
         self.fold_button.setEnabled(bool(count))
         self.fold_button.setText("فتح كل الفئات" if groups and groups == len(self.folded) else "طيّ كل الفئات")
+        self.update_extra_buttons()
         self.export_button.setEnabled(bool(count) and self.can("export"))
         self.count_label.setText(f"صفحة {self.page} من {pages}    •    {groups} فئة    •    {count} أصل خلال الفترة"
                                  "    •    اضغط على الفئة لطيّها أو على الأصل لمراجعة مستنداته" if count else "")

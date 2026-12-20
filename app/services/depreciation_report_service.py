@@ -48,6 +48,7 @@ def _asset(lines, first):
         state = ""
     return dict(id=a["id"], category_id=a["category_id"], category=a["category"],
                 description=f"{a['code']}  —  {a['name_ar']}", state=state, method=method_label(a),
+                exit_date=a["disposal_date"], doc=a["exit_doc"],
                 cost=cost, salvage=a["salvage_value"], before=a["before"], charge=charge,
                 removed=accum if disposed else ZERO, end_cost=ZERO if disposed else cost,
                 accum=ZERO if disposed else accum, book=ZERO if disposed else cost-accum, details=details)
@@ -78,3 +79,22 @@ class DepreciationReportService:
             groups.append(dict(category_id=category, description=assets[0]["category"],
                                rows=assets, **totals(assets)))
         return dict(first=first, last=last, groups=groups, rows=rows, totals=totals(rows))
+
+
+def disposal_summary(result):
+    """الأصل الخارج يُحسب مرة واحدة حتى لو اتسجلت له أقساط متعددة مع مستند الخروج."""
+    exits, active = [], []
+    for group in result["groups"]:
+        kept = []
+        for row in group["rows"]:
+            if row["exit_date"] is not None:
+                exits.append(row)
+            else:
+                kept.append(row)
+        if kept:
+            active.append(dict(description=group["description"], count=len(kept), **totals(kept)))
+    exits.sort(key=lambda r: (r["exit_date"], r["doc"], r["id"]))
+    cost = sum((r["cost"] for r in exits), ZERO)
+    return dict(exits=exits, out=dict(totals(exits), cost=cost),
+                cost=result["totals"]["end_cost"] + cost, active=active,
+                kept=dict(totals(active), count=sum(g["count"] for g in active)))

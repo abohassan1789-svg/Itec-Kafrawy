@@ -3,6 +3,9 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — [طباعة الإهلاك وملخص الاستبعادات](../../output/pdf/depreciation-report.pdf) على فرع codex/depreciation-print بانتظار التطبيق. التغييرات في depreciation_report.py وخدمة التقرير وشاشته وtest_depreciation_report_print.py وperf_tests/check_depreciation_print.py.
+- 2026-12-20 — [خمسة نماذج طباعة الإهلاك](../../mockups/phase12/printing/depreciation-report.html) · [PDF](../../output/pdf/depreciation-report-options.pdf).
+
 - 2026-12-20 — [طباعة الأصناف الراكدة](../../output/pdf/stagnant-items.pdf) على main بعد موافقة المستخدم. نجح 29 اختبارًا بعد الدمج. قالب ranked_stock.py المشترك مع أعلى الأصناف صرفاً، وخدمة وشاشة الراكدة وملف الطباعة واختباراته وقياس check_stagnant_print.py.
 
 - 2026-12-20 — [طباعة أعلى الأصناف صرفاً](../../output/pdf/top-issued-items.pdf) بتصميم تقييم المخزون. اعتمد المستخدم التطبيق على main ونجح 15 اختبارًا بعد الدمج. الملفات top_issued_items.py وtop_issued_items_screen.py وtest_top_issued_items_print.py وperf_tests/check_top_issued_print.py.
