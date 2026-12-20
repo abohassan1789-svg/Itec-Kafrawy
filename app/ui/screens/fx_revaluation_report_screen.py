@@ -5,7 +5,10 @@ from PySide6.QtWidgets import (
     QTabWidget, QVBoxLayout,
 )
 
+from app.printing.fx_revaluation_report import fx_revaluation_pdf
+from app.printing.statement_job import StatementRequest
 from app.services.depreciation_service import month_name
+from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.services.fx_revaluation_report_service import FxRevaluationReportService
 from app.services.fx_revaluation_service import DOC_TYPE, KIND_LABELS
 from app.services.warehouse_report_service import PAGE_SIZE
@@ -73,7 +76,7 @@ def write_excel(path, result, columns):
     book.save(path)
 
 
-class FxRevaluationReportScreen(ValuationReportBase):
+class FxRevaluationReportScreen(ReportPrintMixin, ValuationReportBase):
     TARGET = "fx_revaluation_report"
     TITLE = "كشف إعادة تقييم العملات"
     ICON = "💱"
@@ -254,6 +257,20 @@ class FxRevaluationReportScreen(ValuationReportBase):
 
     def refresh_list(self):
         self._render(PAGE_SIZE, total_row)
+        self.update_extra_buttons()
+
+    def _make_print_request(self):
+        service = type(self.service)
+        filters = self.filters()
+        scope = [self.currency_combo.currentText(), self.kind_combo.currentText()]
+        if filters["keyword"].strip():
+            scope.append("بحث: " + filters["keyword"].strip())
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.print_report,
+            filters=dict(filters, version=self.result["run"]["row_version"]),
+            columns=tuple(self.shown_columns()), render=fx_revaluation_pdf,
+            options=dict(scope="  •  ".join(scope)),
+        )
 
     def _reconcile(self, r):
         color = RED if r["value"] < 0 else GREEN

@@ -80,6 +80,13 @@ class FxRevaluationReportService:
         if not current or current["status"] != "posted" or current["row_version"] != original["row_version"]:
             raise BusinessError("تقييم الشهر اتغيّر أو اتلغى ترحيله. حدّث الكشف قبل المتابعة.")
 
+    def print_report(self, run_id, *, version, **filters):
+        self.require_access(export=True)
+        result = self.report(run_id, **filters)
+        if result["run"]["row_version"] != version:
+            raise BusinessError("تقييم الشهر اتغيّر. حدّث الكشف قبل الطباعة.")
+        return result
+
     def report(self, run_id, *, currency=None, kind=None, keyword=""):
         self.require_access()
         data = self.repository.snapshot(run_id)

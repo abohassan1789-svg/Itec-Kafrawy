@@ -3,6 +3,8 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — طباعة كشف إعادة تقييم العملات بالنموذج ١ محليًا. الرسام في app/printing/fx_revaluation_report.py مع خدمة وشاشة الكشف، واختبارات tests/test_fx_revaluation_report_print.py وقياس perf_tests/check_fx_revaluation_print.py. [عينة](../../output/pdf/fx-revaluation-report.pdf).
+
 - 2026-12-20 — [طباعة الإهلاك وملخص الاستبعادات](../../output/pdf/depreciation-report.pdf) على main بعد موافقة المستخدم. نجح 40 اختبارًا بعد الدمج. التغييرات في depreciation_report.py وخدمة التقرير وشاشته وtest_depreciation_report_print.py وperf_tests/check_depreciation_print.py.
 - 2026-12-20 — [خمسة نماذج طباعة الإهلاك](../../mockups/phase12/printing/depreciation-report.html) · [PDF](../../output/pdf/depreciation-report-options.pdf).
 
