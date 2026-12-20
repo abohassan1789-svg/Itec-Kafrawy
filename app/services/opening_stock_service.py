@@ -186,7 +186,10 @@ class OpeningStockService:
 
     # ---- مساعدات ------------------------------------------------------------------
     def _check_open(self, tx: Executor) -> dict[str, Any]:
+        self.balances.lock_header(tx, shared=True)
         header = self.balances.header(ex=tx) or {}
+        if header.get("year_status") == "closed":
+            raise BusinessError("سنة الافتتاح مقفولة.")
         if header.get("status") == "posted":
             raise BusinessError(POSTED)
         return header
@@ -298,8 +301,9 @@ class OpeningStockService:
         if stock_kind not in KINDS:
             raise BusinessError("نوع رصيد أول المدة لازم «فاتورة» أو «بيان».")
         try:
+            self.balances.lock_header(tx, shared=True)
             header = self.balances.header(ex=tx) or {}
-            if header.get("status") == "posted":
+            if header.get("status") == "posted" or header.get("year_status") == "closed":
                 current = (self.repository.line(int(line_id), tx) if line_id else
                            self.repository.find(int(item_id), int(warehouse_id), stock_kind, tx))
                 same = (current is None and qty_value is None) or (
@@ -307,6 +311,8 @@ class OpeningStockService:
                     and (current["is_virtual"] or Decimal(current["unit_cost"]) == parse_cost(unit_cost)))
                 if same:
                     return False
+                if header.get("year_status") == "closed":
+                    raise BusinessError("سنة الافتتاح مقفولة.")
                 raise BusinessError(POSTED)
             if line_id:
                 version = None if row_version is None else int(row_version)

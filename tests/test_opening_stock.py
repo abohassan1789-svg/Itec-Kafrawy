@@ -603,3 +603,20 @@ def test_adjust_money_without_reposting_stock(env):
     service.unpost()
     assert not db.fetch_all("SELECT * FROM inv.stock_movements")
     assert not db.fetch_all("SELECT account_id FROM acc.journal_lines GROUP BY account_id HAVING sum(debit-credit)<>0")
+
+
+def test_stock_only_draft_blocks_closing(env):
+    from app.repositories.year_closing_repository import YearClosingRepository
+    from tests.helpers import raw_close_year
+    db = env["db"]
+    year = db.fetch_value("SELECT id FROM core.fiscal_years WHERE year_code='2026'")
+    closing = YearClosingRepository(db)
+    assert not closing.pending_opening(year, db)
+    put(env, env["item"], "2", "250")
+    assert closing.pending_opening(year, db)
+    post(env)
+    assert not closing.pending_opening(year, db)
+    env["ob"].unpost()
+    raw_close_year(db, "2026")
+    with pytest.raises(BusinessError, match="مقفولة"):
+        put(env, env["item"], "5", "250")

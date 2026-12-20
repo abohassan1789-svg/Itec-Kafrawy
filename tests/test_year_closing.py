@@ -445,3 +445,20 @@ def test_main_window_alert_and_badge(env, monkeypatch):
     for w in list(window.open_windows.values()):
         w.close()
     window.deleteLater()
+
+
+def test_unfinished_opening_blocks_year_end(env):
+    from app.services.opening_balance_service import OpeningBalanceService
+    db, close, year = env["db"], env["service"], env["years"][2024]
+    db.execute("UPDATE acc.opening_balances SET balance_date='2024-01-01'")
+    ob = OpeningBalanceService(db)
+    assert close.review(year)["ready"]
+    ob.save(None, [{"account_id": ob.section_rows("trs")[0]["account_id"], "debit": 1000}])
+    with db.atomic() as tx:
+        cid = tx.fetch_value("SELECT id FROM party.customers WHERE code='0'")
+        ob.set_party_balance(tx, "customer", cid, 5000, 0, 0, 0)
+    assert not close.review(year)["ready"]
+    with pytest.raises(BusinessError, match="الأرصدة الافتتاحية"):
+        close.close_year(year)
+    ob.post()
+    assert close.review(year)["ready"]

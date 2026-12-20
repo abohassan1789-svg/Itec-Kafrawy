@@ -44,7 +44,7 @@ _SECTION = f"""
     END"""
 
 _LINES = f"""
-    SELECT l.id, l.account_id, l.customer_id, l.supplier_id, l.employee_id, l.partner_id, l.debit, l.credit,
+    SELECT l.id, l.xmin::text AS line_version, l.account_id, l.customer_id, l.supplier_id, l.employee_id, l.partner_id, l.debit, l.credit,
            l.cost_center_id, l.description, {_SECTION} AS section,
            a.code AS account_code, a.name_ar AS account_name, a.account_type, a.party_kind,
            a.requires_cost_center, a.is_active AS account_active,
@@ -67,7 +67,7 @@ _SECTION_ROWS = {
     "trs": f"""
         SELECT t.id AS ref_id, t.code, t.name_ar AS name, t.is_active, t.account_id,
                a.code AS account_code, a.name_ar AS account_name, NULL::text AS party_kind, NULL::integer AS party_id,
-               l.id AS line_id, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
+               l.id AS line_id, l.xmin::text AS line_version, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
         FROM cash.treasuries t JOIN acc.accounts a ON a.id = t.account_id
         LEFT JOIN acc.opening_balance_lines l ON l.account_id = t.account_id
              AND num_nonnulls(l.customer_id, l.supplier_id, l.employee_id, l.partner_id) = 0
@@ -75,7 +75,7 @@ _SECTION_ROWS = {
     "bnk": f"""
         SELECT b.id AS ref_id, b.code, a.name_ar AS name, b.is_active, b.account_id,
                a.code AS account_code, a.name_ar AS account_name, NULL::text AS party_kind, NULL::integer AS party_id,
-               l.id AS line_id, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
+               l.id AS line_id, l.xmin::text AS line_version, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
         FROM cash.bank_accounts b JOIN acc.accounts a ON a.id = b.account_id
         LEFT JOIN acc.opening_balance_lines l ON l.account_id = b.account_id
              AND num_nonnulls(l.customer_id, l.supplier_id, l.employee_id, l.partner_id) = 0
@@ -83,7 +83,7 @@ _SECTION_ROWS = {
     "cus": f"""
         SELECT p.id AS ref_id, p.code, p.name_ar AS name, p.is_active, a.id AS account_id,
                a.code AS account_code, a.name_ar AS account_name, 'customer' AS party_kind, p.id AS party_id,
-               l.id AS line_id, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
+               l.id AS line_id, l.xmin::text AS line_version, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
         FROM party.customers p JOIN party.customer_groups g ON g.id = p.group_id
         LEFT JOIN acc.opening_balance_lines l ON l.customer_id = p.id
              AND l.account_id IN ({_CONTROL_ACCOUNTS['customer']})
@@ -92,7 +92,7 @@ _SECTION_ROWS = {
     "sup": f"""
         SELECT p.id AS ref_id, p.code, p.name_ar AS name, p.is_active, a.id AS account_id,
                a.code AS account_code, a.name_ar AS account_name, 'supplier' AS party_kind, p.id AS party_id,
-               l.id AS line_id, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
+               l.id AS line_id, l.xmin::text AS line_version, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
         FROM party.suppliers p JOIN party.supplier_groups g ON g.id = p.group_id
         LEFT JOIN acc.opening_balance_lines l ON l.supplier_id = p.id
              AND l.account_id IN ({_CONTROL_ACCOUNTS['supplier']})
@@ -101,7 +101,7 @@ _SECTION_ROWS = {
     "emp": """
         SELECT p.id AS ref_id, p.code, p.name_ar AS name, p.is_active, d.account_id,
                a.code AS account_code, a.name_ar AS account_name, 'employee' AS party_kind, p.id AS party_id,
-               l.id AS line_id, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
+               l.id AS line_id, l.xmin::text AS line_version, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
         FROM party.employees p
         CROSS JOIN (SELECT account_id FROM acc.default_accounts WHERE key = 'custody') d
         LEFT JOIN acc.accounts a ON a.id = d.account_id
@@ -110,7 +110,7 @@ _SECTION_ROWS = {
     "prt": """
         SELECT p.id AS ref_id, p.code, p.name_ar AS name, p.is_active, d.account_id,
                a.code AS account_code, a.name_ar AS account_name, 'partner' AS party_kind, p.id AS party_id,
-               l.id AS line_id, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
+               l.id AS line_id, l.xmin::text AS line_version, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
         FROM party.partners p
         CROSS JOIN (SELECT account_id FROM acc.default_accounts WHERE key = 'capital') d
         LEFT JOIN acc.accounts a ON a.id = d.account_id
@@ -160,6 +160,19 @@ class OpeningBalanceRepository:
     # ---- الرأس ------------------------------------------------------------------
     def header(self, ex: Executor | None = None, for_update: bool = False) -> dict | None:
         return self._x(ex).fetch_one(_HEADER + (" FOR UPDATE OF h" if for_update else ""))
+
+    def lock_header(self, ex: Executor, *, shared: bool = False) -> None:
+        # Take the lock before reading joined year data or locking a party/center.
+        ex.fetch_one("SELECT id FROM acc.opening_balances WHERE id=1 " +
+                     ("FOR SHARE" if shared else "FOR UPDATE"))
+
+    def center_lines(self, center_id: int, ex: Executor) -> list[dict]:
+        return ex.fetch_all("SELECT * FROM acc.opening_balance_lines WHERE cost_center_id=%s ORDER BY id FOR UPDATE",
+                            [center_id])
+
+    def move_center(self, old_id: int, new_id: int, user_id: int | None, ex: Executor) -> None:
+        ex.execute("UPDATE acc.opening_balance_lines SET cost_center_id=%s, updated_by=%s WHERE cost_center_id=%s",
+                   [new_id, user_id, old_id])
 
     def seed_missing_draft(self, ex: Executor) -> bool:
         """Only recreate the initial singleton when no opening data could be orphaned."""
@@ -262,7 +275,7 @@ class OpeningBalanceRepository:
 
     def year_for(self, d, ex: Executor | None = None) -> dict | None:  # noqa: ANN001 - date
         return self._x(ex).fetch_one(
-            "SELECT id, year_code, status FROM core.fiscal_years WHERE %s BETWEEN start_date AND end_date", [d])
+            "SELECT id, year_code, status FROM core.fiscal_years WHERE %s BETWEEN start_date AND end_date FOR SHARE", [d])
 
     # ---- السطور -----------------------------------------------------------------
     def lines(self, ex: Executor | None = None, section: str | None = None) -> list[dict]:
@@ -275,7 +288,8 @@ class OpeningBalanceRepository:
 
     def line(self, line_id: int, ex: Executor, for_update: bool = False) -> dict | None:
         return ex.fetch_one(
-            "SELECT * FROM acc.opening_balance_lines WHERE id = %s" + (" FOR UPDATE" if for_update else ""), [line_id])
+            "SELECT *, xmin::text AS line_version FROM acc.opening_balance_lines WHERE id = %s"
+            + (" FOR UPDATE" if for_update else ""), [line_id])
 
     def find_line(self, account_id: int, party: tuple[str, int] | None, ex: Executor,
                   for_update: bool = False) -> dict | None:

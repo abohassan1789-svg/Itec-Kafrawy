@@ -349,7 +349,8 @@ class OpeningBalancesScreen(BaseScreen):
             self.section_table.item(r, other_col).setText("")
             self._filling = False
         self._edits[(self.section, int(row["ref_id"]))] = {
-            "line_id": row["line_id"], "account_id": row["account_id"], "party_kind": row["party_kind"],
+            "line_id": row["line_id"], "line_version": row.get("line_version"),
+            "account_id": row["account_id"], "party_kind": row["party_kind"],
             "party_id": row["party_id"], "debit": self.section_table.item(r, M_DR).text(),
             "credit": self.section_table.item(r, M_CR).text(), "old_debit": row["debit"],
             "old_credit": row["credit"], "label": row["name"]}
@@ -414,7 +415,7 @@ class OpeningBalancesScreen(BaseScreen):
         party_id = next((line.get(k) for k in ("customer_id", "supplier_id", "employee_id", "partner_id")
                          if line.get(k)), None)
         saved = bool(line.get("id"))                               # سطر من القاعدة (مش جديد)
-        self._other_meta.append({"line_id": line.get("id"),
+        self._other_meta.append({"line_id": line.get("id"), "line_version": line.get("line_version"),
                                  "old_debit": (line.get("debit") or ZERO) if saved else ZERO,
                                  "old_credit": (line.get("credit") or ZERO) if saved else ZERO, "original": None})
         self._sync_party(r, party_id, f"{line.get('party_code') or ''} — {line.get('party_name') or ''}")
@@ -648,11 +649,13 @@ class OpeningBalancesScreen(BaseScreen):
                 continue
             if not meta["line_id"] and not snap["account_id"] and not snap["debit"] and not snap["credit"]:
                 continue                                          # سطر فاضي خالص
-            changes.append({**snap, "line_id": meta["line_id"], "old_debit": meta["old_debit"],
+            changes.append({**snap, "line_id": meta["line_id"], "line_version": meta["line_version"],
+                            "old_debit": meta["old_debit"],
                             "old_credit": meta["old_credit"], "label": f"حسابات تانية — السطر {r + 1}",
                             "new_row": not meta["line_id"]})
         for meta in self._other_removed:
-            changes.append({"line_id": meta["line_id"], "debit": "", "credit": "", "old_debit": meta["old_debit"],
+            changes.append({"line_id": meta["line_id"], "line_version": meta["line_version"],
+                            "debit": "", "credit": "", "old_debit": meta["old_debit"],
                             "old_credit": meta["old_credit"], "label": "سطر اتشال من «حسابات تانية»"})
         return {"header": {"balance_date": _pydate(self.date_edit.date()), "notes": self.notes.text()},
                 "changes": changes}

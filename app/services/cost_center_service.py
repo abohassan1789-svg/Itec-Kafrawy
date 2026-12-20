@@ -24,6 +24,7 @@ from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
+from app.services.opening_balance_service import OpeningBalanceService
 
 __all__ = ["CENTER_TYPES", "MAX_LEVEL", "BRANCH_BUTTON", "CostCenterService", "matching_ids", "visible_ids",
            "root_id_of"]
@@ -138,7 +139,9 @@ class CostCenterService:
         PermissionService.require(f"{PERM}.create")
         PermissionService.require(f"{PERM}.edit")                 # المركز نفسه بيتعدّل (فرعي ← رئيسي)
         PermissionService.require(f"{PERM}.save")
+        opening = OpeningBalanceService(self.db)
         with self.db.atomic() as tx:
+            opening.repository.lock_header(tx)
             before = self.repository.get_center(int(center_id), ex=tx, for_update=True)
             self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=center_id)
             self._branch_checks(before)
@@ -149,6 +152,7 @@ class CostCenterService:
                               after=self.repository.get_center(before["id"], ex=tx),
                               extra={"split": {"general_code": general_code}})
             if general_id is not None:
+                opening.move_split_center(tx, int(center_id), int(general_id))
                 general = self.repository.get_center(general_id, ex=tx)
                 self.audit.record(tx, action="create", entity=ENTITY, entity_id=general_id, entity_label=ENTITY_LABEL,
                                   record_label=f"{general['code']} {general['name_ar']}", after=general,

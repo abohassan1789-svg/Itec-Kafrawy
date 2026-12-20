@@ -55,6 +55,8 @@ class YearClosingRepository:
 
     def lock_years(self, year_ids: list[int], ex: Executor) -> None:
         if year_ids:
+            # Opening posts lock the singleton before the year. Keep this order on close.
+            ex.fetch_one("SELECT id FROM acc.opening_balances WHERE id=1 FOR UPDATE")
             ex.fetch_all("SELECT id FROM core.fiscal_years WHERE id = ANY(%s) ORDER BY start_date FOR UPDATE",
                          [sorted(set(year_ids))])
 
@@ -110,6 +112,16 @@ class YearClosingRepository:
     def draft_entries(self, year_id: int, ex: Executor | None = None) -> int:
         return int(self._x(ex).fetch_value(
             "SELECT count(*) FROM acc.journal_entries WHERE fiscal_year_id = %s AND status = 'draft'", [year_id]))
+
+    def pending_opening(self, year_id: int, ex: Executor) -> bool:
+        return bool(ex.fetch_value("""
+            SELECT EXISTS (
+                SELECT 1 FROM acc.opening_balances h
+                JOIN core.fiscal_years y ON h.balance_date BETWEEN y.start_date AND y.end_date
+                WHERE y.id=%s AND h.status='draft'
+                  AND (EXISTS (SELECT 1 FROM acc.opening_balance_lines)
+                       OR EXISTS (SELECT 1 FROM inv.opening_stock_lines))
+            )""", [year_id]))
 
     def draft_documents(self, year_id: int, ex: Executor | None = None) -> list[dict]:
         """[{name, n}] لكل نوع مستند فيه مسودات في السنة."""

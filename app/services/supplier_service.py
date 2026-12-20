@@ -148,6 +148,8 @@ class SupplierService:
         PermissionService.require(f"{PERM}.save")
         clean = self._clean(data)
         with self.db.atomic() as tx:
+            if supplier_id is not None and data.get("opening") is not None:
+                self.opening.lock_for_party(tx)
             before = None
             if supplier_id is not None:
                 before = self.repository.get_supplier(int(supplier_id), ex=tx, for_update=True)
@@ -209,6 +211,7 @@ class SupplierService:
     def delete_supplier(self, supplier_id: int, expected_version: int | None = None) -> None:
         PermissionService.require(f"{PERM}.delete")
         with self.db.atomic() as tx:
+            self.opening.lock_for_party(tx)
             before = self.repository.get_supplier(int(supplier_id), ex=tx, for_update=True)
             self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=supplier_id)
             if before is None:

@@ -960,3 +960,202 @@ def test_mixed_opening_cycles_match_each_trial_account(env):
     entries = db.fetch_all("SELECT entry_no, total_debit, total_credit FROM acc.journal_entries")
     assert all(e["entry_no"] and e["total_debit"] == e["total_credit"] > 0 for e in entries)
     assert len({e["entry_no"] for e in entries}) == len(entries)
+
+
+@pytest.mark.parametrize("kind", ["customer", "supplier"])
+@pytest.mark.parametrize("mode", ["draft", "direct", "supplement"])
+def test_notes_do_not_post_or_move_opening_after_group_change(env, kind, mode):
+    from tests.test_customer_groups import sub_account as customer_accounts
+    from tests.test_supplier_groups import sub_account as supplier_accounts
+    from app.services.trial_balance_service import TrialBalanceService
+
+    db, service = env["db"], env["service"]
+    if kind == "customer":
+        setup, code, section, party = customer_accounts, "1103", "cus", cash_customer(db)
+        cards = CustomerService(db)
+        get, save = cards.get_customer, cards.save_customer
+        d, c = 5000, 0
+    else:
+        setup, code, section, party = supplier_accounts, "2101", "sup", cash_supplier(db)
+        cards = SupplierService(db)
+        get, save = cards.get_supplier, cards.save_supplier
+        d, c = 0, 5000
+    old, new = setup(db, {code: acc(db, code)})
+    if mode == "draft":
+        service.save(None, [change(row_of(service.section_rows(section), ref_id=party), d, c)])
+    else:
+        if mode == "supplement":
+            service.save(None, [change(service.section_rows("trs")[0], 100)], post=True)
+        with db.atomic() as tx:
+            service.set_party_balance(tx, kind, party, d, c, 0, 0)
+    db.execute(f"UPDATE party.{kind}_groups SET control_account_id=%s WHERE control_account_id=%s", [new, old])
+    card = get(party)
+    def snapshot():
+        return (db.fetch_all("SELECT * FROM acc.journal_entries ORDER BY id"),
+                db.fetch_all("SELECT * FROM acc.journal_lines ORDER BY id"),
+                service.repository.lines(), header(db))
+    before = snapshot()
+    save(party, {**card, "notes": "تعديل الملاحظات فقط",
+                 "opening": {"debit": d, "credit": c, "old_debit": d, "old_credit": c}}, card["row_version"])
+    assert snapshot() == before
+    result = TrialBalanceService(db).trial_balance(D, db.fetch_value("SELECT CURRENT_DATE"), show_zero=True)
+    assert result["balanced"]
+    for account, expected in ((new, 0), (old, 0 if mode == "draft" else d - c)):
+        line = row_of(result["accounts"], id=account)
+        assert line["ed"] - line["ec"] == expected
+
+
+def test_opposite_party_balances_match_ledger_across_ob_cycles(env):
+    from app.services.trial_balance_service import TrialBalanceService
+    from app.services.statement_service import StatementService
+
+    db, service = env["db"], env["service"]
+    first = cash_customer(db)
+    second = one(db, "INSERT INTO party.customers (code, name_ar, group_id, currency_code) "
+                     "VALUES ('99', 'عميل ثان', (SELECT group_id FROM party.customers WHERE code='0'), 'EGP') "
+                     "RETURNING id")
+    today = db.fetch_value("SELECT CURRENT_DATE")
+    trial, ledger = TrialBalanceService(db), StatementService(db)
+
+    def verify(date_from, date_to, first_net, second_net):
+        report = trial.trial_balance(date_from, date_to, level="leaf", show_zero=True)
+        assert report["balanced"]
+        for party_id, net in ((first, first_net), (second, second_net)):
+            assert ledger.statement("customer", party_id, date_from, date_to)["end"] == net
+        assert row_of(report["accounts"], code="1103")["end"] == first_net + second_net
+        assert row_of(report["accounts"], code="34")["end"] == -(first_net + second_net)
+
+    service.save(None, [change(row_of(service.section_rows("cus"), ref_id=first), "5000")], post=True)
+    with db.atomic() as tx:
+        service.set_party_balance(tx, "customer", second, 0, 5000, 0, 0)
+    if today > D:
+        verify(D, today - dt.timedelta(days=1), 5000, 0)
+    verify(D, today, 5000, -5000)
+    service.adjust([change(row_of(service.section_rows("cus"), ref_id=first), "6500")], header(db)["row_version"])
+    verify(today, today, 6500, -5000)
+    service.unpost(header(db)["row_version"])
+    verify(D, today, 0, -5000)
+    service.post(header(db)["row_version"])
+    verify(D, today, 6500, -5000)
+    with db.atomic() as tx:
+        service.set_party_balance(tx, "customer", second, 0, 0, 0, 5000)
+    verify(D, today, 6500, 0)
+
+
+@pytest.mark.parametrize("remove", [False, True])
+def test_stale_opening_screen_keeps_other_devices_cost_center(env, remove):
+    from app.ui.screens.opening_balances_screen import OpeningBalancesScreen, O_DEL, O_DR
+
+    db, service = env["db"], env["service"]
+    service.save(None, [{"account_id": acc(db, "1201"), "debit": 1000}])
+    screen = OpeningBalancesScreen(service)
+    try:
+        screen.edit_record()
+        screen.show_section("oth")
+        if remove:
+            screen.other_table.cellWidget(0, O_DEL).click()
+        else:
+            screen.other_table.cellWidget(0, O_DR).setText("1500")
+        version = screen.current_version
+        line = service.section_rows("oth")[0]
+        cc = db.fetch_value("SELECT id FROM acc.cost_centers WHERE is_leaf AND is_active LIMIT 1")
+        assert cc
+        service.save(None, [{"line_id": line["id"], "old_debit": 1000, "debit": 1000, "cost_center_id": cc}], version)
+        payload = screen.collect()
+        with pytest.raises(ConcurrentEditError):
+            service.save(payload["header"], payload["changes"], version)
+        assert service.section_rows("oth")[0]["cost_center_id"] == cc
+    finally:
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("posted", [True, False])
+def test_branch_cost_center_keeps_opening_dimensions(env, posted):
+    from app.services.cost_center_service import CostCenterService
+    db, ob = env["db"], env["service"]
+    cc = db.fetch_value("SELECT id FROM acc.cost_centers WHERE code='11'")
+    ob.save(None, [{"account_id": acc(db, "1201"), "debit": 1000, "cost_center_id": cc}], post=posted)
+    version = header(db)["row_version"]
+    centers = CostCenterService(db)
+    plan = centers.branch_plan(cc)
+    centers.branch_center(cc, {**plan["defaults"], "name_ar": "مركز اختبار"}, plan["expected_version"])
+    child = db.fetch_value("SELECT id FROM acc.cost_centers WHERE code=%s", [plan["general"]["code"]])
+    row = ob.section_rows("oth")[0]
+    assert row["cost_center_id"] == child and header(db)["row_version"] > version
+    if not posted:
+        ob.post()
+    ob.adjust([{"line_id": row["id"], "old_debit": 1000, "debit": 1400}], header(db)["row_version"])
+    assert db.fetch_value("SELECT sum(debit-credit) FROM acc.journal_lines WHERE cost_center_id=%s", [child]) == 1400
+    ob.unpost()
+    assert ob.repository.screen_is_clear(db)
+
+
+def test_inactive_party_unpost_is_atomic(env):
+    db, ob = env["db"], env["service"]
+    cid = one(db, "INSERT INTO party.customers (code, name_ar, group_id, currency_code) "
+                  "VALUES ('99', 'طرف موقوف', (SELECT group_id FROM party.customers WHERE code='0'), 'EGP') "
+                  "RETURNING id")
+    ob.save(None, [change(row_of(ob.section_rows("cus"), ref_id=cid), "1000")], post=True)
+    db.execute("UPDATE party.customers SET is_active=false WHERE id=%s", [cid])
+    original = header(db)
+    with pytest.raises(BusinessError, match="موقوف"):
+        ob.unpost()
+    assert header(db) == original and ob.repository.screen_matches(D, db)
+    assert db.fetch_value("SELECT count(*) FROM acc.journal_entries") == 1
+
+
+@pytest.mark.parametrize("kind", ["customer", "supplier"])
+def test_card_and_opening_simultaneous(env, kind):
+    from tests.helpers import run_two_devices
+    db, ob = env["db"], env["service"]
+    second = Database(db.settings)
+    if kind == "customer":
+        cards = CustomerService(second)
+        get, save, section, key = cards.get_customer, cards.save_customer, "cus", cash_customer(db)
+    else:
+        cards = SupplierService(second)
+        get, save, section, key = cards.get_supplier, cards.save_supplier, "sup", cash_supplier(db)
+    card = get(key)
+    opening = {"debit": 1000, "old_debit": 0, "old_credit": 0}
+    row = row_of(ob.section_rows(section), ref_id=key)
+    try:
+        results = run_two_devices(
+            (lambda: save(key, {**card, "opening": opening}, card["row_version"]),
+             cards.repository, "update_" + kind),
+            (lambda: ob.save(None, [change(row, "2000")]), ob.repository, "header"))
+        assert results.count("ok") == 1 and any("ConcurrentEditError" in r for r in results), results
+        ob.post()
+        assert db.fetch_value(f"SELECT sum(debit-credit) FROM acc.journal_lines WHERE {kind}_id=%s", [key]) == (
+            1000 if results[0] == "ok" else 2000)
+    finally:
+        second.close()
+
+
+@pytest.mark.parametrize("kind,code", [("customer", "1103"), ("supplier", "2101")])
+def test_posted_control_split_preserves_party_balance(env, kind, code):
+    db, ob = env["db"], env["service"]
+    key = cash_customer(db) if kind == "customer" else cash_supplier(db)
+    ob.post(fill(env))
+    original = ob.party_balance(kind, key)
+    general = db.fetch_value("SELECT acc.split_account(%s)", [acc(db, code)])
+    assert db.fetch_value("SELECT role_code FROM acc.accounts WHERE id=%s", [general]) == kind + "s"
+    assert ob.party_balance(kind, key) == original
+    assert ob.repository.screen_matches(D, db)
+    ob.unpost()
+    assert ob.repository.screen_is_clear(db)
+
+
+def test_direct_party_cost_center_split(env):
+    from app.services.cost_center_service import CostCenterService
+    db, ob = env["db"], env["service"]
+    key = cash_customer(db)
+    with db.atomic() as tx:
+        ob.set_party_balance(tx, "customer", key, 1000, 0, 0, 0)
+    cc = db.fetch_value("SELECT id FROM acc.cost_centers WHERE code='11'")
+    ob.save(None, [change(row_of(ob.section_rows("cus"), ref_id=key), "1000", cost_center_id=cc)])
+    centers = CostCenterService(db)
+    plan = centers.branch_plan(cc)
+    centers.branch_center(cc, {**plan["defaults"], "name_ar": "مركز فرعي جديد"}, plan["expected_version"])
+    ob.post()
+    assert ob.repository.screen_matches(D, db)
+    assert ob.repository.party_line("customer", key)["cost_center_id"] != cc

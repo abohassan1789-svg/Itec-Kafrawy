@@ -177,6 +177,28 @@ class OpeningBalanceService:
             raise BusinessError(POSTED)
         return header
 
+    def lock_for_party(self, tx: Executor) -> None:
+        # Same order as editing a document with party foreign keys.
+        self.repository.lock_header(tx)
+
+    def move_split_center(self, tx: Executor, old_id: int, new_id: int) -> None:
+        """The DB split moved journal rows. Carry their opening dimensions in the same transaction."""
+        lines = self.repository.center_lines(old_id, tx)
+        if not lines:
+            return
+        head = self._lock(tx, draft=False)
+        posted = head["status"] == "posted"
+        if posted:
+            self.repository.set_status("draft", SESSION.user_id, ex=tx)
+        self.repository.move_center(old_id, new_id, SESSION.user_id, tx)
+        moved = [self.repository.line(row["id"], tx) for row in lines]
+        if posted:
+            self._verify_screen(tx, head)
+            self.repository.finish_adjustment(head, SESSION.user_id, tx)
+        else:
+            self.repository.touch(SESSION.user_id, tx)
+        self._record(tx, "update", head, self.repository.header(ex=tx), lines, moved)
+
     def _record(self, tx: Executor, action: str, before: dict, after: dict,
                 lines_before: list[dict], lines_after: list[dict]) -> None:
         keep = ("balance_date", "status", "notes", "row_version", "posted_at")
@@ -219,7 +241,10 @@ class OpeningBalanceService:
         line_id = change.get("line_id")
         if line_id:
             current = self.repository.line(int(line_id), ex=tx, for_update=True)
-            if current is None:
+            # xmin is only compared for equality during the edit session. Account,
+            # party or cost center can change even when both amounts stay identical.
+            version = change.get("line_version")
+            if current is None or (version is not None and version != current["line_version"]):
                 raise self._conflict(tx, f"رصيد «{label}»")
         else:
             if not change.get("account_id"):
@@ -312,6 +337,10 @@ class OpeningBalanceService:
                                     raise BusinessError("فيه قيد افتتاحي من غير سطر مطابق في المستند.")
                                 self._sync_direct(tx, d, line, line)
                         self.repository.update_header({"balance_date": d, "notes": notes}, SESSION.user_id, ex=tx)
+                if changes:
+                    year = self.repository.year_for(balance_date, ex=tx)
+                    if year and year["status"] == "closed":
+                        raise BusinessError("سنة الافتتاح مقفولة. اختار تاريخ في سنة مفتوحة.")
                 for n, change in enumerate(changes or [], start=1):
                     old, new = self._apply(tx, change, n)
                     if old is not None:
@@ -371,16 +400,9 @@ class OpeningBalanceService:
                                cost_center_id=new["cost_center_id"], description=new["description"]),
                    PostingLine("opening", amount)])
 
-    def _save_supplement(self, tx, kind, party_id, source, current, account_id, d, c, old_debit, old_credit, label):
+    def _save_supplement(self, tx: Executor, kind: str, party_id: int, source: int, current: dict | None,
+                         account_id: int | None, d: Decimal, c: Decimal, label: str) -> bool:
         """A later party is outside the frozen OB. Keep its original journal date on edits."""
-        amounts = (current["debit"], current["credit"]) if current else (ZERO, ZERO)
-        if amounts == (d, c) and (not current or current["account_id"] == account_id):
-            return False
-        if old_debit is not None or old_credit is not None:
-            if amounts != money_pair(old_debit, old_credit, label):
-                raise self._conflict(tx, f"رصيد أول المدة لـ «{label}»")
-        PermissionService.require(f"{PERM}.edit")
-        PermissionService.require(f"{PERM}.save")
         if current:
             PermissionService.require(f"{PERM}.unpost")
         elif self.posting.repository.entry_id_for_source(DOC_TYPE, source, ex=tx):
@@ -401,7 +423,7 @@ class OpeningBalanceService:
 
     def set_party_balance(self, tx: Executor, kind: str, party_id: int, debit: Any, credit: Any,
                           old_debit: Any = None, old_credit: Any = None, label: str = "") -> bool:
-        """خانة «رصيد أول المدة»: نفس سطر الطرف على حساب رقابة مجموعته (بيتنقل لو المجموعة اتغيّرت).
+        """خانة «رصيد أول المدة»: حساب المجموعة الحالي يُستخدم عند تغيير الرصيد فقط.
 
         ``old_*`` = اللي الشاشة شافته (``None`` = من غير تحقق). ← ``True`` لو حاجة اتغيّرت.
         """
@@ -417,14 +439,11 @@ class OpeningBalanceService:
         try:
             header = self._lock(tx, draft=False, seed_missing=bool(d or c))
             state, current = self._party_state(kind, party_id, header, tx)
-            account_id = self.repository.party_control_account(kind, int(party_id), ex=tx)
-            if state == "supplement":
-                return self._save_supplement(tx, kind, party_id, source, current, account_id, d, c,
-                                             old_debit, old_credit, label)
             cur_d = Decimal(current["debit"]) if current else ZERO
             cur_c = Decimal(current["credit"]) if current else ZERO
-            same_amount = (cur_d, cur_c) == (d, c)
-            if same_amount and (current is None or current["account_id"] == account_id or state == "posted"):
+            # Party forms always send the amount, even for a notes-only edit.
+            # A changed group default must not post a draft or move an existing journal.
+            if (cur_d, cur_c) == (d, c):
                 return False
             if state == "posted":
                 raise BusinessError("مستند الأرصدة الافتتاحية مرحّل — رصيد أول المدة مايتعدّلش "
@@ -435,6 +454,9 @@ class OpeningBalanceService:
                     raise self._conflict(tx, f"رصيد أول المدة لـ «{label}»")
             PermissionService.require(f"{PERM}.edit")
             PermissionService.require(f"{PERM}.save")
+            account_id = self.repository.party_control_account(kind, int(party_id), ex=tx)
+            if state == "supplement":
+                return self._save_supplement(tx, kind, party_id, source, current, account_id, d, c, label)
             change = {"cost_center_id": (current or {}).get("cost_center_id"),
                       "line_id": current["id"] if current else None, "account_id": account_id,
                       "party_kind": kind, "party_id": party_id, "debit": d, "credit": c,

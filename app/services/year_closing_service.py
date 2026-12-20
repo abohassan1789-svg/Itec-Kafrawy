@@ -196,6 +196,9 @@ class YearClosingService:
         n = self.repository.draft_entries(int(year["id"]), tx)
         out.append(check("no", f"{n} قيد يومية مسودة بتاريخ {code} — رحّلهم أو امسحهم.", "journal_entries") if n else
                    check("ok", f"مفيش قيود يومية مسودة في {code}."))
+        if self.repository.pending_opening(int(year["id"]), tx):
+            out.append(check("no", "مستند الأرصدة الافتتاحية فيه أرصدة أو بضاعة ولسه مسودة. "
+                             "راجع المستند ورحّله قبل إقفال السنة.", "opening_balances"))
         docs = self.repository.draft_documents(int(year["id"]), tx)
         if docs:
             total = sum(d["n"] for d in docs)

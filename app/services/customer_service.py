@@ -161,6 +161,8 @@ class CustomerService:
         PermissionService.require(f"{PERM}.save")
         clean = self._clean(data)
         with self.db.atomic() as tx:
+            if customer_id is not None and data.get("opening") is not None:
+                self.opening.lock_for_party(tx)
             before = None
             if customer_id is not None:
                 before = self.repository.get_customer(int(customer_id), ex=tx, for_update=True)
@@ -221,6 +223,7 @@ class CustomerService:
     def delete_customer(self, customer_id: int, expected_version: int | None = None) -> None:
         PermissionService.require(f"{PERM}.delete")
         with self.db.atomic() as tx:
+            self.opening.lock_for_party(tx)
             before = self.repository.get_customer(int(customer_id), ex=tx, for_update=True)
             self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=customer_id)
             if before is None:

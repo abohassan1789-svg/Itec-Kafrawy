@@ -1,5 +1,6 @@
 """Windows integration check. Run from the repository with an installed executable as argument."""
 import ctypes
+import filecmp
 from dataclasses import replace
 import json
 import os
@@ -134,6 +135,12 @@ def check_upgrade(exe, setup, env, db, before, config, original, logo):
     major, minor, patch = map(int, APP_VERSION.split("."))
     assert version["FileVersionMS"] == (major << 16) | minor
     assert version["FileVersionLS"] == patch << 16
+    bundle = ROOT / "dist" / "ITEC"
+    for item in bundle.rglob("*"):
+        if item.is_file():
+            installed = exe.parent / item.relative_to(bundle)
+            assert filecmp.cmp(item, installed, shallow=False), item.relative_to(bundle)
+    print("PASS installed files match the current build", flush=True)
 
     def row():
         return db.fetch_one("SELECT * FROM party.customers WHERE code='987'")
