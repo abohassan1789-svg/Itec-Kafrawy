@@ -205,9 +205,9 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         top.addWidget(title)
         self.status_badge = QLabel("")
         top.addWidget(self.status_badge)
-        if self.TARGET == "sales_invoices":
+        if self.TARGET == self.PRINT_TARGET:
             self.print_button = self._tb("طباعة / PDF", "green", self.preview_invoice,
-                                         "معاينة الفاتورة المحفوظة بعملتها وطباعة كل الأصناف")
+                                         "معاينة المستند المحفوظ بعملته وطباعة كل الأصناف")
             top.addWidget(self.print_button)
         top.addStretch(1)
         left.addLayout(top)
@@ -1327,7 +1327,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.post_button.setEnabled(self.can("post") and (editing and self.can("save") or status == "draft"))
         self.unpost_button.setEnabled(not editing and status == "posted" and self.can("unpost"))
         self.einv_button.setEnabled(not editing and status == "posted" and self.can("edit"))
-        if self.TARGET == "sales_invoices":
+        if self.TARGET == self.PRINT_TARGET:
             self.print_button.setEnabled(self._print_allowed())
 
     # ---- الأزرار -----------------------------------------------------------

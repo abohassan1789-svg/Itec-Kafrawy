@@ -81,6 +81,12 @@ _LIST = f"""
 
 
 class FakeDispatchRepository(SalesInvoiceRepository):
+    PRINT_TABLE = TABLE
+    PRINT_LINES = LINES
+    PRINT_FK = "dispatch_id"
+    PRINT_COLUMNS = ("v.dispatch_no AS invoice_no, v.dispatch_date AS invoice_date, "
+                     "v.affects_accounts, v.converted_invoice_id IS NOT NULL AS converted")
+
     # ---- القائمة ---------------------------------------------------------------
     @staticmethod
     def _where(date_from: date | None, date_to: date | None, status: str, keyword: str,

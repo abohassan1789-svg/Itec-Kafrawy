@@ -3,6 +3,8 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — طباعة الصرف الوهمي على main من fake_dispatches_screen مع fake_dispatch_print_service وقالب fake_dispatch.py وقراءة مشتركة مع البيع. [العينة](../../output/pdf/fake-dispatch-model5-tracking.pdf) و[الأداء](../../perf_tests/results/fake_dispatch_print.md) واختبارات test_fake_dispatch_print.py.
+
 - 2026-12-20 — طباعة مرتجعي البيع والشراء على main من الشاشتين، return_print_repository وreturn_print_service وprinting/returns.py مع القالب المشترك. [الأداء](../../perf_tests/results/return_print.md) واختبارات test_return_print.py. [عينة البيع](../../output/pdf/sales-return-model5.pdf) و[عينة الشراء](../../output/pdf/purchase-return-model5.pdf).
 
 - 2026-12-20 — طباعة الشراء على main في purchase_invoices_screen وpurchase_invoice_repository وpurchase_invoice_print_service مع قالب invoice.py المشترك. [العينة](../../output/pdf/purchase-invoice-model5.pdf) و[الأداء](../../perf_tests/results/purchase_invoice_print.md) واختبارات test_purchase_invoice_print.py.

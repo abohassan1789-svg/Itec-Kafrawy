@@ -42,6 +42,8 @@ def line_values(row):
 class Invoice:
     date_key = "invoice_date"
     total_label = "إجمالي الفاتورة"
+    date_label = "تاريخ الفاتورة"
+    discount_label = "خصم الفاتورة"
 
     def values(self, row):
         return dict(line_values(row), discount_pct=fmt_rate(row["discount_pct"])+"%",
@@ -59,7 +61,8 @@ class Invoice:
         self.running = 0
 
     def fields(self):
-        fields = list(FIELDS)
+        fields = [(key, self.discount_label if key == "header_discount" else label, width, group)
+                  for key, label, width, group in FIELDS]
         if self.multi:
             fields.insert(5, ("currency_code", "العملة", 42, "الكمية والسعر"))
             fields.insert(6, ("fx_rate", "سعر الصرف", 64, "الكمية والسعر"))
@@ -115,14 +118,14 @@ class Invoice:
         box(self.pdf, LEFT, self.y, WIDTH, .7, LINE)
 
     def document_info(self, d):
-        dates = [(f"تاريخ الفاتورة   {d[self.date_key]:%d/%m/%Y}", 11, STOCK)]
+        dates = [(f"{self.date_label}   {d[self.date_key]:%d/%m/%Y}", 11, STOCK)]
         if d["pay_kind"] == "credit":
             dates.append((f"آجل   •   الاستحقاق   {d['due_date']:%d/%m/%Y}", 11, GREEN))
-        else:
+        elif d["pay_kind"] == "cash":
             dates.append(("نقدي", 11, GREEN))
         project = "  •  ".join(x for x in (d["project_code"], d["project_name"]) if x)
         refs = [(label+"  \u200e"+value, 10, STOCK) for label, value in (
-            (self.reference[0], d[self.reference[1]]), ("أمر التوريد", project), ("الرقم الإلكتروني", d["e_invoice_no"])) if value]
+            (self.reference[0], d[self.reference[1]]), ("أمر التوريد", project), ("الرقم الإلكتروني", d.get("e_invoice_no"))) if value]
         return dates, refs
 
     def head(self):
@@ -194,7 +197,7 @@ class Invoice:
         signatures(self.pdf, 65, self.signers)
 
     def summary(self):
-        labels = ["قيمة الأصناف", "خصم الأصناف", "خصم الفاتورة", "الصافي قبل الضريبة", "القيمة المضافة",
+        labels = ["قيمة الأصناف", "خصم الأصناف", self.discount_label, "الصافي قبل الضريبة", "القيمة المضافة",
                   "المعادل الإجمالي" if self.multi else self.total_label]
         widths = [WIDTH*.156]*5 + [WIDTH*.22]
         return TOTALS, labels, widths

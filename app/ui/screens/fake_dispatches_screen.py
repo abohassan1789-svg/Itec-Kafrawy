@@ -17,6 +17,8 @@ from typing import Any
 
 from PySide6.QtWidgets import QCheckBox, QGroupBox, QLabel, QWidget
 
+from app.printing.fake_dispatch import fake_dispatch_pdf
+from app.services.fake_dispatch_print_service import FakeDispatchPrintService
 from app.services.fake_dispatch_service import FakeDispatchService
 from app.services.sales_invoice_service import invoice_label
 from app.ui.common import messages
@@ -26,6 +28,9 @@ from app.ui.screens.sales_invoices_screen import SalesInvoicesScreen
 
 class FakeDispatchesScreen(SalesInvoicesScreen):
     TARGET = "fake_dispatches"
+    PRINT_TARGET = TARGET
+    PRINT_SERVICE = FakeDispatchPrintService
+    PRINT_RENDER = staticmethod(fake_dispatch_pdf)
     TITLE = "الصرف الوهمي"
     ICON = "📤"
     COLUMNS = [("invoice_no", "رقم الإذن"), ("invoice_date", "التاريخ"), ("customer_name", "العميل"),
@@ -40,6 +45,9 @@ class FakeDispatchesScreen(SalesInvoicesScreen):
     AFFECT_TIP = ("من غير علامة: مستند متابعة — كمية بس من المخزن الوهمي من غير قيد.\n"
                   "بعلامة: الترحيل بيعمل قيد (العميل · المبيعات · ض.ق.م) ورصيد العميل بيتأثر — آجل أو نقدي — "
                   "والكمية برضه من المخزن الوهمي من غير تكلفة مبيعات.")
+
+    def _print_title(self):
+        return "إذن صرف وهمي"
 
     # النصوص دي بتتغيّر حسب خانة «التأثير على الحسابات».
     @property
