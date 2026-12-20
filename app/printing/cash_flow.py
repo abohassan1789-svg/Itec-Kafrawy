@@ -3,6 +3,7 @@ from concurrent.futures import CancelledError
 from decimal import Decimal
 from functools import lru_cache
 
+from app.printing.batches import tracked
 from app.printing.arial import FONTS, LEFT, RED, RIGHT, WIDTH, grid, register, text, wrap
 from app.printing.header import CompanyLogo
 from app.printing.reports import H, W, box, render_report
@@ -187,7 +188,7 @@ class _CashFlow:
             keys, widths = list(self.columns), self.widths
         align = [i for i, key in enumerate(keys) if key in ("account", "description", "counterpart", "item", "type")]
         subtotal = dict.fromkeys(MONEY, ZERO)
-        for index, row in enumerate(rows):
+        for index, row in enumerate(tracked(rows)):
             self._check()
             cells = self._cells(row, keys, widths)
             length = max(len(cell) for cell in cells if isinstance(cell, list))

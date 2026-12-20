@@ -186,7 +186,7 @@ def test_all_accounts_early_page_single_read_save_and_print(screen, env, monkeyp
         assert thread != get_ident() and db is not env["db"] and db._conn is None
         doc = dlg.document
         assert doc.pageCount() > 1 and early == [doc.render(0, QSize(1060, 750))]
-        assert logos == [1, *range(1, doc.pageCount() + 1)]
+        assert logos == list(range(1, doc.pageCount() + 1))
         texts = [doc.getAllText(i).text() for i in range(doc.pageCount())]
         seen = []
         leaves = leaf_amounts(screen.result)

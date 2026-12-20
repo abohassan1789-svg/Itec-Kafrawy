@@ -2,6 +2,7 @@
 from concurrent.futures import CancelledError
 from decimal import Decimal
 
+from app.printing.batches import tracked
 from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, grid, register, text, wrap
 from app.printing.header import CompanyLogo
 from app.printing.reports import H, box, render_report
@@ -180,7 +181,7 @@ class _Equity:
             self._row(headings, sizes, head_height, "head", font)
         if len(rows) == 1:
             self._row(["لا يوجد شركاء"], [WIDTH], 25, center=True)
-        for i, person in enumerate(rows[:-1]):
+        for i, person in enumerate(tracked(rows[:-1])):
             lines = wrap(person["name"], sizes[0]-12, font, True)
             reserve = tail if i == len(rows)-2 else 0
             # انقل الاسم كاملا إن أمكن، ولا يظهر المبلغ إلا مع أول جزء منه.

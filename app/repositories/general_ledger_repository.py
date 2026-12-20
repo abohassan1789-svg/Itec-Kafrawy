@@ -258,3 +258,75 @@ class GeneralLedgerRepository:
         for row in dated:
             month = months[row["grp"], row["entry_date"].replace(day=1)]
             row["month_debit"], row["month_credit"] = month["debit"], month["credit"]
+
+    def print_blocks(self, scope, date_from, date_to, groups, accounts, search, monthly, size, tx):
+        """قراءة مرتبة من نفس اللقطة. المؤشر يحتفظ بالمفاتيح فقط والتفاصيل للدفعة الحالية."""
+        if search:
+            offset = 0
+            while True:
+                rows = self.lines(scope, date_from, date_to, groups, search, monthly, size, offset, tx)
+                if not rows:
+                    return
+                yield rows
+                offset += len(rows)
+                if offset >= rows[0]["total_rows"]:
+                    return
+
+        params = self._params(scope, date_from, date_to)
+        names = {a["id"]: a for a in accounts}
+        total = sum(max(1, int(g["lines"])) for g in groups)
+        sql = ("SELECT m.ord, m.grp, l.id AS line_id, l.entry_id, e.entry_date " + self._period(scope)
+               + "ORDER BY m.ord, e.entry_date, l.entry_id, l.id")
+        # Sort one account at a time. A short first fetch gets the first page out promptly.
+        tx.execute("SET LOCAL cursor_tuple_fraction = 1")
+
+        def details(group_id):
+            with tx.cursor.connection.cursor(name="ledger_print") as cur:
+                cur.execute(sql, self._only(params, [group_id]))
+                while keys := cur.fetchmany(size):
+                    data = {key: [row[key] for row in keys] for key in keys[0]}
+                    block = tx.fetch_all(
+                        "WITH k AS (SELECT * FROM unnest(%(ord)s::int[], %(grp)s::int[], %(line_id)s::bigint[], "
+                        "%(entry_id)s::bigint[], %(entry_date)s::date[]) AS x(ord,grp,line_id,entry_id,entry_date)) "
+                        + _DETAILS, data)
+                    if len(block) != len(keys):
+                        raise RuntimeError("عدد سطور الدفتر غير مطابق للمفاتيح")
+                    yield from block
+
+        block = []
+        limit = min(64, size)
+        for group in groups:
+            g, count = group["grp"], int(group["lines"])
+            if not count:
+                a = names[g]
+                block.append(dict(grp=g, grp_code=a["code"], grp_name=a["name"], grp_is_leaf=a["is_leaf"],
+                                  cnt=1, srn=1, placeholder=True, total_rows=total))
+                if len(block) >= limit:
+                    yield block
+                    block, limit = [], size
+                continue
+            source = details(g)
+            row = next(source)
+            run = md = mc = Decimal(0)
+            for srn in range(1, count + 1):
+                if row["grp"] != g:
+                    raise RuntimeError("ترتيب حسابات الدفتر غير مطابق")
+                following = next(source) if srn < count else None
+                nxt = following["entry_date"] if following else None
+                run += row["debit"] - row["credit"]
+                row.update(srn=srn, cnt=count, placeholder=False, run=run, next_date=nxt, total_rows=total)
+                if monthly:
+                    md += row["debit"]
+                    mc += row["credit"]
+                    if not nxt or nxt.replace(day=1) != row["entry_date"].replace(day=1):
+                        row.update(month_debit=md, month_credit=mc)
+                        md = mc = Decimal(0)
+                block.append(row)
+                row = following
+                if len(block) >= limit:
+                    yield block
+                    block, limit = [], size
+            if next(source, None) is not None or run != group["debit"] - group["credit"]:
+                raise RuntimeError("حركات حساب الدفتر غير مطابقة")
+        if block:
+            yield block

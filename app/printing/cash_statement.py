@@ -5,6 +5,7 @@ from __future__ import annotations
 from concurrent.futures import CancelledError
 from dataclasses import dataclass
 
+from app.printing.batches import tracked
 from app.printing.header import CompanyLogo
 from app.printing.reports import (
     H, INK, LEFT, LINE, MUTED, RIGHT, W, WIDTH, box, grid_row, register_fonts, render_report, text, wrap,
@@ -168,7 +169,7 @@ def draw_statement(pdf, logo, result, shown_columns, header, *, demo=False, canc
         grid_row(pdf, y, 24, [WIDTH])
         text(pdf, W / 2, y - 16, "لا توجد حركات مطابقة", 10, MUTED, False, "center")
         y -= 24
-    for index, row in enumerate(r for r in result["rows"] if r["kind"] == "line"):
+    for index, row in enumerate(tracked(r for r in result["rows"] if r["kind"] == "line")):
         if cancelled and cancelled():
             raise CancelledError
         cells = _cells(row, columns)

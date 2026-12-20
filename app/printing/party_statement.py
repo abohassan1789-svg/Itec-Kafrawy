@@ -5,6 +5,7 @@ from __future__ import annotations
 from concurrent.futures import CancelledError
 from functools import lru_cache
 
+from app.printing.batches import tracked
 from app.printing.arial import (
     DARK, FONTS, GREEN, INK, LEFT, LIGHT, MUTED, RED, RIGHT, WIDTH,
     card_background, grid as _grid, panel as _panel, register as _register, text, wrap,
@@ -229,7 +230,7 @@ class _Statement:
         # حافظ على الإجمالي والملاحظات مع آخر حركة لو بتسع في صفحة واحدة.
         notes_height = sum(18 + 12 * len(block) for block, _ in self.notes)
         group = -1
-        for index, row in enumerate(self.rows):
+        for index, row in enumerate(tracked(self.rows)):
             if self.cancelled and self.cancelled():
                 raise CancelledError
             if index == len(self.rows) - 1 and top - bottom - notes_height >= self.pad + self.leading:

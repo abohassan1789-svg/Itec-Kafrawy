@@ -2,6 +2,7 @@
 from concurrent.futures import CancelledError
 from itertools import zip_longest
 
+from app.printing.batches import tracked
 from app.printing.arial import FONTS, LEFT, RED, RIGHT, WIDTH, register, text, wrap
 from app.printing.header import CompanyLogo
 from app.printing.income_statement import paren, percent
@@ -79,7 +80,7 @@ class _Side:
         carry = ZERO
         page = []
         remaining = BODY
-        for index, row in enumerate(self.rows):
+        for index, row in enumerate(tracked(self.rows)):
             self.check()
             lines, indent = self._lines(row)
             kind = row["kind"]

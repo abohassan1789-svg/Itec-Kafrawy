@@ -149,6 +149,14 @@ class _ReportCanvas(Canvas):
 
 def render_report(draw, row_count, *, first_page=None, cancelled=None, initial_font=None):
     """ملف كامل ومعاينة مبكرة اختيارية بنفس الرسام وبيانات الطلب. لا استعلامات أو عناصر واجهة هنا."""
+    from app.printing.batches import active, BatchCanvas
+    store = active.get()
+    if store is not None and first_page:
+        with cache_report_text():
+            store.total = row_count
+            pdf = BatchCanvas(store, first_page, pagesize=REPORT_SIZE, initialFontName=initial_font, invariant=True)
+            draw(pdf)
+            return pdf.finish()
     first_only = first_page is not None and row_count > 20
     with cache_report_text():
         while True:

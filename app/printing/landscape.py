@@ -11,6 +11,7 @@ from reportlab.lib.colors import toColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from app.printing import arial
+from app.printing.batches import tracked
 from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, card_background, grid, panel, register, text, wrap
 from app.printing.header import CompanyLogo
 from app.printing.reports import H, box, render_report
@@ -298,7 +299,7 @@ class ItemTable:
             y = self._head(H - (self._cards() if not page else TABLE_TOP))
             if not self.rows:
                 y = self._empty(y)
-            for index in range(start, min(end, len(self.rows))):
+            for index in tracked(range(start, min(end, len(self.rows)))):
                 y = self._row(y, index)
             if last:
                 self._tail(y)

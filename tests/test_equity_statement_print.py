@@ -237,7 +237,7 @@ def test_partner_carry_first_page_single_read_save_and_print(screen, env, monkey
         assert conn is not db.connection() and conn.closed
         doc = dlg.document
         assert doc.pageCount() >= 4 and early == [doc.render(0, QSize(1060, 750))]
-        assert logos == [1, *range(1, doc.pageCount()+1)]
+        assert logos == list(range(1, doc.pageCount() + 1))
         people = screen.result["details"]["partner"]
         assert [r["ending"] for r in people[:3]] == [350, -170, 20]
         names = []

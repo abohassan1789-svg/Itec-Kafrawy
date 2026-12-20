@@ -3,6 +3,7 @@ from concurrent.futures import CancelledError
 from decimal import Decimal
 from functools import lru_cache
 
+from app.printing.batches import tracked
 from app.printing.arial import FONTS, LEFT, RED, RIGHT, WIDTH, register, text, wrap
 from app.printing.header import CompanyLogo
 from app.printing.reports import H, W, box, render_report
@@ -188,7 +189,7 @@ class _VatReport:
 
         y = heading(y)
         reserve = 46 if columns is DOCS else 21
-        for index, row in enumerate(records):
+        for index, row in enumerate(tracked(records)):
             self._check()
             values = dict(row, entry_date=row["entry_date"].strftime("%d/%m"),
                           included="نعم" if row["included"] else "لا",
@@ -247,5 +248,5 @@ def vat_pdf(result, company, shown_columns, *, demo=False, first_page=None, canc
     def draw(pdf):
         _VatReport(pdf, result, logo, shown_columns, demo, cancelled).draw()
 
-    return render_report(draw, len(result["movements"]), first_page=first_page,
+    return render_report(draw, sum(len(result[k]) for k in ("docs", "movements", "review")), first_page=first_page,
                          cancelled=cancelled, initial_font=FONTS[0])

@@ -10,7 +10,7 @@ from PySide6.QtCore import QSize, QTimer
 from PySide6.QtWidgets import QApplication
 from reportlab.lib import rl_accel
 
-from app.printing.reports import _ReportCanvas
+from reportlab.pdfgen.canvas import Canvas
 from app.services.company_service import CompanyService
 from app.services.stock_valuation_service import StockValuationService
 from app.ui.common import messages
@@ -22,16 +22,16 @@ OUT = Path("tmp/valuation-perf")
 
 def measure(screen, run):
     times, images, files, errors, ticks = {}, [], [], [], []
-    original = StatementPreview.set_pdf
+    original = StatementPreview.accept_pdf
     report = StockValuationService.report
 
-    original_save = _ReportCanvas.save
+    original_save = Canvas.save
     original_render = screen.render_pdf
 
     def save(canvas):
         start = clock()
         original_save(canvas)
-        times["save"] = clock() - start
+        times["save"] = times.get("save", 0) + clock() - start
 
     def render(*args, **kwargs):
         start, cpu = clock(), thread_time()
@@ -47,28 +47,30 @@ def measure(screen, run):
         times["loaded"] = clock() - t
         return result
 
-    def display(dlg, data, *, complete):
+    def display(dlg, data, complete):
         key = "full" if complete else "first"
         start = clock()
-        original(dlg, data, complete=complete)
+        original(dlg, data, complete)
         times[key + "_load"] = clock() - start
         if not complete:
             assert not dlg.output_allowed()
         images.append(dlg.document.render(0, QSize(1122, 794)))
         assert not images[-1].isNull()
         times[key] = clock() - t
-        files.append(data)
+        files.append(data if not complete else tuple(path.read_bytes() for path, _ in dlg.store.parts))
         if complete:
             assert dlg.output_allowed()
-            times["pages"] = dlg.document.pageCount()
+            times["pages"] = dlg.pages
+            if run == 1:
+                dlg.store.combine(str(OUT / "full.pdf"))
             QTimer.singleShot(0, dlg.accept)
 
     timer = QTimer()
     timer.timeout.connect(lambda: ticks.append(clock()))
     with (
         patch.object(screen, "render_pdf", render),
-        patch.object(_ReportCanvas, "save", save),
-        patch.object(StatementPreview, "set_pdf", display),
+        patch.object(Canvas, "save", save),
+        patch.object(StatementPreview, "accept_pdf", display),
         patch.object(StockValuationService, "report", load),
         patch.object(messages, "show_error", lambda p, title, e: errors.append(str(e))),
     ):
@@ -84,7 +86,7 @@ def measure(screen, run):
     print(run, {k: round(v, 3) for k, v in times.items()}, flush=True)
     if run == 1:
         (OUT / "first.pdf").write_bytes(files[0])
-        (OUT / "full.pdf").write_bytes(files[-1])
+        assert files[0] == files[-1][0]
     return files[-1]
 
 
@@ -107,7 +109,7 @@ def main():
     for run in (2, 3):
         again = measure(screen, run)
         assert again == first
-    print("Same PDF on all runs", flush=True)
+    print("Same PDF batches on all runs", flush=True)
     screen.close()
     db.close()
 

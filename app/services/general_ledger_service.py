@@ -18,7 +18,9 @@
 from __future__ import annotations
 
 import datetime as dt
+from contextlib import contextmanager, nullcontext
 from decimal import Decimal
+from itertools import chain
 from typing import Any
 
 from app.database.db import Database, get_db
@@ -50,6 +52,35 @@ def last_two_months(today: dt.date | None = None) -> tuple[dt.date, dt.date]:
 
 class GeneralLedgerService:
     PERM = PERM
+    PRINT_FETCH = 1024
+    _print_tx = None
+
+    @contextmanager
+    def print_snapshot(self):
+        with self.db.atomic() as tx:
+            self._print_tx = tx
+            try:
+                yield
+            finally:
+                self._print_tx = None
+
+    def _print_rows(self, result, info, first, blocks):
+        seen = serial = 0
+        for lines in chain((first,), blocks):
+            if not lines:
+                break
+            seen += len(lines)
+            last = seen == lines[0]["total_rows"]
+            rows = self._rows(result, info, lines, first_page=not serial, last_page=last)
+            if lines[0]["srn"] > 1:
+                rows = rows[2:]  # لا تطبع رصيداً منقولاً لمجرد تغيير دفعة القراءة
+            for row in rows:
+                serial += 1
+                row["id"] = serial
+                yield row
+        if not seen:
+            yield from self._rows(result, info, [], True, True)
+
 
     def __init__(self, db: Database | None = None, repository: GeneralLedgerRepository | None = None) -> None:
         self.db = db or get_db()
@@ -180,7 +211,7 @@ class GeneralLedgerService:
         party_id = int(party_id) if party_kind and party_id else None
         search = (search or "").strip()
         statuses = ["posted", "draft"] if include_drafts else ["posted"]
-        with self.db.atomic() as tx:
+        with (nullcontext(self._print_tx) if self._print_tx else self.db.atomic()) as tx:
             # لقطة واحدة: الرصيد السابق والحركات من نفس اللحظة حتى لو جهاز تاني بيرحّل — من غير قفل.
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             # خطة تنفيذ على قد الفترة المطلوبة كل مرة: بعد كذا استخدام في نفس الجلسة القاعدة بتتحول لخطة عامة محفوظة،
@@ -202,8 +233,14 @@ class GeneralLedgerService:
             visible = set(shown)
             groups = [info[a["id"]] for a in accounts if a["id"] in visible]       # مجموعات الدفتر بترتيبها
             offset = (max(1, int(page)) - 1) * page_size if page_size else 0
-            lines = self.repository.lines(scope, date_from, date_to, groups, search, monthly, limit=page_size,
-                                          offset=offset, ex=tx) if shown else []
+            blocks = None
+            if self._print_tx and shown and not page_size:
+                blocks = self.repository.print_blocks(scope, date_from, date_to, groups, accounts, search,
+                                                      monthly, self.PRINT_FETCH, tx)
+                lines = next(blocks, [])
+            else:
+                lines = self.repository.lines(scope, date_from, date_to, groups, search, monthly, limit=page_size,
+                                              offset=offset, ex=tx) if shown else []
             if not lines and page_size and page > 1 and shown:      # الصفحة اتشالت (الفلتر قلّل السطور) ← أول صفحة
                 page, offset = 1, 0
                 lines = self.repository.lines(scope, date_from, date_to, groups, search, monthly, limit=page_size,
@@ -226,7 +263,10 @@ class GeneralLedgerService:
             "balanced": abs(debit - credit) < Decimal("0.005"),
             "page": page, "pages": pages,
         }
-        result["rows"] = self._rows(result, info, lines, first_page=page == 1, last_page=page == pages)
+        if blocks is not None:
+            result["rows"] = self._print_rows(result, info, lines, blocks)
+        else:
+            result["rows"] = self._rows(result, info, lines, first_page=page == 1, last_page=page == pages)
         return result
 
     # ---- صفوف العرض ---------------------------------------------------------------

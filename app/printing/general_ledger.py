@@ -1,6 +1,9 @@
 """دفتر الأستاذ، حساب بعد حساب. الصفوف والأرصدة من لقطة الخدمة الكاملة."""
 from concurrent.futures import CancelledError
 from functools import lru_cache
+from collections import deque
+
+from app.printing.batches import active
 
 from app.printing.arial import (
     DARK, FONTS, GREEN, INK, LEFT, MUTED, RIGHT, WIDTH, grid, register, text, wrap,
@@ -214,7 +217,17 @@ class _Ledger:
                     y = self._summary(y, row)
             return
         first = True
-        for i, row in enumerate(rows):
+        store = active.get()
+        if store:
+            store.total = self.result["shown"]
+        source = iter(rows)
+        ahead = deque()
+        i = -1
+        while True:
+            row = ahead.popleft() if ahead else next(source, None)
+            if row is None:
+                break
+            i += 1
             if self.cancelled and self.cancelled():
                 raise CancelledError
             kind = row["kind"]
@@ -231,11 +244,15 @@ class _Ledger:
                 continue
 
             # احجز ذيل الحركة (الشهر، الحساب، الدفتر) قبل اختيار موضعها.
-            j = i if kind == "total" else i + 1
-            while j < len(rows) and rows[j]["kind"] in SUMMARY:
-                j += 1
-            reserve = BAND * (j - i - (1 if kind == "line" else 0))
-            if j == len(rows) and self.result["groups"] == 1:
+            # Look ahead through the summary only, even across a database fetch boundary.
+            while not ahead or ahead[-1]["kind"] in SUMMARY:
+                following = next(source, None)
+                if following is None:
+                    break
+                ahead.append(following)
+            tail = sum(r["kind"] in SUMMARY for r in ahead)
+            reserve = BAND * (tail + (kind == "total"))
+            if tail == len(ahead) and self.result["groups"] == 1:
                 reserve += 49
             cells = self._cells(row) if kind == "line" else {}
             size = max(map(len, cells.values()), default=0)
@@ -266,6 +283,8 @@ class _Ledger:
                 offset += count
                 if offset < size:
                     y = self._continue(row, offset)
+            if store:
+                store.done += 1
         if self.result["groups"] == 1:
             for index, title in enumerate(("إعداد", "مراجعة", "اعتماد")):
                 x = RIGHT - (index + .5) * WIDTH / 3
@@ -282,4 +301,4 @@ def general_ledger_pdf(result, company, shown_columns, *, styles, debit_color, c
     def draw(pdf):
         _Ledger(pdf, result, logo, shown_columns, styles, colors, draft_bg, dimensions, demo, cancelled).draw()
 
-    return render_report(draw, len(result["rows"]), first_page=first_page, cancelled=cancelled, initial_font=FONTS[0])
+    return render_report(draw, result["shown"], first_page=first_page, cancelled=cancelled, initial_font=FONTS[0])

@@ -20,6 +20,18 @@ def configure_report_printer(printer):
         raise BusinessError("الطابعة لا تدعم ورق A4 بالعرض.")
 
 
+def paint_page(document, page, printer, painter, viewport):
+    size = document.pagePointSize(page)
+    rect = QRect(viewport.topLeft(), size.toSize().scaled(viewport.size(), Qt.KeepAspectRatio))
+    rect.moveCenter(viewport.center())
+    # الدقة محدودة لكل صفحة عشان تعريفات الطابعات ذات الدقة العالية.
+    raster = size * (min(300, printer.resolution()) / 72)
+    image = document.render(page, raster.toSize())
+    if image.isNull():
+        raise BusinessError("تعذّر تجهيز صفحة للطباعة.")
+    painter.drawImage(rect, image)
+
+
 def print_document(document, printer):
     """طباعة داخل المساحة المتاحة للطابعة مع الحفاظ على نسب الصفحة."""
     configure_report_printer(printer)
@@ -35,15 +47,7 @@ def print_document(document, printer):
         for index, page in enumerate(pages):
             if index and not printer.newPage():
                 raise BusinessError("تعذّر طباعة الصفحة التالية.")
-            size = document.pagePointSize(page)
-            rect = QRect(viewport.topLeft(), size.toSize().scaled(viewport.size(), Qt.KeepAspectRatio))
-            rect.moveCenter(viewport.center())
-            # الدقة محدودة لكل صفحة عشان تعريفات الطابعات ذات الدقة العالية.
-            raster = size * (min(300, printer.resolution()) / 72)
-            image = document.render(page, raster.toSize())
-            if image.isNull():
-                raise BusinessError("تعذّر تجهيز صفحة للطباعة.")
-            painter.drawImage(rect, image)
+            paint_page(document, page, printer, painter, viewport)
     except Exception:
         if isinstance(printer, QPrinter):
             printer.abort()

@@ -8,6 +8,7 @@ from decimal import Decimal
 from reportlab.lib.colors import toColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
+from app.printing.batches import tracked
 from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, grid, register, text, wrap
 from app.printing.header import CompanyLogo
 from app.printing.landscape import (
@@ -168,7 +169,7 @@ class _TrialBalance:
                 text(self.pdf, LEFT + WIDTH / 2, y - 19, "مفيش حسابات ليها رصيد أو حركة مطابقة للاختيارات",
                      11, MUTED, False, "center")
                 y -= 30
-            for i, row in enumerate(self.rows[start:end], start):
+            for i, row in enumerate(tracked(self.rows[start:end], len(self.rows)), start):
                 y = self._row(y, row, i)
                 if counted(row):
                     for k in carry:

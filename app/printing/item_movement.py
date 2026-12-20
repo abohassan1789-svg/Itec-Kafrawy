@@ -8,6 +8,7 @@ from concurrent.futures import CancelledError
 from reportlab.lib.colors import toColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
+from app.printing.batches import tracked
 from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, grid, text
 from app.printing.landscape import (
     BLUE, CARDS_HEIGHT, CARRY_BG, CLOSING_HEIGHT, DARK, DIM, GREEN, INK, LIGHT, LINE, MUTED, OUT, STOCK, TABLE_TOP,
@@ -202,7 +203,7 @@ class _ItemMovement:
                 y -= EMPTY
             if self._continues(start):
                 y = self._carry(self._section(y, self.item, "  •  تابع"), f"منقول من صفحة {page}")
-            for i in range(start, min(end, len(self.lines))):
+            for i in tracked(range(start, min(end, len(self.lines))), len(self.lines)):
                 y = self._line(y, i)
             if last:
                 stock_closing(self.pdf, y, self.r["balanced"], self.r["totals"])

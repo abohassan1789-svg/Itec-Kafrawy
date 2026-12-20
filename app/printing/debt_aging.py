@@ -1,6 +1,7 @@
 """أعمار الديون، النموذج الثالث. النسب من كامل المتبقي بعد الفلاتر، حتى لو أُخفي عمود."""
 from concurrent.futures import CancelledError
 
+from app.printing.batches import tracked
 from app.printing.arial import (
     DARK, FONTS, GREEN, INK, LEFT, LIGHT, MUTED, RED, RIGHT, WIDTH, grid, panel, register, text, wrap,
 )
@@ -153,7 +154,7 @@ class _Aging:
             grid(self.pdf, y, 32, [WIDTH])
             text(self.pdf, W / 2, y - 20, "لا توجد فواتير آجلة مفتوحة مطابقة للفلاتر.", 11, MUTED, True, "center")
             return
-        for index, row in enumerate(rows):
+        for index, row in enumerate(tracked(rows)):
             if self.cancelled and self.cancelled():
                 raise CancelledError
             lines = {k: wrap(row[k] or "", w - 10, 10.5, k == "item")

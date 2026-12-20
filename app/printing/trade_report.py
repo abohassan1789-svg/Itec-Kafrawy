@@ -4,6 +4,7 @@ from concurrent.futures import CancelledError
 from dataclasses import dataclass
 from functools import lru_cache, partial
 
+from app.printing.batches import tracked
 from app.printing.arial import (
     DARK, FONTS, GREEN, INK, LEFT, LIGHT, MUTED, RED, RIGHT, WIDTH,
     card_background, grid, panel, register, text, wrap,
@@ -242,7 +243,7 @@ class DetailReport:
                  11, MUTED, False, "center")
             return
         previous, group = None, -1
-        for index, row in enumerate(self.r["rows"]):
+        for index, row in enumerate(tracked(self.r["rows"])):
             if row["kind"] != "line":
                 break
             self._check()
@@ -365,7 +366,7 @@ def detail_pdf(result, company, shown_columns, *, report_type, layout, cards, dr
     def draw(pdf):
         report_type(pdf, result, logo, shown_columns, layout, cards, draft_bg, dimensions, demo, cancelled).draw()
 
-    return render_report(draw, result.get("lines", result["docs"]), first_page=first_page,
+    return render_report(draw, sum(r["kind"] == "line" for r in result["rows"]), first_page=first_page,
                          cancelled=cancelled, initial_font=FONTS[0])
 
 

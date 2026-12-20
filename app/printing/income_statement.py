@@ -3,6 +3,7 @@ from concurrent.futures import CancelledError
 from decimal import Decimal
 from typing import Any
 
+from app.printing.batches import tracked
 from app.printing.arial import (
     DARK, FONTS, GREEN, INK, LEFT, LIGHT, MUTED, RED, RIGHT, WIDTH,
     card_background, grid, register, text, wrap,
@@ -177,7 +178,7 @@ class _IncomeReport:
             return
         fx = self.result["fx"]
         footer = 35 if fx["any"] else 0
-        for i, row in enumerate(rows):
+        for i, row in enumerate(tracked(rows)):
             self._check()
             kind = row["kind"]
             name, indent, lines = self._lines(row)

@@ -149,9 +149,8 @@ def test_progressive_preview_one_snapshot(opened, cls, monkeypatch, tmp_path):
     try:
         wait_for(lambda: dlg.document.pageCount() == 1 or errors)
         assert not errors and dlg.is_building and dlg.data is None
-        assert not any(b.isEnabled() for b in dlg.output_buttons)
+        assert dlg.output_buttons[0].isEnabled() and not dlg.output_buttons[1].isEnabled()
         dlg.save_pdf()
-        dlg.print_report()
         assert not clicks
         assert len(calls) == 1 and calls[0][0] != ui_thread
         assert connections[0] is not screen.service.db

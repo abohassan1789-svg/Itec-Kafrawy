@@ -250,3 +250,81 @@ def test_empty_search_keeps_grand_totals_and_inactive_account_keeps_opening(open
     s._make_print_request().build(None, lambda: False)
     assert any("لا توجد حركة خلال الفترة" in label for label in labels)
     assert labels.count("700.00 مدين") == 2
+
+def test_print_stream_matches_full_rows(env, monkeypatch):
+    from tests.test_general_ledger import many_entries
+    many_entries(env, 45)
+    svc = GeneralLedgerService(env["db"])
+    monkeypatch.setattr(svc, "PRINT_FETCH", 7)
+    for search in ("", "قيد"):
+        params = dict(date_from=F, date_to=T, monthly=True, level=2, show_empty=True,
+                      include_drafts=True, page_size=None, search=search)
+        expected = svc.statement(**params)
+        with svc.print_snapshot():
+            result = svc.statement(**params)
+            assert not isinstance(result["rows"], list)
+            assert list(result["rows"]) == expected["rows"]
+
+
+def test_early_delivery_navigation_and_save(opened, env, monkeypatch, tmp_path):
+    from threading import Event
+    from app.printing.batches import BatchStore
+    from tests.test_general_ledger import many_entries
+    from app.ui.common.statement_preview import _pool
+
+    many_entries(env, 80)
+    opened.run()
+    monkeypatch.setattr(BatchStore, "size", 2)
+    monkeypatch.setattr(BatchStore, "combine_limit", 1)
+    release = Event()
+    publish = BatchStore.publish
+
+    def gate(store, *args):
+        publish(store, *args)
+        if store.pages == 1:
+            assert release.wait(8)
+
+    monkeypatch.setattr(BatchStore, "publish", gate)
+    dlg = opened._make_preview()
+    dlg.show()
+    outputs = []
+
+    def device(n):
+        assert n == len(outputs)
+        outputs.append(tmp_path / f"batch{n}.pdf")
+        writer = QPdfWriter(str(outputs[-1]))
+        writer.setResolution(72)
+        return writer
+
+    try:
+        dlg.start_print(device)
+        wait_for(lambda: dlg.sent == 1 or env["shown"])
+        assert not env["shown"] and dlg.is_building and dlg.sent == 1
+        assert 0 < dlg.done_rows < dlg.total_rows and dlg.progress.value() < 100
+        assert not dlg.output_buttons[1].isEnabled()
+        release.set()
+        wait_for(lambda: not dlg.factory and not dlg.is_building)
+        assert dlg.progress.value() == 100 and dlg.sent == dlg.pages > 3
+        assert len(outputs) == len(dlg.parts)
+        for path, (_, count, _) in zip(outputs, dlg.parts):
+            doc = QPdfDocument(None)
+            doc.load(str(path))
+            assert doc.pageCount() == count
+            del doc
+        dlg.forward.click()
+        assert dlg.current == 1 and dlg.document.pageCount() == 2
+        dlg.back.click()
+        assert dlg.current == 0
+        combined = tmp_path / "full.pdf"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(combined), ""))
+        dlg.save_pdf()
+        wait_for(lambda: not dlg.saving)
+        doc = QPdfDocument(None)
+        doc.load(str(combined))
+        assert doc.pageCount() == dlg.pages
+        assert all(f"صفحة {n+1}" in doc.getAllText(n).text() for n in range(dlg.pages))
+    finally:
+        release.set()
+        dlg.reject()
+        dlg.deleteLater()
+        assert _pool().waitForDone(10000)

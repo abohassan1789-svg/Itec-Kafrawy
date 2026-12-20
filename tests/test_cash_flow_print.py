@@ -227,7 +227,7 @@ def test_large_activity_single_query_carries_preview_save_and_print(screen, env,
         assert connection is not env.db.connection() and connection.closed
         doc = dlg.document
         assert doc.pageCount() >= 3 and early == [doc.render(0, QSize(1060, 750))]
-        assert logos == [1, *range(1, doc.pageCount()+1)]
+        assert logos == list(range(1, doc.pageCount() + 1))
         count = 0
         for i in range(doc.pageCount()):
             page = doc.getAllText(i).text()

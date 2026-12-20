@@ -1,6 +1,7 @@
 """مطابقة حسابات الرقابة حسب الحالة. كل مجموعة جدول مستقل من نفس لقطة الخدمة."""
 from concurrent.futures import CancelledError
 
+from app.printing.batches import tracked
 from app.printing.arial import (
     DARK, FONTS, GREEN, INK, LEFT, MUTED, RIGHT, WIDTH, grid, register, text, wrap,
 )
@@ -118,7 +119,7 @@ class _Reconciliation:
             return
         left = len(self.r["rows"])
         for state, rows in groups.items():
-            for i, row in enumerate(rows):
+            for i, row in enumerate(tracked(rows)):
                 if self.cancelled and self.cancelled():
                     raise CancelledError
                 lines = {k: wrap(row[k] or "", width - 10, 10.5, k == "item")

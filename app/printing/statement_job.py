@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, field
 
 from app.config.settings import Settings
 from app.database.db import Database
 from app.security.session import SESSION
+from app.printing.batches import active
 from app.services.company_service import CompanyService
 from app.services.errors import PermissionDenied
 from app.services.permission_service import PermissionService
@@ -50,11 +52,14 @@ class StatementRequest:
             raise CancelledError
         db = Database(self.settings)
         try:
-            result = self.load(self.service_type(db), **self.filters)
-            if cancelled():
-                raise CancelledError
-            self.authorize()
-            return self.render(result, CompanyService(db), self.columns, **self.options,
-                               first_page=first_page, cancelled=cancelled)
+            service = self.service_type(db)
+            snapshot = getattr(service, "print_snapshot", nullcontext)
+            with (snapshot() if active.get() else nullcontext()):
+                result = self.load(service, **self.filters)
+                if cancelled():
+                    raise CancelledError
+                self.authorize()
+                return self.render(result, CompanyService(db), self.columns, **self.options,
+                                   first_page=first_page, cancelled=cancelled)
         finally:
             db.close()

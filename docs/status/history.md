@@ -3,6 +3,8 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — تجربة الطباعة التدريجية في فرع codex/progressive-print. المسار المشترك في batches.py وbatch_preview.py وstatement_preview.py وطباعة الدفتر من مؤشر في لقطة واحدة. [القياسات](../../perf_tests/results/ledger_batches.md).
+
 - 2026-12-20 — دمج طباعة تقييم المخزون ١ وتحسيناتها على main بعد الموافقة وتثبيت rl-accel 0.9.3 لبايثون 3.11. [نتائج الأداء](../../perf_tests/results/valuation_print.md) · [عينة الطباعة](../../output/pdf/stock-valuation-model-1.pdf). لا تغيير في قاعدة البيانات.
 
 - 2026-12-20 — تسريع طباعة تقييم المخزون في نسخة الاختبار فقط. متوسط تجهيز 2,054 صفحة 24.95 ث. القياسات في `perf_tests/results/valuation_print.md` بفرع `codex/valuation-print`. التعديل في stock_valuation.py وlandscape.py ومتطلبات ReportLab واختبارات الطباعة والأداء.

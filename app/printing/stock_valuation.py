@@ -31,9 +31,11 @@ class _Valuation(ItemTable):
 
     def _header(self, page):
         # المعاينة الأولى مستقلة. الصفحات التالية تشترك في الرأس والعناوين فقط.
+        if self.forms and not self.pdf.hasForm("ValuationRow0"):
+            self.forms.clear()
         self.repeat_header = self.reuse and page > 0
         if self.repeat_header:
-            if page == 1:
+            if not self.pdf.hasForm("ValuationHeader"):
                 self.pdf.beginForm("ValuationHeader")
                 self._frame(None)
                 self._titles(H - TABLE_TOP)
