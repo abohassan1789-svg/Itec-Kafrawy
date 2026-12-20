@@ -3,6 +3,8 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — اعتماد ودمج الطباعة على دفعات وشريط التقدم وتقليل تكرار موارد PDF في main. المسار المشترك في app/printing وapp/ui/common وقراءة دفتر الأستاذ في general_ledger_service.py وgeneral_ledger_repository.py. أُضيف PyMuPDF إلى requirements.txt. [نتائج الاختبار](../../perf_tests/results/ledger_batches.md).
+
 - 2026-12-20 — تقليل تكرار الخطوط والصور وقوالب الصفوف في تجميع الطباعة داخل batches.py وpdf_resources.py. اختبار test_batch_pdf_size.py وقياس check_valuation_print.py. [نتيجة اختبار المليون](../../perf_tests/results/ledger_batches.md).
 
 - 2026-12-20 — تجربة الطباعة التدريجية في فرع codex/progressive-print. المسار المشترك في batches.py وbatch_preview.py وstatement_preview.py وطباعة الدفتر من مؤشر في لقطة واحدة. [القياسات](../../perf_tests/results/ledger_batches.md).
