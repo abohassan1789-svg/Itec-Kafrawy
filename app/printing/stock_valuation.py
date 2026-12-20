@@ -1,10 +1,12 @@
 """تقييم المخزون · تفاصيل التقييم ومطابقة الشركة في آخر صفحة."""
+from concurrent.futures import CancelledError
+
 from app.printing.arial import LEFT, RIGHT, WIDTH, grid, text
 from app.printing.landscape import (
     END_BG, GREEN, INK, LINE, PALE_RED, RED, STOCK, TABLE_TOP, WHITE,
-    Column, ItemTable, cards, frame, render, table_head,
+    Column, ItemTable, cards, frame, page_number, render, table_head,
 )
-from app.printing.reports import box
+from app.printing.reports import H, box
 from app.services.stock_ledger_service import fmt_qty
 
 WEIGHTS = dict(item=30, warehouse=16, kind=9, unit=8, qty=10, cost=12, value=15)
@@ -15,8 +17,11 @@ class _Valuation(ItemTable):
     NAME_KEY = "item"
     EMPTY_TEXT = "مفيش أرصدة مطابقة للاختيارات"
     HEAD = 28
+    FORM_LIMIT = 512  # حد مستقل لكل ملف، حتى لو تنوعت الأسماء وارتفاعات السطور.
 
     def layout(self, columns):
+        self.forms = {}
+        self.reuse = len(self.rows) >= 200 and self.FORM_LIMIT > 0
         self.keys = [key for key, _ in columns]
         weight = sum(WEIGHTS[key] for key in self.keys)
         self.widths = [WIDTH * WEIGHTS[key] / weight for key in self.keys]
@@ -25,6 +30,20 @@ class _Valuation(ItemTable):
         self.tail = self.TOTAL + (36 if self.r["accounts"] is not None else 0)
 
     def _header(self, page):
+        # المعاينة الأولى مستقلة. الصفحات التالية تشترك في الرأس والعناوين فقط.
+        self.repeat_header = self.reuse and page > 0
+        if self.repeat_header:
+            if page == 1:
+                self.pdf.beginForm("ValuationHeader")
+                self._frame(None)
+                self._titles(H - TABLE_TOP)
+                self.pdf.endForm()
+            self.pdf.doForm("ValuationHeader")
+            page_number(self.pdf, page)
+        else:
+            self._frame(page)
+
+    def _frame(self, page):
         day = self.r["scope"]["date_to"]
         frame(self.pdf, self.logo, page, title=self.TITLE, demo=self.demo,
               period=f"حتى نهاية يوم  {day:%d/%m/%Y}", side=("تفاصيل التقييم", "القيم بالجنيه المصري"),
@@ -39,16 +58,48 @@ class _Valuation(ItemTable):
             ("إجمالي التقييم بالجنيه", [f"{r['value']:,.2f}"], GREEN, END_BG)))
 
     def _head(self, y):
+        return y - self.HEAD if self.repeat_header else self._titles(y)
+
+    def _titles(self, y):
         return table_head(self.pdf, y, self.heads, self.HEAD, 0, LINE)
 
-    def _cells(self, y, height, row, ink=None):
+    def _row(self, y, index):
+        # خزّن الخلفية والحدود والنصوص المتكررة داخل نفس ملف PDF فقط.
+        # الكود والاسم والكميات والتكلفة والقيمة بتترسم من بيانات كل سطر.
+        if not self.reuse:
+            return super()._row(y, index)
+        if self.cancelled and self.cancelled():
+            raise CancelledError
+        row = self.rows[index]
+        height = self._height(index)
+        key = (y, height, index % 2, row["warehouse"], row["kind"], row["unit"])
+        name = self.forms.get(key)
+        if name is None:
+            if len(self.forms) >= self.FORM_LIMIT:
+                return super()._row(y, index)
+            name = f"ValuationRow{len(self.forms)}"
+            self.forms[key] = name
+            self.pdf.beginForm(name)
+            box(self.pdf, LEFT, y, WIDTH, height, self._shade(index))
+            self._cells(y, height, row, static=True)
+            grid(self.pdf, y, height, self.widths, LINE)
+            self.pdf.endForm()
+        self.pdf.doForm(name)
+        self.names.draw(self.pdf, y, index, height, self.name_right)
+        self._cells(y, height, row, static=False)
+        return y - height
+
+    def _cells(self, y, height, row, ink=None, *, static=None):
         for key, x, width in self._each():
             v = row[key]
             strong = key == "value"
-            if strong:
+            if strong and static is not False:
                 box(self.pdf, x - width, y, width, height, END_BG)
+            numeric = key in ("qty", "cost", "value")
+            if static is not None and static == numeric:
+                continue
             color = GREEN if strong else INK
-            if key in ("qty", "cost", "value"):
+            if numeric:
                 if v < 0:
                     color = RED
                 v = fmt_qty(v) if key == "qty" or (key == "cost" and v != round(v, 2)) else f"{v:,.2f}"

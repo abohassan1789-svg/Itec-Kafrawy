@@ -1,14 +1,16 @@
-"""قياس زر الطباعة مرتين على قاعدة الاختبار فقط. شغّل من جذر المشروع."""
+"""قياس زر الطباعة ثلاث مرات على قاعدة الاختبار فقط. شغّل من جذر المشروع."""
 import common
 
 from datetime import date
 from pathlib import Path
-from time import perf_counter as clock
+from time import perf_counter as clock, thread_time
 from unittest.mock import patch
 
 from PySide6.QtCore import QSize, QTimer
 from PySide6.QtWidgets import QApplication
+from reportlab.lib import rl_accel
 
+from app.printing.reports import _ReportCanvas
 from app.services.company_service import CompanyService
 from app.services.stock_valuation_service import StockValuationService
 from app.ui.common import messages
@@ -22,6 +24,21 @@ def measure(screen, run):
     times, images, files, errors, ticks = {}, [], [], [], []
     original = StatementPreview.set_pdf
     report = StockValuationService.report
+
+    original_save = _ReportCanvas.save
+    original_render = screen.render_pdf
+
+    def save(canvas):
+        start = clock()
+        original_save(canvas)
+        times["save"] = clock() - start
+
+    def render(*args, **kwargs):
+        start, cpu = clock(), thread_time()
+        data = original_render(*args, **kwargs)
+        times["render_cpu"] = thread_time() - cpu
+        times["render"] = clock() - start
+        return data
 
     def load(service, **filters):
         start = clock()
@@ -49,6 +66,8 @@ def measure(screen, run):
     timer = QTimer()
     timer.timeout.connect(lambda: ticks.append(clock()))
     with (
+        patch.object(screen, "render_pdf", render),
+        patch.object(_ReportCanvas, "save", save),
         patch.object(StatementPreview, "set_pdf", display),
         patch.object(StockValuationService, "report", load),
         patch.object(messages, "show_error", lambda p, title, e: errors.append(str(e))),
@@ -70,6 +89,7 @@ def measure(screen, run):
 
 
 def main():
+    print("fp_str", rl_accel.fp_str.__module__, flush=True)
     app = QApplication([])
     db = common.open_db()
     common.login_admin(db)
@@ -84,9 +104,10 @@ def main():
           {k: str(r[k]) for k in ("count", "invoice", "statement", "value", "accounts", "gap")}, flush=True)
     assert len(r["rows"]) > 10000
     first = measure(screen, 1)
-    again = measure(screen, 2)
-    assert first == again
-    print("Same PDF on both runs", flush=True)
+    for run in (2, 3):
+        again = measure(screen, run)
+        assert again == first
+    print("Same PDF on all runs", flush=True)
     screen.close()
     db.close()
 

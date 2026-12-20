@@ -103,3 +103,34 @@ def test_save_print_cancel_and_missing_logo(screen, env, tmp_path, monkeypatch):
     doc.load(str(printed))
     assert doc.pageCount() == 1 and 841 < doc.pagePointSize(0).width() < 843
     assert not doc.render(0, doc.pagePointSize(0).toSize()).isNull()
+
+
+def test_repeated_rows_reuse_static_content_only(screen, env, tmp_path, monkeypatch):
+    from app.printing.stock_valuation import _Valuation
+    from app.printing.reports import _ReportCanvas
+    from PySide6.QtPdf import QPdfDocument
+    from PySide6.QtCore import QSize
+
+    rows = [dict(screen.result["rows"][i % 4], value=1000 + i, qty=i+1,
+                 warehouse=("القاهرة", "طنطا", "أسوان")[i % 3]) for i in range(520)]
+    result = dict(screen.result, rows=rows)
+    calls = []
+    original = _ReportCanvas.doForm
+
+    def record(self, name):
+        calls.append(name)
+        original(self, name)
+
+    monkeypatch.setattr(_ReportCanvas, "doForm", record)
+    cached, plain = tmp_path / "cached.pdf", tmp_path / "plain.pdf"
+    pages = render_pages(screen, env["db"], cached, result)
+    assert len(calls) > 400 and len(set(calls)) < len(calls)
+    monkeypatch.setattr(_Valuation, "FORM_LIMIT", 0)
+    other = render_pages(screen, env["db"], plain, result)
+    assert len(other) == len(pages)
+    docs = [QPdfDocument(screen) for _ in range(2)]
+    for doc, path in zip(docs, (cached, plain)):
+        doc.load(str(path))
+    for i in range(len(pages)):
+        a, b = (doc.render(i, QSize(1122, 794)) for doc in docs)
+        assert not a.isNull() and a == b, i

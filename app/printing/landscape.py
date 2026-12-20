@@ -148,6 +148,11 @@ def frame(pdf, logo, page, *, title, period, side, scope, status, status_color=M
     text(pdf, RIGHT, H - 571, title + ("  •  بيانات تجريبية" if demo else ""), 9.5, MUTED, True)
     if note:
         text(pdf, LEFT + WIDTH / 2, H - 571, note, 9.5, MUTED, False, "center", max_width=WIDTH - 300)
+    if page is not None:
+        page_number(pdf, page)
+
+
+def page_number(pdf, page):
     text(pdf, LEFT, H - 571, f"صفحة {page + 1}", 10, DARK, True, "left")
 
 
