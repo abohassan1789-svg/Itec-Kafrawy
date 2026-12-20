@@ -3,6 +3,8 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — طباعة فاتورة المبيعات على main. الطلب من شاشة البيع وخدمة sales_invoice_print_service ومستودع الفاتورة، والتنسيق في app/printing/sales_invoice.py وinvoice_layout.py وamount_words.py. [معاينة نموذج ٥](../../mockups/phase12/printing/sales-invoice-model5.html) و[القياسات](../../perf_tests/results/sales_invoice_print.md) واختبارات tests/test_sales_invoice_print.py.
+
 - 2026-12-20 — طباعة ملخص اليوم بالنموذج ٥ على main. الرسام app/printing/daily_summary.py، الشاشة والخدمة ومستودعا ملخص اليوم وأعمار الديون وسجل الصلاحيات. اختبارات tests/test_daily_summary_print.py و[قياس الأداء](../../perf_tests/results/daily_summary_print.md) و[العينة](../../output/pdf/daily-summary.pdf).
 
 - 2026-12-20 — طباعة كشف إعادة تقييم العملات بالنموذج ١ محليًا. الرسام في app/printing/fx_revaluation_report.py مع خدمة وشاشة الكشف، واختبارات tests/test_fx_revaluation_report_print.py وقياس perf_tests/check_fx_revaluation_print.py. [عينة](../../output/pdf/fx-revaluation-report.pdf).
