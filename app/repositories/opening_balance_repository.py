@@ -134,6 +134,20 @@ class OpeningBalanceRepository:
     def header(self, ex: Executor | None = None, for_update: bool = False) -> dict | None:
         return self._x(ex).fetch_one(_HEADER + (" FOR UPDATE OF h" if for_update else ""))
 
+    def seed_missing_draft(self, ex: Executor) -> None:
+        """Only recreate the initial singleton when no opening data could be orphaned."""
+        ex.execute("""
+            INSERT INTO acc.opening_balances (id)
+            SELECT 1
+             WHERE NOT EXISTS (SELECT 1 FROM acc.opening_balance_lines)
+               AND NOT EXISTS (SELECT 1 FROM inv.opening_stock_lines)
+               AND NOT EXISTS (SELECT 1 FROM acc.journal_entries
+                                WHERE source_type = 'opening_balance' AND source_id = 1)
+               AND NOT EXISTS (SELECT 1 FROM inv.stock_movements
+                                WHERE source_type = 'opening_stock' AND source_id = 1)
+            ON CONFLICT (id) DO NOTHING
+        """)
+
     def update_header(self, data: dict[str, Any], user_id: int | None, ex: Executor) -> int:
         return ex.execute("UPDATE acc.opening_balances SET balance_date = %s, notes = %s, updated_by = %s WHERE id = 1",
                           [data["balance_date"], data["notes"], user_id])

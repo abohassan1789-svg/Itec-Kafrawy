@@ -28,7 +28,8 @@ class StartupResult:
     permissions: dict = field(default_factory=dict)
 
 
-def prepare_database(db: Database, step: StepFn | None = None) -> StartupResult:
+def prepare_database(db: Database, step: StepFn | None = None, *,
+                     backup_runner: Callable | None = None) -> StartupResult:
     step = step or (lambda _p, _t: None)
     s = db.settings
     try:
@@ -41,7 +42,20 @@ def prepare_database(db: Database, step: StepFn | None = None) -> StartupResult:
         def progress(index: int, total: int, name: str) -> None:
             step(40 + int(50 * index / max(total, 1)), f"تنفيذ سكريبت {index} من {total}: {name}")
 
-        applied = migrator.migrate(db, progress=progress)
+        def before_upgrade():
+            from app.services.backup_service import BackupService
+
+            step(40, "حفظ نسخة احتياطية قبل التحديث…")
+            try:
+                job = BackupService(db).before_upgrade
+                if backup_runner:
+                    backup_runner(job)
+                else:
+                    job()
+            except Exception as exc:
+                raise migrator.MigrationError(f"توقف التحديث لتعذر حفظ نسخة احتياطية.\n{exc}") from exc
+
+        applied = migrator.migrate(db, progress=progress, before_upgrade=before_upgrade)
         schema_version = migrator.current_version(db)
 
         from app.services.auth_service import AuthService

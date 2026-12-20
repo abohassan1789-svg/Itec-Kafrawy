@@ -463,6 +463,12 @@ def _projects() -> QWidget:
     return ProjectsScreen()
 
 
+def _backup() -> QWidget:
+    from app.ui.screens.backup_screen import BackupManagementScreen
+
+    return BackupManagementScreen()
+
+
 def _company() -> QWidget:
     from app.ui.screens.company_screen import CompanyScreen
 
@@ -588,6 +594,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "stock_transfers": _stock_transfers,
     "stock_counts": _stock_counts,
     "cost_differences": _cost_differences,
+    "backup": _backup,
     "company": _company,
     "fiscal_years": _fiscal_years,
     "currencies": _currencies,

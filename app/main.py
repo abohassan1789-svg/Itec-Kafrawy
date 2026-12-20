@@ -65,7 +65,10 @@ def run_app() -> int:
     splash = LoadingSplash()
     splash.show()
     app.processEvents()
-    result = prepare_database(get_db(), step=splash.set_step)
+    from app.services.backup_service import BackupService
+    from app.ui.common.backup_notice import automatic_notice, run_job
+
+    result = prepare_database(get_db(), step=splash.set_step, backup_runner=lambda job: run_job(splash, job))
     splash.close()
 
     if not result.ok:
@@ -75,6 +78,8 @@ def run_app() -> int:
     from app.services.auth_service import AuthService
     from app.ui.screens.login_screen import LoginWindow
 
+    backups = BackupService(get_db())
+    automatic_notice(backups, "startup")
     auth = AuthService(get_db())
     login = LoginWindow(auth)
     if login.exec() != LoginWindow.Accepted:
@@ -84,10 +89,17 @@ def run_app() -> int:
 
     from app.ui.main_window import MainWindow, year_closing_alert
 
+    from app.security.session import SESSION
+    from app.ui.screens.backup_screen import ask_backup_dir_first_time
+
+    operator = SESSION.username
+    if ask_backup_dir_first_time(backups):
+        automatic_notice(backups, "startup", operator)
     window = MainWindow(auth, alert_provider=year_closing_alert)
     window.showMaximized()
     code = app.exec()
     auth.logout()          # لو اتقفل بأي طريقة تانية (قفل الجهاز) وقت الخروج يتسجل برضه
+    automatic_notice(backups, "shutdown", operator)
     get_db().close()
     return code
 

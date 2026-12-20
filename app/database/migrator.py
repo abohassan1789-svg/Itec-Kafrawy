@@ -97,7 +97,8 @@ def pending(db: Database, folder: Path | None = None) -> list[Migration]:
 ProgressFn = Callable[[int, int, str], None]
 
 
-def migrate(db: Database, folder: Path | None = None, progress: ProgressFn | None = None) -> list[Migration]:
+def migrate(db: Database, folder: Path | None = None, progress: ProgressFn | None = None,
+            *, before_upgrade: Callable[[], None] | None = None) -> list[Migration]:
     """ينفّذ كل السكريبتات اللي لسه ماتنفذتش، ويرجّع اللي اتنفذ."""
     db.execute_script(_BOOTSTRAP_SQL)
     # لو جهاز تاني بيحدّث القاعدة دلوقتي ← نستناه لحد ما يخلص (مش 5 ثواني بس)، وبعدين نرجع المهلة.
@@ -125,6 +126,9 @@ def migrate(db: Database, folder: Path | None = None, progress: ProgressFn | Non
             )
 
         todo = [m for m in all_migrations if m.version not in done]
+        # Only the client holding the migration lock backs up an existing schema.
+        if done and todo and before_upgrade:
+            before_upgrade()
         for index, m in enumerate(todo, start=1):
             if progress:
                 progress(index, len(todo), m.name)

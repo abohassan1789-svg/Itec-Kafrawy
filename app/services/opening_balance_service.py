@@ -139,8 +139,13 @@ class OpeningBalanceService:
                 "status": header.get("status", "draft"), "balance_date": header.get("balance_date")}
 
     # ---- مساعدات -------------------------------------------------------------
-    def _lock(self, tx: Executor, *, draft: bool = True) -> dict[str, Any]:
+    def _lock(self, tx: Executor, *, draft: bool = True, seed_missing: bool = False) -> dict[str, Any]:
         header = self.repository.header(ex=tx, for_update=True)
+        if header is None and seed_missing:
+            self.repository.seed_missing_draft(tx)
+            header = self.repository.header(ex=tx, for_update=True)
+            if header is None:
+                raise BusinessError("فيه بيانات افتتاحية بدون مستند. راجع الأرصدة الافتتاحية قبل حفظ الرصيد.")
         if header is None:
             raise BusinessError("مستند الأرصدة الافتتاحية مش موجود.")
         if draft and header["status"] == "posted":
@@ -289,8 +294,11 @@ class OpeningBalanceService:
             raise BusinessError("رصيد أول المدة من الشاشة دي للعملاء والموردين بس.")
         label = label or PARTY_LABELS[kind]
         d, c = money_pair(debit, credit, f"رصيد أول المدة ({label})")
+        # شاشات العملاء والموردين بتبعت الخانة حتى وهي فاضية. تصفير رصيد موجود يفضل خاضع لقفل المستند.
+        if not d and not c and self.repository.party_line(kind, int(party_id), ex=tx) is None:
+            return False
         try:
-            header = self._lock(tx, draft=False)
+            header = self._lock(tx, draft=False, seed_missing=bool(d or c))
             current = self.repository.party_line(kind, int(party_id), ex=tx, for_update=True)
             account_id = self.repository.party_control_account(kind, int(party_id), ex=tx)
             cur_d = Decimal(current["debit"]) if current else ZERO

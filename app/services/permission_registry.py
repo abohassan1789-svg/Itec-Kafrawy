@@ -408,6 +408,8 @@ SECTIONS: tuple[Section, ...] = (
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(
         Group("الإعدادات العامة", (
+            Target("backup", "النسخ الاحتياطي", "Database Backup", icon="🗄",
+                   actions=("view", "create", "save", "delete")),
             Target("company", "بيانات الشركة", "Company Info", icon="🏢",
                    actions=("view", "edit", "save")),
             Target("fiscal_years", "السنة المالية والفترات", "Fiscal Years & Periods", icon="📅",

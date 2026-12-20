@@ -3,6 +3,12 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — ITEC 1.0.1 على main. تضمين pg_dump في packaging_win وتحديث اختبار التثبيت والاسترجاع. إصلاح أول رصيد مدين أو دائن في opening_balance_repository وopening_balance_service مع اختبار 5000 من الشاشتين والتزامن بجهازين.
+
+- 2026-12-20 — إصلاح حفظ العميل والمورد بدون رصيد عند غياب مستند الافتتاح في opening_balance_service.py مع اختبارات test_opening_balances.py. زمن فحص الخانة الفارغة على erp_perf_test بالمللي ثانية أول مرة ثم التكرار للعميل 6.25 و0.25 وللمورد 4.39 و0.22.
+
+- 2026-12-20 — تجربة النسخ في كود التطوير فقط. backup_service وbackup_repository وbackup_screen وbackup_notice وربطها بفتح التطبيق وإغلاقه وبدء الترقية. [القياس](../../perf_tests/results/backup.md) و[الاختبارات](../../tests/test_backup.py). لا تغيير في مثبّت 1.0.0.
+
 - 2026-12-20 — تغليف 1.0.0 على main [طريقة البناء](../../packaging_win/README.md) في packaging_win، فحص سجل الترقية في startup_service وmigrator، وربط مؤقتات المراجعة بالشاشة في base_screen. 1322 اختبار ناجح وتجربة تثبيت وترقية مع عمود إضافي على قاعدة مؤقتة وإزالة النسخة التجريبية.
 
 - 2026-12-20 — طباعة الصرف الوهمي على main من fake_dispatches_screen مع fake_dispatch_print_service وقالب fake_dispatch.py وقراءة مشتركة مع البيع. [العينة](../../output/pdf/fake-dispatch-model5-tracking.pdf) و[الأداء](../../perf_tests/results/fake_dispatch_print.md) واختبارات test_fake_dispatch_print.py.

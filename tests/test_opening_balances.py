@@ -236,6 +236,97 @@ def test_post_and_unpost(env):
         service.unpost(header(db)["row_version"])
 
 
+@pytest.mark.parametrize("party", ["customer", "supplier"])
+def test_party_screen_without_opening_document(env, party):
+    from app.ui.screens.customers_screen import CustomersScreen
+    from app.ui.screens.suppliers_screen import SuppliersScreen
+
+    db, shown = env["db"], env["shown"]
+    db.execute("TRUNCATE acc.opening_balances")
+    screen = CustomersScreen(CustomerService(db)) if party == "customer" else SuppliersScreen(SupplierService(db))
+    try:
+        screen.new_record()
+        screen.name_ar.setText("طرف بدون رصيد")
+        screen.save()
+        assert shown[-1] == "saved", shown
+        assert screen.current_record["name_ar"] == "طرف بدون رصيد"
+        screen.edit_record()
+        screen.name_ar.setText("طرف برصيد صفر")
+        screen.opening_field.amount.setText("0.00")
+        screen.save()
+        assert screen.current_record["name_ar"] == "طرف برصيد صفر"
+        screen.new_record()
+        screen.name_ar.setText("طرف برصيد فعلي")
+        assert not header(db)
+        screen.opening_field.amount.setText("5000")
+        screen.save()
+        assert shown[-1] == "saved" and screen.mode == "view", shown
+        saved = screen.current_id
+        assert screen.load(saved)
+        side = "debit" if party == "customer" else "credit"
+        assert screen.current_record["opening_" + side] == Decimal("5000.00")
+        assert header(db)["status"] == "draft"
+        screen.edit_record()
+        screen.opening_field.amount.setText("5500")
+        screen.save()
+        assert screen.load(saved) and screen.current_record["opening_" + side] == Decimal("5500.00")
+        assert db.fetch_value("SELECT count(*) FROM acc.opening_balance_lines") == 1
+        assert not db.fetch_value("SELECT count(*) FROM acc.journal_entries WHERE source_type='opening_balance'")
+    finally:
+        screen.deleteLater()
+
+
+def test_missing_header_with_existing_lines_is_not_recreated(env):
+    db, service = env["db"], env["service"]
+    cid = cash_customer(db)
+    with db.atomic() as tx:
+        service.set_party_balance(tx, "customer", cid, "5000", "", 0, 0)
+    db.execute("TRUNCATE acc.opening_balances")
+    with pytest.raises(BusinessError, match="بيانات افتتاحية"):
+        with db.atomic() as tx:
+            service.set_party_balance(tx, "customer", cid, "9000", "", 5000, 0)
+    assert not header(db)
+    assert service.party_balance("customer", cid)["debit"] == 5000
+
+
+def test_missing_draft_is_atomic_and_unique_across_devices(env):
+    from tests.helpers import run_two_devices
+
+    db, first = env["db"], env["service"]
+    cid, sid = cash_customer(db), cash_supplier(db)
+    db.execute("TRUNCATE acc.opening_balances")
+    with pytest.raises(ConcurrentEditError):
+        with db.atomic() as tx:
+            first.set_party_balance(tx, "customer", cid, "5000", "", 20, 0)
+    assert not header(db)
+    second = OpeningBalanceService(Database(db.settings))
+
+    def save(service, party, key, debit, credit):
+        with service.db.atomic() as tx:
+            service.set_party_balance(tx, party, key, debit, credit, 0, 0)
+
+    try:
+        assert run_two_devices(
+            (lambda: save(first, "customer", cid, "5000", ""), first.repository, "header"),
+            (lambda: save(second, "supplier", sid, "", "700"), second.repository, "header"),
+        ) == ["ok", "ok"]
+        assert db.fetch_value("SELECT count(*) FROM acc.opening_balances") == 1
+        assert first.party_balance("customer", cid)["debit"] == 5000
+        assert first.party_balance("supplier", sid)["credit"] == 700
+    finally:
+        second.db.close()
+
+
+def test_zero_still_clears_existing_party_balance(env):
+    db, service = env["db"], env["service"]
+    cid = cash_customer(db)
+    with db.atomic() as tx:
+        assert service.set_party_balance(tx, "customer", cid, "100", "", 0, 0)
+    with db.atomic() as tx:
+        assert service.set_party_balance(tx, "customer", cid, "", "", 100, 0)
+    assert service.repository.party_line("customer", cid) is None
+
+
 def test_party_screens(env):
     """خانة «رصيد أول المدة» في العملاء والموردين = نفس السطر في المستند (ومايتكررش)."""
     db, service = env["db"], env["service"]

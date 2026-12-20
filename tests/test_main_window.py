@@ -63,7 +63,7 @@ def test_menu_tree_admin_sees_everything():
     ids = [s["id"] for s in tree]
     assert ids == ["acc", "sales", "purch", "hr", "inv", "cash", "rep", "dashboard", "sys"]
     sys_sec = tree[-1]
-    assert sys_sec["bottom"] and not sys_sec["coming_soon"] and sys_sec["count"] == 8
+    assert sys_sec["bottom"] and not sys_sec["coming_soon"] and sys_sec["count"] == 9
     acc = tree[0]
     assert not acc["coming_soon"] and acc["count"] == 16                # «الحسابات» ← سجل الأصول الثابتة + الإهلاك + بيع / استبعاد الأصول + شجرة الحسابات + الحسابات الافتراضية + مراكز التكلفة + القيود اليومية + الأرصدة الافتتاحية + كشف الحساب + ميزان المراجعة + الشركاء + حركات الشركاء + المصروفات + أنواع المصروفات + إعادة تقييم العملات + إقفال السنة
     sales = tree[1]
@@ -115,7 +115,7 @@ def test_popup_lists_screens_and_opens_them(qapp, monkeypatch):
     w.show()
     w.show_popup("sys")
     assert w.popup_open()
-    assert list(w._popup_buttons) == ["company", "fiscal_years", "currencies", "tax_codes", "users", "roles", "user_permissions", "login_logs"]
+    assert list(w._popup_buttons) == ["backup", "company", "fiscal_years", "currencies", "tax_codes", "users", "roles", "user_permissions", "login_logs"]
     assert w._popup.geometry().right() < w._rail.geometry().x() + 2     # القائمة شمال الشريط
 
     w._popup_buttons["users"].click()

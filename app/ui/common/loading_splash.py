@@ -14,7 +14,7 @@ SPLASH_SIZE = (640, 300)
 
 
 class LoadingSplash(QWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, title="جاري تجهيز البرنامج") -> None:
         super().__init__(parent)
         from app.ui.screens.login_screen import brand_panel
 
@@ -39,7 +39,7 @@ class LoadingSplash(QWidget):
         body = QVBoxLayout()
         body.setContentsMargins(30, 30, 30, 30)
         body.setSpacing(12)
-        heading = QLabel("جاري تجهيز البرنامج")
+        heading = QLabel(title)
         heading.setStyleSheet(f"color:{GREEN}; font-size:20px; font-weight:900;")
         self.status = QLabel("جاري التحميل…")
         self.status.setWordWrap(True)

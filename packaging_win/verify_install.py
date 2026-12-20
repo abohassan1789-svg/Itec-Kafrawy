@@ -23,6 +23,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from app.config import connection_config as cc
+from app.services.backup_service import BackupService, pg_environment, pg_tool
 from app.config.settings import get_settings
 from app.database.db import Database
 from app.database import migrator
@@ -119,32 +120,45 @@ def launch(exe, env, name, expected="تسجيل الدخول", login=False):
 
 
 def check_upgrade(exe, setup, env, db, before, config, original, logo):
-    # Test-only 1.0.1 installer with 0074_add_probe.sql, never part of the release.
-    assert exe.parent == ROOT / "build/sandbox-install"
-    assert setup == ROOT / "build/upgrade-probe/dist/ITEC-Setup-1.0.1.exe"
+    # Only upgrade our own isolated install, never an existing customer installation.
+    if exe.parent != ROOT / "build/sandbox-install" or setup != ROOT / "dist/ITEC-Setup-1.0.1.exe":
+        raise ValueError("Unexpected sandbox or installer path")
     args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NOICONS", "/MERGETASKS=!desktopicon",
             "/NORESTART", "/NOCLOSEAPPLICATIONS", "/DIR="+str(exe.parent)]
-    subprocess.run([setup, *args], check=True, timeout=120)
-    assert migrator.current_version(db) == 73
-    launch(exe, env, "updated")
-    assert migrator.current_version(db) == 74
+    history = migrator.applied(db)
+    subprocess.run([setup, *args], check=True, timeout=180)
+    assert (exe.parent / "_internal/pgtools/pg_dump.exe").is_file()
+    assert win32api.GetFileVersionInfo(str(exe), chr(92))["FileVersionLS"] == 65536
+
     def row():
         return db.fetch_one("SELECT * FROM party.customers WHERE code='987'")
-    assert row() == dict(before, itec_probe_note=None)
-    print("PASS added nullable column; original fields unchanged", len(before), flush=True)
-    db.execute("UPDATE party.customers SET itec_probe_note='بيانات العميل' WHERE code='987'")
-    after = row()
-    assert after["itec_probe_note"] == "بيانات العميل"
-    launch(exe, env, "updated_restart")
-    assert row() == after and config.read_bytes() == original
+
+    # Force the installed program to use only the bundled client tools.
+    env["ProgramFiles"] = str(config.parent)
+    launch(exe, env, "updated", login=True)
+    assert row() == before and config.read_bytes() == original
     assert db.fetch_value("SELECT logo FROM core.company_settings") == logo
-    assert db.fetch_value("SELECT count(*) FROM core.schema_migrations WHERE version=74") == 1
-    launch(ROOT/"dist/ITEC/ITEC.exe", env, "older_blocked", "تنبيه قاعدة البيانات")
-    assert row() == after
-    print("PASS existing and new values, custom logo, profile and older-version block", flush=True)
+    assert migrator.applied(db) == history
+    files = list((config.parent / "exports").glob("*.sql"))
+    assert len(files) == 1 and "_startup_" in files[0].name
+    assert db.fetch_value("SELECT count(*) FROM sec.permissions WHERE permission_code LIKE 'sys.backup.%'") == 4
+    restore_name = "itec_test_restore_" + uuid4().hex[:12]
+    dest = Database(replace(db.settings, db_name=restore_name))
+    _create(db.settings, restore_name)
+    try:
+        subprocess.run([pg_tool("psql"), "-X", "-w", "-P", "pager=off", "-v", "ON_ERROR_STOP=1", "--single-transaction",
+                        "-f", str(files[0])], env=pg_environment(dest.settings), check=True,
+                       stdout=subprocess.DEVNULL, timeout=120)
+        assert dest.fetch_one("SELECT * FROM party.customers WHERE code='987'") == before
+        assert dest.fetch_value("SELECT logo FROM core.company_settings") == logo
+        assert migrator.applied(dest) == history
+        print("PASS 1.0.0 -> 1.0.1, profile, customer, logo, backup permissions, bundled dump and actual restore", flush=True)
+    finally:
+        dest.close()
+        _drop(db.settings, restore_name)
     subprocess.run([exe.parent / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
                    check=True, timeout=120)
-    assert row() == after and config.read_bytes() == original and not exe.exists()
+    assert row() == before and config.read_bytes() == original and not exe.exists() and files[0].is_file()
     print("PASS uninstall leaves the database and external profile intact", flush=True)
 
 
@@ -194,6 +208,10 @@ def main(exe):
                 assert db.fetch_value("SELECT logo FROM core.company_settings") == buf.getvalue()
                 assert config.read_bytes() == original
                 print("PASS first boot, unchanged customer, logo, settings", flush=True)
+                folder = work / "exports"
+                folder.mkdir()
+                backups = BackupService(db, work / "ITEC")
+                backups.repository.set_folder(str(folder), 20)
                 launch(exe, env, "login", login=True)
                 if len(sys.argv) == 3:
                     check_upgrade(exe, Path(sys.argv[2]).resolve(strict=True), env, db, before, config, original,
