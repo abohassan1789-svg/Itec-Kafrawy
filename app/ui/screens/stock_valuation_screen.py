@@ -1,4 +1,5 @@
 """تقييم المخزون · تفاصيل النموذج الأول ومطابقة النموذج الخامس."""
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -6,13 +7,14 @@ from PySide6.QtWidgets import (
     QDialog, QFileDialog, QLabel, QPushButton, QVBoxLayout,
 )
 
+from app.printing.stock_valuation import stock_valuation_pdf
 from app.services.stock_valuation_service import StockValuationService
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, ltr
-from app.ui.screens.stock_report_base import NAVY, RED, qty
+from app.ui.screens.stock_report_base import NAVY, RED, StockPrintMixin, qty
 from app.ui.screens.valuation_report_base import ValuationReportBase, fill_sheet, fill_table
 
 SUMMARY = [("warehouse", "المخزن"), ("invoice", "فاتورة"), ("statement", "بيان"), ("value", "القيمة")]
@@ -47,7 +49,8 @@ def write_excel(path, result, columns):
     book.save(path)
 
 
-class StockValuationScreen(ValuationReportBase):
+class StockValuationScreen(StockPrintMixin, ValuationReportBase):
+    render_pdf = staticmethod(stock_valuation_pdf)
     SUMMARY = SUMMARY
     CHECKS = CHECKS
     DETAIL_HINT = "اضغط على اسم الصنف لمراجعة كمياته وقيمته في النتائج المختارة."
@@ -118,6 +121,16 @@ class StockValuationScreen(ValuationReportBase):
 
     def refresh_list(self):
         self._render(PAGE_SIZE, total_row, export_empty=bool(self.result and self.result["accounts"] is not None))
+        self.update_extra_buttons()
+
+    def update_extra_buttons(self):
+        super().update_extra_buttons()
+        if self.print_button.isEnabled() and not self._allowed():
+            self.print_button.setEnabled(False)
+
+    def _make_print_request(self):
+        request = super()._make_print_request()
+        return replace(request, scope_permissions=((self.service.SHOW_COST, True),))
 
     def _reconcile(self, r):
         full = r["accounts"] is not None
