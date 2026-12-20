@@ -2,6 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QVBoxLayout
 
+from app.printing.top_issued_items import top_issued_items_pdf
 from app.services.errors import BusinessError
 from app.services.top_issued_items_service import AMOUNTS, SOURCES, TopIssuedItemsService
 from app.services.warehouse_report_service import PAGE_SIZE
@@ -10,7 +11,7 @@ from app.ui.common.data_table import DataTable
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, ltr
 from app.ui.screens.ranked_stock_report_base import RankedStockReportBase, write_ranking
-from app.ui.screens.stock_report_base import NAVY, qty
+from app.ui.screens.stock_report_base import NAVY, StockPrintMixin, qty
 
 
 def write_excel(path, result, columns):
@@ -25,7 +26,8 @@ def write_excel(path, result, columns):
     write_ranking(path, result, columns, "أعلى الأصناف صرفاً", summary, summary_row)
 
 
-class TopIssuedItemsScreen(RankedStockReportBase):
+class TopIssuedItemsScreen(StockPrintMixin, RankedStockReportBase):
+    render_pdf = staticmethod(top_issued_items_pdf)
     TARGET = "top_issued_items"
     TITLE = "أعلى الأصناف صرفاً"
     ICON = "📦"
@@ -45,6 +47,11 @@ class TopIssuedItemsScreen(RankedStockReportBase):
         self.unit_combo.setCurrentIndex(0)
         self.limit_combo.setCurrentIndex(1)
         super().reset()
+
+    def print_scope(self):
+        source = self.source_combo.currentText() if self.source_combo.currentData() else "بيع وصرف وهمي"
+        limit = self.limit_combo.currentText() if self.limit_combo.currentData() else "كل المراتب"
+        return *super().print_scope(), source, self.unit_combo.currentText(), limit
 
     def filters(self):
         return dict(date_from=_pydate(self.from_edit.date()), date_to=_pydate(self.to_edit.date()),
@@ -84,6 +91,7 @@ class TopIssuedItemsScreen(RankedStockReportBase):
     def refresh_list(self):
         if not self._render_page(PAGE_SIZE):
             return
+        self.update_extra_buttons()
         result = self.result
         count = len(result["rows"])
         for key in AMOUNTS:
