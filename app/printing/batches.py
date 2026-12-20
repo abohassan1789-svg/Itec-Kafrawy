@@ -6,6 +6,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from reportlab.pdfgen.canvas import Canvas
+from reportlab.pdfbase.ttfonts import TTFont
+
+from app.printing.pdf_resources import compact_resources
 
 active = ContextVar("print_batches", default=None)
 
@@ -59,9 +62,11 @@ class BatchStore:
                     if not len(result):
                         result.set_metadata(src.metadata)
                     result.insert_pdf(src)
+            compact_resources(result, self.cancelled)
+            options = dict(garbage=1, deflate=True, use_objstms=1)
             if target is None:
-                return result.tobytes()
-            result.save(target)
+                return result.tobytes(**options)
+            result.save(target, **options)
 
 
 class BatchCanvas:
@@ -69,12 +74,17 @@ class BatchCanvas:
     def __init__(self, store, first_page, **options):
         self.store, self.first_page, self.options = store, first_page, options
         self.title = ""
+        self.alphabets = {}
         self._start()
 
     def _start(self):
         self.stream = BytesIO()
         self.canvas = Canvas(self.stream, **self.options)
         self.canvas.setTitle(self.title)
+        # Preserve character-code order within this report. Each file still embeds
+        # its own usable subset, even when later pages introduce new letters.
+        for font, alphabet in self.alphabets.items():
+            font.splitString(alphabet, self.canvas._doc)
         self.count = 0
 
     def __getattr__(self, key):
@@ -97,6 +107,11 @@ class BatchCanvas:
             self._start()
 
     def _flush(self, final):
+        if not final:
+            doc = self.canvas._doc
+            for font in doc.delayedFonts:
+                if isinstance(font, TTFont):
+                    self.alphabets[font] = "".join(map(chr, font.state[doc].assignments))
         self.canvas.save()
         data = self.stream.getvalue()
         self.store.publish(data, self.count, self.first_page, final)

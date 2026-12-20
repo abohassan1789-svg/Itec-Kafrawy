@@ -62,7 +62,10 @@ def measure(screen, run):
             assert dlg.output_allowed()
             times["pages"] = dlg.pages
             if run == 1:
+                start_save = clock()
                 dlg.store.combine(str(OUT / "full.pdf"))
+                times["combine"] = clock() - start_save
+                times["bytes"] = (OUT / "full.pdf").stat().st_size
             QTimer.singleShot(0, dlg.accept)
 
     timer = QTimer()

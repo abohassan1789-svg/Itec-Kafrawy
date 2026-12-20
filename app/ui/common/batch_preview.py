@@ -290,6 +290,7 @@ class BatchPreview(ReportPreview):
                 self.sent += self.at
                 self.part_index += 1
                 self.refresh_progress()
-            self.pump.start(1)
+            # Queue one page per Qt turn without a Windows timer delay.
+            self.pump.start(0)
         except Exception as exc:
             self._fail(exc)
