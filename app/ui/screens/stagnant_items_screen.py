@@ -1,9 +1,12 @@
 """الأصناف الراكدة · ترتيب عمر الرصيد ومراجعة مستندات الصنف."""
+from dataclasses import replace
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QSpinBox, QVBoxLayout,
 )
 
+from app.printing.stagnant_items import stagnant_items_pdf
 from app.services.stagnant_items_service import STATES, StagnantItemsService
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
@@ -11,10 +14,11 @@ from app.ui.common.data_table import DataTable
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.ranked_stock_report_base import RankedStockReportBase, write_ranking
-from app.ui.screens.stock_report_base import NAVY, qty
+from app.ui.screens.stock_report_base import NAVY, StockPrintMixin, qty
 
 
-class StagnantItemsScreen(RankedStockReportBase):
+class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
+    render_pdf = staticmethod(stagnant_items_pdf)
     TARGET = "stagnant_items"
     TITLE = "الأصناف الراكدة"
     ICON = "📦"
@@ -81,6 +85,15 @@ class StagnantItemsScreen(RankedStockReportBase):
             self._ready = True
         self.run()
 
+    def print_scope(self):
+        state = self.source_combo.currentText() if self.source_combo.currentData() else "كل الحالات"
+        limit = self.limit_combo.currentText() if self.limit_combo.currentData() else "كل المراتب"
+        return *super().print_scope(), state, self.unit_combo.currentText(), limit
+
+    def _make_print_request(self):
+        request = super()._make_print_request()
+        return replace(request, scope_permissions=((self.service.SHOW_COST, self.service.can_show_cost()),))
+
     def filters(self):
         return dict(date_to=_pydate(self.to_edit.date()), days=self.days_edit.value(),
                     warehouse_id=self.warehouse_combo.currentData(), stock_kind=self.stock_combo.currentData(),
@@ -134,6 +147,7 @@ class StagnantItemsScreen(RankedStockReportBase):
     def refresh_list(self):
         if not self._ready or not self._access() or not self._render_page(PAGE_SIZE):
             return
+        self.update_extra_buttons()
         result = self.result
         self.cards["never"].setText(f"{result['never']:,}")
         values = [f"{qty(g['quantity'])} {g['unit']}" for g in result["groups"]]

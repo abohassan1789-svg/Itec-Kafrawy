@@ -13,6 +13,7 @@ STATES = {"issued": "سبق صرفه", "never": "لم يُصرف"}
 
 class StagnantItemsService:
     PERM = "rep.stagnant_items"
+    SHOW_COST = WarehouseBalancesService.SHOW_COST
 
     def __init__(self, db=None):
         self.db = db or get_db()
@@ -60,9 +61,10 @@ class StagnantItemsService:
         for row in items.values():
             uid = row["unit_id"]
             if uid not in groups:
-                groups[uid] = dict(unit=row["unit"], unit_id=uid, count=0, quantity=ZERO, rows=[])
+                groups[uid] = dict(unit=row["unit"], unit_id=uid, count=0, never=0, quantity=ZERO, rows=[])
             g = groups[uid]
             g["count"] += 1
+            g["never"] += row["last_issue"] is None
             g["quantity"] += row["quantity"]
             if costs is not None:
                 g["value"] = g.get("value", ZERO) + row["value"]
@@ -79,7 +81,7 @@ class StagnantItemsService:
                 shown["value"] = sum(r["value"] for r in g["rows"])
             g["shown"] = shown
         result = dict(scope=scope, show_cost=costs is not None, count=len(items),
-                      never=sum(r["last_issue"] is None for r in items.values()),
+                      never=sum(g["never"] for g in groups.values()),
                       groups=list(groups.values()), rows=[r for g in groups.values() for r in g["rows"]])
         if costs is not None:
             result["value"] = sum((g["value"] for g in groups.values()), ZERO)

@@ -20,10 +20,11 @@ from app.ui.screens.top_issued_items_screen import TopIssuedItemsScreen
 OUT = Path("tmp/top-issued")
 
 
-def measure(screen, run, name):
+def measure(screen, run, name, out=OUT):
     start, times, files, errors = clock(), {}, [], []
     accept = StatementPreview.accept_pdf
-    report = TopIssuedItemsService.report
+    service = type(screen.service)
+    report = service.report
 
     def load(service, **filters):
         t = clock()
@@ -44,10 +45,10 @@ def measure(screen, run, name):
             times["batches"] = len(dlg.parts)
             files.append(tuple(path.read_bytes() for path, _ in dlg.store.parts))
             if run == 1:
-                dlg.store.combine(str(OUT / (name + ".pdf")))
+                dlg.store.combine(str(out / (name + ".pdf")))
             QTimer.singleShot(0, dlg.accept)
 
-    with (patch.object(TopIssuedItemsService, "report", load),
+    with (patch.object(service, "report", load),
           patch.object(StatementPreview, "accept_pdf", display),
           patch.object(messages, "show_error", lambda p, title, exc: errors.append(exc))):
         screen.print_button.click()
