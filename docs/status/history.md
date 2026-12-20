@@ -3,6 +3,14 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — دمج طباعة تقييم المخزون ١ وتحسيناتها على main بعد الموافقة وتثبيت rl-accel 0.9.3 لبايثون 3.11. [نتائج الأداء](../../perf_tests/results/valuation_print.md) · [عينة الطباعة](../../output/pdf/stock-valuation-model-1.pdf). لا تغيير في قاعدة البيانات.
+
+- 2026-12-20 — تسريع طباعة تقييم المخزون في نسخة الاختبار فقط. متوسط تجهيز 2,054 صفحة 24.95 ث. القياسات في `perf_tests/results/valuation_print.md` بفرع `codex/valuation-print`. التعديل في stock_valuation.py وlandscape.py ومتطلبات ReportLab واختبارات الطباعة والأداء.
+
+- 2026-12-20 — اعتماد طباعة تقييم المخزون ١ وتجربتها في نسخة العمل `.claude/worktrees/valuation-print` فقط. الملفات `stock_valuation.py` و`stock_valuation_screen.py` و`test_stock_valuation_print.py` و`perf_tests/{check,verify}_valuation_print.py`. [عينة التنفيذ](../../output/pdf/stock-valuation-model-1.pdf) · [طرفا تقرير الاختبار](../../output/pdf/stock-valuation-perf-excerpt.pdf). تم الاعتماد بعد قياس التحسينات.
+
+- 2026-12-20 — ٥ نماذج طباعة تقييم المخزون ببيانات وهمية للمقارنة قبل التنفيذ. [المعاينة](../../mockups/phase12/printing/stock-valuation.html) · [PDF](../../output/pdf/stock-valuation-options.pdf).
+
 ## 📝 سجل التحديثات (الأحدث فوق)
 
 ### 2026-12-19 — إصلاح الأداء، المرحلة 12: رفع إصلاحات المراحل 1–11 على `main` وسحبها في `E:\PostGre\Itec`
