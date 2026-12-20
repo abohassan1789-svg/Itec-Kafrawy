@@ -403,7 +403,7 @@ SECTIONS: tuple[Section, ...] = (
     )),
     Section("dashboard", "لوحة المؤشرات", "Dashboard", "📊", groups=(
         Group(None, (
-            Target("daily_summary", "ملخص اليوم", "Daily Summary", icon="📊", actions=("view",)),
+            Target("daily_summary", "ملخص اليوم", "Daily Summary", icon="📊", actions=("view", "export")),
         )),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(

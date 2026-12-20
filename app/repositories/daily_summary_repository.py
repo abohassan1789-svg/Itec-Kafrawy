@@ -1,4 +1,5 @@
 """قراءة واحدة متّسقة لأقسام لوحة المؤشرات المسموح بعرضها."""
+from contextlib import contextmanager
 from decimal import Decimal
 
 from app.repositories.cash_statement_repository import HOLDERS
@@ -39,21 +40,28 @@ class DailySummaryRepository:
                     h[key] = Decimal(0) if value is None else value
         return holders
 
-    def snapshot(self, today, until, allowed):
-        rows = {}
-        if not allowed:
-            return rows
+    @contextmanager
+    def read_snapshot(self):
         with self.db.atomic() as tx:
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             # التحديث المتكرر في نفس الجلسة مايحوّلش القاعدة لخطة عامة محفوظة أبطأ.
             tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
-            rows.update(self._balances(tx, [k for k in ("treasury", "bank") if k in allowed], today))
-            for party in ("customer", "supplier"):
-                if party in allowed:             # إجمالي كل طرف بس؛ الفواتير نفسها بتتجاب وقت فتح التفاصيل
-                    rows[party] = DebtAgingRepository.due_totals_in(tx, party, today, "EGP")
-            for direction in ("in", "out"):
-                if direction in allowed:
-                    rows[direction] = ChequeRepository(tx).due_cheques(direction, until)
+            yield tx
+
+    def snapshot(self, today, until, allowed):
+        if not allowed:
+            return {}
+        with self.read_snapshot() as tx:
+            return self.snapshot_in(tx, today, until, allowed)
+
+    def snapshot_in(self, tx, today, until, allowed):
+        rows = self._balances(tx, [k for k in ("treasury", "bank") if k in allowed], today)
+        for party in ("customer", "supplier"):
+            if party in allowed:
+                rows[party] = DebtAgingRepository.due_totals_in(tx, party, today, "EGP")
+        for direction in ("in", "out"):
+            if direction in allowed:
+                rows[direction] = ChequeRepository(tx).due_cheques(direction, until)
         return rows
 
     def bills(self, party, today):

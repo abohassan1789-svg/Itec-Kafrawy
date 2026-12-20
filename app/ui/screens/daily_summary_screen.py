@@ -8,13 +8,17 @@ from PySide6.QtWidgets import (
     QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from app.services.daily_summary_service import DailySummaryService, TITLES
+from app.printing.daily_summary import daily_summary_pdf
+from app.printing.statement_job import StatementRequest
+from app.security.session import SESSION
+from app.services.daily_summary_service import DailySummaryPrintService, DailySummaryService, SOURCES, TITLES
 from app.services.errors import PermissionDenied
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
 from app.ui.common.theme import BG_CONTENT, BORDER_CARD, GREEN, TEXT_MUTED, WARNING_TEXT, toolbar_button_style
 from app.ui.screens.account_statement_screen import CHIP_STYLE, ltr
 from app.ui.screens.stock_report_base import NAVY, RED
+from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.ui.screens.valuation_report_base import fill_table
 
 BLUE = "#19569A"
@@ -132,7 +136,7 @@ class PagedTable(QWidget):
         self.bar.setVisible(pages > 1)
 
 
-class DailySummaryScreen(QWidget):
+class DailySummaryScreen(ReportPrintMixin, QWidget):
     MODULE = "dashboard"
     TARGET = "daily_summary"
     TITLE = "لوحة المؤشرات  •  ملخص اليوم"
@@ -156,6 +160,9 @@ class DailySummaryScreen(QWidget):
         top.addWidget(label(self.TITLE, NAVY, 22))
         self.timestamp = label("", TEXT_MUTED, 14)
         top.addWidget(self.timestamp, 1)
+        self.print_button = button("طباعة / PDF", self.preview_report, toolbar_button_style("primary"))
+        self.print_button.setToolTip("طباعة كل الصفحات حسب صلاحيات العرض وفلتر الشيكات")
+        top.addWidget(self.print_button)
         self.refresh_button = button("تحديث", self.refresh_screen, toolbar_button_style("primary"))
         self.refresh_button.setToolTip("تحديث البيانات من الدفتر (F5)")
         top.addWidget(self.refresh_button)
@@ -181,6 +188,7 @@ class DailySummaryScreen(QWidget):
 
     def _clear(self):
         self.result = None
+        self.print_button.setEnabled(False)
         self.timestamp.clear()
         self.notice.clear()
         self.cards.clear()
@@ -197,7 +205,24 @@ class DailySummaryScreen(QWidget):
     def changeEvent(self, event):
         super().changeEvent(event)
         if event.type() == QEvent.ActivationChange and self.isActiveWindow() and self.result:
-            self._allowed()
+            self.update_extra_buttons()
+
+    def update_extra_buttons(self):
+        self.print_button.setEnabled(bool(self._allowed() and self.result["allowed"]
+                                          and SESSION.can(DailySummaryPrintService.PERM + ".export")))
+
+    def _make_print_request(self):
+        if not self._allowed():
+            raise PermissionDenied()
+        service = DailySummaryPrintService
+        allowed = self.result["allowed"]
+        permissions = tuple(dict.fromkeys((code, key in allowed) for key, code in SOURCES.items()))
+        return StatementRequest(
+            settings=self.service.db.settings, service_type=service, load=service.report,
+            filters=dict(today=self.result["day"], direction=self.direction if self.filters else "all"),
+            columns=(tuple(ACCOUNT_COLUMNS), tuple(BILL_COLUMNS), tuple(CHEQUE_COLUMNS)),
+            render=daily_summary_pdf, options={}, scope_permissions=permissions,
+        )
 
     def _allowed(self):
         if self.result is None:
@@ -250,6 +275,7 @@ class DailySummaryScreen(QWidget):
             layout.addStretch(1)
         self.notice.setText("المبالغ بالجنيه المصري  •  اضغط على البطاقة أو الحساب أو الشيك للتفاصيل"
                             "  •  الأرقام المعروضة حسب صلاحياتك")
+        self.update_extra_buttons()
 
     def _card(self, kind):
         value = self.result["totals"][kind]

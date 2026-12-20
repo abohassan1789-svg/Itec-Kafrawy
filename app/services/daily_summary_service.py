@@ -1,13 +1,15 @@
 """ملخص اليوم: سيولة الدفتر، المستحق بالجنيه، وتنبيهات الشيكات المفتوحة."""
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from app.database.db import get_db
 from app.repositories.daily_summary_repository import DailySummaryRepository
+from app.repositories.debt_aging_repository import DebtAgingRepository
 from app.security.session import SESSION
 from app.services.cheque_service import ALERT_DAYS, KINDS, due_bucket, due_text, status_name
 from app.services.debt_aging_service import DebtAgingService
-from app.services.errors import PermissionDenied
+from app.services.errors import BusinessError, PermissionDenied
 from app.services.permission_service import PermissionService
 
 ZERO = Decimal("0.00")
@@ -40,6 +42,10 @@ class DailySummaryService:
         today = today or date.today()
         until = today + timedelta(days=ALERT_DAYS)
         rows = self.repository.snapshot(today, until, allowed)
+        return self._assemble(today, until, allowed, rows)
+
+    @staticmethod
+    def _assemble(today, until, allowed, rows):
         accounts, cheques, counts, totals = [], [], {}, {}
         for kind in ("treasury", "bank"):
             for r in rows.get(kind, []):
@@ -74,3 +80,58 @@ class DailySummaryService:
             b["balance"] = b["gross"] - b["paid"] - b["returned"]
             b["holder"] = b["name"]
         return sorted(bills, key=lambda b: (b["due_date"], b["id"]))
+
+
+class DailySummaryPrintService:
+    PERM = "dashboard.daily_summary"
+    _tx = None
+
+    def __init__(self, db):
+        self.repository = DailySummaryRepository(db)
+
+    @contextmanager
+    def print_snapshot(self):
+        with self.repository.read_snapshot() as tx:
+            self._tx = tx
+            try:
+                yield
+            finally:
+                self._tx = None
+
+    def report(self, today, direction="all"):
+        PermissionService.require(self.PERM + ".export")
+        allowed = DailySummaryService.allowed()
+        if direction != "all":
+            if direction not in ("in", "out") or direction not in allowed:
+                raise PermissionDenied()
+            allowed = allowed - ({"in", "out"} - {direction})
+        if not allowed:
+            raise PermissionDenied()
+        if self._tx is not None:
+            return self._load(today, allowed)
+        # Direct PDF builds can redraw the first page. Materialize before closing the snapshot.
+        with self.print_snapshot():
+            result = self._load(today, allowed)
+            result["bills"] = list(result["bills"])
+            return result
+
+    def _load(self, today, allowed):
+        until = today + timedelta(days=ALERT_DAYS)
+        rows = self.repository.snapshot_in(self._tx, today, until, allowed)
+        result = DailySummaryService._assemble(today, until, allowed, rows)
+        result["bills"] = self._bills(result)
+        return result
+
+    def _bills(self, result):
+        for party, counts in result["counts"].items():
+            if not counts["bills"]:
+                continue
+            count, total = 0, ZERO
+            for row in DebtAgingRepository.stream_due_in(self._tx, party, result["day"]):
+                row["balance"] = row["gross"] - row["paid"] - row["returned"]
+                row["party"] = party
+                count += 1
+                total += row["balance"]
+                yield row
+            if count != counts["bills"] or total != result["totals"][party]:
+                raise BusinessError("تفاصيل الفواتير لا تطابق إجمالي المستحقات. حدّث الملخص.")

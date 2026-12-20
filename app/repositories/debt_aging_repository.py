@@ -91,6 +91,21 @@ class DebtAgingRepository:
         return rows
 
     @classmethod
+    def stream_due_in(cls, tx, party, as_of):
+        """Only fields needed on paper. Keep the server cursor in the summary snapshot."""
+        query = f"""{cls._sql(tx, party, "EGP", True)}
+            SELECT b.invoice_no, b.due_date, p.name_ar AS holder, b.gross,
+                   coalesce(a.returned, 0) AS returned, coalesce(a.paid, 0) AS paid
+              FROM bills b JOIN {PARTIES[_SOURCES[party][0]][1]} p ON p.id = b.party_id
+              LEFT JOIN applied a ON a.invoice_id = b.id
+             WHERE b.gross > coalesce(a.amount, 0) AND b.due_date <= %(day)s
+             ORDER BY b.due_date, b.id"""
+        with tx.cursor.connection.cursor(name="daily_bills") as cursor:
+            cursor.itersize = 1024
+            cursor.execute(query, {"day": as_of, "currency": "EGP"})
+            yield from cursor
+
+    @classmethod
     def due_totals_in(cls, tx, party, as_of, currency):
         """المستحق فعلاً في التاريخ ده لكل طرف: عدد فواتيره والمتبقي عليها — من غير سطر لكل فاتورة."""
         return tx.fetch_all(f"""{cls._sql(tx, party, currency, False)}
