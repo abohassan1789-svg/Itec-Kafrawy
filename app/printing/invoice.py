@@ -28,37 +28,50 @@ def money(value):
     return f"{value:,.2f}"
 
 
-def _values(row):
-    result = {k: money(row[k]) for k in ("line_discount", "header_discount", "net_amount", "vat_amount", "total_amount")}
+def line_values(row):
+    result = {k: money(row[k]) for k in ("net_amount", "vat_amount", "total_amount")}
     result.update(line_no=str(row["line_no"]), item_code=row["item_code"], item_name=row["item_name"],
                   unit_name=row["unit_name"], qty=fmt_qty(row["qty"]), currency_code=row["currency_code"],
                   fx_rate=fmt_rate(row["fx_rate"]),
                   unit_price=money(row["unit_price"]) if round(row["unit_price"], 2) == row["unit_price"]
-                  else fmt_qty(row["unit_price"]), discount_pct=fmt_rate(row["discount_pct"])+"%",
+                  else fmt_qty(row["unit_price"]),
                   tax_rate=fmt_rate(row["tax_rate"] or 0)+"%")
     return result
 
 
 class Invoice:
+    date_key = "invoice_date"
+    total_label = "إجمالي الفاتورة"
+
+    def values(self, row):
+        return dict(line_values(row), discount_pct=fmt_rate(row["discount_pct"])+"%",
+                    line_discount=money(row["line_discount"]), header_discount=money(row["header_discount"]))
+
+    def title(self):
+        return ("فاتورة " if self.doc["stock_kind"] == "invoice" else "بيان ") + self.kind
+
     def __init__(self, pdf, document, logo, demo, cancelled):
         self.pdf, self.doc, self.logo = pdf, document, logo
         self.demo, self.cancelled = demo, cancelled
-        self.multi = document["currency_mode"] == "multi"
+        self.multi = document.get("currency_mode") == "multi"
         self.code = document["currency_code"]
+        self.table = InvoiceTable(pdf, self.fields())
+        self.running = 0
+
+    def fields(self):
         fields = list(FIELDS)
         if self.multi:
             fields.insert(5, ("currency_code", "العملة", 42, "الكمية والسعر"))
             fields.insert(6, ("fx_rate", "سعر الصرف", 64, "الكمية والسعر"))
             fields = [f for f in fields if f[0] != "header_discount"]
-        self.table = InvoiceTable(pdf, fields)
-        self.running = 0
+        return fields
 
     def page(self, first=False):
         pdf, d = self.pdf, self.doc
         if not first:
             pdf.showPage()
         self.logo.draw(pdf, RIGHT-113, H-11, 113, 60)
-        title = ("فاتورة " if d["stock_kind"] == "invoice" else "بيان ") + self.kind
+        title = self.title()
         draft = d["status"] == "draft"
         if draft:
             title += "  •  مسودة غير مرحّلة"
@@ -66,7 +79,7 @@ class Invoice:
         text(pdf, LEFT+WIDTH/2, H-57, d["label"], 13, STOCK, True, "center")
         box(pdf, LEFT, H-15, 201, 51, STOCK)
         box(pdf, LEFT+197, H-15, 4, 51, GREEN)
-        label = "المعادل الإجمالي" if self.multi else "إجمالي الفاتورة"
+        label = "المعادل الإجمالي" if self.multi else self.total_label
         text(pdf, LEFT+186, H-31, f"{label}  •  {d['currency_name']}", 10, WHITE, True, max_width=175)
         text(pdf, LEFT+186, H-55, f"{money(d['total_amount'])}  {self.code}", 18, WHITE, True, max_width=175)
         box(pdf, LEFT, H-76, WIDTH, 1, LINE)
@@ -81,7 +94,7 @@ class Invoice:
             self.metadata()
         else:
             text(pdf, RIGHT, self.y-11, d[self.party+"_name"], 10, STOCK, True, max_width=WIDTH-190)
-            text(pdf, LEFT, self.y-11, f"{d['invoice_date']:%d/%m/%Y}", 10, STOCK, True, "left")
+            text(pdf, LEFT, self.y-11, f"{d[self.date_key]:%d/%m/%Y}", 10, STOCK, True, "left")
             self.y -= 20
 
     def metadata(self):
@@ -89,14 +102,7 @@ class Invoice:
         party = [(self.party_label+"  /  \u200e"+d[self.party+"_code"], 10, MUTED), (d[self.party+"_name"], 13, GREEN)]
         if d[self.party+"_tax_no"]:
             party.append((self.tax_label+"  \u200e"+d[self.party+"_tax_no"], 10, STOCK))
-        dates = [(f"تاريخ الفاتورة   {d['invoice_date']:%d/%m/%Y}", 11, STOCK)]
-        if d["pay_kind"] == "credit":
-            dates.append((f"آجل   •   الاستحقاق   {d['due_date']:%d/%m/%Y}", 11, GREEN))
-        else:
-            dates.append(("نقدي", 11, GREEN))
-        project = "  •  ".join(x for x in (d["project_code"], d["project_name"]) if x)
-        refs = [(label+"  \u200e"+value, 10, STOCK) for label, value in (
-            (self.reference[0], d[self.reference[1]]), ("أمر التوريد", project), ("الرقم الإلكتروني", d["e_invoice_no"])) if value]
+        dates, refs = self.document_info(d)
         low = self.y
         for x, width, block in ((RIGHT, 290, party), (RIGHT-300, 210, dates), (RIGHT-520, WIDTH-520, refs)):
             y = self.y
@@ -108,9 +114,20 @@ class Invoice:
         self.y = low-9
         box(self.pdf, LEFT, self.y, WIDTH, .7, LINE)
 
+    def document_info(self, d):
+        dates = [(f"تاريخ الفاتورة   {d[self.date_key]:%d/%m/%Y}", 11, STOCK)]
+        if d["pay_kind"] == "credit":
+            dates.append((f"آجل   •   الاستحقاق   {d['due_date']:%d/%m/%Y}", 11, GREEN))
+        else:
+            dates.append(("نقدي", 11, GREEN))
+        project = "  •  ".join(x for x in (d["project_code"], d["project_name"]) if x)
+        refs = [(label+"  \u200e"+value, 10, STOCK) for label, value in (
+            (self.reference[0], d[self.reference[1]]), ("أمر التوريد", project), ("الرقم الإلكتروني", d["e_invoice_no"])) if value]
+        return dates, refs
+
     def head(self):
         d = self.doc
-        basis = "أسعار الوحدة شاملة الضريبة" if d["prices_include_vat"] else "أسعار الوحدة غير شاملة الضريبة"
+        basis = "أسعار الوحدة شاملة الضريبة" if d.get("prices_include_vat") else "أسعار الوحدة غير شاملة الضريبة"
         if d["stock_kind"] == "statement":
             basis = "بيان بدون ضريبة"
         currency = "كل سطر بعملته" if self.multi else "العملة  "+self.code
@@ -130,7 +147,7 @@ class Invoice:
         for i, row in enumerate(tracked(self.doc["lines"])):
             if self.cancelled and self.cancelled():
                 raise CancelledError
-            values = _values(row)
+            values = self.values(row)
             for start, chunk, height, end in self.table.fragments(values):
                 last = end and i == len(self.doc["lines"])-1
                 tail = reserve if last else 20
@@ -159,11 +176,9 @@ class Invoice:
                 self.y -= 19
         if self.y < FLOOR+105+len(words)*13:
             self.page()
-        labels = ["قيمة الأصناف", "خصم الأصناف", "خصم الفاتورة", "الصافي قبل الضريبة", "القيمة المضافة",
-                  "المعادل الإجمالي" if self.multi else "إجمالي الفاتورة"]
-        widths = [WIDTH*.156]*5 + [WIDTH*.22]
+        keys, labels, widths = self.summary()
         x = RIGHT
-        for k, title, w in zip(TOTALS, labels, widths):
+        for k, title, w in zip(keys, labels, widths):
             x -= w
             end = k == "total_amount"
             if end:
@@ -177,6 +192,12 @@ class Invoice:
             text(self.pdf, RIGHT, self.y-11, line, 10.5, GREEN, True, prepared=True)
             self.y -= 13
         signatures(self.pdf, 65, self.signers)
+
+    def summary(self):
+        labels = ["قيمة الأصناف", "خصم الأصناف", "خصم الفاتورة", "الصافي قبل الضريبة", "القيمة المضافة",
+                  "المعادل الإجمالي" if self.multi else self.total_label]
+        widths = [WIDTH*.156]*5 + [WIDTH*.22]
+        return TOTALS, labels, widths
 
     def draw(self):
         self.page(True)

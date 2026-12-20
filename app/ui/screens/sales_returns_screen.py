@@ -60,7 +60,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.printing.returns import sales_return_pdf
 from app.security.session import SESSION
+from app.services.return_print_service import SalesReturnPrintService
+from app.ui.common.invoice_print import InvoicePrintMixin
 from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.sales_return_service import PAGE_SIZE, SalesReturnService, fmt_rate, return_label
 from app.services.stock_ledger_service import fmt_qty
@@ -92,7 +95,11 @@ MARK_COLORS = {"no": "#B91C1C", "warn": "#B45309"}
 FREE = "__free__"
 
 
-class SalesReturnsScreen(BaseScreen):
+class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
+    PRINT_TARGET = "sales_returns"
+    PRINT_SERVICE = SalesReturnPrintService
+    PRINT_RENDER = staticmethod(sales_return_pdf)
+
     MODULE = "sales"
     TARGET = "sales_returns"
     TITLE = "مرتجع المبيعات"
@@ -184,6 +191,8 @@ class SalesReturnsScreen(BaseScreen):
         top.addWidget(title)
         self.status_badge = QLabel("")
         top.addWidget(self.status_badge)
+        self.print_button = self._tb("طباعة / PDF", "green", self.preview_invoice, "معاينة المرتجع المحفوظ وطباعته")
+        top.addWidget(self.print_button)
         top.addStretch(1)
         left.addLayout(top)
         sub = QLabel("رجوع بضاعة من العميل — بترجع المخزن بتكلفة البيع الأصلية والقيد بيتعمل لوحده")
@@ -1143,7 +1152,11 @@ class SalesReturnsScreen(BaseScreen):
         self.status_badge.setStyleSheet(f"background:{bg}; color:{fg}; border-radius:10px; padding:3px 12px; "
                                         "font-weight:800; font-size:12px;")
 
+    def _print_title(self):
+        return "مرتجع مبيعات"
+
     def update_extra_buttons(self) -> None:
+        self.print_button.setEnabled(self._print_allowed())
         editing = self.mode in EDITING
         status = self._record_status()
         self.find_button.setEnabled(not editing)

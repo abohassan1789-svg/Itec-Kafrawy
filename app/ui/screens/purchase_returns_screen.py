@@ -59,7 +59,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.printing.returns import purchase_return_pdf
 from app.security.session import SESSION
+from app.services.return_print_service import PurchaseReturnPrintService
+from app.ui.common.invoice_print import InvoicePrintMixin
 from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.purchase_return_service import PAGE_SIZE, PurchaseReturnService, fmt_rate, return_label
 from app.services.stock_ledger_service import fmt_qty
@@ -91,7 +94,11 @@ MARK_COLORS = {"no": "#B91C1C", "warn": "#B45309"}
 FREE = "__free__"
 
 
-class PurchaseReturnsScreen(BaseScreen):
+class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
+    PRINT_TARGET = "purchase_returns"
+    PRINT_SERVICE = PurchaseReturnPrintService
+    PRINT_RENDER = staticmethod(purchase_return_pdf)
+
     MODULE = "purch"
     TARGET = "purchase_returns"
     TITLE = "مرتجع المشتريات"
@@ -183,6 +190,8 @@ class PurchaseReturnsScreen(BaseScreen):
         top.addWidget(title)
         self.status_badge = QLabel("")
         top.addWidget(self.status_badge)
+        self.print_button = self._tb("طباعة / PDF", "green", self.preview_invoice, "معاينة المرتجع المحفوظ وطباعته")
+        top.addWidget(self.print_button)
         top.addStretch(1)
         left.addLayout(top)
         sub = QLabel("رجوع بضاعة للمورد — بتطلع من المخزن بسعر الشراء والقيد بيتعمل لوحده")
@@ -1133,7 +1142,11 @@ class PurchaseReturnsScreen(BaseScreen):
         self.status_badge.setStyleSheet(f"background:{bg}; color:{fg}; border-radius:10px; padding:3px 12px; "
                                         "font-weight:800; font-size:12px;")
 
+    def _print_title(self):
+        return "مرتجع مشتريات"
+
     def update_extra_buttons(self) -> None:
+        self.print_button.setEnabled(self._print_allowed())
         editing = self.mode in EDITING
         status = self._record_status()
         self.find_button.setEnabled(not editing)

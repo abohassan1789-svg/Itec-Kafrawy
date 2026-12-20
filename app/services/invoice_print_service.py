@@ -26,10 +26,13 @@ def invoice_copy(record, label):
 
 
 class InvoicePrintService:
+    prepare = staticmethod(invoice_copy)
+    noun = "الفاتورة"
+
     def invoice(self, invoice_id, version):
         for action in ("view", "export"):
             PermissionService.require(f"{self.PERM}.{action}")
         record = self.repository.print_data(invoice_id, version)
         if record is None:
-            raise BusinessError("الفاتورة اتغيّرت أو اتحذفت. حدّث الشاشة قبل الطباعة.")
-        return invoice_copy(record, self.label(record))
+            raise BusinessError(f"{self.noun} اتغيّرت أو اتحذفت. حدّث الشاشة قبل الطباعة.")
+        return self.prepare(record, self.label(record))

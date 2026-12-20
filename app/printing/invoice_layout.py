@@ -13,7 +13,7 @@ class InvoiceTable:
         scale = WIDTH / sum(weight for _, _, weight, _ in fields)
         self.widths = [weight*scale for _, _, weight, _ in fields]
         self.columns = [Column(width, title, group, bg=CARRY_BG, fg=STOCK,
-                               group_bg=GREEN if key in ("discount_pct", "line_discount", "header_discount") else STOCK)
+                               group_bg=GREEN if key in ("discount_pct", "line_discount", "header_discount", "source_invoice_no", "fx_rate") else STOCK)
                         for (key, title, _, group), width in zip(fields, self.widths)]
         self.lines = lru_cache(maxsize=4096)(lambda s, w: wrap(s, w-8, 10))
 
@@ -22,7 +22,7 @@ class InvoiceTable:
 
     def fragments(self, values):
         wrapped = {k: self.lines(values[k], w) for k, w in zip(self.keys, self.widths)
-                   if k in ("item_code", "item_name", "unit_name")}
+                   if k in ("item_code", "item_name", "unit_name", "source_invoice_no")}
         count = max(map(len, wrapped.values()))
         for start in range(0, count, 9):
             chunk = {k: lines[start:start+9] for k, lines in wrapped.items()}

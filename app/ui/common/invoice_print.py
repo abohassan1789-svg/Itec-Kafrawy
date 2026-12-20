@@ -11,15 +11,18 @@ class InvoicePrintMixin:
 
     def _make_print_request(self):
         if not self._print_allowed():
-            raise BusinessError("افتح فاتورة محفوظة وتأكد من صلاحية العرض والتصدير.")
+            raise BusinessError("افتح مستند محفوظ وتأكد من صلاحية العرض والتصدير.")
         return StatementRequest(
             settings=self.service.db.settings, service_type=self.PRINT_SERVICE,
             load=self.PRINT_SERVICE.invoice, filters=dict(invoice_id=self.current_id, version=self.current_version),
             columns=(), render=self.PRINT_RENDER, options={},
         )
 
+    def _print_title(self):
+        return ("فاتورة " if self.current_record["stock_kind"] == "invoice" else "بيان ") + self.PRINT_KIND
+
     def _make_preview(self):
-        title = ("فاتورة " if self.current_record["stock_kind"] == "invoice" else "بيان ") + self.PRINT_KIND
+        title = self._print_title()
         return StatementPreview(self, f"{title} {self.PRINT_SERVICE.label(self.current_record)}", self._make_print_request())
 
     def preview_invoice(self):
@@ -33,4 +36,4 @@ class InvoicePrintMixin:
             finally:
                 preview.deleteLater()
         except Exception as exc:
-            messages.show_error(self, "تعذّرت معاينة الفاتورة", exc)
+            messages.show_error(self, "تعذّرت معاينة المستند", exc)

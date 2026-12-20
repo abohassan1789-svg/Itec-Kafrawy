@@ -12,7 +12,7 @@ from app.ui.common import messages
 from app.ui.common.statement_preview import StatementPreview
 
 
-def measure(screen, copies, repository, prefix):
+def measure(screen, copies, repository, prefix, totals=TOTALS):
     service = screen.PRINT_SERVICE
     timings, errors, beats = {}, [], []
     accept = StatementPreview.accept_pdf
@@ -29,7 +29,7 @@ def measure(screen, copies, repository, prefix):
             record["lines"] = [dict(row, line_no=i+1, item_code=f"BENCH{i:05}",
                                     item_name=row["item_name"]+" • مواصفات التركيب والتوصيل")
                                for i, row in enumerate(record["lines"]*copies)]
-            for key in TOTALS:
+            for key in totals:
                 record[key] *= copies
         return record
 

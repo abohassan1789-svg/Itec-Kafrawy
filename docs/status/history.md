@@ -3,6 +3,8 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
+- 2026-12-20 — طباعة مرتجعي البيع والشراء على main من الشاشتين، return_print_repository وreturn_print_service وprinting/returns.py مع القالب المشترك. [الأداء](../../perf_tests/results/return_print.md) واختبارات test_return_print.py. [عينة البيع](../../output/pdf/sales-return-model5.pdf) و[عينة الشراء](../../output/pdf/purchase-return-model5.pdf).
+
 - 2026-12-20 — طباعة الشراء على main في purchase_invoices_screen وpurchase_invoice_repository وpurchase_invoice_print_service مع قالب invoice.py المشترك. [العينة](../../output/pdf/purchase-invoice-model5.pdf) و[الأداء](../../perf_tests/results/purchase_invoice_print.md) واختبارات test_purchase_invoice_print.py.
 
 - 2026-12-20 — طباعة فاتورة المبيعات على main. الطلب من شاشة البيع وخدمة sales_invoice_print_service ومستودع الفاتورة، والتنسيق في app/printing/sales_invoice.py وinvoice_layout.py وamount_words.py. [معاينة نموذج ٥](../../mockups/phase12/printing/sales-invoice-model5.html) و[القياسات](../../perf_tests/results/sales_invoice_print.md) واختبارات tests/test_sales_invoice_print.py.
