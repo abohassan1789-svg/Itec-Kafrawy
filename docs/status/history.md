@@ -3,7 +3,7 @@
 > أرشيف من [PROJECT_STATUS.md](../../PROJECT_STATUS.md) — **ماتقراش الملف ده كامل**؛ دوّر فيه بـ Grep على اسم الشاشة أو رقم الـ migration.
 > **أي سطر جديد بيتضاف هنا فوق** (تحت العنوان ده على طول).
 
-- 2026-12-20 — [طباعة أعلى الأصناف صرفاً](../../output/pdf/top-issued-items.pdf) بتصميم تقييم المخزون. فرع codex/top-issued-print في انتظار موافقة التطبيق. الملفات top_issued_items.py وtop_issued_items_screen.py وtest_top_issued_items_print.py وperf_tests/check_top_issued_print.py.
+- 2026-12-20 — [طباعة أعلى الأصناف صرفاً](../../output/pdf/top-issued-items.pdf) بتصميم تقييم المخزون. اعتمد المستخدم التطبيق على main ونجح 15 اختبارًا بعد الدمج. الملفات top_issued_items.py وtop_issued_items_screen.py وtest_top_issued_items_print.py وperf_tests/check_top_issued_print.py.
 
 - 2026-12-20 — اعتماد ودمج الطباعة على دفعات وشريط التقدم وتقليل تكرار موارد PDF في main. المسار المشترك في app/printing وapp/ui/common وقراءة دفتر الأستاذ في general_ledger_service.py وgeneral_ledger_repository.py. أُضيف PyMuPDF إلى requirements.txt. [نتائج الاختبار](../../perf_tests/results/ledger_batches.md).
 
