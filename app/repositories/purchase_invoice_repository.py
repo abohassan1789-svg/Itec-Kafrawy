@@ -255,6 +255,36 @@ class PurchaseInvoiceRepository:
             "LEFT JOIN acc.tax_codes tc ON tc.id = l.tax_code_id WHERE l.invoice_id = %s ORDER BY l.line_no",
             [invoice_id])
 
+    def print_data(self, invoice_id: int, version: int):
+        """Read the saved prices, allocated discounts and currency labels in one snapshot."""
+        with self.db.atomic() as tx:
+            tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            row = tx.fetch_one(f"""
+                SELECT v.invoice_no, v.draft_no, v.invoice_date, v.stock_kind, v.status, v.pay_kind,
+                       v.due_date, v.supplier_invoice_no, v.e_invoice_no, v.prices_include_vat, v.currency_mode,
+                       v.currency_code, cur.name_ar AS currency_name, v.gross_amount, v.line_discount,
+                       v.discount_amount, v.net_amount, v.vat_amount, v.total_amount,
+                       c.code AS supplier_code, c.name_ar AS supplier_name, c.tax_reg_no AS supplier_tax_no,
+                       p.code AS project_code, p.name AS project_name
+                  FROM {TABLE} v
+                  JOIN party.suppliers c ON c.id = v.supplier_id
+                  JOIN core.currencies cur ON cur.code = v.currency_code
+                  LEFT JOIN acc.projects p ON p.id = v.project_id
+                 WHERE v.id = %s AND v.row_version = %s
+            """, [invoice_id, version])
+            if not row:
+                return None
+            row["lines"] = tx.fetch_all(f"""
+                SELECT l.line_no, i.code AS item_code, i.name AS item_name, u.name_ar AS unit_name,
+                       l.qty, l.unit_price, l.discount_pct, l.line_discount, l.header_discount, l.tax_rate,
+                       l.net_amount, l.vat_amount, l.total_amount, l.total_base, l.currency_code, l.fx_rate
+                  FROM {LINES} l
+                  JOIN inv.items i ON i.id = l.item_id
+                  JOIN inv.units u ON u.id = l.unit_id
+                 WHERE l.invoice_id = %s ORDER BY l.line_no
+            """, [invoice_id])
+            return row
+
     def insert_invoice(self, data: dict[str, Any], ex: Executor) -> int:
         """``fiscal_year_id`` الحقيقي بتحطه القاعدة (التريجر) — هنا قيمة مبدئية بس."""
         cols = ", ".join((*FIELDS, "fiscal_year_id", "created_by"))

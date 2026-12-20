@@ -56,7 +56,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.printing.purchase_invoice import purchase_invoice_pdf
 from app.security.session import SESSION
+from app.services.purchase_invoice_print_service import PurchaseInvoicePrintService
 from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.purchase_invoice_service import (
     PAGE_SIZE,
@@ -68,6 +70,7 @@ from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
 from app.ui.common.data_table import DataTable
+from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
 
 GREEN, GREEN_DARK = "#137A38", "#0F6B30"      # أخضر البرنامج (اقتراح سؤال الألوان — مش #00843D)
@@ -184,7 +187,11 @@ def _cell(text: str, *, number: bool = False, color: str | None = None, bold: bo
     return item
 
 
-class PurchaseInvoicesScreen(BaseScreen):
+class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
+    PRINT_TARGET = "purchase_invoices"
+    PRINT_KIND = "مشتريات"
+    PRINT_SERVICE = PurchaseInvoicePrintService
+    PRINT_RENDER = staticmethod(purchase_invoice_pdf)
     MODULE = "purch"
     TARGET = "purchase_invoices"
     TITLE = "فاتورة الشراء"
@@ -278,6 +285,10 @@ class PurchaseInvoicesScreen(BaseScreen):
         top.addWidget(title)
         self.status_badge = QLabel("")
         top.addWidget(self.status_badge)
+        if self.TARGET == "purchase_invoices":
+            self.print_button = self._tb("طباعة / PDF", "green", self.preview_invoice,
+                                         "معاينة الفاتورة المحفوظة بعملتها وطباعة كل الأصناف")
+            top.addWidget(self.print_button)
         top.addStretch(1)
         left.addLayout(top)
         sub = QLabel("تسجيل فواتير الموردين — البضاعة بتدخل المخزن والقيد بيتعمل لوحده")
@@ -1135,6 +1146,8 @@ class PurchaseInvoicesScreen(BaseScreen):
         self.dup_button.setEnabled(not editing and self.current_id is not None and self.can("create"))
         self.post_button.setEnabled(self.can("post") and (editing and self.can("save") or status == "draft"))
         self.unpost_button.setEnabled(not editing and status == "posted" and self.can("unpost"))
+        if self.TARGET == "purchase_invoices":
+            self.print_button.setEnabled(self._print_allowed())
 
     # ---- الأزرار -----------------------------------------------------------
     def new_record(self) -> None:

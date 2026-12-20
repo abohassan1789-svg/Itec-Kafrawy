@@ -56,7 +56,6 @@ from PySide6.QtWidgets import (
 )
 
 from app.printing.sales_invoice import sales_invoice_pdf
-from app.printing.statement_job import StatementRequest
 from app.security.session import SESSION
 from app.services.sales_invoice_print_service import SalesInvoicePrintService
 from app.services.errors import BusinessError, ConcurrentEditError
@@ -65,8 +64,8 @@ from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
 from app.ui.common.data_table import DataTable
+from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.common.statement_preview import StatementPreview
 from app.ui.screens.purchase_invoices_screen import (
     MARK_COLORS,
     QSS as _PURCHASE_QSS,
@@ -94,7 +93,11 @@ HEADERS = ["رقم الصنف", "اسم الصنف", "المخزن", "الوحد
 EDIT_COLUMNS = {C_QTY: "qty", C_PRICE: "unit_price", C_DISC: "discount_pct"}
 
 
-class SalesInvoicesScreen(BaseScreen):
+class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
+    PRINT_TARGET = "sales_invoices"
+    PRINT_KIND = "مبيعات"
+    PRINT_SERVICE = SalesInvoicePrintService
+    PRINT_RENDER = staticmethod(sales_invoice_pdf)
     MODULE = "sales"
     TARGET = "sales_invoices"
     TITLE = "فاتورة البيع"
@@ -1326,36 +1329,6 @@ class SalesInvoicesScreen(BaseScreen):
         self.einv_button.setEnabled(not editing and status == "posted" and self.can("edit"))
         if self.TARGET == "sales_invoices":
             self.print_button.setEnabled(self._print_allowed())
-
-    def _print_allowed(self):
-        return (self.TARGET == "sales_invoices" and self.mode == "view" and self.current_id is not None
-                and self.can("view") and self.can("export"))
-
-    def _make_print_request(self):
-        if not self._print_allowed():
-            raise BusinessError("افتح فاتورة محفوظة وتأكد من صلاحية العرض والتصدير.")
-        return StatementRequest(
-            settings=self.service.db.settings, service_type=SalesInvoicePrintService,
-            load=SalesInvoicePrintService.invoice, filters=dict(invoice_id=self.current_id, version=self.current_version),
-            columns=(), render=sales_invoice_pdf, options={},
-        )
-
-    def _make_preview(self):
-        title = "فاتورة مبيعات" if self.current_record["stock_kind"] == "invoice" else "بيان مبيعات"
-        return StatementPreview(self, f"{title} {invoice_label(self.current_record)}", self._make_print_request())
-
-    def preview_invoice(self):
-        self.update_extra_buttons()
-        if not self._print_allowed():
-            return
-        try:
-            preview = self._make_preview()
-            try:
-                preview.exec()
-            finally:
-                preview.deleteLater()
-        except Exception as exc:
-            messages.show_error(self, "تعذّرت معاينة الفاتورة", exc)
 
     # ---- الأزرار -----------------------------------------------------------
     def new_record(self) -> None:
