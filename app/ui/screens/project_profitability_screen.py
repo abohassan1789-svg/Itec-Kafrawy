@@ -2,7 +2,7 @@
 import csv
 from decimal import Decimal
 
-from PySide6.QtCore import QSignalBlocker, QTimer, Qt
+from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
@@ -14,16 +14,19 @@ from app.printing.statement_job import StatementRequest
 from app.services.project_profitability_service import (
     BUCKETS, OUTCOMES, SORTS, ProjectProfitabilityService, details,
 )
+from app.services.errors import BusinessError
 from app.services.project_service import STATUS_NAMES
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
+from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.stock_report_base import NAVY, RED, StockReportBase
 from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.ui.screens.valuation_report_base import fill_sheet, fill_table
 
+ALL_CUSTOMERS, NO_CUSTOMER = -1, 0
 AMOUNTS = {**BUCKETS, "cost": "إجمالي التكلفة", "profit": "ربح الفترة", "margin": "الهامش"}
 LINES = [("code", "أمر التوريد"), ("entry_no", "القيد"), ("entry_date", "التاريخ"),
          ("source_no", "المستند"), ("category", "البند"), ("account", "الحساب"),
@@ -98,11 +101,13 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
         super().__init__(service or ProjectProfitabilityService(), parent, prefs, today)
 
     def _make_print_request(self):
+        if self.customer_edit.currentData() is None:
+            raise BusinessError("راجع اختيار العميل قبل الطباعة. اختار عميل من البحث أو اختار الكل.")
         service = type(self.service)
         return StatementRequest(
             settings=self.service.db.settings, service_type=service, load=service.report,
             filters=self.filters(), columns=tuple(self.shown_columns()), render=profitability_pdf,
-            options=dict(customer=self.customer_combo.currentText(), sort=self.sort_combo.currentText(),
+            options=dict(customer=self.customer_edit.text(), sort=self.sort_combo.currentText(),
                          cards=self.CARDS),
         )
 
@@ -130,10 +135,12 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
         layout.insertLayout(0, dates)
 
         filters = QHBoxLayout()
-        self.customer_combo, self.status_combo = QComboBox(), QComboBox()
-        self.outcome_combo, self.sort_combo = QComboBox(), QComboBox()
-        self.customer_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.customer_combo.setMinimumContentsLength(12)
+        self.customer_edit = PartyEdit("اكتب كود العميل أو اسمه…", self.service.customers,
+                                       extras=[(ALL_CUSTOMERS, "كل العملاء"), (NO_CUSTOMER, "بدون عميل")],
+                                       include_inactive=True)
+        self.customer_edit.setAccessibleName("العميل")
+        self.customer_edit.value_changed.connect(self._on_customer)
+        self.status_combo, self.outcome_combo, self.sort_combo = QComboBox(), QComboBox(), QComboBox()
         self.status_combo.addItem("كل الحالات", None)
         self.outcome_combo.addItem("كل النتائج", None)
         for combo, options in ((self.status_combo, STATUS_NAMES), (self.outcome_combo, OUTCOMES),
@@ -148,11 +155,13 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
         self.query.textChanged.connect(self._search)
         self.query.returnPressed.connect(self.run)
         filters.addWidget(self.query, 3)
-        for combo, label in ((self.customer_combo, "العميل"), (self.status_combo, "الحالة"),
-                             (self.outcome_combo, "النتيجة"), (self.sort_combo, "الترتيب")):
+        filters.addWidget(self.customer_edit, 2)
+        filters.addWidget(self.customer_edit.search_button())
+        for combo, label in ((self.status_combo, "الحالة"), (self.outcome_combo, "النتيجة"),
+                             (self.sort_combo, "الترتيب")):
             combo.setAccessibleName(label)
             combo.currentIndexChanged.connect(self.run)
-            filters.addWidget(combo, 2 if combo is self.customer_combo else 0)
+            filters.addWidget(combo)
         layout.insertLayout(1, filters)
         layout.insertLayout(2, self._cards_row(self.CARDS))
 
@@ -191,34 +200,27 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
             self._clear_result()
             self.timer.start()
 
+    def _on_customer(self, value):
+        if value is not None:
+            self.run()
+
     def refresh_screen(self):
-        current = self.customer_combo.currentData()
-        try:
-            choices = self.service.choices()
-        except Exception as exc:
-            self._clear_result()
-            messages.show_error(self, "تعذّر تحميل العملاء", exc)
-            return
-        with QSignalBlocker(self.customer_combo):
-            self.customer_combo.clear()
-            self.customer_combo.addItem("كل العملاء", None)
-            self.customer_combo.addItem("بدون عميل", 0)
-            for c in choices:
-                self.customer_combo.addItem(f"{c['code']} — {c['name']}", c["id"])
-            self.customer_combo.setCurrentIndex(max(0, self.customer_combo.findData(current)))
+        self.customer_edit.reload()
         self.run()
 
     def reset(self):
         self._ready = False
         self.query.clear()
-        for combo in (self.customer_combo, self.status_combo, self.outcome_combo, self.sort_combo):
+        self.customer_edit.set_party(ALL_CUSTOMERS)
+        for combo in (self.status_combo, self.outcome_combo, self.sort_combo):
             combo.setCurrentIndex(0)
         self._ready = True
         self._set_period("year")
 
     def filters(self):
+        customer = self.customer_edit.currentData()
         return dict(date_from=_pydate(self.from_edit.date()), date_to=_pydate(self.to_edit.date()),
-                    customer_id=self.customer_combo.currentData(), status=self.status_combo.currentData(),
+                    customer_id=None if customer == ALL_CUSTOMERS else customer, status=self.status_combo.currentData(),
                     keyword=self.query.text(), outcome=self.outcome_combo.currentData(),
                     sort=self.sort_combo.currentData())
 

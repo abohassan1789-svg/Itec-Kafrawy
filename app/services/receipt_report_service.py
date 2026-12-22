@@ -48,9 +48,10 @@ class ReceiptReportService:
     def _view(self) -> None:
         PermissionService.require(f"{PERM}.view")
 
-    def customers(self) -> list[dict[str, Any]]:
+    def customers(self, customer_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة العميل: كلهم (وقت البحث بس) أو واحد."""
         self._view()
-        return self.repository.customers()
+        return self.repository.customers(customer_id=customer_id)
 
     def sources(self) -> list[dict[str, Any]]:
         """الخزائن ثم الحسابات البنكية: ``kind`` · ``id`` · ``code`` · ``name`` · ``currency_code``."""
@@ -109,7 +110,7 @@ class ReceiptReportService:
             tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")       # التكرار مايتحوّلش لخطة عامة أبطأ
             customer = None
             if params["cus"]:
-                customer = next((s for s in self.repository.customers(tx) if int(s["id"]) == params["cus"]), None)
+                customer = next(iter(self.repository.customers(tx, params["cus"])), None)
                 if customer is None:
                     raise BusinessError("العميل ده مش موجود (ممكن يكون اتمسح) — دوس «تحديث».")
             kinds = {r["source_kind"]: r for r in self.repository.summary(params, tx)}

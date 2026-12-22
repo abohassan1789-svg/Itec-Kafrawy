@@ -34,6 +34,14 @@ class PartyStatementService(CashStatementService):
     CHEQUE_STATUS: dict[str, str] = {}
 
     # ---- الاختيارات --------------------------------------------------------------
+    def holders(self, holder_id: int | None = None) -> list[dict[str, Any]]:  # type: ignore[override]
+        """الأطراف كلهم (وقت البحث بس) أو واحد بـ ``holder_id``."""
+        if holder_id is None:
+            return super().holders()
+        PermissionService.require(f"{self.PERM}.view")
+        row = self.repository.holder(int(holder_id))
+        return [row] if row else []
+
     def currencies(self, holder_id: int | None = None) -> list[str]:  # type: ignore[override]
         """عملات حركات الطرف أو كل الأطراف (الأساسية الأول) — فلتر العملة بيفلتر الحركات مش الأطراف."""
         PermissionService.require(f"{self.PERM}.view")

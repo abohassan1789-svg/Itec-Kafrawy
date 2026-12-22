@@ -79,6 +79,19 @@ class StatementService:
             return self.repository.account_choices()
         return self.repository.party_choices(kind)
 
+    def parties(self, kind: str, party_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة «الاسم» للأطراف: كلهم (وقت البحث بس) أو واحد."""
+        if party_id is None:
+            return self.choices(kind)
+        PermissionService.require(f"{PERM}.view")
+        row = self.repository.party_row(kind, int(party_id))
+        return [row] if row else []
+
+    def first_party(self, kind: str) -> dict[str, Any] | None:
+        """أول طرف بالترتيب (الكشف بيفتح عليه)."""
+        PermissionService.require(f"{PERM}.view")
+        return next(iter(self.repository.party_choices(kind, limit=1)), None)
+
     def default_period(self, today: dt.date | None = None) -> tuple[dt.date, dt.date]:
         """من أول السنة المالية الحالية (ولو مفيش سنة ← أول يناير) لحد النهارده."""
         today = today or dt.date.today()

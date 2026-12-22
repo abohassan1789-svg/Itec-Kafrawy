@@ -40,10 +40,11 @@ class StatementRepository:
         return ex if ex is not None else self.db
 
     # ---- الاختيارات («الاسم») ---------------------------------------------------
-    def party_choices(self, kind: str, ex: Executor | None = None) -> list[dict]:
+    def party_choices(self, kind: str, ex: Executor | None = None, limit: int | None = None) -> list[dict]:
         table = PARTY_TABLES[kind]
         order = "CASE WHEN code ~ '^[0-9]+$' THEN lpad(code, 10, '0') ELSE code END" if kind == "customer" else "seq"
-        return self._x(ex).fetch_all(f"SELECT id, code, name_ar AS name, is_active FROM {table} ORDER BY {order}")
+        return self._x(ex).fetch_all(
+            f"SELECT id, code, name_ar AS name, is_active FROM {table} ORDER BY {order} LIMIT %s", [limit])
 
     def party_row(self, kind: str, party_id: int, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(

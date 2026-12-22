@@ -187,11 +187,14 @@ class CashStatementScreen(ColumnChooserMixin, BaseScreen):
         label.setStyleSheet("font-weight:800;")
         return label
 
+    def _make_holder_edit(self) -> LookupEdit:
+        return LookupEdit(self.PLACEHOLDER)
+
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         # الصف الأول: الخزنة / الحساب 🔍 · (البنك) · العملة · من · إلى
         row = QHBoxLayout()
         row.setSpacing(10)
-        self.holder_edit = LookupEdit(self.PLACEHOLDER)
+        self.holder_edit = self._make_holder_edit()
         self.holder_find = QPushButton("🔍")
         self.holder_find.setFixedSize(34, 30)
         self.holder_find.setCursor(Qt.PointingHandCursor)

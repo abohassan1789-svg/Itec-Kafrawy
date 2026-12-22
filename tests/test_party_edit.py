@@ -150,6 +150,22 @@ def test_all_option_and_cash_code(qapp, source, dialogs):
     assert dialogs[-1][1] == [0, 10, 11, 12] and edit.currentData() == 0 and edit.text() == "👥 كل العملاء"
 
 
+def test_reload(qapp, source):
+    """«تحديث» في التقارير: بيانات المختار من جديد، ولو اتمسح يرجع لـ «الكل»."""
+    edit = PartyEdit("العميل", source, extras=[(0, "👥 كل العملاء")], include_inactive=True)
+    changes = []
+    edit.value_changed.connect(changes.append)
+    edit.reload()
+    assert edit.currentData() == 0 and source.calls == []
+    edit.set_party(11)
+    source.rows[1] = {**source.rows[1], "name_ar": "اسم جديد", "is_active": False}
+    edit.reload()
+    assert edit.currentData() == 11 and edit.text() == "214 — اسم جديد (موقوف)"
+    del source.rows[1]
+    edit.reload()
+    assert edit.currentData() == 0 and changes == []
+
+
 def test_database_error(qapp, source, dialogs, monkeypatch):
     from app.ui.common import messages
 

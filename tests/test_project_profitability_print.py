@@ -13,7 +13,7 @@ from app.printing import trade_report
 from app.printing.header import CompanyLogo
 from app.security.session import SESSION
 from app.services.company_service import CompanyService
-from app.services.errors import PermissionDenied
+from app.services.errors import BusinessError, PermissionDenied
 from app.services.project_profitability_service import ProjectProfitabilityService
 from app.ui.common.report_preview import print_document
 from app.ui.common.statement_preview import StatementPreview
@@ -85,7 +85,12 @@ def test_filters_sort_visibility_and_pending_search(screen, env):
     assert text.index("تركيب") < text.index("توريد المصنع")
     assert "مقفول" not in text and "بدون عميل" not in text and "مشتريات مباشرة" not in text
     assert "80.00%" not in text and "39.71%" in text
-    screen.customer_combo.setCurrentIndex(screen.customer_combo.findData(0))
+    screen.customer_edit.setText("عميل مش موجود")                  # الاختيار الغلط مابيوسّعش الطباعة لـ «الكل»
+    screen.customer_edit.editingFinished.emit()
+    assert screen.customer_edit.currentData() is None
+    with pytest.raises(BusinessError):
+        screen._make_print_request()
+    screen.customer_edit.set_value(0)
     screen.status_combo.setCurrentIndex(screen.status_combo.findData("closed"))
     screen.outcome_combo.setCurrentIndex(screen.outcome_combo.findData(-1))
     text = preview(screen._make_preview(), env)

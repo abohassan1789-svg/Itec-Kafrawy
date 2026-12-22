@@ -5,13 +5,14 @@ class ProjectProfitabilityRepository:
     def __init__(self, db):
         self.db = db
 
-    def customers(self):
+    def customers(self, customer_id=None):
         return self.db.fetch_all("""
-            SELECT c.id, c.code, c.name_ar AS name
+            SELECT c.id, c.code, c.name_ar AS name, c.is_active
               FROM party.customers c
              WHERE EXISTS (SELECT 1 FROM acc.projects p WHERE p.customer_id = c.id)
+               AND (%(id)s::int IS NULL OR c.id = %(id)s)
              ORDER BY c.name_ar, c.code
-        """)
+        """, {"id": customer_id})
 
     def lines(self, date_from, date_to, status, customer_id):
         # استعلام واحد للملخص والتفاصيل. الربط برأس المصروف فقط، لأن القيد متوزّع بالفعل.

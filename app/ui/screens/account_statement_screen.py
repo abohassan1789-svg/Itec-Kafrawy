@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -45,7 +46,7 @@ from PySide6.QtWidgets import (
 from app.services.statement_service import GROUPINGS, KINDS, PAGE_SIZE, StatementService, balance_text
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
-from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PARTY_TITLES, PartyEdit
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 
 MUTED = TEXT_MUTED
@@ -172,7 +173,8 @@ class AccountStatementScreen(BaseScreen):
         self.kind_combo = QComboBox()
         for key, (label, icon, _col) in KINDS.items():
             self.kind_combo.addItem(f"{icon} {label}", key)
-        self.target_edit = LookupEdit("اكتب الكود أو الاسم…")
+        self.target_edit = PartyEdit("اكتب الكود أو الاسم…", include_inactive=True)
+        self.target_find = self.target_edit.search_button()      # للأطراف بس (غيرهم قايمته قصيرة وبتقترح)
         self.grouping_label = QLabel("التجميع")
         self.grouping_combo = QComboBox()
         for key, text in GROUPINGS.items():
@@ -192,6 +194,8 @@ class AccountStatementScreen(BaseScreen):
             label.setStyleSheet("font-weight:800;")
             row.addWidget(label)
             row.addWidget(widget, stretch)
+            if widget is self.target_edit:
+                row.addWidget(self.target_find)
         layout.insertLayout(0, row)
         chips = QHBoxLayout()
         chips.setSpacing(5)
@@ -256,6 +260,11 @@ class AccountStatementScreen(BaseScreen):
         return self.kind_combo.currentData()
 
     def _load_choices(self, keep: Any = None) -> None:
+        kind = self.kind()
+        self.target_find.setVisible(kind in PARTY_TITLES)
+        if kind in PARTY_TITLES:
+            self._load_party(kind, keep)
+            return
         try:
             self._choices = self.service.choices(self.kind())
         except Exception as exc:  # noqa: BLE001
@@ -272,6 +281,21 @@ class AccountStatementScreen(BaseScreen):
         ids = [r[0] for r in rows]
         value = keep if keep in ids else (ids[0] if ids else None)
         self.target_edit.set_items(rows, value)
+        self._update_grouping()
+
+    def _load_party(self, kind: str, keep: Any) -> None:
+        """الطرف: الأسماء وقت البحث بس، والكشف بيفتح على المختار أو أول واحد."""
+        self._choices = []
+        self.target_edit.set_source(partial(self.service.parties, kind), PARTY_TITLES[kind])
+        self.target_edit.set_party(keep)
+        if self.target_edit.currentData() is None:
+            try:
+                first = self.service.first_party(kind)
+            except Exception as exc:  # noqa: BLE001
+                messages.show_error(self, "تعذّر تحميل الأسماء", exc)
+                first = None
+            if first:
+                self.target_edit.set_party(int(first["id"]), first)
         self._update_grouping()
 
     def _target_row(self) -> dict | None:

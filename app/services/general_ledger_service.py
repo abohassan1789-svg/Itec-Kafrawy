@@ -99,11 +99,12 @@ class GeneralLedgerService:
         PermissionService.require(f"{PERM}.view")
         return self.repository.projects()
 
-    def parties(self, kind: str) -> list[dict[str, Any]]:
+    def parties(self, kind: str, party_id: int | None = None) -> list[dict[str, Any]]:
+        """أطراف النوع ده: كلهم (وقت البحث بس) أو واحد."""
         PermissionService.require(f"{PERM}.view")
         if kind not in PARTY_COLUMNS:
             raise BusinessError(BAD_PARTY)
-        return self.repository.parties(kind)
+        return self.repository.parties(kind, party_id=party_id)
 
     def max_level(self) -> int:
         """أعمق مستوى فيه حسابات رئيسية (عشان قايمة «مستوى التجميع» تبقى على قد الدليل)."""

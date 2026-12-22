@@ -28,6 +28,7 @@ from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
 from app.ui.common import messages
+from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import TEXT_MUTED
 from app.ui.screens.account_statement_screen import _pydate, ltr
 from app.ui.screens.cash_statement_screen import (
@@ -59,7 +60,6 @@ class PartyStatementScreen(PrintableCashStatementScreen):
 
     DETAIL = False
     HOLDER = ""                         # customer · supplier (مفاتيح ``<HOLDER>_id`` / ``<HOLDER>_name``)
-    INACTIVE_TEXT = " (موقوف)"
     GROUP_KEY = "project_id"                 # «أمر التوريد» مكان فلتر «البنك»
     GROUP_LABEL = "أمر التوريد"
     GROUP_ALL = "كل الأوامر"
@@ -103,28 +103,19 @@ class PartyStatementScreen(PrintableCashStatementScreen):
         self.find_edit.setPlaceholderText(self.SEARCH_TEXT)
 
     # ---- الاختيارات والفلاتر -------------------------------------------------------
-    def _load_choices(self) -> None:
-        try:
-            self._holders = self.service.holders()
-        except Exception as exc:  # noqa: BLE001
-            messages.show_error(self, f"تعذّر تحميل {self.HOLDERS_TITLE}", exc)
-            self._holders = []
-        self._fill_holders(self.holder_edit.currentData())
-        self._load_party_choices()
+    def _make_holder_edit(self) -> PartyEdit:
+        """الأطراف بيتحمّلوا وقت البحث بس (2026-12-22)."""
+        return PartyEdit(self.PLACEHOLDER, self.service.holders, self.HOLDERS_TITLE, columns=self._lookup_columns(),
+                         to_row=self._lookup_row, extras=[(ALL_ID, self.ALL_TEXT)], include_inactive=True,
+                         label=self._holder_text)
 
-    def _fill_holders(self, keep: Any) -> None:
-        rows = [(ALL_ID, "0", self.ALL_TEXT)]
-        for h in self._holders:
-            text = f"{h['code']} — {h['name']}"
-            if h["currency_code"] != "EGP":
-                text += f" ({h['currency_code']})"
-            if not h.get("is_active", True):
-                text += self.INACTIVE_TEXT
-            rows.append((int(h["id"]), str(h["code"]), text))
-        ids = [r[0] for r in rows]
-        self.holder_edit.blockSignals(True)
-        self.holder_edit.set_items(rows, keep if keep in ids else ALL_ID)
-        self.holder_edit.blockSignals(False)
+    @staticmethod
+    def _holder_text(h: dict) -> str:
+        return f"{h['code']} — {h['name']}" + (f" ({h['currency_code']})" if h["currency_code"] != "EGP" else "")
+
+    def _load_choices(self) -> None:
+        self.holder_edit.reload()
+        self._load_party_choices()
 
     def _load_party_choices(self) -> None:
         """عملات الحركات وأوامر التوريد (بتوع الطرف — أو كل الأطراف) — بيتغيّروا مع الطرف."""
@@ -156,13 +147,7 @@ class PartyStatementScreen(PrintableCashStatementScreen):
         return super()._lookup_row(h) | {"group": h.get("group_name") or ""}
 
     def _find_holder(self) -> None:
-        from app.ui.dialogs.lookup_dialog import LookupDialog
-
-        rows = [{"id": ALL_ID, "code": "—", "name": self.ALL_TEXT, "group": "الكل", "currency": "الكل"}]
-        dialog = LookupDialog(self.HOLDERS_TITLE, self._lookup_columns(),
-                              rows + [self._lookup_row(h) for h in self._holders], parent=self)
-        if dialog.exec() and dialog.selected_id is not None:
-            self.holder_edit.set_value(dialog.selected_id)
+        self.holder_edit.open_search()
 
     def _on_holder(self, value: Any) -> None:
         if value is not None:
@@ -185,10 +170,7 @@ class PartyStatementScreen(PrintableCashStatementScreen):
         return {"project": project, "detail": self.DETAIL, "cards": self.CARDS}
 
     def refresh_screen(self) -> None:
-        keep = self.holder_edit.currentData()
         self._load_choices()
-        self._fill_holders(keep)
-        self._load_party_choices()
         self.refresh_list()
 
     # ---- البيانات ----------------------------------------------------------

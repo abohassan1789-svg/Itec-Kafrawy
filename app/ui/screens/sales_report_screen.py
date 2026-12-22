@@ -61,6 +61,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
 from app.ui.screens.trade_report_print import TradeReportPrintMixin
@@ -187,8 +188,10 @@ class SalesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScreen):
         # الصف الأول: العميل 🔍 · الصنف 🔍 · من · إلى
         row = QHBoxLayout()
         row.setSpacing(10)
-        self.customer_edit = LookupEdit("اكتب كود العميل أو اسمه…")
-        self.customer_find = self._find_button("اختار العميل", self._find_customer)
+        self.customer_edit = PartyEdit("اكتب كود العميل أو اسمه…", self.service.customers,
+                                       columns=[("code", "الكود"), ("name", "العميل")],
+                                       extras=[(ALL_ID, "👥 كل العملاء")], include_inactive=True)
+        self.customer_find = self._find_button("اختار العميل", self.customer_edit.open_search)
         self.item_edit = LookupEdit("اكتب كود الصنف أو اسمه…")
         self.item_find = self._find_button("اختار الصنف", self._find_item)
         self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
@@ -341,17 +344,14 @@ class SalesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScreen):
     # ---- الاختيارات --------------------------------------------------------------
     def _load_choices(self) -> None:
         try:
-            self._customers = self.service.customers()
             self._items = self.service.items()
             self._categories = self.service.categories()
             warehouses = self.service.warehouses()
             self._projects = self.service.projects()
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر تحميل الاختيارات", exc)
-            self._customers, self._items, self._categories, warehouses, self._projects = [], [], [], [], []
-        self._fill(self.customer_edit, [(int(c["id"]), c["code"], f"{c['code']} — {c['name']}"
-                                         + ("" if c.get("is_active", True) else " (موقوف)")) for c in self._customers],
-                   "👥 كل العملاء")
+            self._items, self._categories, warehouses, self._projects = [], [], [], []
+        self.customer_edit.reload()
         self._fill(self.item_edit, [(int(i["id"]), i["code"], f"{i['code']} — {i['name']}"
                                      + (" (خدمة)" if i["is_service"] else "")) for i in self._items],
                    "📦 كل الأصناف")
@@ -382,12 +382,6 @@ class SalesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScreen):
         dialog = LookupDialog(title, columns, rows, parent=self)
         if dialog.exec() and dialog.selected_id is not None:
             edit.set_value(dialog.selected_id)
-
-    def _find_customer(self) -> None:
-        self._lookup("العملاء", [("code", "الكود"), ("name", "العميل")],
-                     [{"id": ALL_ID, "code": "—", "name": "👥 كل العملاء"}]
-                     + [{"id": int(c["id"]), "code": c["code"], "name": c["name"]} for c in self._customers],
-                     self.customer_edit)
 
     def _find_item(self) -> None:
         self._lookup("الأصناف", [("code", "الكود"), ("name", "الصنف"), ("unit", "الوحدة")],

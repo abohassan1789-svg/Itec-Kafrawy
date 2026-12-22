@@ -57,9 +57,10 @@ class SalesReportService:
     def _view(self) -> None:
         PermissionService.require(f"{PERM}.view")
 
-    def customers(self) -> list[dict[str, Any]]:
+    def customers(self, customer_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة العميل: كلهم (وقت البحث بس) أو واحد."""
         self._view()
-        return self.repository.customers()
+        return self.repository.customers(customer_id=customer_id)
 
     def items(self) -> list[dict[str, Any]]:
         self._view()
@@ -129,7 +130,7 @@ class SalesReportService:
                 params["cats"] = self._subtree(self.repository.categories(tx), int(category_id))
             customer = None
             if params["party"]:
-                customer = next((c for c in self.repository.customers(tx) if int(c["id"]) == params["party"]), None)
+                customer = next(iter(self.repository.customers(tx, params["party"])), None)
                 if customer is None:
                     raise BusinessError("العميل ده مش موجود (ممكن يكون اتمسح) — دوس «تحديث».")
             params = self.repository.with_search(params, tx)

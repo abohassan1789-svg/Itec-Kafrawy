@@ -78,10 +78,10 @@ class ReceiptReportRepository:
         return ex if ex is not None else self.db
 
     # ---- الاختيارات --------------------------------------------------------------
-    def customers(self, ex: Executor | None = None) -> list[dict]:
+    def customers(self, ex: Executor | None = None, customer_id: int | None = None) -> list[dict]:
         return self._x(ex).fetch_all(
             "SELECT id, code, name_ar AS name, currency_code, is_active FROM party.customers "
-            "ORDER BY is_system DESC, length(code), code")
+            "WHERE %(id)s::int IS NULL OR id = %(id)s ORDER BY is_system DESC, length(code), code", {"id": customer_id})
 
     def treasuries(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all(

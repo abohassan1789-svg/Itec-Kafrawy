@@ -40,6 +40,12 @@ def opening_cell(screen, db):
     return screen.other_table.cellWidget(0, O_PARTY)
 
 
+def ledger_cell(screen, _db):
+    """خانة الطرف في «دفتر الأستاذ» بعد اختيار النوع «عميل»."""
+    screen.party_kind_combo.setCurrentIndex(screen.party_kind_combo.findData("customer"))
+    return screen.party_edit
+
+
 # (ملف الشاشة · الشاشة · ملف الخدمة · الخدمة · نوعها · الخانة أو دالة بترجّعها · كود طرف موجود من الأول — None = مفيش)
 SCREENS = [
     ("projects_screen", "ProjectsScreen", "project_service", "ProjectService", (), "customer", "0"),
@@ -59,8 +65,29 @@ SCREENS = [
     ("journal_entries_screen", "JournalEntriesScreen", "journal_service", "JournalService", (), journal_cell, "0"),
     ("opening_balances_screen", "OpeningBalancesScreen", "opening_balance_service", "OpeningBalanceService", (),
      opening_cell, "SUB-000"),
+    # الكشوف والتقارير (المرحلة 4): «تحديث» مكان «جديد»
+    ("customer_statement_screen", "CustomerStatementScreen", "customer_statement_service",
+     "CustomerStatementService", (), "customer_edit", "0"),
+    ("customer_statement_screen", "CustomerDetailStatementScreen", "customer_statement_service",
+     "CustomerDetailStatementService", (), "customer_edit", "0"),
+    ("supplier_statement_screen", "SupplierStatementScreen", "supplier_statement_service",
+     "SupplierStatementService", (), "supplier_edit", "SUB-000"),
+    ("supplier_statement_screen", "SupplierDetailStatementScreen", "supplier_statement_service",
+     "SupplierDetailStatementService", (), "supplier_edit", "SUB-000"),
+    ("account_statement_screen", "AccountStatementScreen", "statement_service", "StatementService", (),
+     "target_edit", "0"),
+    ("sales_report_screen", "SalesReportScreen", "sales_report_service", "SalesReportService", (),
+     "customer_edit", "0"),
+    ("receipt_report_screen", "ReceiptReportScreen", "receipt_report_service", "ReceiptReportService", (),
+     "customer_edit", "0"),
+    ("general_ledger_screen", "GeneralLedgerScreen", "general_ledger_service", "GeneralLedgerService", (),
+     ledger_cell, "0"),
+    # العملاء اللي ليهم أوامر توريد بس
+    ("project_profitability_screen", "ProjectProfitabilityScreen", "project_profitability_service",
+     "ProjectProfitabilityService", (), "customer_edit", None),
 ]
 NEW = {"OpeningBalancesScreen": "edit_record"}       # مستند واحد ← مفيش «جديد»
+REPORTS = {s[1] for s in SCREENS[SCREENS.index(next(s for s in SCREENS if s[1] == "CustomerStatementScreen")):]}
 
 
 @pytest.fixture(scope="module")
@@ -101,7 +128,8 @@ def test_open_loads_no_customer_list(db, qapp, monkeypatch, module, cls, service
     screen = getattr(importlib.import_module(f"app.ui.screens.{module}"), cls)(service)
     try:
         assert lists == []
-        getattr(screen, NEW.get(cls) or ("new_doc" if hasattr(screen, "new_doc") else "new_record"))()
+        new = "refresh_screen" if cls in REPORTS else "new_doc" if hasattr(screen, "new_doc") else "new_record"
+        getattr(screen, NEW.get(cls, new))()
         edit = field(screen, db) if callable(field) else getattr(screen, field)
         assert lists == []
         edit.setText(code or "0")

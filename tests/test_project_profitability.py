@@ -81,7 +81,7 @@ def test_posted_sales_purchase_and_returns(trade):
                          "VALUES ('Itec-904','أعمال الموقع',(SELECT id FROM acc.cost_centers WHERE is_leaf "
                          "AND is_active ORDER BY code LIMIT 1),'EGP',%s) RETURNING id", [trade["cust"]])
     svc = ProjectProfitabilityService(db)
-    assert svc.choices()[0]["id"] == trade["cust"]
+    assert svc.customers()[0]["id"] == trade["cust"]
     service_item = item(db, "خدمات خارجية", service=True)
     buy = trade["purchase"]
     iid = buy.save_draft(None, dict(invoice_date=D1, warehouse_id=trade["main"], supplier_id=trade["sup"],
@@ -115,7 +115,7 @@ def test_permissions_and_menu(env):
     with pytest.raises(PermissionDenied):
         svc.report(Y0, Y1)
     with pytest.raises(PermissionDenied):
-        svc.choices()
+        svc.customers()
     SESSION.reload_permissions({svc.PERM + ".view"})
     assert nav.find_item(nav.menu_tree(SESSION.can), target)["title"] == "تكلفة وربحية أمر التوريد"
     with pytest.raises(PermissionDenied):

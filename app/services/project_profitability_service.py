@@ -68,9 +68,10 @@ class ProjectProfitabilityService:
         if export:
             PermissionService.require(cls.PERM + ".export")
 
-    def choices(self):
+    def customers(self, customer_id=None):
+        """عملاء أوامر التوريد: كلهم (وقت البحث بس) أو واحد."""
         self.require_access()
-        return self.repository.customers()
+        return self.repository.customers(customer_id)
 
     def report(self, date_from, date_to, *, status=None, customer_id=None, keyword="", outcome=None, sort="profit"):
         self.require_access()

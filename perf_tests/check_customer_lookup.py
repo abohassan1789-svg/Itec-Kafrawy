@@ -1,6 +1,6 @@
 """سرعة فتح شاشات العميل ونافذة البحث على erp_perf_test (قراءة بس).
 
-    py -3.11 perf_tests/check_customer_lookup.py projects,sales_invoices,fake_dispatches
+    py -3.11 perf_tests/check_customer_lookup.py projects,sales_invoices,fake_dispatches [عدد مرات الفتح = 6]
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ def opened(key: str):
 
 for key in sys.argv[1].split(","):
     times = []
-    for _ in range(6):
+    for _ in range(int(sys.argv[2]) if len(sys.argv) > 2 else 6):
         screen, ms = opened(key)
         times.append(ms)
         screen.close()

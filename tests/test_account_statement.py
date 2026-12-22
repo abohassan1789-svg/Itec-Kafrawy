@@ -307,9 +307,13 @@ def test_screen(env, monkeypatch):
         assert opened[-1] == ("opening_balances", None)
         screen.open_row({"kind": "line", "source_type": "sales_invoice", "entry_id": 5, "doc_type_name": "فاتورة بيع"})
         assert "لسه شاشته ماتعملتش" in env["shown"][-1]
+        # 🔍 للأطراف بس · وتغيير النوع بيفتح على أول واحد
+        assert screen.target_find.isVisibleTo(screen)
+        select(screen, "supplier", ids["A"] + 10 ** 6)                   # مورد مش موجود ← مابيتختارش
+        assert screen.target_edit.currentData() is None
         # الحساب الرئيسي: التجميع بيظهر ويتغيّر
         select(screen, "account", acc(db, "1101"))
-        assert screen.grouping_combo.isVisibleTo(screen)
+        assert screen.grouping_combo.isVisibleTo(screen) and not screen.target_find.isVisibleTo(screen)
         assert screen.result["grouping"] == "main" and len(screen.table.rows) == 5
         screen.grouping_combo.setCurrentIndex(screen.grouping_combo.findData("sub"))
         assert screen.result["grouping"] == "sub" and screen.table.rows[0]["kind"] == "group"

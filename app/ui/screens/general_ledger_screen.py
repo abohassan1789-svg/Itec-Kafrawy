@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +56,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PARTY_TITLES, PartyEdit
 from app.ui.common.statement_preview import StatementPreview
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import (
@@ -71,7 +73,6 @@ from app.ui.screens.account_statement_screen import (
 ALL_ID = 0                                     # «📚 كل الدليل» / «الكل» في خانات الاختيار
 MULTI_ID = -1                                  # «N حسابات» (اختيار كذا حساب من 🔍)
 ALL_TEXT = "📚 كل الدليل"
-PARTY_PLURALS = {"customer": "العملاء", "supplier": "الموردين", "employee": "الموظفين", "partner": "الشركاء"}
 PREF_KEY = "general_ledger.columns"
 COLUMNS_ALL = [("entry_date", "التاريخ"), ("doc_no", "المستند"), ("doc_type_name", "نوع المستند"),
                ("account", "الحساب"), ("description", "البيان"), ("cost_center", "مركز التكلفة"),
@@ -293,8 +294,8 @@ class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
         self.party_kind_combo.addItem("كل الأطراف", None)
         for kind, name in PARTY_NAMES.items():
             self.party_kind_combo.addItem(name, kind)
-        self.party_edit = LookupEdit("اختار نوع الطرف الأول")
-        self.party_find = self._find_button("اختار الطرف", self._find_party)
+        self.party_edit = PartyEdit("اختار نوع الطرف الأول", include_inactive=True)
+        self.party_find = self._find_button("اختار الطرف", self.party_edit.open_search)
         row3.addWidget(self._caption("مركز التكلفة"))
         row3.addWidget(self.cc_edit, 3)
         row3.addWidget(self.cc_find)
@@ -402,7 +403,10 @@ class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
                    "كل مراكز التكلفة")
         self._fill(self.project_edit, [(int(p["id"]), str(p["code"]), f"{p['code']} — {p['name']}")
                                        for p in projects], "كل أوامر التوريد")
-        self._fill_parties()
+        if self.party_kind_combo.currentData():
+            self.party_edit.reload()
+        else:
+            self._set_party_kind()
 
     @staticmethod
     def _fill(edit: LookupEdit, rows: list[tuple[int, str, str]], all_text: str) -> None:
@@ -427,16 +431,15 @@ class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
         self.account_edit.set_items(rows, keep if keep in ids else ALL_ID)
         self.account_edit.blockSignals(False)
 
-    def _fill_parties(self) -> None:
+    def _set_party_kind(self) -> None:
+        """نوع الطرف ← البحث في النوع ده (وقت الطلب بس) والاختيار بيرجع «الكل»."""
         kind = self.party_kind_combo.currentData()
-        rows: list[tuple[int, str, str]] = []
         if kind:
-            try:
-                rows = [(int(p["id"]), str(p["code"]), f"{p['code']} — {p['name']}")
-                        for p in self.service.parties(kind)]
-            except Exception as exc:  # noqa: BLE001
-                messages.show_error(self, "تعذّر تحميل الأطراف", exc)
-        self._fill(self.party_edit, rows, f"كل {PARTY_PLURALS.get(kind, 'الأطراف')}")
+            self.party_edit.set_source(partial(self.service.parties, kind), PARTY_TITLES[kind],
+                                       extras=[(ALL_ID, f"🧮 كل {PARTY_TITLES[kind]}")],
+                                       placeholder="اكتب الكود أو الاسم ثم Enter…")
+        else:
+            self.party_edit.set_items([(ALL_ID, "0", "🧮 كل الأطراف")], ALL_ID)
         self.party_edit.setEnabled(bool(kind))
         self.party_find.setEnabled(bool(kind))
 
@@ -505,14 +508,6 @@ class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
                      + [{"id": int(p["id"]), "code": p["code"], "name": p["name"]} for p in self._projects],
                      self.project_edit)
 
-    def _find_party(self) -> None:
-        kind = self.party_kind_combo.currentData()
-        if not kind:
-            return
-        self._lookup(PARTY_PLURALS[kind], [{"id": ALL_ID, "code": "—", "name": f"كل {PARTY_PLURALS[kind]}"}]
-                     + [{"id": int(p["id"]), "code": p["code"], "name": p["name"]} for p in self.service.parties(kind)],
-                     self.party_edit)
-
     def _on_account(self, value: Any) -> None:
         if value is not None:
             if value != MULTI_ID and self._multi_ids:
@@ -525,7 +520,7 @@ class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
             self.run()
 
     def _on_party_kind(self, _index: int) -> None:
-        self._fill_parties()
+        self._set_party_kind()
         self.run()
 
     def _on_dates(self, *_args: Any) -> None:

@@ -92,10 +92,12 @@ class GeneralLedgerRepository:
         return self._x(ex).fetch_all(
             "SELECT id, code, name, status FROM acc.projects ORDER BY code")
 
-    def parties(self, kind: str, ex: Executor | None = None) -> list[dict]:
+    def parties(self, kind: str, ex: Executor | None = None, party_id: int | None = None) -> list[dict]:
         table = PARTY_TABLES[kind]
         order = "CASE WHEN code ~ '^[0-9]+$' THEN lpad(code, 10, '0') ELSE code END" if kind == "customer" else "seq"
-        return self._x(ex).fetch_all(f"SELECT id, code, name_ar AS name, is_active FROM {table} ORDER BY {order}")
+        return self._x(ex).fetch_all(
+            f"SELECT id, code, name_ar AS name, is_active FROM {table} WHERE %(id)s::int IS NULL OR id = %(id)s "
+            f"ORDER BY {order}", {"id": party_id})
 
     def year_for(self, d: date, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(

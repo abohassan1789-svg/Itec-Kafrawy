@@ -490,6 +490,10 @@ def test_screen(env, monkeypatch, tmp_path):
         assert screen.party_edit.isEnabled() and screen.result["groups"] == 6
         screen.party_edit.set_value(env["cus"])
         assert [r["account_code"] for r in screen.table.rows if r["kind"] == "group"] == ["1103"]
+        screen.refresh_screen()                                         # «تحديث» بيحافظ على الطرف المختار
+        assert screen.filters()["party_id"] == env["cus"]
+        screen.party_kind_combo.setCurrentIndex(screen.party_kind_combo.findData("supplier"))
+        assert screen.filters()["party_id"] is None and "كل الموردين" in screen.party_edit.text()
         screen.party_kind_combo.setCurrentIndex(0)
         assert not screen.party_edit.isEnabled() and screen.filters()["party_id"] is None
         screen.drafts_check.setChecked(True)
