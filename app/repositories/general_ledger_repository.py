@@ -6,7 +6,9 @@
   المجموعة = الحساب نفسه («كل فرعي لوحده») أو أبوه في **مستوى التجميع** (1–4) ← كشف واحد بكل اللي تحته.
 * **فلاتر السطور** (بتدخل في الرصيد السابق كمان): مراكز التكلفة (``cc`` — المركز وكل اللي تحته) · أمر التوريد
   (``prj``) · الطرف (عمود الطرف + الرقم).
-* ``summary``: SUM واحد لكل مجموعة ← الرصيد السابق (قبل «من») + مدين ودائن وعدد سطور الفترة.
+* ``summary``: لكل مجموعة الرصيد السابق (قبل «من») + مدين ودائن وعدد سطور الفترة. **كل الدليل من غير فلاتر وفترة قريبة**
+  (فتح الشاشة) = صافي كل السطور − سطور القيود اللي من «من» وطالع (والمسودات القديمة) ← من غير ربط كل سطر من أول المدة
+  بقيده عشان تاريخه (كان 1.2 ثانية من 1.5 على 3.5 مليون سطر). غير كده: SUM واحد على السطور بقيودها.
 * ``lines``: حركات الفترة **بصفحات**. الترتيب (المجموعة بكودها ← التاريخ ← القيد ← السطر) وعدد سطور كل مجموعة معروفين
   من ``summary``، فبنعرف الصفحة واقعة على أنهي مجموعات من غير ما نقرا الباقي: سطور الصفحة بس هي اللي بتتقري بالبيان
   والطرف، والرصيد الجاري = مجموع اللي قبلها في مجموعتها (جمع واحد) + المتراكم جوه الصفحة. (كان بيتحسب لكل حركات الفترة
@@ -31,6 +33,14 @@ PARTY_COLUMNS = {"customer": "customer_id", "supplier": "supplier_id", "employee
                  "partner": "partner_id"}
 PARTY_TABLES = {"customer": "party.customers", "supplier": "party.suppliers", "employee": "party.employees",
                 "partner": "party.partners"}
+
+# «كل الدليل»: لحد كام قيد من «من» وطالع طرحهم من صافي كل السطور أسرع من قراية التاريخ لكل السطور (متقاس على
+# مليون قيد: 98 ألف ← 0.6 ثانية بدل 0.8 · 157 ألف ← 1.1 بدل 0.8).
+LATE_ENTRIES = 100_000
+# القيود اللي مش داخلة في الرصيد السابق: من «من» وطالع (``shown`` = جوه الفترة وبالحالة المطلوبة) + المسودات القديمة.
+_LATE = ("SELECT id, status = ANY(%(st)s) AND entry_date <= %(t)s AS shown FROM acc.journal_entries "
+         "WHERE entry_date >= %(f)s UNION ALL SELECT id, false FROM acc.journal_entries "
+         "WHERE entry_date < %(f)s AND status = 'draft' AND 'draft' <> ALL(%(st)s)")
 
 
 def _where(party_kind: str | None) -> str:
@@ -112,7 +122,14 @@ class GeneralLedgerRepository:
                 "pid": scope.get("party_id"), "f": date_from, "t": date_to}
 
     def summary(self, scope: dict[str, Any], date_from: date, date_to: date, ex: Executor | None = None) -> list[dict]:
-        """لكل مجموعة ليها سطور لحد «إلى»: الرصيد السابق + مدين ودائن وعدد سطور الفترة."""
+        """لكل مجموعة ليها سطور: الرصيد السابق + مدين ودائن وعدد سطور الفترة.
+
+        ``scope["whole"]`` = كل الدليل (من غير اختيار حساب). مجموعة مالهاش سطور لحد «إلى» ممكن تطلع بأصفار.
+        """
+        params = self._params(scope, date_from, date_to)
+        if (scope.get("whole") and params["cc"] is None and not params["prj"] and not params["pid"]
+                and self._few_late(params, ex)):
+            return self._summary_by_difference(params, ex)
         return self._x(ex).fetch_all(
             "SELECT m.grp, "
             "coalesce(sum(l.debit - l.credit) FILTER (WHERE e.entry_date < %(f)s), 0) AS prev, "
@@ -121,8 +138,26 @@ class GeneralLedgerRepository:
             "count(*) FILTER (WHERE e.entry_date >= %(f)s) AS lines "
             "FROM acc.journal_lines l JOIN acc.journal_entries e ON e.id = l.entry_id "
             "JOIN unnest(%(acc)s::int[], %(grp)s::int[]) AS m(account_id, grp) ON m.account_id = l.account_id "
-            f"WHERE {_where(scope.get('party_kind'))} AND e.entry_date <= %(t)s GROUP BY m.grp",
-            self._params(scope, date_from, date_to))
+            f"WHERE {_where(scope.get('party_kind'))} AND e.entry_date <= %(t)s GROUP BY m.grp", params)
+
+    def _few_late(self, params: dict[str, Any], ex: Executor | None) -> bool:
+        return self._x(ex).fetch_value(f"SELECT count(*) FROM ({_LATE} LIMIT %(cap)s) x",
+                                       params | {"cap": LATE_ENTRIES + 1}) <= LATE_ENTRIES
+
+    def _summary_by_difference(self, params: dict[str, Any], ex: Executor | None) -> list[dict]:
+        """نفس أرقام ``summary``: الرصيد السابق = صافي كل سطور الحساب − صافي سطور ``_LATE``."""
+        return self._x(ex).fetch_all(
+            "WITH every AS (SELECT account_id, sum(debit) - sum(credit) AS net FROM acc.journal_lines "
+            "               WHERE account_id = ANY(%(acc)s) GROUP BY account_id), "
+            "late AS (SELECT l.account_id, sum(l.debit) - sum(l.credit) AS net, "
+            "                sum(l.debit) FILTER (WHERE e.shown) AS debit, "
+            "                sum(l.credit) FILTER (WHERE e.shown) AS credit, count(*) FILTER (WHERE e.shown) AS lines "
+            f"        FROM ({_LATE}) e JOIN acc.journal_lines l ON l.entry_id = e.id "
+            "         WHERE l.account_id = ANY(%(acc)s) GROUP BY l.account_id) "
+            "SELECT m.grp, sum(every.net - coalesce(late.net, 0)) AS prev, coalesce(sum(late.debit), 0) AS debit, "
+            "       coalesce(sum(late.credit), 0) AS credit, coalesce(sum(late.lines), 0)::bigint AS lines "
+            "FROM every JOIN unnest(%(acc)s::int[], %(grp)s::int[]) AS m(account_id, grp) USING (account_id) "
+            "LEFT JOIN late USING (account_id) GROUP BY m.grp", params)
 
     def lines(self, scope: dict[str, Any], date_from: date, date_to: date, groups: list[dict[str, Any]],
               search: str = "", monthly: bool = False, limit: int | None = None, offset: int = 0,

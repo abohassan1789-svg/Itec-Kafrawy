@@ -28,6 +28,7 @@ from PySide6.QtWidgets import QApplication
 
 from app.database import migrator
 from app.database.db import Database
+from app.repositories import general_ledger_repository as ledger_sql
 from app.security.session import SESSION
 from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
 from app.services.errors import BusinessError, PermissionDenied
@@ -321,6 +322,36 @@ def test_pages_equal_the_whole_ledger(env, level, search):
         for before, after in zip(pages, pages[1:]):
             if after["rows"][1]["kind"] == "carry" and not search:
                 assert after["rows"][1]["balance"] == lines_of(before)[-1]["balance"]
+
+
+@pytest.mark.parametrize("drafts", [False, True])
+@pytest.mark.parametrize("period", [(F, T), (D(2026, 11, 10), D(2026, 11, 20)), (D(2025, 1, 1), D(2027, 12, 31)),
+                                    (D(2028, 1, 1), D(2028, 1, 31)), (D(2020, 1, 1), D(2020, 1, 31))])
+def test_whole_chart_summary_is_the_same_both_ways(env, monkeypatch, period, drafts):
+    """«كل الدليل»: الرصيد السابق بالطرح (الفترة القريبة) = الجمع العادي، بالمسودات القديمة وقيود بعد «إلى»."""
+    many_entries(env)
+    entry(env["db"], "2026-10-02", "مسودة قديمة", [("5203", 33, 0), ("110102", 0, 33)], post=False)
+    service, repo = env["service"], env["service"].repository
+    used = []
+    real = repo._summary_by_difference
+    monkeypatch.setattr(repo, "_summary_by_difference", lambda *a: used.append(1) or real(*a))
+    for level, empty in ((None, False), (None, True), (1, False), (3, True)):
+        kw = dict(date_from=period[0], date_to=period[1], level=level, show_empty=empty, include_drafts=drafts,
+                  monthly=True, page_size=None)
+        monkeypatch.setattr(ledger_sql, "LATE_ENTRIES", 100_000)
+        fast = service.statement(**kw)
+        assert len(used) == 1
+        monkeypatch.setattr(ledger_sql, "LATE_ENTRIES", -1)
+        assert service.statement(**kw) == fast and len(used) == 1
+        used.clear()
+
+
+def test_filtered_ledger_reads_its_own_lines_only(env, monkeypatch):
+    """حساب مختار أو فلتر ← الجمع العادي على سطوره هو (الـ index)، مش كل سطور الدفتر."""
+    monkeypatch.setattr(env["service"].repository, "_summary_by_difference", lambda *_a: pytest.fail("كل السطور"))
+    for kw in (dict(account_ids=[env["acc"]["1103"]]), dict(cost_center_id=env["cc_a"]), dict(project_id=env["prj"]),
+               dict(party_kind="customer", party_id=env["cus"])):
+        assert lines_of(env["service"].statement(date_from=F, date_to=T, **kw))
 
 
 def test_repeated_use_keeps_planning_for_the_period(env):

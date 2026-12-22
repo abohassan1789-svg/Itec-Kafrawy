@@ -218,12 +218,14 @@ class GeneralLedgerService:
             # خطة تنفيذ على قد الفترة المطلوبة كل مرة: بعد كذا استخدام في نفس الجلسة القاعدة بتتحول لخطة عامة محفوظة،
             # وعلى البيانات الكبيرة الشهر الواحد بيبقى 75 ثانية بدل ثانية.
             tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
+            # ربط السطور بالقيود يفضل في الذاكرة: بالـ 4 ميجا الافتراضية بيكتب 160 ميجا ملفات مؤقتة (1.2 ثانية بدل 0.8).
+            tx.execute("SET LOCAL work_mem = '64MB'")
             accounts = self.repository.accounts(tx)                     # مترتبة بالكود
             selected, acc, grp = self._mapping(accounts, account_ids, level)
             cc = None
             if cost_center_id:
                 cc = self._subtree(self.repository.cost_centers(tx), int(cost_center_id))
-            scope = {"acc": acc, "grp": grp, "statuses": statuses, "cc": cc,
+            scope = {"acc": acc, "grp": grp, "whole": not account_ids, "statuses": statuses, "cc": cc,
                      "prj": int(project_id) if project_id else None, "party_kind": party_kind, "party_id": party_id}
             info = {int(g["grp"]): g for g in self.repository.summary(scope, date_from, date_to, tx)}
             shown = [g for g in dict.fromkeys(grp)

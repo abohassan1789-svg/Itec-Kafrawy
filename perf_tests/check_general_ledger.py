@@ -47,6 +47,16 @@ def main() -> int:
              "بحث باسم عميل": {**two, "search": cust["name"][:12]}, "بحث برقم فاتورة": {**two, "search": inv},
              "بحث كلمة صفحة 2 شهري": {**two, "search": "فاتورة", "page": 2, "monthly": True},
              "بحث اسم مورد مستوى 2": {**month, "search": "كابل", "level": 2}, "بحث مالوش نتيجة": {**two, "search": "zzqq"}}
+    # أوامر التوريد ومراكزها من gen_projects.py
+    order = db.fetch_one("SELECT p.id, p.cost_center_id AS cc FROM acc.projects p JOIN acc.journal_lines l ON "
+                         "l.project_id = p.id GROUP BY 1, 2 ORDER BY count(*) DESC, 1 LIMIT 1")
+    if order:
+        five = dict(date_from=D(2022, 1, 1), date_to=D(2026, 12, 31))
+        cases |= {"أمر توريد 5 سنين": {**five, "project_id": order["id"], "monthly": True},
+                  "أمر توريد آخر شهرين": {**two, "project_id": order["id"], "show_empty": True},
+                  "مركز تكلفة سنة مستوى 2": dict(date_from=D(2026, 1, 1), date_to=D(2026, 12, 31),
+                                                  cost_center_id=order["cc"], level=2, page=2),
+                  "بالمسودات 3 شهور": dict(date_from=D(2026, 10, 1), date_to=D(2026, 12, 31), include_drafts=True, page=40)}
     if "full" in sys.argv:
         cases["5 سنين"] = dict(date_from=D(2022, 1, 1), date_to=D(2026, 12, 31))
         cases["سنة صفحة 400 شهري"] = dict(date_from=D(2025, 1, 1), date_to=D(2025, 12, 31), page=400, monthly=True)
