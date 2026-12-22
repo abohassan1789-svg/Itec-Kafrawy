@@ -150,18 +150,22 @@ class SalesInvoiceService:
         return row
 
     def choices(self) -> dict[str, Any]:
-        """العملاء · المخازن · الأصناف بوحداتها (``units[item_id]`` = [(unit_id، الاسم، المعامل)] — الأساسية الأول) ·
+        """المخازن · الأصناف بوحداتها (``units[item_id]`` = [(unit_id، الاسم، المعامل)] — الأساسية الأول) ·
         أكواد الضريبة · العملات · الخزائن والبنوك · أوامر التوريد · الموظفين."""
         items = self.repository.item_choices()
         units: dict[int, list[tuple[int, str, Decimal]]] = {
             int(i["id"]): [(int(i["unit_id"]), i["unit_name"], ONE)] for i in items}
         for u in self.repository.item_units():
             units.setdefault(int(u["item_id"]), []).append((int(u["unit_id"]), u["unit_name"], Decimal(u["factor"])))
-        return {"customers": self.repository.customer_choices(), "warehouses": self.repository.warehouse_choices(),
+        return {"warehouses": self.repository.warehouse_choices(),
                 "items": items, "units": units, "tax_codes": self.repository.tax_codes(),
                 "currencies": self.repository.currencies(), "treasuries": self.repository.treasury_choices(),
                 "banks": self.repository.bank_account_choices(), "projects": self.repository.project_choices(),
                 "employees": self.repository.employee_choices(), "base_currency": self.repository.base_currency()}
+
+    def customers(self, customer_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة العميل: كل العملاء (وقت البحث بس) أو عميل واحد."""
+        return self.repository.customer_choices(customer_id=customer_id)
 
     def rate_on(self, currency_code: str, day: dt.date) -> Decimal | None:
         return self.repository.rate_on(str(currency_code), day)

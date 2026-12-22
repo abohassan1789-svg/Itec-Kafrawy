@@ -74,11 +74,13 @@ class SalesInvoiceRepository:
         return ex if ex is not None else self.db
 
     # ---- الاختيارات (الموقوف بيرجع عشان الفاتورة القديمة تتعرض) ------------------------------
-    def customer_choices(self, ex: Executor | None = None) -> list[dict]:
+    def customer_choices(self, ex: Executor | None = None, customer_id: int | None = None) -> list[dict]:
+        """كل العملاء (وقت البحث) أو عميل واحد بـ ``customer_id``."""
         return self._x(ex).fetch_all(
             "SELECT c.id, c.code, c.name_ar, c.tax_reg_no, c.payment_terms_days, c.currency_code, c.is_active, "
             "c.is_system, c.credit_limit, c.vat_tax_code_id, tc.rate AS vat_rate FROM party.customers c "
-            "LEFT JOIN acc.tax_codes tc ON tc.id = c.vat_tax_code_id ORDER BY c.code::bigint")
+            "LEFT JOIN acc.tax_codes tc ON tc.id = c.vat_tax_code_id "
+            "WHERE %(id)s::int IS NULL OR c.id = %(id)s ORDER BY c.code::bigint", {"id": customer_id})
 
     def warehouse_choices(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all(

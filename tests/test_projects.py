@@ -317,7 +317,7 @@ def test_screen_new_save_edit_delete(env, monkeypatch):
         assert screen.status_combo.currentData() == "open" and screen.currency.currentData() == "EGP"
         assert not screen.start_date.isEnabled()
         screen.name_edit.setText("BMS Controllers for City Tower")
-        screen.customer.setCurrentIndex(screen.customer.findData(env["c2"]))
+        screen.customer.set_value(env["c2"])
         assert screen.currency.currentData() == "USD"                   # عملة العميل في «جديد»
         screen.center.setCurrentIndex(screen.center.findData(cc["2202"]))
         screen.amount.setValue(64000)
@@ -345,11 +345,11 @@ def test_screen_new_save_edit_delete(env, monkeypatch):
         assert screen.code_edit.text() == "Itec-002"
         screen.name_edit.setText("x")
         screen.center.setCurrentIndex(screen.center.findData(cc["2101"]))
-        screen.customer.setEditText("عميل مش موجود")
+        screen.customer.setText("عميل مش موجود")
         screen.save()
         assert "مش في القايمة" in shown[-1] and screen.mode == "new"
         # الرقم المقترح اتاخد من جهاز تاني قبل الحفظ ← بياخد اللي بعده ورسالة
-        screen.customer.setCurrentIndex(0)
+        screen.customer.set_value(None)
         ins(db, "Itec-002", cc["2101"], name="من جهاز تاني")
         screen.save()
         assert "اتحفظ برقم Itec-003" in shown[-2] and shown[-1] == "saved"

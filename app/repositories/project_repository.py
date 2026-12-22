@@ -125,10 +125,11 @@ class ProjectRepository:
         return self._x(ex).execute("DELETE FROM acc.projects WHERE id = %s" + cond, [project_id, *extra])
 
     # ---- الاختيارات --------------------------------------------------------
-    def customer_choices(self, ex: Executor | None = None) -> list[dict]:
-        """العملاء النشطين (للأمر الجديد) بعملتهم الافتراضية."""
+    def customer_choices(self, ex: Executor | None = None, customer_id: int | None = None) -> list[dict]:
+        """العملاء بعملتهم الافتراضية — كلهم (وقت البحث) أو واحد بـ ``customer_id``."""
         return self._x(ex).fetch_all(
-            "SELECT id, code, name_ar, currency_code FROM party.customers WHERE is_active ORDER BY code::bigint")
+            "SELECT id, code, name_ar, currency_code, is_active FROM party.customers "
+            "WHERE %(id)s::int IS NULL OR id = %(id)s ORDER BY code::bigint", {"id": customer_id})
 
     def center_choices(self, ex: Executor | None = None) -> list[dict]:
         """كل المراكز (الرئيسية للفلتر، والفرعية النشطة للأمر)."""

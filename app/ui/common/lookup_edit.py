@@ -94,11 +94,15 @@ class LookupEdit(QLineEdit):
         if len(hits) == 1:
             self._set(hits[0][0], emit=True)
             return
+        self._reject(len(hits))
+
+    def _reject(self, hits: int) -> None:
+        """الكلام المكتوب مالوش مطابق واحد ← أحمر والقيمة فاضية."""
         old = self._value
         self._value = None
         self.setStyleSheet(BAD_STYLE)
         self.setToolTip("مفيش حاجة مطابقة — اكتب الكود أو اختار من الاقتراحات." if not hits
-                        else f"فيه {len(hits)} مطابقين — كمّل الكتابة أو اختار من الاقتراحات.")
+                        else f"فيه {hits} مطابقين — كمّل الكتابة أو اختار من الاقتراحات.")
         if old is not None:
             self.value_changed.emit(None)
 

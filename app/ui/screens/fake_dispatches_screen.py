@@ -147,7 +147,7 @@ class FakeDispatchesScreen(SalesInvoicesScreen):
         self._apply_affect()
         if self._filling or not self._affects() or self.mode not in EDITING:
             return
-        cust = self._customers.get(int(self.customer_edit.currentData() or 0))
+        cust = self.customer_edit.row()
         if cust and cust["is_system"]:
             self._set_combo(self.pay_combo, "cash")          # «عميل نقدي» نقدي بس
         self.due_edit.setDate(self.date_edit.date().addDays(self._terms))

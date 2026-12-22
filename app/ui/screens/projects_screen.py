@@ -31,7 +31,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QCompleter,
     QDateEdit,
     QDoubleSpinBox,
     QFormLayout,
@@ -51,6 +50,7 @@ from app.services.project_service import DOC_KINDS, PAGE_SIZE, STATUS_NAMES, Pro
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, align_form_right
 from app.ui.common.data_table import default_format
+from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import GREEN
 
 STATUS_COLORS = {"open": "#087443", "closed": "#64748B", "cancelled": "#B91C1C"}
@@ -103,7 +103,6 @@ class ProjectsScreen(BaseScreen):
         self.status = "all"
         self._last_query: tuple | None = None
         self._suggested = ""
-        self._customers: dict[int, dict] = {}
         super().__init__(parent)
         self.count_label.parentWidget().layout().addLayout(self.paging)   # تحت عدد السجلات
         if self.table.rows:
@@ -136,16 +135,14 @@ class ProjectsScreen(BaseScreen):
         edit.setLayoutDirection(Qt.LeftToRight)
         return edit
 
-    def _load_choices(self) -> tuple[list[dict], list[dict], list[dict]]:
+    def _load_choices(self) -> tuple[list[dict], list[dict]]:
         try:
-            return (self.projects.customer_choices(), self.projects.center_choices(),
-                    self.projects.currency_choices())
+            return self.projects.center_choices(), self.projects.currency_choices()
         except Exception:  # noqa: BLE001 - الرسالة بتطلع مع تحميل القائمة
-            return [], [], []
+            return [], []
 
     def build_form(self, box: QGroupBox) -> None:
-        customers, self._centers, self._currencies = self._load_choices()
-        self._customers = {int(c["id"]): c for c in customers}
+        self._centers, self._currencies = self._load_choices()
         form = self._form(box)
         self.code_edit = QLineEdit()
         self.code_edit.setMaxLength(30)
@@ -154,17 +151,11 @@ class ProjectsScreen(BaseScreen):
         self.name_edit = QLineEdit()
         self.name_edit.setMaxLength(200)
         self.name_edit.setPlaceholderText("اسم المشروع")
-        self.customer = QComboBox()
-        self.customer.setEditable(True)
-        self.customer.setInsertPolicy(QComboBox.NoInsert)
-        self.customer.addItem(NO_CUSTOMER, None)
-        for c in customers:
-            self.customer.addItem(f"{c['code']} — {c['name_ar']}", int(c["id"]))
-        completer = self.customer.completer()
-        completer.setFilterMode(Qt.MatchContains)
-        completer.setCompletionMode(QCompleter.PopupCompletion)
-        self.customer.setToolTip("اختياري — اكتب جزء من الاسم أو الكود")
-        self.customer.currentIndexChanged.connect(self._on_customer_changed)
+        self.customer = PartyEdit(NO_CUSTOMER, self.projects.customer_choices,
+                                  columns=[("code", "الكود"), ("name", "الاسم"), ("currency_code", "العملة")])
+        self.customer.setToolTip("اختياري — اكتب جزء من الاسم أو الكود ثم Enter")
+        self.customer.value_changed.connect(lambda _v: self._on_customer_changed())
+        self.customer_find = self.customer.search_button()
         self.center = QComboBox()
         self.center.addItem("— اختار المركز —", None)
         for c in self._centers:
@@ -178,7 +169,11 @@ class ProjectsScreen(BaseScreen):
         form.addRow("رقم الأمر", self.code_edit)
         form.addRow("", self._hint(CODE_HINT))
         form.addRow("اسم المشروع *", self.name_edit)
-        form.addRow("العميل", self.customer)
+        customer_row = QHBoxLayout()
+        customer_row.setSpacing(4)
+        customer_row.addWidget(self.customer, 1)
+        customer_row.addWidget(self.customer_find)
+        form.addRow("العميل", customer_row)
         form.addRow("مركز التكلفة *", self.center)
         form.addRow("الحالة", self.status_combo)
 
@@ -330,8 +325,8 @@ class ProjectsScreen(BaseScreen):
         self.year_filter.blockSignals(False)
 
     def editable_widgets(self) -> list[QWidget]:
-        return [self.code_edit, self.name_edit, self.customer, self.center, self.status_combo, self.amount,
-                self.currency, self.tax_combo, self.kind_combo, self.order_date, self.has_start, self.has_end,
+        return [self.code_edit, self.name_edit, self.customer, self.customer_find, self.center,
+                self.status_combo, self.amount, self.currency, self.tax_combo, self.kind_combo, self.order_date, self.has_start, self.has_end,
                 self.notes]
 
     def set_mode(self, mode: str) -> None:
@@ -365,7 +360,7 @@ class ProjectsScreen(BaseScreen):
 
     # ---- العميل ← العملة (في «جديد» بس) ---------------------------------------
     def _on_customer_changed(self) -> None:
-        customer = self._customers.get(self.customer.currentData() or -1)
+        customer = self.customer.row()
         if self.mode == "new" and customer is not None and customer.get("currency_code"):
             self._set_combo(self.currency, customer["currency_code"])
 
@@ -454,14 +449,7 @@ class ProjectsScreen(BaseScreen):
         self._suggested = ""
         self.code_edit.setText(record.get("code") or "")
         self.name_edit.setText(record.get("name") or "")
-        self.customer.blockSignals(True)
-        if record.get("customer_id") is None:
-            self.customer.setCurrentIndex(0)
-        else:
-            label = f"{record.get('customer_code')} — {record.get('customer_name')}"
-            self._set_combo(self.customer, record["customer_id"],
-                            label if record.get("customer_active") else f"{label} (موقوف)")
-        self.customer.blockSignals(False)
+        self.customer.set_party(record.get("customer_id"))
         label = f"{record.get('center_code')} — {record.get('center_name')}"
         if not record.get("center_active"):
             label += " (موقوف)"
@@ -486,9 +474,7 @@ class ProjectsScreen(BaseScreen):
         self._suggested = ""
         for edit in (self.code_edit, self.name_edit, self.notes):
             edit.clear()
-        self.customer.blockSignals(True)
-        self.customer.setCurrentIndex(0)
-        self.customer.blockSignals(False)
+        self.customer.set_party(None)
         self.center.setCurrentIndex(0)
         self.status_combo.setCurrentIndex(0)
         self.amount.setValue(0)
@@ -502,13 +488,11 @@ class ProjectsScreen(BaseScreen):
 
     def _customer_id(self) -> int | None:
         """العميل من الخانة (اللي بتتكتب فيها): لازم يبقى من القايمة أو فاضي."""
-        text = self.customer.currentText().strip()
-        if not text or text == NO_CUSTOMER:
-            return None
-        index = self.customer.findText(text, Qt.MatchExactly)
-        if index < 0:
+        self.customer.resolve()
+        text = self.customer.text().strip()
+        if text and self.customer.currentData() is None:
             raise BusinessError(f"العميل «{text}» مش في القايمة — اختاره من القايمة أو سيب الخانة فاضية.")
-        return self.customer.itemData(index)
+        return self.customer.currentData()
 
     def collect(self) -> dict:
         code = self.code_edit.text().strip()

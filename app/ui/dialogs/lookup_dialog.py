@@ -23,7 +23,8 @@ def _matches(row: dict, columns: Sequence[Column], text: str, formatter) -> bool
 
 class LookupDialog(QDialog):
     def __init__(self, title: str, columns: Sequence[Column], rows: Sequence[dict],
-                 formatter: Formatter | None = None, parent: QWidget | None = None, multi: bool = False) -> None:
+                 formatter: Formatter | None = None, parent: QWidget | None = None, multi: bool = False,
+                 text: str = "") -> None:
         super().__init__(parent)
         self.multi = multi
         self.selected_ids: list[Any] = []
@@ -35,6 +36,7 @@ class LookupDialog(QDialog):
         layout = QVBoxLayout(self)
         self.search = QLineEdit()
         self.search.setPlaceholderText("🔍 اكتب للبحث…")
+        self.search.setText(text)                     # (خانة الطرف) البحث بيبدأ باللي اتكتب فيها
         layout.addWidget(self.search)
         self.table = DataTable(columns, formatter=formatter)
         layout.addWidget(self.table, 1)

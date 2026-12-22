@@ -87,8 +87,8 @@ class ProjectService:
     def years(self) -> list[int]:
         return self.repository.years()
 
-    def customer_choices(self) -> list[dict[str, Any]]:
-        return self.repository.customer_choices()
+    def customer_choices(self, customer_id: int | None = None) -> list[dict[str, Any]]:
+        return self.repository.customer_choices(customer_id=customer_id)
 
     def center_choices(self) -> list[dict[str, Any]]:
         return self.repository.center_choices()

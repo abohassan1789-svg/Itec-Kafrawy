@@ -66,6 +66,7 @@ from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_for
 from app.ui.common.data_table import DataTable
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.purchase_invoices_screen import (
     MARK_COLORS,
     QSS as _PURCHASE_QSS,
@@ -145,7 +146,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         try:
             self._choices = self.service.choices()
         except Exception as exc:  # noqa: BLE001
-            self._choices = {"customers": [], "warehouses": [], "items": [], "units": {}, "tax_codes": [],
+            self._choices = {"warehouses": [], "items": [], "units": {}, "tax_codes": [],
                              "currencies": [], "treasuries": [], "banks": [], "projects": [], "employees": [],
                              "base_currency": "EGP"}
             messages.show_error(self, "تعذّر تحميل البيانات", exc)
@@ -153,7 +154,6 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self._by_code = {str(i["code"]).upper(): int(i["id"]) for i in self._choices["items"]}
         self._whs = {int(w["id"]): w for w in self._choices["warehouses"]}
         self._taxes = {int(t["id"]): t for t in self._choices["tax_codes"]}
-        self._customers = {int(c["id"]): c for c in self._choices["customers"]}
         self._base = self._choices.get("base_currency") or "EGP"
 
     def _build_ui(self) -> None:
@@ -343,9 +343,13 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.number_edit.setToolTip("الرقم الرسمي (INV-2026-00001) بيتاخد مع أول ترحيل — والمسودة ليها رقم مؤقت")
         self.date_edit = _date_edit()
         self.date_edit.dateChanged.connect(self._on_date)
-        self.customer_edit = LookupEdit("اكتب كود أو اسم العميل…")
+        self.customer_edit = PartyEdit(
+            "اكتب كود أو اسم العميل… ثم Enter", self.service.customers,
+            columns=[("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة"), ("limit", "حد الائتمان")],
+            to_row=lambda c: {"code": c["code"], "name_ar": c["name_ar"], "currency_code": c["currency_code"],
+                              "limit": money(c["credit_limit"]) if Decimal(c["credit_limit"] or 0) else "—"})
         self.customer_edit.value_changed.connect(self._on_customer)
-        self.customer_button = self._lookup_button(self._find_customer)
+        self.customer_button = self._lookup_button(self.customer_edit.open_search)
         self.tax_no_edit = QLineEdit()
         self.tax_no_edit.setReadOnly(True)
         self.ref_edit = QLineEdit()
@@ -624,12 +628,8 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         return card
 
     # ---- الاختيارات ---------------------------------------------------------
-    def _customer_items(self) -> list[tuple[int, str, str]]:
-        return [(int(c["id"]), c["code"], f"{c['code']} — {c['name_ar']}")
-                for c in self._choices["customers"] if c["is_active"]]
-
     def _fill_header_choices(self) -> None:
-        self.customer_edit.set_items(self._customer_items())
+        self.customer_edit.set_party(None)
         self.wh_combo.blockSignals(True)
         self.wh_combo.clear()
         for w in self._choices["warehouses"]:
@@ -728,7 +728,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         return self._base if data in (None, MULTI) else str(data)
 
     def _on_customer(self, customer_id: Any) -> None:
-        cust = self._customers.get(int(customer_id)) if customer_id else None
+        cust = self.customer_edit.row() if customer_id else None
         self.tax_no_edit.setText((cust or {}).get("tax_reg_no") or ("—" if cust else ""))
         self._terms = int((cust or {}).get("payment_terms_days") or 0)
         self._customer_tax = None
@@ -746,7 +746,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
 
     def _show_credit(self) -> None:
         customer_id = self.customer_edit.currentData()
-        cust = self._customers.get(int(customer_id)) if customer_id else None
+        cust = self.customer_edit.row() if customer_id else None
         if not cust:
             self.credit_edit.clear()
             return
@@ -1452,17 +1452,6 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         if dialog.exec() and dialog.selected_id is not None:
             self._set_combo(combo, dialog.selected_id)
 
-    def _find_customer(self) -> None:
-        from app.ui.dialogs.lookup_dialog import LookupDialog
-
-        rows = [{"id": c["id"], "code": c["code"], "name_ar": c["name_ar"], "currency_code": c["currency_code"],
-                 "limit": money(c["credit_limit"]) if Decimal(c["credit_limit"] or 0) else "—"}
-                for c in self._choices["customers"] if c["is_active"]]
-        dialog = LookupDialog("العملاء", [("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة"),
-                                          ("limit", "حد الائتمان")], rows, parent=self)
-        if dialog.exec() and dialog.selected_id is not None:
-            self.customer_edit.set_value(dialog.selected_id)
-
     def _item_rows(self) -> list[dict[str, Any]]:
         return [{"id": i["id"], "code": i["code"], "name": i["name"], "unit_name": i["unit_name"],
                  "price": money(i["sale_price"]) if i["sale_price"] is not None else "—",
@@ -1514,8 +1503,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
 
     def _fill_header(self, rec: dict[str, Any]) -> None:
         self.date_edit.setDate(_qdate(rec["invoice_date"]))
-        self.customer_edit.set_items(self._customer_items(), rec["customer_id"],
-                                     f"{rec.get('customer_code')} — {rec.get('customer_name')}")
+        self.customer_edit.set_party(rec["customer_id"])
         self._on_customer(rec["customer_id"])
         self.ref_edit.setText(rec.get("customer_ref") or "")
         self._set_combo(self.kind_combo, rec.get("stock_kind") or "invoice")
