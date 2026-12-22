@@ -16,7 +16,31 @@ from app.security.session import SESSION
 from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
 from app.services.permissions_sync_service import PermissionsSyncService
 
-# (ملف الشاشة · الشاشة · ملف الخدمة · الخدمة · نوعها · الخانة · كود طرف موجود من الأول — None = مفيش)
+
+
+def _set_account(cell, db, code) -> None:
+    cell.set_value(db.fetch_value("SELECT id FROM acc.accounts WHERE code = %s", [code]))
+
+
+def journal_cell(screen, db):
+    """خلية الطرف في أول سطر من القيد (على حساب رقابة العملاء)."""
+    from app.ui.screens.journal_entries_screen import C_ACC, C_PARTY
+
+    _set_account(screen.lines_table.cellWidget(0, C_ACC), db, "1103")
+    return screen.lines_table.cellWidget(0, C_PARTY)
+
+
+def opening_cell(screen, db):
+    """خلية الطرف في سطر جديد من «حسابات تانية» (على حساب رقابة الموردين)."""
+    from app.ui.screens.opening_balances_screen import O_ACC, O_PARTY
+
+    screen.show_section("oth")
+    screen.add_other_line()
+    _set_account(screen.other_table.cellWidget(0, O_ACC), db, "2101")
+    return screen.other_table.cellWidget(0, O_PARTY)
+
+
+# (ملف الشاشة · الشاشة · ملف الخدمة · الخدمة · نوعها · الخانة أو دالة بترجّعها · كود طرف موجود من الأول — None = مفيش)
 SCREENS = [
     ("projects_screen", "ProjectsScreen", "project_service", "ProjectService", (), "customer", "0"),
     ("sales_invoices_screen", "SalesInvoicesScreen", "sales_invoice_service", "SalesInvoiceService", (),
@@ -32,7 +56,11 @@ SCREENS = [
     # البيع الآجل مابيقبلش «عميل نقدي»
     ("asset_disposals_screen", "AssetDisposalsScreen", "asset_disposal_service", "AssetDisposalService", (),
      "customer_edit", None),
+    ("journal_entries_screen", "JournalEntriesScreen", "journal_service", "JournalService", (), journal_cell, "0"),
+    ("opening_balances_screen", "OpeningBalancesScreen", "opening_balance_service", "OpeningBalanceService", (),
+     opening_cell, "SUB-000"),
 ]
+NEW = {"OpeningBalancesScreen": "edit_record"}       # مستند واحد ← مفيش «جديد»
 
 
 @pytest.fixture(scope="module")
@@ -73,9 +101,9 @@ def test_open_loads_no_customer_list(db, qapp, monkeypatch, module, cls, service
     screen = getattr(importlib.import_module(f"app.ui.screens.{module}"), cls)(service)
     try:
         assert lists == []
-        getattr(screen, "new_doc", screen.new_record)()
+        getattr(screen, NEW.get(cls) or ("new_doc" if hasattr(screen, "new_doc") else "new_record"))()
+        edit = field(screen, db) if callable(field) else getattr(screen, field)
         assert lists == []
-        edit = getattr(screen, field)
         edit.setText(code or "0")
         edit.editingFinished.emit()                          # البحث هو اللي بيحمّل
         assert len(lists) == 1 and (edit.row() or {}).get("code") == code

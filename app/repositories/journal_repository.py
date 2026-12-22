@@ -51,7 +51,8 @@ _LINES = """
            cc.code AS cost_center_code, cc.name_ar AS cost_center_name,
            p.code AS project_code, p.name AS project_name,
            coalesce(c.code, s.code, em.code, pr.code) AS party_code,
-           coalesce(c.name_ar, s.name_ar, em.name_ar, pr.name_ar) AS party_name
+           coalesce(c.name_ar, s.name_ar, em.name_ar, pr.name_ar) AS party_name,
+           coalesce(c.is_active, s.is_active, em.is_active, pr.is_active) AS party_active
     FROM acc.journal_lines l
     JOIN acc.accounts a ON a.id = l.account_id
     LEFT JOIN acc.cost_centers cc ON cc.id = l.cost_center_id
@@ -176,10 +177,11 @@ class JournalRepository:
 
     # ---- الاختيارات -------------------------------------------------------------
     def account_choices(self, ex: Executor | None = None) -> list[dict]:
-        """الحسابات الفرعية (النشطة وكمان الموقوفة عشان القيد القديم يتعرض) · ``owner_partner_id`` = حساب شريك (0042)."""
+        """الحسابات الفرعية (النشطة وكمان الموقوفة عشان القيد القديم يتعرض) · ``owner_partner_*`` = حساب شريك (0042)."""
         return self._x(ex).fetch_all(
             "SELECT a.id, a.code, a.name_ar, a.party_kind, a.requires_cost_center, a.is_active, "
-            "(SELECT pr.id FROM party.partners pr WHERE pr.account_id = a.id) AS owner_partner_id FROM acc.accounts a WHERE a.is_leaf ORDER BY a.code")
+            "pr.id AS owner_partner_id, pr.code AS owner_partner_code, pr.name_ar AS owner_partner_name "
+            "FROM acc.accounts a LEFT JOIN party.partners pr ON pr.account_id = a.id WHERE a.is_leaf ORDER BY a.code")
 
     def cost_center_choices(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all(
@@ -189,13 +191,16 @@ class JournalRepository:
         return self._x(ex).fetch_all(
             "SELECT id, code, name, status FROM acc.projects ORDER BY order_date DESC NULLS LAST, id DESC")
 
-    def party_choices(self, kind: str, ex: Executor | None = None) -> list[dict]:
+    def party_choices(self, kind: str, ex: Executor | None = None, party_id: int | None = None) -> list[dict]:
+        """أطراف النوع ده: كلهم (وقت البحث) أو واحد بـ ``party_id``."""
         table = {"customer": "party.customers", "supplier": "party.suppliers", "employee": "party.employees",
                  "partner": "party.partners"}[kind]
         order = "code" if kind == "customer" else "seq"
         if kind == "customer":
             order = "CASE WHEN code ~ '^[0-9]+$' THEN lpad(code, 10, '0') ELSE code END"
-        return self._x(ex).fetch_all(f"SELECT id, code, name_ar, is_active FROM {table} ORDER BY {order}")
+        return self._x(ex).fetch_all(
+            f"SELECT id, code, name_ar, is_active FROM {table} WHERE %(id)s::int IS NULL OR id = %(id)s "
+            f"ORDER BY {order}", {"id": party_id})
 
     def year_for(self, d: date, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(

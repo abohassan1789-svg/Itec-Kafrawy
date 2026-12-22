@@ -51,13 +51,13 @@ from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.journal_service import parse_money
 from app.services.opening_balance_service import (
     BALANCE_SHEET,
-    PARTY_LABELS,
     SECTIONS,
     OpeningBalanceService,
 )
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, export_rows_to_excel
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit, account_party
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED, toolbar_button_style
 
 OK_COLOR, BAD, MUTED, LOCKED = "#087443", "#B91C1C", "#64748B", "#5B21B6"
@@ -111,7 +111,7 @@ class OpeningBalancesScreen(BaseScreen):
         self._lines: dict[Any, tuple[Decimal, Decimal]] = {}  # كل سطور المستند + المخزون (للإجماليات)
         self._other_meta: list[dict] = []                  # بيانات كل سطر في «حسابات تانية» (الأصلي)
         self._other_removed: list[dict] = []
-        self._choices: dict[str, Any] = {"accounts": [], "cost_centers": [], "parties": {}}
+        self._choices: dict[str, Any] = {"accounts": [], "cost_centers": []}
         self._accounts: dict[int, dict] = {}
         self._filling = False
         super().__init__(parent)
@@ -361,17 +361,13 @@ class OpeningBalancesScreen(BaseScreen):
         try:
             self._choices = self.service.choices()
         except Exception:  # noqa: BLE001 - الرسالة بتطلع مع التحميل
-            self._choices = {"accounts": [], "cost_centers": [], "parties": {}}
+            self._choices = {"accounts": [], "cost_centers": []}
         self._accounts = {a["id"]: a for a in self._choices["accounts"]}
 
     def _account_rows(self) -> list[tuple[int, str, str]]:
         every = self.all_accounts.isChecked()
         return [(a["id"], a["code"], f"{a['code']} — {a['name_ar']}") for a in self._choices["accounts"]
                 if a["is_active"] and (every or a["account_type"] in BALANCE_SHEET)]
-
-    def _party_rows(self, kind: str) -> list[tuple[int, str, str]]:
-        return [(p["id"], p["code"], f"{p['code']} — {p['name_ar']}") for p in self._choices["parties"].get(kind, [])
-                if p["is_active"]]
 
     def _cc_rows(self) -> list[tuple[int, str, str]]:
         return [(c["id"], c["code"], f"{c['code']} {c['name_ar']}") for c in self._choices["cost_centers"]
@@ -390,7 +386,8 @@ class OpeningBalancesScreen(BaseScreen):
         account = LookupEdit("اكتب كود الحساب أو اسمه…")
         account.set_items(self._account_rows(), line.get("account_id"),
                           f"{line.get('account_code', '')} — {line.get('account_name', '')}")
-        party = LookupEdit()
+        party = PartyEdit(NO_PARTY)
+        party.add_search_icon()
         cc = LookupEdit("اختياري")
         cc.set_items(self._cc_rows(), line.get("cost_center_id"),
                      f"{line.get('cost_center_code', '')} {line.get('cost_center_name', '')}")
@@ -412,13 +409,11 @@ class OpeningBalancesScreen(BaseScreen):
         for c, w in ((O_ACC, account), (O_PARTY, party), (O_CC, cc), (O_DESC, desc), (O_DR, debit), (O_CR, credit),
                      (O_DEL, remove)):
             self.other_table.setCellWidget(r, c, w)
-        party_id = next((line.get(k) for k in ("customer_id", "supplier_id", "employee_id", "partner_id")
-                         if line.get(k)), None)
         saved = bool(line.get("id"))                               # سطر من القاعدة (مش جديد)
         self._other_meta.append({"line_id": line.get("id"), "line_version": line.get("line_version"),
                                  "old_debit": (line.get("debit") or ZERO) if saved else ZERO,
                                  "old_credit": (line.get("credit") or ZERO) if saved else ZERO, "original": None})
-        self._sync_party(r, party_id, f"{line.get('party_code') or ''} — {line.get('party_name') or ''}")
+        self._sync_party(r, line)
         if saved:
             self._other_meta[-1]["original"] = self._other_snapshot(r)
         account.value_changed.connect(lambda _v, w=account: self._on_account(w))
@@ -444,20 +439,11 @@ class OpeningBalancesScreen(BaseScreen):
         if r >= 0:
             self._sync_party(r)
 
-    def _sync_party(self, r: int, value: Any = None, text: str | None = None) -> None:
+    def _sync_party(self, r: int, line: dict | None = None) -> None:
         account = self._accounts.get(self.other_table.cellWidget(r, O_ACC).currentData())
         party = self.other_table.cellWidget(r, O_PARTY)
-        kind = (account or {}).get("party_kind")
-        owner = (account or {}).get("owner_partner_id")
-        if kind and owner:                                   # حساب شريك (0042) ← الشريك صاحبه بس ومتملّي لوحده
-            party.set_items([(p["id"], p["code"], f"{p['code']} — {p['name_ar']}")
-                             for p in self._choices["parties"].get(kind, []) if p["id"] == owner], owner)
-        elif kind:
-            party.set_items(self._party_rows(kind), value, text,
-                            placeholder=f"اكتب كود أو اسم {PARTY_LABELS[kind]} *")
-        else:
-            party.set_items([], placeholder=NO_PARTY)
-        party.setEnabled(self.mode in EDITING and bool(kind))
+        party.setEnabled(account_party(party, account, self.service.parties, NO_PARTY, line)
+                         and self.mode in EDITING)
 
     def _on_all_accounts(self, _checked: bool) -> None:
         for r in range(self.other_table.rowCount()):

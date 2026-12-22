@@ -50,7 +50,8 @@ _LINES = f"""
            a.requires_cost_center, a.is_active AS account_active,
            cc.code AS cost_center_code, cc.name_ar AS cost_center_name,
            coalesce(c.code, s.code, em.code, pr.code) AS party_code,
-           coalesce(c.name_ar, s.name_ar, em.name_ar, pr.name_ar) AS party_name
+           coalesce(c.name_ar, s.name_ar, em.name_ar, pr.name_ar) AS party_name,
+           coalesce(c.is_active, s.is_active, em.is_active, pr.is_active) AS party_active
     FROM acc.opening_balance_lines l
     JOIN acc.accounts a ON a.id = l.account_id
     LEFT JOIN acc.cost_centers cc ON cc.id = l.cost_center_id
@@ -370,10 +371,11 @@ class OpeningBalanceRepository:
 
     def account_choices(self, ex: Executor | None = None) -> list[dict]:
         """الحسابات الفرعية (والموقوفة عشان السطر القديم يتعرض) بنوعها — الشاشة بتفلتر الميزانية / الكل.
-        ``owner_partner_id`` = حساب شريك تحت 32 (0042) ← الشريك بيتملى لوحده."""
+        ``owner_partner_*`` = حساب شريك تحت 32 (0042) ← الشريك بيتملى لوحده."""
         return self._x(ex).fetch_all(
             "SELECT a.id, a.code, a.name_ar, a.account_type, a.party_kind, a.requires_cost_center, a.is_active, "
-            "a.role_code, (SELECT pr.id FROM party.partners pr WHERE pr.account_id = a.id) AS owner_partner_id FROM acc.accounts a WHERE a.is_leaf ORDER BY a.code")
+            "a.role_code, pr.id AS owner_partner_id, pr.code AS owner_partner_code, pr.name_ar AS owner_partner_name "
+            "FROM acc.accounts a LEFT JOIN party.partners pr ON pr.account_id = a.id WHERE a.is_leaf ORDER BY a.code")
 
     def opening_account(self, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(

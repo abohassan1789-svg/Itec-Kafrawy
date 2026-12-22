@@ -475,6 +475,34 @@ def test_screen(env):
     screen.close()
 
 
+def test_other_lines_party_from_line_query(env, monkeypatch):
+    """«حسابات تانية»: الطرف الموقوف بيظهر بعلامته من استعلام السطور، والسطر اللي مااتلمسش مابيتبعتش."""
+    from app.ui.screens.opening_balances_screen import O_PARTY, OpeningBalancesScreen
+    from tests.test_journal_entries import party_queries, plain_customer
+
+    db, service = env["db"], env["service"]
+    customer = plain_customer(db)
+    account = one(db, "INSERT INTO acc.accounts (parent_id, code, name_ar, nature, classification, party_kind) "
+                      "SELECT parent_id, '1199', 'أوراق قبض عملاء', nature, classification, 'customer' "
+                      "FROM acc.accounts WHERE code = '1103' RETURNING id")
+    service.save(None, [{"line_id": None, "account_id": account, "party_kind": "customer",
+                         "party_id": customer, "debit": "700", "credit": "", "old_debit": 0,
+                         "old_credit": 0, "label": "x", "new_row": True}], header(db)["row_version"])
+    db.execute("UPDATE party.customers SET is_active = false WHERE id = %s", [customer])
+    seen = party_queries(monkeypatch, db)
+    screen = OpeningBalancesScreen(service)
+    try:
+        screen.show_section("oth")
+        screen.edit_record()
+        cell = screen.other_table.cellWidget(0, O_PARTY)
+        assert cell.text() == "77 — شركة النور (موقوف)" and cell.isEnabled() and seen == []
+        assert screen.collect()["changes"] == []
+        cell.set_value(None)
+        assert len(screen.collect()["changes"]) == 1
+    finally:
+        screen.close()
+
+
 def test_first_opening_direct_from_screen(env, qapp):
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QLineEdit

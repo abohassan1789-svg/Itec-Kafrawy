@@ -625,5 +625,10 @@ class OpeningBalanceService:
         opening = self.repository.opening_account() or {}
         accounts = [a for a in self.repository.account_choices()
                     if a["id"] != opening.get("id") and a.get("role_code") != "inventory"]
-        return {"accounts": accounts, "cost_centers": journal.cost_center_choices(),
-                "parties": {k: journal.party_choices(k) for k in PARTY_COLUMNS}}
+        return {"accounts": accounts, "cost_centers": journal.cost_center_choices()}
+
+    def parties(self, kind: str, party_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة الطرف في «حسابات تانية»: كلهم (وقت البحث بس) أو واحد."""
+        from app.repositories.journal_repository import JournalRepository  # noqa: PLC0415
+
+        return JournalRepository(self.db).party_choices(kind, party_id=party_id)

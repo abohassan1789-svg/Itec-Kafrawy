@@ -45,6 +45,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, align_form_right
 from app.ui.common.data_table import default_format
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit, account_party
 from app.ui.common.theme import GREEN, toolbar_button_style
 
 OK_COLOR, BAD, MUTED, DRAFT_COLOR, AUTO_COLOR = "#087443", "#B91C1C", "#64748B", "#92400E", "#1D4ED8"
@@ -103,7 +104,7 @@ class JournalEntriesScreen(BaseScreen):
         self.status = "all"
         self.source = "all"
         self._last_query: tuple | None = None
-        self._choices: dict[str, Any] = {"accounts": [], "cost_centers": [], "projects": [], "parties": {}}
+        self._choices: dict[str, Any] = {"accounts": [], "cost_centers": [], "projects": []}
         self._accounts: dict[int, dict] = {}
         today = dt.date.today()
         self._from = today.replace(day=1)
@@ -268,16 +269,12 @@ class JournalEntriesScreen(BaseScreen):
         try:
             self._choices = self.service.choices()
         except Exception:  # noqa: BLE001 - الرسالة بتطلع مع تحميل القائمة
-            self._choices = {"accounts": [], "cost_centers": [], "projects": [], "parties": {}}
+            self._choices = {"accounts": [], "cost_centers": [], "projects": []}
         self._accounts = {a["id"]: a for a in self._choices["accounts"]}
 
     def _account_rows(self) -> list[tuple[int, str, str]]:
         return [(a["id"], a["code"], f"{a['code']} — {a['name_ar']}") for a in self._choices["accounts"]
                 if a["is_active"]]
-
-    def _party_rows(self, kind: str) -> list[tuple[int, str, str]]:
-        return [(p["id"], p["code"], f"{p['code']} — {p['name_ar']}") for p in self._choices["parties"].get(kind, [])
-                if p["is_active"]]
 
     def _cc_rows(self) -> list[tuple[int, str, str]]:
         return [(c["id"], c["code"], f"{c['code']} {c['name_ar']}") for c in self._choices["cost_centers"]
@@ -312,7 +309,8 @@ class JournalEntriesScreen(BaseScreen):
             edit.textChanged.connect(self._update_balance)
         debit.textEdited.connect(lambda t, w=credit: t.strip() and w.clear())
         credit.textEdited.connect(lambda t, w=debit: t.strip() and w.clear())
-        party = LookupEdit()
+        party = PartyEdit(NO_PARTY)
+        party.add_search_icon()
         cc = LookupEdit(NO_CC)
         cc.set_items(self._cc_rows(), line.get("cost_center_id"),
                      f"{line.get('cost_center_code', '')} {line.get('cost_center_name', '')}")
@@ -326,9 +324,7 @@ class JournalEntriesScreen(BaseScreen):
         for c, w in ((C_ACC, account), (C_DESC, desc), (C_DR, debit), (C_CR, credit), (C_PARTY, party), (C_CC, cc),
                      (C_PRJ, prj), (C_DEL, remove)):
             self.lines_table.setCellWidget(r, c, w)
-        party_id = next((line.get(k) for k in ("customer_id", "supplier_id", "employee_id", "partner_id")
-                         if line.get(k)), None)
-        self._sync_party(r, party_id, f"{line.get('party_code') or ''} — {line.get('party_name') or ''}")
+        self._sync_party(r, line)
         account.value_changed.connect(lambda _v, w=account: self._on_account(w))
         editing = self.mode in EDITING
         for w in (account, desc, debit, credit, cc, prj, remove):
@@ -348,23 +344,13 @@ class JournalEntriesScreen(BaseScreen):
         if r >= 0:
             self._sync_party(r)
 
-    def _sync_party(self, r: int, value: Any = None, text: str | None = None) -> None:
-        """الطرف حسب الحساب: حساب رقابة ← قايمة (عملاء / موردين / موظفين / شركاء) وإجباري · غيره ← مقفول."""
+    def _sync_party(self, r: int, line: dict | None = None) -> None:
+        """الطرف حسب الحساب: حساب رقابة ← بحث (عملاء / موردين / موظفين / شركاء) وإجباري · غيره ← مقفول."""
         account = self._accounts.get(self.lines_table.cellWidget(r, C_ACC).currentData())
         party = self.lines_table.cellWidget(r, C_PARTY)
-        kind = (account or {}).get("party_kind")
-        owner = (account or {}).get("owner_partner_id")
-        if kind and owner:                                   # حساب شريك (0042) ← الشريك صاحبه بس ومتملّي لوحده
-            party.set_items([(p["id"], p["code"], f"{p['code']} — {p['name_ar']}")
-                             for p in self._choices["parties"].get(kind, []) if p["id"] == owner], owner)
-        elif kind:
-            party.set_items(self._party_rows(kind), value, text,
-                            placeholder=f"اكتب كود أو اسم {PARTY_LABELS[kind]} *")
-            party.setToolTip(f"الحساب ده حساب رقابة — لازم تختار {PARTY_LABELS[kind]}")
-        else:
-            party.set_items([], placeholder=NO_PARTY)
-            party.setToolTip("")
-        party.setEnabled(self.mode in EDITING and bool(kind))
+        has_party = account_party(party, account, self.service.parties, NO_PARTY, line)
+        party.setToolTip(f"الحساب ده حساب رقابة — لازم تختار {PARTY_LABELS[account['party_kind']]}" if has_party else "")
+        party.setEnabled(self.mode in EDITING and has_party)
 
     def _line_rows(self) -> list[dict[str, Any]]:
         rows = []

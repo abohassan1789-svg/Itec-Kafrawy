@@ -197,3 +197,30 @@ def test_enter_elsewhere_in_dialog_does_not_search(qapp, source, dialogs):
     QTest.keyClick(other, Qt.Key_Return)
     assert not dialogs and source.calls == []
     dialog.close()
+
+
+def test_account_party_cell(qapp, source, dialogs):
+    """خلية الطرف في سطر قيد: حساب رقابة ← بحث · حساب شريك ← الشريك لوحده · غيره ← فاضية ومن غير 🔍."""
+    from app.ui.common.party_edit import account_party
+
+    kinds = []
+
+    def parties(kind, party_id=None):
+        kinds.append(kind)
+        return source(party_id)
+
+    edit = PartyEdit("")
+    edit.add_search_icon()
+    icon = edit.actions()[-1]
+    assert not account_party(edit, None, parties, "مالوش طرف")
+    assert edit.placeholderText() == "مالوش طرف" and not icon.isVisible()
+    assert account_party(edit, {"party_kind": "supplier"}, parties, "")
+    assert edit.placeholderText().startswith("المورد *") and icon.isVisible() and kinds == []
+    enter(edit, "214")
+    assert edit.currentData() == 11 and kinds == ["supplier"]
+    owner = {"party_kind": "partner", "owner_partner_id": 5, "owner_partner_code": "P1", "owner_partner_name": "شريك"}
+    assert account_party(edit, owner, parties, "")
+    assert edit.currentData() == 5 and edit.text() == "P1 — شريك" and not icon.isVisible() and kinds == ["supplier"]
+    line = {"customer_id": 13, "party_code": "300", "party_name": "احمد القديم", "party_active": False}
+    account_party(edit, {"party_kind": "customer"}, parties, "", line)      # سطر محفوظ ← من غير استعلام
+    assert edit.currentData() == 13 and edit.text() == "300 — احمد القديم (موقوف)" and kinds == ["supplier"]

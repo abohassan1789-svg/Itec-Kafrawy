@@ -114,8 +114,11 @@ class JournalService:
         """اختيارات السطور (الموقوف بيرجع كمان عشان قيد قديم عليه يتعرض — الشاشة بتعرض النشط بس للجديد)."""
         return {"accounts": self.repository.account_choices(),
                 "cost_centers": self.repository.cost_center_choices(),
-                "projects": self.repository.project_choices(),
-                "parties": {k: self.repository.party_choices(k) for k in PARTY_COLUMNS}}
+                "projects": self.repository.project_choices()}
+
+    def parties(self, kind: str, party_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة الطرف (عميل / مورد / موظف / شريك): كلهم (وقت البحث بس) أو واحد."""
+        return self.repository.party_choices(kind, party_id=party_id)
 
     def year_for(self, d: dt.date) -> dict[str, Any] | None:
         return self.repository.year_for(d)

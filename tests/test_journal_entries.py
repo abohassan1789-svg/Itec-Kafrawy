@@ -454,6 +454,75 @@ def test_screen(env, monkeypatch):
         screen.close()
 
 
+def plain_customer(db):
+    """عميل عادي نشط (العميل النقدي مابيتوقفش)."""
+    return one(db, "INSERT INTO party.customers (code, name_ar, group_id, currency_code) "
+                   "SELECT '77', 'شركة النور', group_id, 'EGP' FROM party.customers WHERE code = '0' RETURNING id")
+
+
+def party_queries(monkeypatch, db):
+    """كل استعلام بيجيب أطراف (كلهم أو واحد) من دلوقتي."""
+    import re
+
+    seen: list[str] = []
+    real = type(db).fetch_all
+
+    def spy(self, query, params=None):
+        if re.search(r"FROM party\.(customers|suppliers|employees|partners)", str(query)):
+            seen.append(str(query))
+        return real(self, query, params)
+
+    monkeypatch.setattr(type(db), "fetch_all", spy)
+    return seen
+
+
+def test_open_entry_costs_no_party_query(env, monkeypatch):
+    """قيد بسطور كتير: الأطراف بأسمائها (والموقوف بعلامته) من استعلام السطور نفسه."""
+    from app.ui.screens.journal_entries_screen import C_PARTY
+
+    db = env["db"]
+    eid = raw_entry(db, lines=[("1103", 10, 0)] * 12 + [("110101", 0, 120)])
+    customer = plain_customer(db)
+    db.execute("UPDATE acc.journal_lines SET customer_id = %s WHERE entry_id = %s AND customer_id IS NOT NULL",
+               [customer, eid])
+    db.execute("UPDATE party.customers SET is_active = false WHERE id = %s", [customer])
+    seen = party_queries(monkeypatch, db)
+    screen = make_screen(db)
+    try:
+        screen.load(eid)
+        screen.edit_record()
+        assert screen.mode == "edit" and seen == []
+        cells = [screen.lines_table.cellWidget(r, C_PARTY) for r in range(13)]
+        assert {c.text() for c in cells[:12]} == {"77 — شركة النور (موقوف)"} and cells[12].currentData() is None
+        assert all(c.isEnabled() for c in cells[:12]) and not cells[12].isEnabled()
+        assert [r["party_id"] for r in screen._line_rows()] == [customer] * 12 + [None]
+    finally:
+        screen.close()
+
+
+def test_party_cell_follows_account(env, monkeypatch):
+    """تغيير الحساب بيفضّي الطرف وبيغيّر مصدر البحث (عميل ← مورد)."""
+    from app.ui.screens.journal_entries_screen import C_PARTY
+
+    db = env["db"]
+    screen = make_screen(db)
+    try:
+        screen.new_record()
+        set_line(screen, 0, acc(db, "1103"), party=cash_customer(db))
+        cell = screen.lines_table.cellWidget(0, C_PARTY)
+        assert cell.currentData() == cash_customer(db)
+        set_line(screen, 0, acc(db, "2101"))
+        assert screen.lines_table.cellWidget(0, C_PARTY) is cell and cell.currentData() is None
+        assert "المورد" in cell.placeholderText()
+        cell.setText("SUB-000")
+        cell.editingFinished.emit()
+        assert cell.currentData() == one(db, "SELECT id FROM party.suppliers WHERE code = 'SUB-000'")
+        set_line(screen, 0, acc(db, "110101"))
+        assert cell.currentData() is None and not cell.isEnabled()
+    finally:
+        screen.close()
+
+
 def test_lookup_edit(qapp):
     """خانة الاختيار بالكتابة: الكود الكامل · جزء من الاسم مطابق لواحد · أكتر من واحد أو مفيش ← أحمر وفاضي."""
     from app.ui.common.lookup_edit import LookupEdit

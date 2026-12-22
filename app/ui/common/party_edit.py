@@ -7,23 +7,27 @@
 * **🔍** (``search_button()`` جنب الخانة، أو ``add_search_icon()`` جواها في الجداول) أو سهم ↓ ← نافذة البحث.
 * سيبان الخانة بكلام مالوش مطابق واحد ← أحمر والقيمة فاضية (زي :class:`LookupEdit`).
 
-``set_items`` بترجّعها خانة عادية باختيارات ثابتة (زي حساب الشريك في القيد)، و``set_source`` بترجّعها للبحث.
+``set_items`` بترجّعها خانة عادية باختيارات ثابتة (زي حساب الشريك في القيد)، و``set_source`` بترجّعها للبحث —
+و:func:`account_party` بتختار بينهم لخلية الطرف في سطر القيد حسب حسابه.
 """
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any, Callable, Sequence
 
 from PySide6.QtCore import QRect, Qt
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QLineEdit, QPushButton, QWidget
 
+from app.services.journal_service import PARTY_COLUMNS, PARTY_LABELS
 from app.ui.common import messages
 from app.ui.common.lookup_edit import LookupEdit
 
 Fetch = Callable[[int | None], list[dict]]
 INACTIVE = " (موقوف)"
 COLUMNS = (("code", "الكود"), ("name", "الاسم"))
+PARTY_TITLES = {"customer": "العملاء", "supplier": "الموردين", "employee": "الموظفين", "partner": "الشركاء"}
 BUTTON_STYLE = ("QPushButton { background:#137A38; color:#FFFFFF; border:none; border-radius:6px; font-weight:800; }"
                 "QPushButton:hover { background:#0F6A30; } QPushButton:disabled { background:#CBD5E1; }")
 
@@ -59,6 +63,7 @@ class PartyEdit(LookupEdit):
         self._row: dict | None = None               # صف المختار (None = لسه ماتجابش)
         self._text = ""
         self._searching = False
+        self._icon: QAction | None = None
         self._fetch: Fetch | None = None
         self._extras: list[tuple[Any, str]] = []
         if fetch is not None:
@@ -70,6 +75,7 @@ class PartyEdit(LookupEdit):
         """البحث في القاعدة وقت الطلب — والقيمة بتفضى (أو أول اختيار ثابت)."""
         self._fetch, self._title, self._extras = fetch, title, list(extras)
         self.setCompleter(None)
+        self._show_icon()
         self._rows = []
         self.setPlaceholderText(placeholder or self._placeholder)
         self._set(self._extras[0][0] if self._extras else None, emit=False)
@@ -77,6 +83,7 @@ class PartyEdit(LookupEdit):
     def set_items(self, rows, value=None, missing_text=None, placeholder=None) -> None:  # noqa: ANN001
         self._fetch, self._extras = None, []
         self.setCompleter(self._completer)
+        self._show_icon()
         super().set_items(rows, value, missing_text, placeholder)
 
     def set_party(self, value: Any, row: dict | None = None) -> None:
@@ -243,7 +250,36 @@ class PartyEdit(LookupEdit):
         return button
 
     def add_search_icon(self) -> None:
-        """🔍 جوه الخانة نفسها (خلايا الجداول)."""
-        action = self.addAction(_search_icon(), QLineEdit.TrailingPosition)
-        action.setToolTip("بحث واختيار من القايمة")
-        action.triggered.connect(self.open_search)
+        """🔍 جوه الخانة نفسها (خلايا الجداول) — بتستخبى مع الاختيارات الثابتة (مفيش بحث)."""
+        self._icon = self.addAction(_search_icon(), QLineEdit.TrailingPosition)
+        self._icon.setToolTip("بحث واختيار من القايمة")
+        self._icon.triggered.connect(self.open_search)
+        self._show_icon()
+
+    def _show_icon(self) -> None:
+        if self._icon is not None:
+            self._icon.setVisible(self._fetch is not None)
+
+
+def account_party(edit: PartyEdit, account: dict | None, parties: Callable[..., list[dict]], no_party: str,
+                  line: dict | None = None) -> bool:
+    """خلية الطرف في سطر قيد حسب حسابه — ``True`` لو الحساب ليه طرف (الشاشة بتفتح الخلية).
+
+    حساب رقابة ← بحث في نوعه (``parties(kind, party_id)``) · حساب شريك (0042) ← الشريك صاحبه بس ومتملّي لوحده ·
+    غيره ← فاضية ومكتوب فيها ``no_party``. ``line`` = سطر محفوظ: طرفه بيظهر من بياناته من غير استعلام."""
+    kind = (account or {}).get("party_kind")
+    if not kind:
+        edit.set_items([], placeholder=no_party)
+        return False
+    owner = account.get("owner_partner_id")
+    if owner:
+        code = account["owner_partner_code"]
+        edit.set_items([(owner, code, f"{code} — {account['owner_partner_name']}")], owner)
+        return True
+    edit.set_source(partial(parties, kind), PARTY_TITLES[kind],
+                    placeholder=f"{PARTY_LABELS[kind]} * — كود أو اسم ثم Enter")      # الخلية ضيّقة ← النوع الأول
+    line = line or {}
+    edit.set_party(next((line[c] for c in PARTY_COLUMNS.values() if line.get(c)), None),
+                   {"code": line.get("party_code"), "name_ar": line.get("party_name"),
+                    "is_active": line.get("party_active", True)})
+    return True
