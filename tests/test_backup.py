@@ -210,7 +210,10 @@ def test_launch_and_logout(service, temp_db, tmp_path, monkeypatch):
         QTimer.singleShot(5000, self, app.quit)
 
     monkeypatch.setattr(main_window.MainWindow, "showMaximized", close_window)
+    preload = []
+    monkeypatch.setattr("app.ui.common.print_preload.start", lambda window: preload.append(window.isVisible()))
     assert main.run_app() == 0
+    assert preload == [True]                          # مكتبة الطباعة بعد ما الواجهة تظهر
     assert not errors
     logs = service.repository.recent()
     assert [r["backup_type"] for r in logs] == ["shutdown", "startup"]

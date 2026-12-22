@@ -97,6 +97,9 @@ def run_app() -> int:
         automatic_notice(backups, "startup", operator)
     window = MainWindow(auth, alert_provider=year_closing_alert)
     window.showMaximized()
+    from app.ui.common import print_preload
+
+    print_preload.start(window)            # مكتبة الطباعة بعد ما الواجهة تظهر
     code = app.exec()
     auth.logout()          # لو اتقفل بأي طريقة تانية (قفل الجهاز) وقت الخروج يتسجل برضه
     automatic_notice(backups, "shutdown", operator)
