@@ -191,13 +191,16 @@ class VoucherRepository:
         return ex.execute(f"DELETE FROM {TABLES[kind]} WHERE id = %s" + clause, [voucher_id, *extra])
 
     # ---- الاختيارات -------------------------------------------------------------
-    def party_choices(self, kind: str, ex: Executor | None = None) -> list[dict]:
+    def party_choices(self, kind: str, ex: Executor | None = None, party_id: int | None = None) -> list[dict]:
+        """الموردين (الصرف) أو العملاء (القبض): كلهم (وقت البحث) أو واحد بـ ``party_id``."""
         if kind == "payment":
             return self._x(ex).fetch_all(
-                "SELECT id, code, name_ar, is_active, currency_code FROM party.suppliers ORDER BY seq")
+                "SELECT id, code, name_ar, is_active, currency_code FROM party.suppliers "
+                "WHERE %(id)s::int IS NULL OR id = %(id)s ORDER BY seq", {"id": party_id})
         return self._x(ex).fetch_all(
             "SELECT id, code, name_ar, is_active, currency_code FROM party.customers "
-            "ORDER BY CASE WHEN code ~ '^[0-9]+$' THEN lpad(code, 10, '0') ELSE code END")
+            "WHERE %(id)s::int IS NULL OR id = %(id)s "
+            "ORDER BY CASE WHEN code ~ '^[0-9]+$' THEN lpad(code, 10, '0') ELSE code END", {"id": party_id})
 
     def treasury_choices(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all(

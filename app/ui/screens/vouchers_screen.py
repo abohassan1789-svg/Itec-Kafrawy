@@ -62,6 +62,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen
 from app.ui.common.data_table import default_format
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
 
 OK_COLOR, BAD, MUTED, DRAFT_COLOR, BLUE = "#087443", "#B91C1C", "#64748B", "#92400E", "#1D4ED8"
@@ -466,9 +467,11 @@ class VoucherScreen(BaseScreen):
         self.rate_edit.textEdited.connect(self._on_rate_edited)
         self.rate_label = QLabel("السعر")
         self.date_edit.dateChanged.connect(self._on_date)
-        self.party_edit = LookupEdit(f"اكتب كود {self.kind.party_label} أو اسمه… *")
+        self.party_edit = PartyEdit(f"اكتب كود {self.kind.party_label} أو اسمه ثم Enter… *", self.service.parties,
+                                    "الموردين" if self.is_payment else "العملاء",
+                                    columns=[("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة")])
         self.party_edit.value_changed.connect(self._on_party)
-        self.party_find = self._lookup_button(self._find_party, f"اختار {self.kind.party_label} من القايمة")
+        self.party_find = self._lookup_button(self.party_edit.open_search, f"اختار {self.kind.party_label} من القايمة")
         self.source_kind = QComboBox()
         self.source_kind.addItem("💵 خزنة", "treasury")
         self.source_kind.addItem("🏦 بنك", "bank")
@@ -738,7 +741,7 @@ class VoucherScreen(BaseScreen):
     # ---- الاختيارات -----------------------------------------------------------
     @staticmethod
     def _no_choices() -> dict[str, Any]:
-        return {"parties": [], "treasuries": [], "banks": [], "projects": [], "currencies": [], "base_currency": "EGP"}
+        return {"treasuries": [], "banks": [], "projects": [], "currencies": [], "base_currency": "EGP"}
 
     def _load_choices(self) -> None:
         """بتتحمّل من جديد مع «سند جديد» و«تعديل» (عشان اللي اتضاف من جهاز تاني يظهر)."""
@@ -758,10 +761,6 @@ class VoucherScreen(BaseScreen):
 
     def _currency_rows(self) -> list[tuple[str, str, str]]:
         return [(c["code"], c["code"], f"{c['code']} — {c['name_ar']}") for c in self._choices["currencies"]
-                if c["is_active"]]
-
-    def _party_rows(self) -> list[tuple[int, str, str]]:
-        return [(c["id"], c["code"], f"{c['code']} — {c['name_ar']}") for c in self._choices["parties"]
                 if c["is_active"]]
 
     def _source_rows(self, kind: str) -> list[tuple[int, str, str]]:
@@ -786,8 +785,7 @@ class VoucherScreen(BaseScreen):
             self.currency_edit.set_items(self._currency_rows(), code, code)
             self.rate_edit.setText(rate_text(rec.get("fx_rate")) if rec.get("fx_rate") is not None else "1")
             self._rate_touched = self._currency_touched = False
-            self.party_edit.set_items(self._party_rows(), rec.get("party_id"),
-                                      f"{rec.get('party_code', '')} — {rec.get('party_name', '')}")
+            self.party_edit.set_party(rec.get("party_id"))
             kind = rec.get("source_kind") or "treasury"
             self.source_kind.setCurrentIndex(0 if kind == "treasury" else 1)
             self._fill_source(kind, rec)
@@ -824,16 +822,6 @@ class VoucherScreen(BaseScreen):
 
         dialog = LookupDialog(title, columns, rows, parent=self)
         return dialog.selected_id if dialog.exec() and dialog.selected_id is not None else None
-
-    def _find_party(self) -> None:
-        if self.mode not in EDITING:
-            return
-        rows = [{"id": c["id"], "code": c["code"], "name_ar": c["name_ar"], "currency_code": c.get("currency_code", "")}
-                for c in self._choices["parties"] if c["is_active"]]
-        columns = [("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة")]
-        picked = self._pick_from("الموردين" if self.is_payment else "العملاء", columns, rows)
-        if picked is not None:
-            self.party_edit.set_value(picked)
 
     def _find_currency(self) -> None:
         if self.mode not in EDITING:
@@ -935,8 +923,7 @@ class VoucherScreen(BaseScreen):
                 self._allocs = []
                 own = "عميله" if self.KIND == "receipt" else "مورده"
                 self._note = f"{self.kind.party_label} اتغيّر ← التوزيع اتصفّر (السند بيتوزّع على فواتير {own} بس)."
-            party = next((c for c in self._choices["parties"] if c["id"] == self.party_edit.currentData()), None)
-            code = (party or {}).get("currency_code")
+            code = (self.party_edit.row() or {}).get("currency_code")
             if (code and not self._currency_touched and code != self._currency()
                     and any(r[0] == code for r in self._currency_rows())):
                 self.currency_edit.set_value(code)               # عملة الطرف افتراضي (لحد ما تختار غيرها)
@@ -972,7 +959,7 @@ class VoucherScreen(BaseScreen):
         """«📋 الفواتير»: فواتير الطرف المفتوحة بعملة السند — بالتوتال (طلب المستخدم)."""
         if self.mode not in EDITING or not self._can_allocate():
             return
-        party = next((c for c in self._choices["parties"] if c["id"] == self.party_edit.currentData()), {})
+        party = self.party_edit.row() or {}
         dialog = InvoiceDuesDialog(self.service, self, supplier_id=int(self.party_edit.currentData()),
                                    supplier_name=f"{party.get('code', '')} — {party.get('name_ar', '')}",
                                    currency_code=self._currency(), amount=amount_of(self.amount_edit.text()),

@@ -462,7 +462,7 @@ def plain(text):
     return text.replace("⁦", "").replace("⁩", "")
 
 
-def test_screen_currency_lookups_and_allocation(env):
+def test_screen_currency_lookups_and_allocation(env, monkeypatch):
     from app.ui.screens.vouchers_screen import A_LEFT, A_NO, A_PAY, InvoiceDuesDialog
 
     db, shown = env["db"], env["shown"]
@@ -482,8 +482,11 @@ def test_screen_currency_lookups_and_allocation(env):
         assert [r[0] for r in screen._source_rows("treasury")] == [env["egp_box"]]
         screen.date_edit.setDate(screen.date_edit.date().fromString("2026-03-20", "yyyy-MM-dd"))
         # نافذة البحث: المورد
-        screen._pick_from = lambda _t, _c, rows: next(r["id"] for r in rows if r["id"] == env["sup"])
-        screen._find_party()
+        with monkeypatch.context() as patch:                 # 🔍 ← نافذة البحث ← اختيار
+            patch.setattr("app.ui.dialogs.lookup_dialog.LookupDialog.exec",
+                          lambda dialog: setattr(dialog, "selected_id", next(
+                              r["id"] for r in dialog.table.rows if r["id"] == env["sup"])) or 1)
+            screen.party_find.click()
         assert screen.party_edit.currentData() == env["sup"]
         screen.amount_edit.setText("1500")
         screen.description.setText("سداد فواتير النور")

@@ -175,14 +175,17 @@ class VoucherService:
         return row
 
     def choices(self) -> dict[str, Any]:
-        """العملاء (القبض) أو الموردين (الصرف) · الخزائن · الحسابات البنكية · أوامر التوريد · العملات
+        """الخزائن · الحسابات البنكية · أوامر التوريد · العملات
         (الموقوف بيرجع عشان السند القديم يتعرض)."""
-        return {"parties": self.repository.party_choices(self.kind.code),
-                "treasuries": self.repository.treasury_choices(),
+        return {"treasuries": self.repository.treasury_choices(),
                 "banks": self.repository.bank_account_choices(),
                 "projects": self.repository.project_choices(),
                 "currencies": self.repository.currencies(),
                 "base_currency": self.base_currency}
+
+    def parties(self, party_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة العميل (القبض) أو المورد (الصرف): كلهم (وقت البحث بس) أو واحد."""
+        return self.repository.party_choices(self.kind.code, party_id=party_id)
 
     def rate_for(self, currency_code: str, day: dt.date) -> Decimal | None:
         """سعر العملة بتاريخ السند (الأساسية = 1 · مفيش سعر متسجل = ``None``)."""

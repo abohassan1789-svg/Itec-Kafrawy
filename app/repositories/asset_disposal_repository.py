@@ -245,12 +245,13 @@ class AssetDisposalRepository:
             "SELECT id, year_code, status FROM core.fiscal_years WHERE %s BETWEEN start_date AND end_date", [day])
 
     # ---- العميل والضريبة ------------------------------------------------------------
-    def customer_choices(self, ex: Executor | None = None) -> list[dict]:
+    def customer_choices(self, ex: Executor | None = None, customer_id: int | None = None) -> list[dict]:
         """العملاء اللي ينفع البيع الآجل عليهم: نشطين · مش «عميل نقدي» · بالعملة الأساسية."""
         return self._x(ex).fetch_all(
             "SELECT id, code, name_ar, credit_limit FROM party.customers WHERE is_active AND NOT is_system "
             "AND currency_code = (SELECT code FROM core.currencies WHERE is_base) "
-            "ORDER BY CASE WHEN code ~ '^[0-9]+$' THEN lpad(code, 10, '0') ELSE code END")
+            "AND (%(id)s::int IS NULL OR id = %(id)s) "
+            "ORDER BY CASE WHEN code ~ '^[0-9]+$' THEN lpad(code, 10, '0') ELSE code END", {"id": customer_id})
 
     def customer(self, customer_id: int, ex: Executor | None = None, for_update: bool = False) -> dict | None:
         return self._x(ex).fetch_one(

@@ -235,6 +235,7 @@ class PartyEdit(LookupEdit):
         """زرار 🔍 الأخضر اللي بيتحط جنب الخانة (الشاشة بتقفله وتفتحه مع الخانة)."""
         button = QPushButton("🔍")
         button.setFixedSize(width, height)
+        button.setAutoDefault(False)                 # جوه نافذة: Enter في خانة تانية مايضغطش عليه
         button.setCursor(Qt.PointingHandCursor)
         button.setStyleSheet(BUTTON_STYLE)
         button.setToolTip("بحث واختيار من القايمة")

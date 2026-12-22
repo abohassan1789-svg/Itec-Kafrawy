@@ -429,7 +429,7 @@ def test_screens(env):
     pay = make_screen(db, "payment")
     try:
         assert pay.windowTitle().endswith("سند صرف") and pay.COLUMNS[2] == ("party_name", "المورد")
-        assert [r[0] for r in pay._party_rows()] == [supplier(db)]       # الموردين بس (مش العملاء)
+        assert [r["id"] for r in pay.service.parties()] == [supplier(db)]       # الموردين بس (مش العملاء)
         assert "المورد" in pay.kpi_captions["party"].text()
         pay.new_record()
         pay.date_edit.setDate(pay.date_edit.date().fromString("2026-03-11", "yyyy-MM-dd"))

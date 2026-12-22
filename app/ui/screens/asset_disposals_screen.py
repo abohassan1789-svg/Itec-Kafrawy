@@ -63,6 +63,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import MODE_NAMES, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.purchase_invoices_screen import QSS as _PURCHASE_QSS
 from app.ui.screens.purchase_invoices_screen import GREEN, _date_edit, _pydate, _qdate, button_qss, money
 
@@ -332,9 +333,13 @@ class AssetDisposalsScreen(BaseScreen):
         krow = QHBoxLayout(credit)
         krow.setContentsMargins(0, 0, 0, 0)
         krow.setSpacing(4)
-        self.customer_edit = LookupEdit("اكتب كود أو اسم العميل…")
+        self.customer_edit = PartyEdit(
+            "اكتب كود أو اسم العميل… ثم Enter", self.service.customers,
+            columns=[("code", "الكود"), ("name", "العميل"), ("limit", "حد الائتمان")],
+            to_row=lambda c: {"code": c["code"], "name": c["name_ar"],
+                              "limit": money(c["credit_limit"]) if Decimal(c["credit_limit"] or 0) else "من غير حد"})
         self.customer_edit.value_changed.connect(lambda _v: self._changed())
-        krow.addWidget(self._pair(self.customer_edit, self._lookup_button(self._find_customer)), 1)
+        krow.addWidget(self._pair(self.customer_edit, self._lookup_button(self.customer_edit.open_search)), 1)
         self.pay_stack.addWidget(credit)
         self.reason_combo = QComboBox()
         self.reason_combo.setEditable(True)
@@ -552,9 +557,6 @@ class AssetDisposalsScreen(BaseScreen):
             messages.show_error(self, "تعذّر تحميل البيانات", exc)
             self._choices = {}
         c = self._choices
-        self.customer_edit.set_items([(r["id"], r["code"], f"{r['code']} — {r['name_ar']}")
-                                      for r in c.get("customers") or []],
-                                     self.customer_edit.currentData())
         self._fill_sources(self.source_edit.currentData())
         self.asset_edit.set_items([(a["id"], a["code"], f"{a['code']} — {a['name_ar']}")
                                    for a in c.get("assets") or []])
@@ -955,14 +957,6 @@ class AssetDisposalsScreen(BaseScreen):
         if picked is not None:
             self.asset_edit.set_value(picked)
             self.price_edit.setFocus()
-
-    def _find_customer(self) -> None:
-        rows = [{"id": c["id"], "code": c["code"], "name": c["name_ar"],
-                 "limit": money(c["credit_limit"]) if Decimal(c["credit_limit"] or 0) else "من غير حد"}
-                for c in self._choices.get("customers") or []]
-        picked = self._pick("العملاء", [("code", "الكود"), ("name", "العميل"), ("limit", "حد الائتمان")], rows)
-        if picked is not None:
-            self.customer_edit.set_value(picked)
 
     def _find_source(self) -> None:
         if self.source_combo.currentData() == "bank":

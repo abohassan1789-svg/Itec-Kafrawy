@@ -182,13 +182,18 @@ class ChequeService:
         return self.repository.events(int(cheque_id))
 
     def choices(self) -> dict[str, Any]:
-        """العملاء أو الموردين · البنوك (بنك الساحب) · الحسابات البنكية · الموردين (للتظهير) · أوامر التوريد."""
-        parties = self.cash.party_choices("receipt" if self.is_in else "payment")
-        return {"parties": parties,
-                "suppliers": self.cash.party_choices("payment") if self.is_in else parties,
-                "banks": self.repository.banks(),
+        """البنوك (بنك الساحب) · الحسابات البنكية · أوامر التوريد."""
+        return {"banks": self.repository.banks(),
                 "bank_accounts": self.cash.bank_account_choices(),
                 "projects": self.cash.project_choices()}
+
+    def parties(self, party_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة العميل (الوارد) أو المورد (الصادر): كلهم (وقت البحث بس) أو واحد."""
+        return self.cash.party_choices("receipt" if self.is_in else "payment", party_id=party_id)
+
+    def suppliers(self, supplier_id: int | None = None) -> list[dict[str, Any]]:
+        """مورد التظهير: كلهم (وقت البحث بس) أو واحد."""
+        return self.cash.party_choices("payment", party_id=supplier_id)
 
     def alerts(self, today: dt.date | None = None) -> dict[str, Any]:
         """الكارت: الشيكات المفتوحة المتأخرة · النهارده · بكرة · خلال 3 أيام (بعددها ومبلغها) + الصفوف للشاشة."""

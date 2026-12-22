@@ -71,6 +71,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
 from app.ui.common.data_table import DataTable
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.purchase_invoices_screen import (
     QSS as INVOICE_QSS,
 )
@@ -133,7 +134,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         try:
             self._choices = self.service.choices()
         except Exception as exc:  # noqa: BLE001
-            self._choices = {"customers": [], "warehouses": [], "items": [], "units": {}, "tax_codes": [],
+            self._choices = {"warehouses": [], "items": [], "units": {}, "tax_codes": [],
                              "currencies": [], "treasuries": [], "banks": [], "projects": [], "base_currency": "EGP",
                              "reasons": []}
             messages.show_error(self, "تعذّر تحميل البيانات", exc)
@@ -318,9 +319,10 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self.number_edit.setToolTip("الرقم الرسمي (SRT-2026-0001) بيتاخد مع أول ترحيل — والمسودة ليها رقم مؤقت")
         self.date_edit = _date_edit()
         self.date_edit.dateChanged.connect(self._on_date)
-        self.customer_edit = LookupEdit("اكتب كود أو اسم العميل…")
+        self.customer_edit = PartyEdit("اكتب كود أو اسم العميل… ثم Enter", self.service.customers,
+                                       columns=[("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة")])
         self.customer_edit.value_changed.connect(self._on_customer)
-        self.customer_button = self._small_button("🔍", self._find_customer)
+        self.customer_button = self._small_button("🔍", self.customer_edit.open_search)
         self.tax_no_edit = QLineEdit()
         self.tax_no_edit.setReadOnly(True)
         self.note_no_edit = QLineEdit()
@@ -558,8 +560,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
 
     # ---- الاختيارات ---------------------------------------------------------
     def _fill_header_choices(self) -> None:
-        self.customer_edit.set_items([(int(s["id"]), s["code"], f"{s['code']} — {s['name_ar']}")
-                                      for s in self._choices["customers"] if s["is_active"]])
+        self.customer_edit.set_party(None)
         for combo, rows, first in (
                 (self.wh_combo, [(f"{w['code']} — {w['name_ar']}", int(w["id"])) for w in self._choices["warehouses"]
                                  if w["is_active"] and not w["is_virtual"]], None),
@@ -635,7 +636,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         return str(self.currency_combo.currentData() or self._base)
 
     def _on_customer(self, customer_id: Any) -> None:
-        sup = next((s for s in self._choices["customers"] if s["id"] == customer_id), None)
+        sup = self.customer_edit.row() if customer_id else None
         self.tax_no_edit.setText((sup or {}).get("tax_reg_no") or ("—" if sup else ""))
         if self._editing() and sup:
             linked = [ln for ln in self._lines if ln.get("source_line_id")]
@@ -938,7 +939,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
             if ln.get("source_line_id"):
                 used[int(ln["source_line_id"])] = used.get(int(ln["source_line_id"]), Decimal("0")) +                     _dec(ln["qty"]) * self._factor_of(ln["item_id"], ln["unit_id"])
         customer = self.customer_edit.currentData()
-        dialog = InvoicePickerDialog(self.service, self, customers=self._choices["customers"], customer_id=customer,
+        dialog = InvoicePickerDialog(self.service, self, customer_id=customer,
                                      lock_customer=bool(customer and self._lines),
                                      stock_kind=self.kind_combo.currentData() or "invoice",
                                      currency_code=self._currency() if customer else None,
@@ -1249,16 +1250,6 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         if dialog.exec() and dialog.selected_id is not None:
             self.load(dialog.selected_id)
 
-    def _find_customer(self) -> None:
-        from app.ui.dialogs.lookup_dialog import LookupDialog
-
-        rows = [{"id": s["id"], "code": s["code"], "name_ar": s["name_ar"], "currency_code": s["currency_code"]}
-                for s in self._choices["customers"] if s["is_active"]]
-        dialog = LookupDialog("العملاء", [("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة")],
-                              rows, parent=self)
-        if dialog.exec() and dialog.selected_id is not None:
-            self.customer_edit.set_value(dialog.selected_id)
-
     def _find_item(self) -> None:
         from app.ui.dialogs.lookup_dialog import LookupDialog
 
@@ -1298,10 +1289,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self._filling = True
         try:
             self.date_edit.setDate(_qdate(record["return_date"]))
-            self.customer_edit.set_items([(int(s["id"]), s["code"], f"{s['code']} — {s['name_ar']}")
-                                          for s in self._choices["customers"] if s["is_active"]],
-                                         record["customer_id"],
-                                         f"{record.get('customer_code')} — {record.get('customer_name')}")
+            self.customer_edit.set_party(record["customer_id"])
             self.tax_no_edit.setText(record.get("customer_tax_no") or "—")
             self.number_edit.setText(return_label(record))
             self.note_no_edit.setText(record.get("customer_ref") or "")
@@ -1396,7 +1384,7 @@ class InvoicePickerDialog(QDialog):
                     "↩ هيرجع", "السعر"]
 
     def __init__(self, service: SalesReturnService, parent: QWidget | None = None, *,
-                 customers: list[dict], customer_id: int | None, lock_customer: bool, stock_kind: str,
+                 customer_id: int | None, lock_customer: bool, stock_kind: str,
                  currency_code: str | None, exclude_return_id: int | None, used: dict[int, Decimal]) -> None:
         super().__init__(parent)
         self.service = service
@@ -1417,14 +1405,12 @@ class InvoicePickerDialog(QDialog):
         self.resize(1100, 680)
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
-        self.customer = QComboBox()
-        self.customer.addItem("كل العملاء", None)
-        for s in customers:
-            if s["is_active"] or s["id"] == customer_id:
-                self.customer.addItem(f"{s['code']} — {s['name_ar']}", int(s["id"]))
-        index = self.customer.findData(customer_id)
-        self.customer.setCurrentIndex(max(index, 0))
-        self.customer.setEnabled(not lock_customer)
+        self.customer = PartyEdit("كل العملاء", service.customers,
+                                  columns=[("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة")])
+        self.customer.set_party(customer_id)
+        customer_find = self.customer.search_button()
+        for w in (self.customer, customer_find):
+            w.setEnabled(not lock_customer)
         if lock_customer:
             self.customer.setToolTip("المرتجع فيه أصناف من فواتير العميل ده — العميل مايتغيّرش")
         today = dt.date.today()
@@ -1435,6 +1421,8 @@ class InvoicePickerDialog(QDialog):
         for w, label in ((self.customer, "العميل"), (self.date_from, "من"), (self.date_to, "إلى")):
             top.addWidget(QLabel(label))
             top.addWidget(w, 2 if w is self.customer else 0)
+            if w is self.customer:
+                top.addWidget(customer_find)
         top.addWidget(self.keyword, 2)
         layout.addLayout(top)
 
@@ -1504,7 +1492,7 @@ class InvoicePickerDialog(QDialog):
         self.keyword.textChanged.connect(lambda _t: self._go(1))
         for w in (self.date_from, self.date_to):
             w.dateChanged.connect(lambda _d: self._go(1))
-        self.customer.currentIndexChanged.connect(lambda _i: self._go(1))
+        self.customer.value_changed.connect(lambda _v: self._go(1))
         self._rows: list[dict] = []
         self._go(1)
         self._update_picked()

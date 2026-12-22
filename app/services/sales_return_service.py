@@ -131,11 +131,15 @@ class SalesReturnService:
             int(i["id"]): [(int(i["unit_id"]), i["unit_name"], ONE)] for i in items}
         for u in inv.item_units():
             units.setdefault(int(u["item_id"]), []).append((int(u["unit_id"]), u["unit_name"], Decimal(u["factor"])))
-        return {"customers": inv.customer_choices(), "warehouses": inv.warehouse_choices(), "items": items,
+        return {"warehouses": inv.warehouse_choices(), "items": items,
                 "units": units, "tax_codes": inv.tax_codes(), "currencies": inv.currencies(),
                 "treasuries": inv.treasury_choices(), "banks": inv.bank_account_choices(),
                 "projects": inv.project_choices(), "base_currency": inv.base_currency(),
                 "reasons": self.repository.reasons()}
+
+    def customers(self, customer_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة العميل: كل العملاء (وقت البحث بس) أو عميل واحد."""
+        return self.invoices.customer_choices(customer_id=customer_id)
 
     def reasons(self) -> list[dict]:
         return self.repository.reasons()

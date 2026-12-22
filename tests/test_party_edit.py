@@ -183,3 +183,17 @@ def test_disabled_and_buttons(qapp, source, dialogs):
     button.click()
     edit.actions()[-1].trigger()
     assert len(dialogs) == 2
+
+
+def test_enter_elsewhere_in_dialog_does_not_search(qapp, source, dialogs):
+    from PySide6.QtWidgets import QDialog, QHBoxLayout, QLineEdit
+
+    dialog = QDialog()
+    row = QHBoxLayout(dialog)
+    edit, other = PartyEdit("العميل", source), QLineEdit()
+    for w in (edit, edit.search_button(), other):
+        row.addWidget(w)
+    dialog.show()
+    QTest.keyClick(other, Qt.Key_Return)
+    assert not dialogs and source.calls == []
+    dialog.close()

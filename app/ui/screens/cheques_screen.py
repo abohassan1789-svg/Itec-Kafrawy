@@ -67,6 +67,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, RIGHT, BaseScreen
 from app.ui.common.data_table import default_format
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, ltr, money
 
 OK_COLOR, BAD, MUTED, BLUE = "#087443", "#B91C1C", "#64748B", "#1D4ED8"
@@ -136,6 +137,15 @@ def _fill_entry(table: QTableWidget, rows: list[dict[str, Any]]) -> None:
 # ---------------------------------------------------------------------------
 # نافذة الخطوة (إيداع · تحصيل · رجوع · تظهير · رد · صرف · إلغاء · «تم التحصيل»)
 # ---------------------------------------------------------------------------
+def with_search(edit: QWidget, button: QWidget) -> QHBoxLayout:
+    """الخانة وجنبها 🔍."""
+    row = QHBoxLayout()
+    row.setSpacing(4)
+    row.addWidget(edit, 1)
+    row.addWidget(button)
+    return row
+
+
 class StepDialog(QDialog):
     """التاريخ (+ الحساب البنكي للإيداع · المورد للتظهير · المصاريف للتحصيل والرجوع) + القيد اللي هيتعمل."""
 
@@ -172,11 +182,10 @@ class StepDialog(QDialog):
             self.bank_edit.set_items(rows, rows[0][0] if rows else None)
             self.bank_edit.value_changed.connect(self._refresh)
             form.addRow("اتودع في *", self.bank_edit)
-        self.supplier_edit = LookupEdit("اكتب كود المورد أو اسمه… *")
+        self.supplier_edit = PartyEdit("اكتب كود المورد أو اسمه ثم Enter… *", self.service.suppliers, "الموردين")
         if event == "endorse":
-            self.supplier_edit.set_items(screen._supplier_rows())
             self.supplier_edit.value_changed.connect(self._refresh)
-            form.addRow("للمورد *", self.supplier_edit)
+            form.addRow("للمورد *", with_search(self.supplier_edit, self.supplier_edit.search_button()))
         self.fees_edit = QLineEdit()
         self.fees_edit.setLayoutDirection(Qt.LeftToRight)
         self.fees_edit.setPlaceholderText("0.00 (اختياري)")
@@ -340,7 +349,7 @@ class ChequesScreen(BaseScreen):
         self.pages = 1
         self.status = "all"
         self._last_query: tuple | None = None
-        self._choices: dict[str, Any] = {"parties": [], "suppliers": [], "banks": [], "bank_accounts": [],
+        self._choices: dict[str, Any] = {"banks": [], "bank_accounts": [],
                                          "projects": []}
         self._filling = False
         self._alerts: dict[str, Any] = {"rows": [], "total": 0}
@@ -419,9 +428,11 @@ class ChequesScreen(BaseScreen):
         top.addWidget(self.status_label)
         form.addRow("رقم المستند", top)
 
-        self.party_edit = LookupEdit(f"اكتب كود {self.kind.party_label} أو اسمه… *")
+        self.party_edit = PartyEdit(f"اكتب كود {self.kind.party_label} أو اسمه ثم Enter… *", self.service.parties,
+                                    "العملاء" if self.DIRECTION == "in" else "الموردين")
+        self.party_find = self.party_edit.search_button()
         self.party_edit.value_changed.connect(self._changed)
-        form.addRow(f"{self.kind.party_label} *", self.party_edit)
+        form.addRow(f"{self.kind.party_label} *", with_search(self.party_edit, self.party_find))
 
         self.cheque_no = QLineEdit()
         self.cheque_no.setMaxLength(30)
@@ -614,15 +625,7 @@ class ChequesScreen(BaseScreen):
         try:
             self._choices = self.service.choices()
         except Exception:  # noqa: BLE001 - الرسالة بتطلع مع تحميل القائمة
-            self._choices = {"parties": [], "suppliers": [], "banks": [], "bank_accounts": [], "projects": []}
-
-    def _party_rows(self) -> list[tuple[int, str, str]]:
-        return [(c["id"], c["code"], f"{c['code']} — {c['name_ar']}") for c in self._choices["parties"]
-                if c["is_active"]]
-
-    def _supplier_rows(self) -> list[tuple[int, str, str]]:
-        return [(c["id"], c["code"], f"{c['code']} — {c['name_ar']}") for c in self._choices["suppliers"]
-                if c["is_active"]]
+            self._choices = {"banks": [], "bank_accounts": [], "projects": []}
 
     def _bank_account_rows(self) -> list[tuple[int, str, str]]:
         return [(b["id"], b["code"], f"{b['bank_name']} — {b['code']}" +
@@ -642,8 +645,7 @@ class ChequesScreen(BaseScreen):
         rec = record or {}
         self._filling = True
         try:
-            self.party_edit.set_items(self._party_rows(), rec.get("party_id"),
-                                      f"{rec.get('party_code', '')} — {rec.get('party_name', '')}")
+            self.party_edit.set_party(rec.get("party_id"))
             if self.DIRECTION == "in":
                 self.bank_edit.set_items(self._bank_rows(), rec.get("drawer_bank_id"), rec.get("drawer_bank_name"))
             else:
@@ -827,7 +829,7 @@ class ChequesScreen(BaseScreen):
 
     # ---- الأوضاع ----------------------------------------------------------
     def editable_widgets(self) -> list[QWidget]:
-        return [self.date_edit, self.party_edit, self.cheque_no, self.bank_edit, self.amount_edit, self.due_edit,
+        return [self.date_edit, self.party_edit, self.party_find, self.cheque_no, self.bank_edit, self.amount_edit, self.due_edit,
                 self.description, self.project_edit]
 
     def _is_draft(self) -> bool:

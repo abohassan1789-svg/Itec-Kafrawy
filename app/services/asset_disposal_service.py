@@ -119,12 +119,15 @@ class AssetDisposalService:
 
     # ---- قراية للشاشة --------------------------------------------------------------
     def choices(self, disposal_id: int | None = None) -> dict[str, Any]:
-        """الخزائن والبنوك بالعملة الأساسية · العملاء (الآجل) · كود ض.ق.م · الأسباب · الأصول المتاحة."""
+        """الخزائن والبنوك بالعملة الأساسية · كود ض.ق.م · الأسباب · الأصول المتاحة."""
         return {"treasuries": [t for t in self.cash.treasury_choices() if t["is_base_currency"] and t["is_active"]],
                 "banks": [b for b in self.cash.bank_account_choices() if b["is_base_currency"] and b["is_active"]],
-                "customers": self.repository.customer_choices(),
                 "vat": self.repository.vat_code(), "reasons": REASONS,
                 "assets": self.available_assets(disposal_id)}
+
+    def customers(self, customer_id: int | None = None) -> list[dict[str, Any]]:
+        """عميل البيع الآجل: كلهم (وقت البحث بس) أو واحد."""
+        return self.repository.customer_choices(customer_id=customer_id)
 
     def available_assets(self, disposal_id: int | None = None) -> list[dict[str, Any]]:
         return self.repository.available_assets(disposal_id)
