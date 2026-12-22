@@ -362,3 +362,44 @@ def random_cash_entries(db, count=120, seed=3) -> None:
                        [entry, no, ids[code], max(amount, 0), max(-amount, 0), rng.choice([None, "", f"سطر {no}"])])
         if n % 8:
             db.execute("UPDATE acc.journal_entries SET status='posted' WHERE id=%s", [entry])
+
+
+def check_screen_pages(screen, module, monkeypatch, tmp_path, size: int | None = None) -> None:
+    """شاشة كشف / تقرير فاتحة على أكتر من صفحة: الأرقام في كل صفحة = أرقام التقرير كله، والرصيد المنقول = آخر رصيد
+    في الصفحة اللي قبلها، وتصدير الإكسل من آخر صفحة فيه كل السطور. ``size=None`` = 200 سطر (الافتراضي)."""
+    from openpyxl import load_workbook
+    from PySide6.QtWidgets import QFileDialog
+
+    if size is not None:
+        monkeypatch.setattr(module, "PAGE_SIZE", size)
+    size = size or 200
+    screen.run()
+    read = getattr(screen.service, "statement", None) or screen.service.report
+    full = read(page=1, page_size=None, **screen.filters())
+    totals = {k: v for k, v in full.items() if k not in ("rows", "page", "pages", "items")}
+    pages = screen.result["pages"]
+    assert pages > 1 and ("shown" not in full or pages == -(-full["shown"] // size))
+    lines, last_balance = [], None
+    for page in range(1, pages + 1):
+        if page > 1:
+            screen._go_page(page)
+        result, rows = screen.result, screen.table.rows
+        assert result["page"] == page and {k: result[k] for k in totals} == totals
+        assert screen.page_label.text() == f"صفحة {page} من {pages}"
+        carry = [r["balance"] for r in rows if r["kind"] == "carry"]
+        assert carry in ([], [last_balance]) and (page == 1 or last_balance is None or carry)
+        shown = [r for r in rows if r["kind"] == "line"]
+        if "items" in result:                                  # التفصيلي: الصفحة بالحركات، والفاتورة سطر لكل صنف
+            assert len(shown) >= size or page == pages
+        else:
+            assert len(shown) == size or page == pages
+        last_balance = shown[-1].get("balance")
+        lines += shown
+    whole = [r for r in full["rows"] if r["kind"] == "line"]
+    # (``first`` = لون أول سطر في المستند — والمستند المقسوم على صفحتين بيبدأ من جديد في التانية)
+    assert [{k: v for k, v in r.items() if k not in ("id", "first")} for r in lines] == [
+        {k: v for k, v in r.items() if k not in ("id", "first")} for r in whole]
+    target = tmp_path / "all_pages.xlsx"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a, **_k: (str(target), ""))
+    screen.export_excel()                                      # وهي على آخر صفحة
+    assert load_workbook(target).active.max_row == len(full["rows"]) + 1

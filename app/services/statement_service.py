@@ -27,7 +27,7 @@ from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
 
 PERM = "acc.account_statement"
-PAGE_SIZE = 1000
+PAGE_SIZE = 200                 # رسم الصفحة سريع — الإجماليات والطباعة والتصدير على كل السطور (2026-12-22)
 ZERO = Decimal("0")
 
 # النوع ← (عربي، أيقونة، عمود السطر للطرف أو None = بالحساب)

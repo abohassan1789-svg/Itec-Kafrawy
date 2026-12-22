@@ -30,7 +30,7 @@ from app.services.permission_service import PermissionService
 from app.services.statement_service import doc_label, fc_note
 
 PERM = "rep.general_ledger"
-PAGE_SIZE = 1000
+PAGE_SIZE = 200                 # رسم الصفحة سريع — الإجماليات والطباعة والتصدير على كل السطور (2026-12-22)
 ZERO = Decimal("0")
 LEVELS = (1, 2, 3, 4)
 PARTY_NAMES = {"customer": "عميل", "supplier": "مورد", "employee": "موظف", "partner": "شريك"}

@@ -378,7 +378,8 @@ def test_all_customers(env):
     assert ls[-1]["balance"] == ALL_END and res["cheques_total"] == 200
     assert res["cheques"][0]["customer_name"] == "شركة النور للمقاولات"
     assert len(lines_of(service.statement(None, Y0, Y1, search="الرواد"))) == 1        # البحث باسم العميل
-    assert service.currencies() == ["EGP", "USD"] and [p["code"] for p in service.projects()] == ["PRJ-A"]
+    # الكل = كل العملات المتسجّلة ولو مالهاش حركة (قرار المستخدم 2026-12-22) — الأساسية الأول
+    assert service.currencies() == ["EGP", "EUR", "USD"] and [p["code"] for p in service.projects()] == ["PRJ-A"]
     det = detail.statement(None, Y0, Y1)
     assert (det["prev"], det["end"]) == (res["prev"], res["end"])
     assert det["prev"] + det["value"] - det["cash"] - det["bank"] == det["end"]
@@ -601,6 +602,38 @@ def test_screen_columns(env, monkeypatch, tmp_path, detail):
     finally:
         screen.close()
         screen.deleteLater()
+
+def test_currency_without_moves_says_so(env):
+    """فلتر «الكل» فيه كل العملات المتسجّلة ← اللي مالهاش حركة رسالتها عن العملة دي بس."""
+    screen = make_screen(env)
+    try:
+        screen.currency_combo.setCurrentIndex(screen.currency_combo.findData("EUR"))
+        assert screen.currency_combo.currentData() == "EUR" and screen.result["lines"] == 0
+        assert "مفيش حركات مترحّلة بعملة EUR" in screen.count_label.text()
+        assert screen.result["end"] == 0 and env["shown"] == []
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_screen_shows_200_lines_a_page(env, monkeypatch, tmp_path, detail):
+    """الشاشة 200 سطر في الصفحة، والإجماليات والتصدير على كل السطور (2026-12-22) — لطرف واحد وللكل."""
+    from app.ui.screens import cash_statement_screen
+    from tests.helpers import check_screen_pages
+
+    entry(env["db"], "2026-08-01", "قيد بسطور كتير", [("1103", 1, 0, env["cus"])] * 205 + [("4101", 0, 205)])
+    screen = make_screen(env, detail)
+    try:
+        screen.from_edit.setDate(screen.from_edit.date().__class__(2026, 1, 1))
+        screen.to_edit.setDate(screen.to_edit.date().__class__(2026, 12, 31))
+        for target in (env["cus"], 0):
+            screen.customer_edit.set_value(target)
+            check_screen_pages(screen, cash_statement_screen, monkeypatch, tmp_path)
+    finally:
+        screen.close()
+        screen.deleteLater()
+
 
 def test_screen_export_permission(env):
     db = env["db"]

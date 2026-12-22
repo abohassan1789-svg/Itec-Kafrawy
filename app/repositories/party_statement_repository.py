@@ -175,15 +175,13 @@ class PartyStatementRepository(CashStatementRepository):
         return self._x(ex).fetch_one(f"SELECT h.* FROM ({HOLDERS[self.PARTY]}) h WHERE h.id = %s", [holder_id])
 
     def currencies(self, holder_id: int | None = None, ex: Executor | None = None) -> list[str]:
-        """عملات حركات الطرف (أو كل الأطراف من النوع ده) في كل الفترات — العملة الأساسية الأول."""
-        rows = self._x(ex).fetch_all(
-            f"SELECT DISTINCT {self.LINE_CURRENCY} AS code FROM acc.journal_lines l "
-            "JOIN acc.journal_entries e ON e.id = l.entry_id "
-            f"WHERE l.{self.PARTY}_id IS NOT NULL AND (%(c)s::int IS NULL OR l.{self.PARTY}_id = %(c)s)",
-            {"c": holder_id})
-        base = self._x(ex).fetch_value("SELECT code FROM core.currencies WHERE is_base")
-        codes = sorted(r["code"] for r in rows if r["code"])
-        return sorted(codes, key=lambda c: c != base)
+        """عملات حركات الطرف في كل الفترات — ولكل الأطراف: كل العملات المتسجّلة من غير مسح الحركات (قرار المستخدم
+        2026-12-22) — العملة الأساسية الأول."""
+        used = "" if holder_id is None else (
+            f"WHERE c.code IN (SELECT {self.LINE_CURRENCY} FROM acc.journal_lines l "
+            f"JOIN acc.journal_entries e ON e.id = l.entry_id WHERE l.{self.PARTY}_id = %(c)s) ")
+        return [r["code"] for r in self._x(ex).fetch_all(
+            f"SELECT c.code FROM core.currencies c {used}ORDER BY c.is_base DESC, c.code", {"c": holder_id})]
 
     def projects(self, holder_id: int | None = None, ex: Executor | None = None) -> list[dict]:
         """أوامر التوريد اللي عليها حركة للطرف (ولكل الأطراف: أي أمر عليه حركة) + بتاعة العميل نفسه."""

@@ -32,7 +32,7 @@ from app.services.permission_service import PermissionService
 from app.services.purchase_report_service import PurchaseReportService
 
 PERM = "rep.sales_report"
-PAGE_SIZE = 1000
+PAGE_SIZE = 200                 # رسم الصفحة سريع — الإجماليات والطباعة والتصدير على كل السطور (2026-12-22)
 ZERO = Decimal("0")
 DOC_KINDS = {"sale": "مبيعات", "return": "مرتجعات", "fake": "صرف وهمي"}
 BUCKETS = ("sale", "return", "fake")

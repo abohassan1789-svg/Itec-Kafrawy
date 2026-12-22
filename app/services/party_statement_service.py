@@ -43,7 +43,7 @@ class PartyStatementService(CashStatementService):
         return [row] if row else []
 
     def currencies(self, holder_id: int | None = None) -> list[str]:  # type: ignore[override]
-        """عملات حركات الطرف أو كل الأطراف (الأساسية الأول) — فلتر العملة بيفلتر الحركات مش الأطراف."""
+        """عملات حركات الطرف — أو كل العملات المتسجّلة في «الكل» (الأساسية الأول). الفلتر على الحركات مش الأطراف."""
         PermissionService.require(f"{self.PERM}.view")
         return self.repository.currencies(int(holder_id) if holder_id else None)
 

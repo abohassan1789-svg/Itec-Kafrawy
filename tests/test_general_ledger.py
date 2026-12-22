@@ -526,6 +526,22 @@ def test_screen(env, monkeypatch, tmp_path):
         screen.deleteLater()
 
 
+def test_screen_shows_200_lines_a_page(env, monkeypatch, tmp_path):
+    """200 سطر في الصفحة، والإجماليات والتصدير على كل السطور (2026-12-22)."""
+    from app.ui.screens import general_ledger_screen
+    from tests.helpers import check_screen_pages
+
+    entry(env["db"], "2026-11-20", "قيد بسطور كتير",
+          [("1103", 1, 0, {"customer": env["cus"]})] * 205 + [("4101", 0, 205)])
+    screen = make_screen(env)
+    try:
+        set_period(screen)
+        check_screen_pages(screen, general_ledger_screen, monkeypatch, tmp_path)
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
 def test_screen_export_permission(env):
     db = env["db"]
     admin_id = one(db, "SELECT id FROM sec.app_users WHERE username = %s", DEFAULT_ADMIN_USERNAME)

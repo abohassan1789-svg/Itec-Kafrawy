@@ -228,6 +228,7 @@ class PartyStatementScreen(PrintableCashStatementScreen):
         if not res["lines"] and not res["filtered"]:
             last = res.get("last_move")
             hint = (f"آخر حركة {ltr(last.strftime('%d-%m-%Y'))} — غيّر «من» / «إلى»" if last
+                    else f"مفيش حركات مترحّلة بعملة {res['currency']}" if res.get("currency")
                     else "مفيش حركات مترحّلة خالص")
             self.count_label.setText(f"⚠ مفيش حركة {who} في الفترة دي · {hint}")
         else:

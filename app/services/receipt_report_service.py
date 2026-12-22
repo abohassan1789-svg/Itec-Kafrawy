@@ -28,7 +28,7 @@ from app.services.general_ledger_service import last_two_months
 from app.services.permission_service import PermissionService
 
 PERM = "rep.receipt_vouchers_report"
-PAGE_SIZE = 1000
+PAGE_SIZE = 200                 # رسم الصفحة سريع — الإجماليات والطباعة والتصدير على كل السطور (2026-12-22)
 SOURCE_KINDS = {"treasury": "خزنة", "bank": "بنك"}
 MONEY = ("amount", "advance", "fx_diff")
 
