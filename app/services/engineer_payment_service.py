@@ -178,16 +178,18 @@ class EngineerPaymentService:
     def preview(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         """سطور القيد اللي هيتعمل — أي نقص ← ``BusinessError`` بالعربي."""
         PermissionService.require(f"{self.PERM}.view")
-        built = self.posting.build(DOC, self._posting_lines(self._clean(data)))
+        clean = self._clean(data)
+        built = self.posting.build(DOC, self._posting_lines(clean))
+        name = (self.engineers.get_engineer(clean["engineer_id"]) or {}).get("name_ar")
         accounts = self.posting.repository.accounts([x["account_id"] for x in built], ex=self.db)
         return [{"account_code": accounts[x["account_id"]]["code"], "account_name": accounts[x["account_id"]]["name_ar"],
-                 "on_engineer": x["engineer_id"] is not None, "debit": x["debit"], "credit": x["credit"]} for x in built]
+                 "engineer_name": name if x["engineer_id"] else None, "debit": x["debit"], "credit": x["credit"]} for x in built]
 
     def entry_lines(self, payment_id: int) -> list[dict[str, Any]]:
         """سطور القيد المترحّل بنفس شكل ``preview``."""
         PermissionService.require(f"{self.PERM}.view")
         entry = self.posting.entry_for(DOC, int(payment_id))
-        return [{**line, "on_engineer": line.get("engineer_id") is not None} for line in (entry or {}).get("lines") or []]
+        return [{**line, "engineer_name": line.get("party_name")} for line in (entry or {}).get("lines") or []]
 
     # ---- حفظ المسودة --------------------------------------------------------------------------
     @staticmethod

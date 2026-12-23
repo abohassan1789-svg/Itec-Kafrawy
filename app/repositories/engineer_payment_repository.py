@@ -48,7 +48,7 @@ class EngineerPaymentRepository:
     def earned(self, engineer_id: int) -> list[dict]:
         """اللي اتسجل له من القيود المترحّلة، الأقدم الأول (الخصم بالسالب) — مجموعه = «المستحق» في كروت المهندسين."""
         return self.db.fetch_all("""
-            SELECT x.*, o.code AS order_code
+            SELECT x.*, o.code AS order_code, o.name AS order_name
               FROM (SELECT j.id, j.entry_date, j.source_type, j.source_id, coalesce(j.source_no, j.entry_no) AS number,
                            sum(CASE WHEN j.source_type = ANY(%s) THEN l.credit - l.debit ELSE l.credit END) AS amount
                       FROM acc.journal_lines l JOIN acc.journal_entries j ON j.id = l.entry_id

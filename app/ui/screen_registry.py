@@ -229,6 +229,12 @@ def _engineer_commissions() -> QWidget:
     return EngineerCommissionsScreen()
 
 
+def _engineer_payments() -> QWidget:
+    from app.ui.screens.engineer_payments_screen import EngineerPaymentsScreen
+
+    return EngineerPaymentsScreen()
+
+
 def _sales_invoices() -> QWidget:
     from app.ui.screens.sales_invoices_screen import SalesInvoicesScreen
 
@@ -596,6 +602,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "projects": _projects,
     "sales_engineers": _sales_engineers,
     "engineer_commissions": _engineer_commissions,
+    "engineer_payments": _engineer_payments,
     "sales_invoices": _sales_invoices,
     "sales_returns": _sales_returns,
     "fake_dispatches": _fake_dispatches,

@@ -61,7 +61,7 @@ def test_place_and_actions():
     assert target.action_codes() == ("view", "create", "edit", "save", "delete", "export", "post", "unpost") or \
         set(target.action_codes()) == {"view", "create", "edit", "save", "delete", "export", "post", "unpost"}
     group = next(g for s in reg.SECTIONS if s.id == "sales" for g in s.groups if g.title == "مهندسين المبيعات")
-    assert [t.code for t in group.targets] == ["sales_engineers", "engineer_commissions"]
+    assert [t.code for t in group.targets] == ["sales_engineers", "engineer_commissions", "engineer_payments"]
 
 
 def test_new_commission_from_pick_to_post(job, screen, shown):
@@ -87,7 +87,7 @@ def test_new_commission_from_pick_to_post(job, screen, shown):
     screen.save()
     assert shown[-1] == "saved" and screen.mode == "view"
     assert "مسودة" in screen.status_label.text() and screen.post_button.isEnabled() and not screen.unpost_button.isEnabled()
-    screen.post_commission()
+    screen.post_document()
     assert "EC-2026-00001" in shown[-1] and screen.number_edit.text() == "EC-2026-00001"
     assert not screen.post_button.isEnabled() and screen.unpost_button.isEnabled() and not screen.edit_button.isEnabled()
     assert not screen.delete_button.isEnabled()
@@ -97,11 +97,11 @@ def test_new_commission_from_pick_to_post(job, screen, shown):
 def test_post_without_saving_first(job, screen, shown):
     fill(screen, job["eng"], job["pid"])
     shown.answer = False
-    screen.post_commission()
+    screen.post_document()
     assert "15,000.00" in shown[-1] and "أحمد علي" in shown[-1]                            # السؤال فيه لمين وكام
     assert one(job["db"], "SELECT count(*) FROM sales.engineer_commissions") == 0 and screen.mode == "new"
     shown.answer = True
-    screen.post_commission()
+    screen.post_document()
     assert (screen.mode, screen.current_record["commission_no"]) == ("view", "EC-2026-00001")
 
 
@@ -115,7 +115,7 @@ def test_explanation_of_a_deduction_is_on_the_screen(job, screen):
     text = screen.why_label.text()
     assert "خصم 1,500.00" in text and "هتتخصم من رصيده" in text
     assert screen.difference_table.rowCount() == 1 and "-1,500.00" in screen.difference_table.item(0, 6).text()
-    screen.post_commission()
+    screen.post_document()
     assert "خصم 1,500.00" in screen.why_label.text()                                       # وبعد الترحيل من المحفوظ
     assert [screen.entry_table.item(r, 3).text() for r in range(2)] == ["900.00", ""]
     screen.tabs.setCurrentIndex(2)
@@ -164,10 +164,10 @@ def test_changed_figures_on_a_saved_draft(job, screen, shown):
     screen.load(cid)
     sale(job, pid, "2026-01-28", 100000)
     shown.answer = True
-    screen.post_commission()
+    screen.post_document()
     assert [c["label"] for c in job["changes"][-1]] == ["الإيراد", "ربح الفترة", "نسبة الفترة", "القيمة"]
     assert (screen.current_record["status"], cards(screen)["total"]) == ("draft", "18,000.00")   # اتحدّثت ومااترحّلتش
-    screen.post_commission()
+    screen.post_document()
     assert screen.current_record["status"] == "posted"
 
 
@@ -175,10 +175,10 @@ def test_changed_figures_while_typing(job, screen, shown):
     db, pid = job["db"], job["pid"]
     fill(screen, job["eng"], pid)
     sale(job, pid, "2026-01-28", 100000)
-    screen.post_commission()
+    screen.post_document()
     assert job["changes"] and screen.mode == "new" and cards(screen)["total"] == "18,000.00"
     assert one(db, "SELECT count(*) FROM sales.engineer_commissions") == 0
-    screen.post_commission()
+    screen.post_document()
     assert screen.current_record["status"] == "posted"
 
 
@@ -187,7 +187,7 @@ def test_unpost_cancel_and_delete(job, screen, shown):
     cid = draft(db, pid, JAN)
     service(db).post(cid)
     screen.load(cid)
-    screen.unpost_commission()
+    screen.unpost_document()
     assert screen.current_record["status"] == "draft" and "EC-2026-00001" in shown[-1]
     assert screen.delete_button.text() == "إلغاء الحركة" and screen.delete_button.isEnabled()
     screen.delete()
@@ -218,7 +218,7 @@ def test_another_device_changed_it(job, screen, shown):
     screen.cancel()
     service(db).post(cid)
     shown.answer = True
-    screen.post_commission()                                                               # الشاشة فاكراها مسودة
+    screen.post_document()                                                               # الشاشة فاكراها مسودة
     assert "جهاز تاني" in shown[-1] and screen.current_record["status"] == "posted"        # واتحدّثت لوحدها
 
 

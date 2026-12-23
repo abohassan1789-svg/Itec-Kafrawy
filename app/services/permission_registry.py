@@ -208,13 +208,17 @@ SECTIONS: tuple[Section, ...] = (
                    actions=("view", "create", "edit", "save", "delete", "export")),
         ), icon="📋"),
         # مهندسين المبيعات (المرحلة 12ب — النموذج 1 من غير القايمة، اختيار المستخدم 2026-12-23): البحث بنافذة F1 ·
-        # رصيد أول المدة بيترحّل مع «حفظ» · شاشة السداد هتتضاف هنا.
+        # رصيد أول المدة بيترحّل مع «حفظ».
         Group("مهندسين المبيعات", (
             Target("sales_engineers", "مهندسين المبيعات", "Sales Engineers", icon="👷",
                    actions=("view", "create", "edit", "save", "delete", "export")),
             # صرف النسب (2026-12-23 — النموذج 4 «زي شاشة المصروفات»): استحقاق على حساب المهندس من غير فلوس ·
             # «حذف» = مسح المسودة أو إلغاء الحركة اللي خدت رقم.
             Target("engineer_commissions", "صرف نسب مهندسين المبيعات", "Engineer Commissions", icon="💼",
+                   actions=("view", "create", "edit", "save", "delete", "export", "post", "unpost")),
+            # السداد (2026-12-23 — النموذج 1 «زي شاشة صرف النسب»): دفعات من خزنة أو بنك · أكبر من المتبقي أو الخزنة مش
+            # مكفية ← تنبيه بس · «حذف» = مسح المسودة أو إلغاء السداد اللي خد رقم.
+            Target("engineer_payments", "سداد مهندسين المبيعات", "Engineer Payments", icon="💵",
                    actions=("view", "create", "edit", "save", "delete", "export", "post", "unpost")),
         ), icon="👷"),
     )),

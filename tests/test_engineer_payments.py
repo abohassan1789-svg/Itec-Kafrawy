@@ -2,7 +2,6 @@
 إلغاء الترحيل والإلغاء والمسح · جهازين في نفس اللحظة · الكشوف والكروت والربحية · منع إلغاء صرف اتسدد منه."""
 from __future__ import annotations
 
-import datetime as dt
 from decimal import Decimal as M
 
 import psycopg
@@ -18,7 +17,7 @@ from tests.helpers import raw_close_year
 from tests.test_engineer_commission_posting import at_once
 from tests.test_engineer_commission_posting import paid as commission
 from tests.test_engineer_commissions import (  # noqa: F401
-    D, FEB, JAN, device2, env, job, one, order, qapp, sale, while_open,
+    D, FEB, JAN, device2, env, job, one, order, qapp, sale,
 )
 from tests.test_engineer_commissions import service as commissions
 from tests.test_sales_engineers import engineer
@@ -501,3 +500,22 @@ def test_statements_show_the_payment(owed):
     assert GeneralLedgerService(db).statement(date_from=start, date_to=end, party_kind="engineer", party_id=e)["end"] == -9000
     totals = SalesEngineerService(db).overview()["totals"]
     assert (totals["due"], totals["paid"], totals["left"]) == (15000, 6000, 9000)
+
+
+def test_treasury_bank_and_cash_flow_show_the_payment(owed):
+    from app.services.bank_statement_service import BankStatementService
+    from app.services.cash_flow_service import CashFlowService
+    from app.services.treasury_statement_service import TreasuryStatementService
+
+    db, e = owed["db"], owed["eng"]
+    start, end = D(2026, 1, 1), D(2026, 12, 31)
+    before = CashFlowService(db).report(start, end)
+    pay(db, e, 6000)
+    pay(db, e, 4000, source_kind="bank", source_id=bank(db))
+    for report, amount, no in ((TreasuryStatementService(db).statement(treasury(db), start, end), 6000, "EP-2026-00001"),
+                               (BankStatementService(db).statement(bank(db), start, end), 4000, "EP-2026-00002")):
+        row = next(r for r in report["rows"] if no in map(str, r.values()))
+        assert row["credit"] == amount and row["party"] == "أحمد علي"
+    after = CashFlowService(db).report(start, end)
+    assert (after["payments"] - before["payments"], after["difference"]) == (10000, 0)
+    assert {r["activity"] for r in after["rows"] if "EP-2026" in str(r.get("source_no"))} == {"op"}
