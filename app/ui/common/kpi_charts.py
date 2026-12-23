@@ -4,8 +4,8 @@
   جوه ``ChartPanel``: عنوان وسطر توضيح ومفتاح ألوان ورسالة مكان الرسم لو مفيش حاجة تترسم.
 * الزمن ماشي من اليمين للشمال زي الكلام: الأقدم على اليمين.
 * القيمة بتظهر بالماوس أو بالأسهم والرسم محدّد، وكل القيم مكتوبة في وصف الرسم لقارئ الشاشة.
-* المعنى مابيعتمدش على اللون لوحده: السلسلة التانية مخططة · السالب تحت الصفر وبعلامته · أجزاء الحلقة بنسبها ·
-  شهور الفترة المختارة مظللة وخطها عريض.
+* المعنى مابيعتمدش على اللون لوحده: السلسلة التانية بخطوط مايلة والتالتة بخطوط بالعرض · السالب تحت الصفر
+  وبعلامته · أجزاء الحلقة بنسبها · شهور الفترة المختارة مظللة وخطها عريض.
 * النصوص كلها بالعربية الفصحى.
 """
 from __future__ import annotations
@@ -34,6 +34,7 @@ MARKED = QColor(19, 122, 56, 20)
 UNITS = ((10 ** 12, "تريليون"), (10 ** 9, "مليار"), (10 ** 6, "مليون"), (10 ** 3, "ألف"))
 WAITING, NOT_COUNTED = "جارٍ الحساب…", "لم يُحسب"
 MAX_BAR, BAR_GAP = 22, 2
+PATTERNS = (None, Qt.BDiagPattern, Qt.HorPattern)      # نقشة كل سلسلة بترتيبها في الرسم والمفتاح
 
 
 def quoted(names) -> str:  # noqa: ANN001
@@ -72,10 +73,10 @@ def _font(widget: QWidget, size: int = 12, weight=QFont.DemiBold) -> QFont:  # n
     return font
 
 
-def _fill(painter: QPainter, shape: QPainterPath, color: str, striped: bool = False) -> None:
+def _fill(painter: QPainter, shape: QPainterPath, color: str, series: int = 0) -> None:
     painter.fillPath(shape, QColor(color))
-    if striped:
-        painter.fillPath(shape, QBrush(QColor(255, 255, 255, 150), Qt.BDiagPattern))
+    if PATTERNS[series] is not None:
+        painter.fillPath(shape, QBrush(QColor(255, 255, 255, 150), PATTERNS[series]))
 
 
 def _bar(rect: QRectF, end: str) -> QPainterPath:
@@ -93,9 +94,9 @@ def _bar(rect: QRectF, end: str) -> QPainterPath:
 class Swatch(QWidget):
     """مربّع مفتاح الألوان بنفس شكل السلسلة في الرسم."""
 
-    def __init__(self, color: str, striped: bool = False) -> None:
+    def __init__(self, color: str, series: int = 0) -> None:
         super().__init__()
-        self.color, self.striped = color, striped
+        self.color, self.series = color, series
         self.setFixedSize(13, 13)
 
     def paintEvent(self, _event) -> None:  # noqa: ANN001, N802 - Qt
@@ -103,7 +104,7 @@ class Swatch(QWidget):
         path.addRoundedRect(QRectF(self.rect()), 3, 3)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        _fill(painter, path, self.color, self.striped)
+        _fill(painter, path, self.color, self.series)
 
 
 class Chart(QWidget):
@@ -260,7 +261,7 @@ class MonthColumns(Chart):
             for i, value in enumerate(values):
                 if value:
                     tone = LOSS if value < 0 and len(self.series) == 1 else color
-                    _fill(painter, _bar(self.bar(s, i), "top" if value > 0 else "bottom"), tone, striped=s == 1)
+                    _fill(painter, _bar(self.bar(s, i), "top" if value > 0 else "bottom"), tone, s)
         for i, text in enumerate(self.month_labels()):
             slot = self.slot(i)
             painter.setFont(_font(self, weight=QFont.ExtraBold if self.marked[i] else QFont.DemiBold))
@@ -467,22 +468,23 @@ class ChartPanel(QFrame):
         self.hint.setText(text)
         self.hint.setVisible(bool(text))
 
-    def set_legend(self, keys) -> None:  # noqa: ANN001 - (العنوان، اللون) والتانية مخططة
+    def set_legend(self, keys) -> None:  # noqa: ANN001 - (العنوان، اللون) بترتيب السلاسل في الرسم
         while self.keys.count() > 1:
             widget = self.keys.takeAt(0).widget()
             widget.hide()
             widget.deleteLater()
         for i, (title, color) in enumerate(keys):
-            self.keys.insertWidget(2 * i, Swatch(color, striped=i == 1))
+            self.keys.insertWidget(2 * i, Swatch(color, i))
             self.keys.insertWidget(2 * i + 1, label(title, "#182334", 13, False))
         self.legend.setVisible(bool(keys))
 
 
 class MonthsPanel(ChartPanel):
-    """أعمدة آخر 12 شهر لكارت أو أكتر (``KpiDashboardService._chart``). ``colors`` = لون كل كارت."""
+    """أعمدة آخر 12 شهر لكارت أو أكتر (``KpiDashboardService._chart``). ``colors`` = لون كل كارت ·
+    ``note`` = توضيح من الشاشة بعد سطر الشهور."""
 
     def __init__(self, title: str, colors: dict[str, str], height: int = 215, framed: bool = True) -> None:
-        self.colors, self.HEIGHT = colors, height
+        self.colors, self.HEIGHT, self.note = colors, height, ""
         super().__init__(title, framed)
 
     def _content(self) -> QWidget:
@@ -496,7 +498,7 @@ class MonthsPanel(ChartPanel):
             span += f" (حتى {f.date_to:%d/%m/%Y})"
         note = "".join(f"\nلا تظهر «{CARDS[key].title}»: {' '.join(WHY_BLOCKED[key][name] for name in names)}"
                        for key, names in result["blocked"].items()) if series else ""
-        self.set_hint(f"{span}، وشهور الفترة المختارة مظللة.{note}")
+        self.set_hint(f"{span}، وشهور الفترة المختارة مظللة.{self.note}{note}")
         if not series:
             self.set_hint("")
             self.say("\n".join(dict.fromkeys(blocked_text(key, names) for key, names in result["blocked"].items())))

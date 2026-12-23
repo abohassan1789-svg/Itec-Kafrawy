@@ -3,7 +3,8 @@
 * كل طلب ليه **اتصال لوحده** بيتقفل معاه: اتصال الشاشات مايستناش، والاتصال الجديد أسرع من المفتوح من شوية.
 * طلب جديد أو ``stop`` بيلغي اللي قبله: الاستعلام الشغال بيقف على السيرفر، والـ transaction بترجع، والاتصال يتقفل.
 * نتيجة طلب اتلغى عمرها ما بتوصل للشاشة، حتى لو كانت خرجت من الخيط قبل الإلغاء.
-* ``pool`` = الطابور: خيط واحد لكل طابور، فالتفاصيل (``details``) مابتستناش الكروت (``cards``) اللي لسه بتتحسب.
+* ``pool`` = الطابور: خيط واحد لكل طابور، فالتفاصيل (``details``) مابتستناش الكروت (``cards``) اللي لسه بتتحسب،
+  ولا شاشة بتستنى حساب شاشة تانية (``map``).
 """
 from __future__ import annotations
 
@@ -16,7 +17,6 @@ from threading import Event, Thread
 from PySide6.QtCore import QObject, Qt, QThreadPool, Signal, Slot
 from PySide6.QtWidgets import QApplication
 
-from app.config.settings import Settings
 from app.database.db import Database
 from app.services.kpi_dashboard_service import KpiDashboardService
 
@@ -38,13 +38,13 @@ class _Signals(QObject):
 class _Run:
     """طلب واحد. مابيلمسش أي عنصر ظاهر — كله بالإشارات."""
 
-    def __init__(self, settings: Settings, job: Job) -> None:
-        self.db, self.job = Database(settings), job
+    def __init__(self, service: KpiDashboardService, job: Job) -> None:
+        self.db, self.job, self.service = Database(service.db.settings), job, type(service)
         self.signals = _Signals()
         self.cancelled = Event()
 
     def _results(self):  # noqa: ANN202
-        yield from self.job(KpiDashboardService(self.db))
+        yield from self.job(self.service(self.db))
 
     def work(self) -> None:
         kind, payload = "done", None
@@ -79,9 +79,9 @@ class KpiFeed(QObject):
     done = Signal()
     failed = Signal(object)
 
-    def __init__(self, settings: Settings, parent: QObject | None = None, pool: str = "cards") -> None:
+    def __init__(self, service: KpiDashboardService, parent: QObject | None = None, pool: str = "cards") -> None:
         super().__init__(parent)
-        self.settings, self.pool = settings, pool
+        self.service, self.pool = service, pool
         self._run: _Run | None = None
 
     @property
@@ -89,9 +89,9 @@ class KpiFeed(QObject):
         return self._run is not None
 
     def start(self, job: Job) -> None:
-        """``job`` بتاخد service باتصال الطلب نفسه وبترجع النتايج واحدة ورا التانية."""
+        """``job`` بتاخد service من نفس النوع (= نفس صلاحية الشاشة) باتصال الطلب نفسه، وبترجع النتايج واحدة ورا التانية."""
         self.stop()
-        self._run = run = _Run(self.settings, job)
+        self._run = run = _Run(self.service, job)
         run.signals.event.connect(self._receive, Qt.QueuedConnection)
         _pool(self.pool).start(run.work)
 

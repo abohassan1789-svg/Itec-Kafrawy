@@ -405,6 +405,7 @@ SECTIONS: tuple[Section, ...] = (
         Group(None, (
             Target("daily_summary", "ملخص اليوم", "Daily Summary", icon="📊", actions=("view", "export")),
             Target("kpi_dashboard", "المؤشرات الإجمالية", "KPI Overview", icon="📈", actions=("view",)),
+            Target("kpi_map", "خريطة البضاعة والنقدية", "Goods & Cash Map", icon="🗺️", actions=("view",)),
         )),
     )),
     Section("sys", "النظام والصلاحيات", "System & Security", "🔐", bottom=True, groups=(

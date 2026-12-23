@@ -21,8 +21,10 @@ from app.services.errors import PermissionDenied
 from app.services.kpi_dashboard_service import CARDS, TRADE_CHART, KpiDashboardService, KpiFilters, chart_months
 from app.ui.common import kpi_feed
 from app.ui.common.theme import apply_app_theme
-from app.ui.screens import kpi_dashboard_screen as mod
-from app.ui.screens.kpi_dashboard_screen import KpiDashboardScreen, columns_for, detail, error_text, periods
+from app.ui.dialogs.kpi_detail_dialog import error_text
+from app.ui.screens import kpi_screen_base as mod
+from app.ui.screens.kpi_dashboard_screen import KpiDashboardScreen, columns_for
+from app.ui.screens.kpi_screen_base import detail, periods
 from tests.test_customer_receipt_allocations import env as trade, qapp
 from tests.test_kpi_dashboard import cards, env
 
@@ -284,6 +286,21 @@ def laid_out(screen):
     raise AssertionError("التخطيط ماثبتش")
 
 
+def check_texts(screen, where):
+    """مفيش كلام مقصوص ولا خارج من الشاشة."""
+    view = screen.scroll.viewport()
+    for widget in screen.findChildren(QLabel) + screen.findChildren(QPushButton):
+        if not widget.isVisible() or not widget.text():
+            continue
+        note = (*where, widget.text())
+        assert widget.width() >= widget.minimumSizeHint().width(), note
+        if isinstance(widget, QLabel) and widget.wordWrap():
+            assert widget.height() >= widget.heightForWidth(widget.width()), note
+        if view.isAncestorOf(widget):
+            left = widget.mapTo(view, widget.rect().topLeft()).x()
+            assert left >= 0 and left + widget.width() <= view.width(), note
+
+
 def check_sizes():
     """بيشتغل في عملية لوحده بخطوط ويندوز الحقيقية (offscreen مافيهوش خطوط ← المقاسات فيه مالهاش معنى)."""
     from types import SimpleNamespace
@@ -321,16 +338,7 @@ def check_sizes():
             widths = [c.width() for c in placed[:-1]]
             assert max(widths) - min(widths) <= 2, where                                       # أعمدة متساوية
             assert placed[-1].x() == min(c.x() for c in placed), where                         # الأخير بيكمّل صفّه
-            for widget in screen.findChildren(QLabel) + screen.findChildren(QPushButton):
-                if not widget.isVisible() or not widget.text():
-                    continue
-                note = (*where, widget.text())
-                assert widget.width() >= widget.minimumSizeHint().width(), note
-                if isinstance(widget, QLabel) and widget.wordWrap():
-                    assert widget.height() >= widget.heightForWidth(widget.width()), note
-                if view.isAncestorOf(widget):
-                    left = widget.mapTo(view, widget.rect().topLeft()).x()
-                    assert left >= 0 and left + widget.width() <= view.width(), note
+            check_texts(screen, where)
     check_filter_rows(screen)
     screen.close()
 

@@ -1,11 +1,13 @@
-"""قياس شاشة «المؤشرات الإجمالية» على قاعدة الاختبار (قراية بس): أول كارت وكل الكروت والرسوم، وأطول وقفة، والإلغاء.
+"""قياس شاشات لوحة المؤشرات («المؤشرات الإجمالية»، ومع ``map`` «خريطة البضاعة والنقدية») على قاعدة الاختبار
+(قراية بس): أول كارت وكل الكروت والرسوم، وأطول وقفة، والإلغاء.
 
-    PYTHONUTF8=1 py -3.11 perf_tests/check_kpi_screen.py
+    PYTHONUTF8=1 py -3.11 perf_tests/check_kpi_screen.py [map]
 
 «أول فتح» = أول شاشة في البروسيس · «تكرار» = نفس الشاشة بـ F5. مابيطبعش أي أسماء.
 """
 import common  # noqa: I001  (لازم الأول: بيحوّل أي اتصال لقاعدة الاختبار)
 
+import sys
 from datetime import date
 from time import perf_counter
 
@@ -19,6 +21,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from app.ui.common import kpi_feed  # noqa: E402
 from app.ui.common.theme import apply_app_theme  # noqa: E402
 from app.ui.screens.kpi_dashboard_screen import KpiDashboardScreen  # noqa: E402
+from app.ui.screens.kpi_map_screen import KpiMapScreen  # noqa: E402
 
 qt = QApplication([])
 apply_app_theme(qt)
@@ -49,7 +52,7 @@ def show(name, got):
 
 
 start = perf_counter()
-screen = KpiDashboardScreen(today=TODAY)
+screen = (KpiMapScreen if "map" in sys.argv else KpiDashboardScreen)(today=TODAY)
 screen.resize(1366, 700)
 screen.show()
 qt.processEvents()
@@ -85,7 +88,7 @@ while not any(not c.pending for c in screen.cards.values()):       # القفل 
 start = perf_counter()
 screen.close()
 closed = perf_counter() - start
-assert kpi_feed._pool().waitForDone(10000)
+assert kpi_feed._pool(screen.POOL).waitForDone(10000)
 left = db.fetch_value("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() "
                       "AND state <> 'idle' AND application_name LIKE '%%Accounting'")
 print(f"القفل وقت الحساب: الشاشة {closed * 1000:.0f} مللي · الحساب وقف بعد {(perf_counter() - start) * 1000:.0f} مللي · "

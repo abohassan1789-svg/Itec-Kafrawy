@@ -427,6 +427,12 @@ def _kpi_dashboard() -> QWidget:
     return KpiDashboardScreen()
 
 
+def _kpi_map() -> QWidget:
+    from app.ui.screens.kpi_map_screen import KpiMapScreen
+
+    return KpiMapScreen()
+
+
 def _vat_return() -> QWidget:
     from app.ui.screens.vat_return_screen import VatReturnScreen
 
@@ -541,6 +547,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "debt_aging": _debt_aging,
     "daily_summary": _daily_summary,
     "kpi_dashboard": _kpi_dashboard,
+    "kpi_map": _kpi_map,
     "vat_return": _vat_return,
     "control_reconciliation": _control_reconciliation,
     "general_ledger": _general_ledger,

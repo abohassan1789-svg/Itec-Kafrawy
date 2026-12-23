@@ -6,8 +6,9 @@
 * ``cards`` بتطلّع الكروت واحد ورا التاني من لقطة واحدة، والأبطأ في الآخر، عشان الشاشة ماتستناش الكل.
 * ``detail`` = إجمالي الكارت بنفس حسابه وسطوره كلها من لقطة واحدة، و``detail_page`` = صفحة منها: المستندات بأرقامها
   (الصفحة بتتجاب من القاعدة لوحدها)، والأرصدة والأرباح والمخزون سطورها كلها معانا من الأول.
-* ``overview`` = الكروت وبعدها رسم المبيعات والمشتريات من نفس اللقطة، و``monthly`` = رسم كارت واحد. تقسيم الإيراد
+* ``overview`` = الكروت وبعدها رسم الشاشة الشهري (``CHART``) من نفس اللقطة، و``monthly`` = رسم كارت واحد. تقسيم الإيراد
   (``parts``) وأكبر الأرصدة (``top``) بيطلعوا مع كروتهم نفسها، وشهور الفترة من الكارت ← مفيش رقم بيتحسب مرتين.
+* كل شاشة في اللوحة ليها service بصلاحيتها ورسمها: ``KpiDashboardService`` و``KpiMapService``.
 * النصوص اللي بتظهر في الشاشة بالعربية الفصحى (طلب المستخدم 2026-12-23).
 """
 from __future__ import annotations
@@ -114,6 +115,7 @@ WHY_BLOCKED = {                                # ليه الفلتر مالوش 
 
 class KpiDashboardService:
     PERM = "dashboard.kpi_dashboard"
+    CHART = ("trade", TRADE_CHART)             # رسم آخر ``overview``: مفتاحه وكروته
 
     def __init__(self, db=None):
         self.db = db or get_db()
@@ -181,7 +183,8 @@ class KpiDashboardService:
         return self._open(filters, charts=False)
 
     def overview(self, filters: KpiFilters) -> Iterator[dict[str, Any]]:
-        """``cards`` وبعد آخر كارت رسم ``trade`` (شكله في ``_chart``) لو المستخدم معاه تقرير المبيعات أو المشتريات."""
+        """``cards`` بصلاحية الشاشة، وبعد آخر كارت رسم ``CHART`` (شكله في ``_chart``) من الكروت المسموحة فيه."""
+        self.require_access()
         return self._open(filters, charts=True)
 
     def _open(self, filters: KpiFilters, charts: bool) -> Iterator[dict[str, Any]]:
@@ -208,9 +211,10 @@ class KpiDashboardService:
                     card.update(self._value(tx, key, f, orders, trades))
                     known[key] = card.get("months")
                 yield card
-            shown = [key for key in TRADE_CHART if key in keys and key in self.allowed()]
+            name, chart_keys = self.CHART
+            shown = [key for key in chart_keys if key in keys and key in self.allowed()]
             if charts and shown:
-                yield self._chart(tx, "trade", shown, f, orders, known)
+                yield self._chart(tx, name, shown, f, orders, known)
 
     def _value(self, tx, key, f, orders, trades=None) -> dict[str, Any]:
         """``trades``: الفواتير ومرتجعاتها لكارتين ورا بعض — ومن غيرها نوع الكارت بس."""
@@ -405,3 +409,10 @@ class KpiDashboardService:
         result = StockValuationService.calculate(*self.repository.stock(tx, f.date_to))
         rows = [{k: r[k] for k in ("item", "warehouse", "kind", "unit", "qty", "cost", "value")} for r in result["rows"]]
         return rows, dict(value=result["value"]), result["value"]
+
+
+class KpiMapService(KpiDashboardService):
+    """«خريطة البضاعة والنقدية»: نفس الكروت بصلاحية شاشتها، ورسمها القبض والصرف والمصروفات."""
+
+    PERM = "dashboard.kpi_map"
+    CHART = ("cash", VOUCHERS)
