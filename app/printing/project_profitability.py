@@ -26,8 +26,9 @@ def _amount(key, row):
 class _OrderReport(DetailReport):
     subtitle = "ربحية الأوامر"
     main_amount = "profit"
-    weights = {"item": 205, "revenue": 80, "cogs": 76, "buy": 77, "direct": 72,
-               "shared": 72, "cost": 81, "profit": 79, "margin": 61}
+    # الزيادة لعمود النسبة من عمود الاسم (بيتلف) والهامش ← المبالغ بمقاسها، وعنوان «نسبة مهندس المبيعات» في سطر واحد.
+    weights = {"item": 156, "revenue": 80, "cogs": 75, "buy": 75, "direct": 71,
+               "shared": 71, "commission": 88, "cost": 80, "profit": 80, "margin": 54}
 
     def _heading(self, result):
         return result["customer_label"]

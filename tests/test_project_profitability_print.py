@@ -96,12 +96,13 @@ def test_filters_sort_visibility_and_pending_search(screen, env):
     screen.outcome_combo.setCurrentIndex(screen.outcome_combo.findData(-1))
     text = preview(screen._make_preview(), env)
     assert all(v in text for v in ("بدون عميل", "مقفول", "خاسر", "902", "125.00"))
-    assert "0.00%" not in text and "توريدات" not in text and "مهندس المبيعات" not in text
+    assert "0.00%" not in text and "توريدات" not in text
+    assert text.count("مهندس المبيعات") == 1                       # عنوان عمود النسبة بس، من غير سطر الفلتر
     his = engineer(env["db"], "مهندس اختبار")
     env["db"].execute("UPDATE acc.projects SET engineer_id = %s WHERE code = 'Itec-902'", [his])
     screen.engineer_edit.set_value(his)
     text = preview(screen._make_preview(), env)
-    assert "مهندس المبيعات" in text and "مهندس اختبار" in text and "125.00" in text
+    assert text.count("مهندس المبيعات") == 2 and "مهندس اختبار" in text and "125.00" in text
     screen.reset()
     screen.outcome_combo.setCurrentIndex(screen.outcome_combo.findData(0))
     text = preview(screen._make_preview(), env)
@@ -155,7 +156,7 @@ def test_loss_total_is_red_and_absent_buckets_are_dashes(screen, env, monkeypatc
     monkeypatch.setattr(trade_report, "box", fill)
     req.render(screen.result, CompanyService(env["db"]), req.columns, **req.options)
     assert trade_report.RED in boxes
-    assert totals[1:9] == ["—", "125.00", "—", "—", "—", "125.00", "-125.00", "—"]
+    assert totals[1:10] == ["—", "125.00", "—", "—", "—", "—", "125.00", "-125.00", "—"]
 
 
 def test_negative_total_margin_uses_loss_color(screen, env, monkeypatch):

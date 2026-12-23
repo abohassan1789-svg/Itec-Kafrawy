@@ -9,13 +9,16 @@ from app.services.project_service import STATUS_NAMES
 
 ZERO = Decimal("0.00")
 BUCKETS = {"revenue": "صافي الإيراد", "cogs": "تكلفة المبيعات", "buy": "مشتريات مباشرة",
-           "direct": "مصروف مباشر", "shared": "مصروف موزّع"}
-COSTS = ("cogs", "buy", "direct", "shared")
+           "direct": "مصروف مباشر", "shared": "مصروف موزّع", "commission": "نسبة مهندس المبيعات"}
+COSTS = ("cogs", "buy", "direct", "shared", "commission")
 SORTS = {"profit": "الأعلى ربحًا", "margin": "الأعلى هامشًا", "cost": "الأعلى تكلفة", "code": "رقم الأمر"}
 OUTCOMES = {1: "رابح", -1: "خاسر", 0: "تعادل"}
 
 
 def bucket(line):
+    # الأول: السطور دي بالظبط هي اللي بتتشال من أساس حساب النسبة، أيًا كان حسابها أو مستندها.
+    if line["is_commission"]:
+        return "commission"
     # خصم البيع من الإيراد حتى لو حسابه في مصاريف البيع. خصم الشراء داخل صافي تكلفة السطر.
     if line["role_code"] == "disc_allowed" or line["account_type"] == "revenue" or line["classification"] == "returns":
         return "revenue"

@@ -98,6 +98,7 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
     LIST_TITLE = "ربحية الأوامر بالجنيه  •  سطور قائمة الدخل المرحّلة حسب تاريخ القيد، بدون الإقفال"
     COLUMNS = [("item", "أمر التوريد"), ("customer", "العميل"), ("state", "الحالة"), *AMOUNTS.items()]
     LOCKED_COLUMNS = ("item", "profit")
+    NEW_COLUMNS = ("commission",)
     MONEY_START = 3
     CARDS = (("revenue", "صافي الإيراد", NAVY), ("cost", "إجمالي التكلفة", "#19569A"),
              ("profit", "ربح الفترة", GREEN), ("margin", "هامش الربح", GREEN))
@@ -193,7 +194,8 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
         self.card_titles["margin"].setToolTip("إجمالي الربح ÷ صافي الإيراد الموجب، وإلا يظهر —")
         self.table.setToolTip("اضغط على المبلغ لعرض سطور القيود المؤثرة فيه")
         for key, tip in (("buy", "خدمات الشراء بعد المرتجعات، من غير بضاعة المخزون"),
-                         ("shared", "نصيب الأمر فقط من المصروف الموزّع على أوامر متعددة")):
+                         ("shared", "نصيب الأمر فقط من المصروف الموزّع على أوامر متعددة"),
+                         ("commission", "نسبة المهندس المرحّلة على الأمر، وأي قيد على حساب «عمولات بيع»، حسب تاريخ القيد")):
             self.table.horizontalHeaderItem(self.column_keys().index(key)).setToolTip(tip)
 
     def column_note(self, key):

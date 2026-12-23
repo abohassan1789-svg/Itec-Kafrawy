@@ -178,9 +178,9 @@ def test_screen_details_filters_pages_and_exports(env, qapp, monkeypatch, tmp_pa
         monkeypatch.setattr(screen.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
         s.export_button.click()
         book = load_workbook(path)
-        assert book.active["C1"].value == "صافي الإيراد" and book.active["I6"].value == 4725
-        assert book.active["J6"].number_format == "0.00%"
-        assert book.active["J6"].value == pytest.approx(4725/11900)
+        assert book.active["C1"].value == "صافي الإيراد" and book.active["J6"].value == 4725
+        assert book.active["K6"].number_format == "0.00%"
+        assert book.active["K6"].value == pytest.approx(4725/11900)
         assert book["سطور القيود"]["J11"].value == 4725
         book.close()
         path = tmp_path / "profit.csv"

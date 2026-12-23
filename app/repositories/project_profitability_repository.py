@@ -4,6 +4,10 @@ NO_ENGINEER = 0                                # قيمة الفلتر للأو�
 
 
 COMMISSION_DOC = "engineer_commission"         # مستند «صرف نسبة مهندس مبيعات» (0077)
+# سطر نسبة المهندس: مستندها، أو أي قيد على حسابها الافتراضي. التعريف الوحيد: بند التقرير (``is_commission``) واللي بيتشال
+# من أساس حساب النسبة (``before_commission``) نفس السطور بالظبط.
+COMMISSION_LINE = f"""(e.source_type IS NOT DISTINCT FROM '{COMMISSION_DOC}' OR l.account_id IS NOT DISTINCT FROM
+                    (SELECT account_id FROM acc.default_accounts WHERE key = 'eng_commission'))"""
 
 
 def engineer_condition(engineer):
@@ -39,14 +43,12 @@ class ProjectProfitabilityRepository:
 
     def lines(self, date_from, date_to, status, customer_id, engineer=None, orders=None, before_commission=False):
         """``engineer``: رقم المهندس · ``None`` = الكل · ``NO_ENGINEER`` = الأوامر اللي من غير مهندس · ``orders`` = أوامر معيّنة (لوحة المؤشرات).
-        ``before_commission`` = من غير نسبة المهندس نفسها (مستندها أو حسابها الافتراضي) — النسبة بتتحسب على الربح قبلها.
+        ``before_commission`` = من غير نسبة المهندس نفسها (``COMMISSION_LINE``) — النسبة بتتحسب على الربح قبلها.
 
         شرطه بيتضاف لما يتختار بس: لو فضل ``IS NULL OR`` في «الكل» القاعدة بتختار خطة أبطأ مع التكرار."""
         by_engineer = "" if engineer is None else f"AND {engineer_condition(engineer)}"
         only = "" if orders is None else "AND p.id = ANY(%(orders)s::int[])"
-        no_commission = "" if not before_commission else f"""
-               AND e.source_type IS DISTINCT FROM '{COMMISSION_DOC}'
-               AND l.account_id IS DISTINCT FROM (SELECT account_id FROM acc.default_accounts WHERE key = 'eng_commission')"""
+        no_commission = "" if not before_commission else f"AND NOT {COMMISSION_LINE}"
         # استعلام واحد للملخص والتفاصيل. الربط برأس المصروف فقط، لأن القيد متوزّع بالفعل.
         return self.db.fetch_all(f"""
             SELECT p.id AS project_id, p.code, p.name, p.status, p.customer_id,
@@ -54,7 +56,7 @@ class ProjectProfitabilityRepository:
                    e.entry_date, e.entry_no, e.source_type, e.source_no, x.alloc_mode,
                    a.code || ' — ' || a.name_ar AS account, a.account_type, a.classification, a.role_code,
                    coalesce(nullif(btrim(l.description), ''), e.description) AS description,
-                   l.id, l.debit, l.credit, l.credit - l.debit AS effect
+                   l.id, l.debit, l.credit, l.credit - l.debit AS effect, {COMMISSION_LINE} AS is_commission
               FROM acc.journal_lines l
               JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted'
               JOIN acc.accounts a ON a.id = l.account_id AND a.statement = 'is'

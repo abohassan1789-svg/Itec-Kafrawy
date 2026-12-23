@@ -52,6 +52,7 @@ class ColumnChooserMixin:
     TARGET: str
     DEFAULT_COLUMNS: tuple[str, ...] | None = None   # None = كل الأعمدة (اللي كانت ظاهرة قبل الميزة)
     LOCKED_COLUMNS: tuple[str, ...] = ("description",)   # «البيان» ثابت (عليه كلام صفوف الرصيد والإجمالي)
+    NEW_COLUMNS: tuple[str, ...] = ()                # أعمدة اتضافت بعد ما الناس حفظت اختيارها ← تظهر لحد ما حد يخبّيها بنفسه
     MONEY_START = 0                                  # أول عمود فلوس — المرساة بتتدوّر قبله
 
     # ---- التحميل والحفظ ------------------------------------------------------------
@@ -78,11 +79,13 @@ class ColumnChooserMixin:
         saved = self.prefs.get_safe(self.pref_key)
         keys = self.column_keys()
         if isinstance(saved, list) and any(k in keys for k in saved):
-            return [k for k in keys if k in saved or k in self.LOCKED_COLUMNS]
+            new = [k for k in self.NEW_COLUMNS if f"-{k}" not in saved]
+            return [k for k in keys if k in saved or k in self.LOCKED_COLUMNS or k in new]
         return self.default_columns()
 
     def _save_columns(self) -> None:
-        self.prefs.set_safe(self.pref_key, self.visible_keys)
+        hidden = [f"-{k}" for k in self.NEW_COLUMNS if k not in self.visible_keys]
+        self.prefs.set_safe(self.pref_key, [*self.visible_keys, *hidden])
 
     # ---- الزرار والقايمة --------------------------------------------------------------
     def column_note(self, key: str) -> str:

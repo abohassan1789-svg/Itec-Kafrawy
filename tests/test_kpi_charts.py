@@ -189,7 +189,7 @@ def test_top_balances_and_revenue_split_equal_the_details(env):
             assert parts["profit"] == got["profits"]["value"], values
             if f.project_id is None:
                 assert parts["goods"] == report["cogs"] + report["buy"], values
-                assert parts["expenses"] == report["direct"] + report["shared"], values
+                assert parts["expenses"] == report["direct"] + report["shared"] + report["commission"], values
                 split += bool(parts["goods"] and parts["expenses"])
     assert split > 3
 

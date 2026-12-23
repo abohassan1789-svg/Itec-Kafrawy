@@ -259,8 +259,9 @@ class KpiDashboardService:
     @staticmethod
     def _profit_card(lines) -> dict[str, Any]:
         totals = profitability.summarize(lines)
-        parts = dict(goods=totals["cogs"] + totals["buy"], expenses=totals["direct"] + totals["shared"],
-                     profit=totals["profit"])              # مجموعهم = الإيراد
+        goods = totals["cogs"] + totals["buy"]
+        # المصروفات = باقي التكلفة كلها (المباشر والموزّع ونسبة المهندس) ← مجموعهم دايمًا = الإيراد
+        parts = dict(goods=goods, expenses=totals["cost"] - goods, profit=totals["profit"])
         return dict(value=totals["profit"], net=totals["revenue"], margin=totals["margin"], parts=parts,
                     count=len({line["project_id"] for line in lines}))
 
