@@ -42,9 +42,10 @@ class PurchaseReportRepository(DocumentLinesRepository):
     PARTY, PARTY_TABLE = "supplier", "party.suppliers"
 
     # ---- الاختيارات --------------------------------------------------------------
-    def suppliers(self, ex: Executor | None = None) -> list[dict]:
+    def suppliers(self, ex: Executor | None = None, supplier_id: int | None = None) -> list[dict]:
         return self._x(ex).fetch_all(
-            "SELECT id, code, name_ar AS name, currency_code, is_active FROM party.suppliers ORDER BY seq")
+            "SELECT id, code, name_ar AS name, currency_code, is_active FROM party.suppliers "
+            "WHERE %(id)s::int IS NULL OR id = %(id)s ORDER BY seq", {"id": supplier_id})
 
     def items(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all(

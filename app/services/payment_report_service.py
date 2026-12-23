@@ -46,9 +46,10 @@ class PaymentReportService:
     def _view(self) -> None:
         PermissionService.require(f"{PERM}.view")
 
-    def suppliers(self) -> list[dict[str, Any]]:
+    def suppliers(self, supplier_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة المورد: كلهم (وقت البحث بس) أو واحد."""
         self._view()
-        return self.repository.suppliers()
+        return self.repository.suppliers(supplier_id=supplier_id)
 
     def sources(self) -> list[dict[str, Any]]:
         """الخزائن ثم الحسابات البنكية: ``kind`` · ``id`` · ``code`` · ``name`` · ``currency_code``."""
@@ -107,7 +108,7 @@ class PaymentReportService:
             tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")       # التكرار مايتحوّلش لخطة عامة أبطأ
             supplier = None
             if params["sup"]:
-                supplier = next((s for s in self.repository.suppliers(tx) if int(s["id"]) == params["sup"]), None)
+                supplier = next(iter(self.repository.suppliers(tx, params["sup"])), None)
                 if supplier is None:
                     raise BusinessError("المورد ده مش موجود (ممكن يكون اتمسح) — دوس «تحديث».")
             kinds = {r["source_kind"]: r for r in self.repository.summary(params, tx)}

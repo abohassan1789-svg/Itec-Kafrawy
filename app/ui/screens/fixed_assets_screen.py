@@ -72,6 +72,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable, default_format
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.fixed_asset_attachments_panel import TAB_TEXT, AssetAttachmentsPanel
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
 from app.ui.screens.vouchers_screen import (
@@ -219,9 +220,10 @@ class FixedAssetsScreen(BaseScreen):
         self.source_edit = LookupEdit("اختار الخزنة… *")
         self.source_edit.value_changed.connect(self._changed)
         self.source_find = self._lookup_button(self._find_source, "اختار الخزنة أو الحساب البنكي من القايمة")
-        self.supplier_edit = LookupEdit("اكتب اسم المورد أو كوده… *")
+        self.supplier_edit = PartyEdit("اكتب اسم المورد أو كوده… *", self.service.suppliers, "الموردين",
+                                       columns=[("code", "الكود"), ("name_ar", "المورد")])
         self.supplier_edit.value_changed.connect(self._changed)
-        self.supplier_find = self._lookup_button(self._find_supplier, "اختار المورد من القايمة")
+        self.supplier_find = self._lookup_button(self.supplier_edit.open_search, "اختار المورد من القايمة")
         self.registered_check = QCheckBox("رصيده متسجّل في الأرصدة الافتتاحية (من غير قيد)")
         self.registered_check.setToolTip("علّم لو تكلفة الأصل ومجمعه داخلين في «الأرصدة الافتتاحية» — "
                                          "من غير علامة بيتعمل قيد افتتاحي من هنا")
@@ -622,7 +624,7 @@ class FixedAssetsScreen(BaseScreen):
     # ---- الاختيارات -----------------------------------------------------------
     @staticmethod
     def _no_choices() -> dict[str, Any]:
-        return {"categories": [], "treasuries": [], "banks": [], "suppliers": [], "employees": [], "vat": None,
+        return {"categories": [], "treasuries": [], "banks": [], "employees": [], "vat": None,
                 "first_year_start": None}
 
     def _load_choices(self) -> None:
@@ -673,10 +675,6 @@ class FixedAssetsScreen(BaseScreen):
                  (f" ({b['account_number']})" if b.get("account_number") else ""))
                 for b in self._choices["banks"] if b["is_active"]]
 
-    def _supplier_rows(self) -> list[tuple[int, str, str]]:
-        return [(s["id"], s["code"], f"{s['code']} — {s['name_ar']}") for s in self._choices["suppliers"]
-                if s["is_active"]]
-
     def _employee_rows(self) -> list[tuple[int, str, str]]:
         return [(e["id"], e["code"], e["name_ar"]) for e in self._choices["employees"] if e["is_active"]]
 
@@ -694,8 +692,7 @@ class FixedAssetsScreen(BaseScreen):
             source_kind = rec.get("source_kind") or "treasury"
             self.source_kind.setCurrentIndex(0 if source_kind == "treasury" else 1)
             self._fill_source(source_kind, rec)
-            self.supplier_edit.set_items(self._supplier_rows(), rec.get("supplier_id"),
-                                         f"{rec.get('supplier_code', '')} — {rec.get('supplier_name', '')}")
+            self.supplier_edit.set_party(rec.get("supplier_id"))
             self.custodian_edit.set_items(self._employee_rows(), rec.get("custodian_employee_id"),
                                           rec.get("custodian_name"))
             method = rec.get("method") or "straight"
@@ -760,15 +757,6 @@ class FixedAssetsScreen(BaseScreen):
         finally:
             self._filling = False
         self.source_edit.set_value(int(raw))
-
-    def _find_supplier(self) -> None:
-        if not self._can_pick():
-            return
-        rows = [{"id": s["id"], "code": s["code"], "name_ar": s["name_ar"]} for s in self._choices["suppliers"]
-                if s["is_active"]]
-        picked = self._pick_from("الموردين", [("code", "الكود"), ("name_ar", "المورد")], rows)
-        if picked is not None:
-            self.supplier_edit.set_value(picked)
 
     def _find_custodian(self) -> None:
         if not self._can_pick(admin=True):

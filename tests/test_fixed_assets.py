@@ -376,6 +376,46 @@ def test_screen_flow(ui):
     screen.deleteLater()
 
 
+def test_supplier_searched_on_demand(ui, monkeypatch):
+    """خانة المورد: Enter على الكود · الموقوف بيظهر على أصله القديم بس · مورد جديد من جهاز تاني."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    import app.ui.dialogs.lookup_dialog as lookup
+
+    def enter(text):
+        screen.supplier_edit.setText(text)
+        QTest.keyClick(screen.supplier_edit, Qt.Key_Return)
+
+    db = ui["db"]
+    code = db.fetch_value("SELECT code FROM party.suppliers WHERE id = %s", [ui["sup"]])
+    asset = ui["svc"].save_draft(None, data(ui))
+    windows = []
+    monkeypatch.setattr(lookup.LookupDialog, "exec", lambda self: windows.append([r["id"] for r in self.table.rows]))
+    screen = make_screen(db)
+    screen.new_record()
+    screen.kind_combo.setCurrentIndex(1)                                    # آجل على مورد
+    enter(code)
+    assert screen.supplier_edit.currentData() == ui["sup"] and not windows
+    screen.cancel()
+    db.execute("UPDATE party.suppliers SET is_active = false WHERE id = %s", [ui["sup"]])
+    screen.load(asset)
+    assert screen.supplier_edit.currentData() == ui["sup"] and screen.supplier_edit.text().endswith("(موقوف)")
+    screen.supplier_find.click()                                            # عرض بس ← 🔍 مقفول
+    assert not windows
+    screen.new_record()
+    screen.kind_combo.setCurrentIndex(1)
+    enter(code)
+    assert screen.supplier_edit.currentData() is None and windows and ui["sup"] not in windows[-1]
+    fresh = db.fetch_value("INSERT INTO party.suppliers (seq, name_ar, group_id, currency_code) SELECT 9, "
+                           "'مورد من جهاز تاني', group_id, 'EGP' FROM party.suppliers WHERE seq = 0 RETURNING id")
+    enter("جهاز تاني")
+    assert screen.supplier_edit.currentData() == fresh
+    screen.cancel()
+    screen.close()
+    screen.deleteLater()
+
+
 def test_screen_registry():
     from app.ui.screen_registry import SCREEN_FACTORIES
 

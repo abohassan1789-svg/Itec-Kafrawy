@@ -51,6 +51,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
 from app.ui.screens.trade_report_print import VoucherReportPrintMixin
@@ -174,8 +175,10 @@ class PaymentReportScreen(VoucherReportPrintMixin, ColumnChooserMixin, BaseScree
         # الصف الأول: المورد 🔍 · من · إلى
         row = QHBoxLayout()
         row.setSpacing(10)
-        self.supplier_edit = LookupEdit("اكتب كود المورد أو اسمه…")
-        self.supplier_find = self._find_button("اختار المورد", self._find_supplier)
+        self.supplier_edit = PartyEdit("اكتب كود المورد أو اسمه…", self.service.suppliers, "الموردين",
+                                       columns=[("code", "الكود"), ("name", "المورد")],
+                                       extras=[(ALL_ID, "🏭 كل الموردين")], include_inactive=True)
+        self.supplier_find = self._find_button("اختار المورد", self.supplier_edit.open_search)
         self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
         for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
             edit.setCalendarPopup(True)
@@ -315,16 +318,13 @@ class PaymentReportScreen(VoucherReportPrintMixin, ColumnChooserMixin, BaseScree
     # ---- الاختيارات --------------------------------------------------------------
     def _load_choices(self) -> None:
         try:
-            self._suppliers = self.service.suppliers()
             self._sources = self.service.sources()
             currencies = self.service.currencies()
             self._projects = self.service.projects()
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر تحميل الاختيارات", exc)
-            self._suppliers, self._sources, currencies, self._projects = [], [], [], []
-        self._fill(self.supplier_edit, [(int(s["id"]), s["code"], f"{s['code']} — {s['name']}"
-                                         + ("" if s.get("is_active", True) else " (موقوف)")) for s in self._suppliers],
-                   "🏭 كل الموردين")
+            self._sources, currencies, self._projects = [], [], []
+        self.supplier_edit.reload()
         self._fill(self.project_edit, [(int(p["id"]), p["code"], f"{p['code']} — {p['name']}")
                                         for p in self._projects], "كل أوامر التوريد")
         self._fill_sources()
@@ -369,12 +369,6 @@ class PaymentReportScreen(VoucherReportPrintMixin, ColumnChooserMixin, BaseScree
         dialog = LookupDialog(title, columns, rows, parent=self)
         if dialog.exec() and dialog.selected_id is not None:
             edit.set_value(dialog.selected_id)
-
-    def _find_supplier(self) -> None:
-        self._lookup("الموردين", [("code", "الكود"), ("name", "المورد")],
-                     [{"id": ALL_ID, "code": "—", "name": "🏭 كل الموردين"}]
-                     + [{"id": int(s["id"]), "code": s["code"], "name": s["name"]} for s in self._suppliers],
-                     self.supplier_edit)
 
     def _find_project(self) -> None:
         self._lookup("أوامر التوريد", [("code", "الكود"), ("name", "الاسم")],

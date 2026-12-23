@@ -199,8 +199,11 @@ class FixedAssetRepository:
     def category(self, category_id: int, ex: Executor | None = None) -> dict | None:
         return next((c for c in self.categories(ex) if c["id"] == int(category_id)), None)
 
-    def supplier_choices(self, ex: Executor | None = None) -> list[dict]:
-        return self._x(ex).fetch_all("SELECT id, code, name_ar, is_active FROM party.suppliers ORDER BY seq")
+    def supplier_choices(self, ex: Executor | None = None, supplier_id: int | None = None) -> list[dict]:
+        """كل الموردين (وقت البحث) أو مورد واحد بـ ``supplier_id``."""
+        return self._x(ex).fetch_all(
+            "SELECT id, code, name_ar, is_active FROM party.suppliers "
+            "WHERE %(id)s::int IS NULL OR id = %(id)s ORDER BY seq", {"id": supplier_id})
 
     def employee_choices(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all("SELECT id, code, name_ar, job_title, is_active FROM party.employees ORDER BY seq")

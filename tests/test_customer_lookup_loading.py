@@ -66,6 +66,8 @@ SCREENS = [
     # البيع الآجل مابيقبلش «عميل نقدي»
     ("asset_disposals_screen", "AssetDisposalsScreen", "asset_disposal_service", "AssetDisposalService", (),
      "customer_edit", None),
+    ("fixed_assets_screen", "FixedAssetsScreen", "fixed_asset_service", "FixedAssetService", (), "supplier_edit",
+     "SUB-000"),
     ("journal_entries_screen", "JournalEntriesScreen", "journal_service", "JournalService", (), journal_cell, "0"),
     ("opening_balances_screen", "OpeningBalancesScreen", "opening_balance_service", "OpeningBalanceService", (),
      opening_cell, "SUB-000"),
@@ -84,6 +86,10 @@ SCREENS = [
      "customer_edit", "0"),
     ("receipt_report_screen", "ReceiptReportScreen", "receipt_report_service", "ReceiptReportService", (),
      "customer_edit", "0"),
+    ("purchases_report_screen", "PurchasesReportScreen", "purchase_report_service", "PurchaseReportService", (),
+     "supplier_edit", "SUB-000"),
+    ("payment_report_screen", "PaymentReportScreen", "payment_report_service", "PaymentReportService", (),
+     "supplier_edit", "SUB-000"),
     ("general_ledger_screen", "GeneralLedgerScreen", "general_ledger_service", "GeneralLedgerService", (),
      ledger_cell, "0"),
     # العملاء اللي ليهم أوامر توريد بس

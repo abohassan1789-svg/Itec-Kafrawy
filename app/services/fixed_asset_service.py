@@ -246,15 +246,18 @@ class FixedAssetService:
         return self.repository.next_code()
 
     def choices(self) -> dict[str, Any]:
-        """الفئات · الخزائن والحسابات البنكية بالعملة الأساسية · الموردين · الموظفين · كود ض.ق.م · أول سنة
+        """الفئات · الخزائن والحسابات البنكية بالعملة الأساسية · الموظفين · كود ض.ق.م · أول سنة
         (الموقوف بيرجع عشان الأصل القديم يتعرض)."""
         return {"categories": self.repository.categories(),
                 "treasuries": [t for t in self.cash.treasury_choices() if t["is_base_currency"]],
                 "banks": [b for b in self.cash.bank_account_choices() if b["is_base_currency"]],
-                "suppliers": self.repository.supplier_choices(),
                 "employees": self.repository.employee_choices(),
                 "vat": self.repository.vat_code(),
                 "first_year_start": self.repository.first_year_start()}
+
+    def suppliers(self, supplier_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة المورد: كل الموردين (وقت البحث بس) أو مورد واحد."""
+        return self.repository.supplier_choices(supplier_id=supplier_id)
 
     # ---- التحقق --------------------------------------------------------------
     @staticmethod

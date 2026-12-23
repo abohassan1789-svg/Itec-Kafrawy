@@ -334,6 +334,15 @@ def test_screen(env, monkeypatch, tmp_path):
         assert "supplier" not in shown(screen) and "مؤسسة النيل" in screen.title_label.text()
         assert [r["doc_no"] for r in screen.table.rows if r["kind"] == "line"] == [no["B"]]
         screen.supplier_edit.set_value(mod.ALL_ID)
+        # خانة المورد: الموقوف بيتختار في التقرير بعلامته، و«تحديث» بيسيبه مختار
+        env["db"].execute("UPDATE party.suppliers SET is_active = false WHERE id = %s", [env["other"]])
+        screen.supplier_edit.setText("مؤسسة النيل")
+        screen.supplier_edit.editingFinished.emit()
+        assert screen.supplier_edit.currentData() == env["other"] and screen.supplier_edit.completer() is None
+        screen.refresh_screen()
+        assert screen.filters()["supplier_id"] == env["other"] and screen.supplier_edit.text().endswith("(موقوف)")
+        assert [r["doc_no"] for r in screen.table.rows if r["kind"] == "line"] == [no["B"]]
+        screen.supplier_edit.set_value(mod.ALL_ID)
         screen.warehouse_combo.setCurrentIndex(screen.warehouse_combo.findData(env["site"]))
         assert {r["doc_no"] for r in screen.table.rows if r["kind"] == "line"} == {no["B"]}
         assert "مخزن الموقع" in screen.title_label.text()

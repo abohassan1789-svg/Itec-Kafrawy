@@ -50,9 +50,10 @@ class PurchaseReportService:
     def _view(self) -> None:
         PermissionService.require(f"{PERM}.view")
 
-    def suppliers(self) -> list[dict[str, Any]]:
+    def suppliers(self, supplier_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة المورد: كلهم (وقت البحث بس) أو واحد."""
         self._view()
-        return self.repository.suppliers()
+        return self.repository.suppliers(supplier_id=supplier_id)
 
     def items(self) -> list[dict[str, Any]]:
         self._view()
@@ -135,7 +136,7 @@ class PurchaseReportService:
                 params["cats"] = self._subtree(self.repository.categories(tx), int(category_id))
             supplier = None
             if params["party"]:
-                supplier = next((s for s in self.repository.suppliers(tx) if int(s["id"]) == params["party"]), None)
+                supplier = next(iter(self.repository.suppliers(tx, params["party"])), None)
                 if supplier is None:
                     raise BusinessError("المورد ده مش موجود (ممكن يكون اتمسح) — دوس «تحديث».")
             params = self.repository.with_search(params, tx)
