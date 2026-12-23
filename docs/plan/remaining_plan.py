@@ -76,7 +76,7 @@ def build(data: dict, rich, chip, print_pdf) -> int:  # noqa: ANN001 - دوال 
 
     flow = "".join(f'<div class="step"><b>{i}. {rich(s["title"])}</b><span>{rich(s["text"])}</span></div>'
                    for i, s in enumerate(text["flow"], 1))
-    questions = "".join(f'<div class="q"><b class="t">{i}. {rich(q["q"])}</b><div class="a"><b>الاقتراح:</b> {rich(q["a"])}</div>'
+    questions = "".join(f'<div class="q"><b class="t">{i}. {rich(q["q"])}</b><div class="a"><b>ردك:</b> {rich(q["a"])}</div>'
                         f'<div class="d">{rich(q["why"])}</div></div>' for i, q in enumerate(text["questions"], 1))
     rest = "".join(f'<h3>المرحلة {ph["id"]}: {rich(ph["title"])}</h3>{items(rows)}' for ph, rows in left)
     HTML_FILE.write_text(f"""<!doctype html>
