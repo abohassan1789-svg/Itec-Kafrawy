@@ -16,7 +16,8 @@ from app.services.errors import BusinessError, ConcurrentEditError, PermissionDe
 from app.services.sales_engineer_service import SalesEngineerService
 from app.ui.common import messages
 from tests.helpers import raw_close_year
-from tests.test_journal_entries import env, one, qapp  # noqa: F401
+from tests.test_journal_entries import env, one, qapp, raw_entry  # noqa: F401
+from tests.test_projects import ins
 from tests.test_sales_engineers import D, default, entry_line
 
 FIRST = dt.date(2026, 1, 1)
@@ -135,6 +136,59 @@ def test_closed_year_keeps_its_balance(env, service):
     assert service.new_defaults()["opening_date"] == dt.date(2027, 1, 1)
 
 
+# ---- الأرصدة والقايمة ------------------------------------------------------------------------------
+def move(db, engineer_id, debit=0, credit=0, status="posted"):
+    """حركة على حساب المهندس قصاد الخزنة (زي صرف النسبة أو السداد)."""
+    eid = raw_entry(db, D, lines=(("110101", credit, debit),))
+    db.execute("INSERT INTO acc.journal_lines (entry_id, line_no, account_id, debit, credit, engineer_id) "
+               "VALUES (%s, 2, %s, %s, %s, %s)", [eid, default(db, "eng_payable")["id"], debit, credit, engineer_id])
+    if status == "posted":
+        db.execute("UPDATE acc.journal_entries SET status = 'posted' WHERE id = %s", [eid])
+
+
+def order(db, code, engineer_id, **extra):
+    cc = one(db, "SELECT id FROM acc.cost_centers WHERE is_leaf AND is_active ORDER BY code LIMIT 1")
+    return ins(db, code, cc, engineer_id=engineer_id, **extra)
+
+
+@pytest.fixture()
+def four(env, service):
+    """له 500 وصرفنا له 1000 واندفع 600 · عليه 70 · من غير أي حركة · موقوف له 40."""
+    db = env["db"]
+    a, b = save(service, name="أحمد", amount="500", phone="0100"), save(service, name="عليه", amount="70", side="dr")
+    c, d = save(service, name="فاضي"), save(service, name="موقوف", amount="40")
+    move(db, a, credit=1000)
+    move(db, a, debit=600)
+    move(db, a, debit=9, status="draft")                                                  # المسودة برّه
+    service.set_active(d, False, 1)
+    order(db, "A-1", a, commission_percent="2.5", order_date=dt.date(2026, 1, 5))
+    order(db, "A-2", a, commission_basis="profit", status="closed", order_date=dt.date(2026, 2, 5))
+    return a, b, c, d
+
+
+def test_overview_balances(service, four):
+    result = service.overview()
+    got = {r["name_ar"]: (r["orders"], r["due"], r["paid"], r["left"]) for r in result["rows"]}
+    assert got == {"أحمد": (2, 1500, 600, 900), "عليه": (0, -70, 0, -70), "فاضي": (0, 0, 0, 0), "موقوف": (0, 40, 0, 40)}
+    assert result["totals"] == {"count": 4, "active": 3, "stopped": 1, "due": 1470, "paid": 600, "left": 870}
+
+
+@pytest.mark.parametrize("keyword, status, names", [
+    ("", "active", ["أحمد", "عليه", "فاضي"]), ("", "stopped", ["موقوف"]), ("", "owed", ["أحمد", "موقوف"]),
+    ("احمد", "all", ["أحمد"]), ("0100", "all", ["أحمد"]), ("eng-002", "all", ["عليه"]), ("فاضي", "owed", [])])
+def test_overview_search_and_filters(service, four, keyword, status, names):
+    result = service.overview(keyword, status)
+    assert [r["name_ar"] for r in result["rows"]] == names
+    assert result["totals"]["count"] == 4                                                   # الكروت على الكل دايماً
+
+
+def test_orders_of_an_engineer(service, four):
+    keys = ("code", "commission_percent", "commission_basis", "status")
+    assert [tuple(r[k] for k in keys) for r in service.engineer_orders(four[0])] == \
+           [("A-2", 0, "profit", "closed"), ("A-1", Decimal("2.50"), "revenue", "open")]
+    assert service.engineer_orders(four[1]) == []
+
+
 # ---- الإيقاف والحذف -----------------------------------------------------------------------------
 def test_stop_and_start(env, service):
     a = save(service, amount="500")
@@ -235,11 +289,65 @@ def screen(env, service):
     s.close()
 
 
-def test_screen_opens_empty_without_a_list(screen):
-    assert not screen.table.isVisible() and not screen.search.isVisible()
-    assert screen.current_id is None and screen.lookup_button.isVisible() and screen.lookup_button.isEnabled()
-    assert screen.opening_date.text() == f"01/01/{dt.date.today().year}" and screen.minimumSizeHint().width() <= 1000
+def cells(table, key):
+    col = [k for k, _t in table.columns].index(key)
+    return [table.item(r, col).text() for r in range(table.rowCount())]
+
+
+def values(screen):
+    return {key: card.number.text() for key, card in screen.cards.items()}
+
+
+def test_screen_without_engineers(screen):
+    assert screen.table.isVisible() and screen.search.isVisible() and screen.minimumSizeHint().width() <= 1000
+    assert screen.current_id is None and screen.lookup_button.isEnabled()
+    assert screen.opening_date.text() == f"01/01/{dt.date.today().year}"
     assert screen.new_button.isEnabled() and not screen.edit_button.isEnabled() and not screen.toggle_button.isEnabled()
+    assert values(screen) == {"count": "0", "due": "0.00", "paid": "0.00", "left": "0.00"}
+
+
+def test_screen_list_cards_and_orders(service, four, screen):
+    screen.refresh_screen()
+    assert values(screen) == {"count": "4", "due": "1,470.00", "paid": "600.00", "left": "870.00"}
+    assert screen.cards["count"].note.text() == "3 نشط · 1 موقوف"
+    assert cells(screen.table, "code") == ["ENG-001", "ENG-002", "ENG-003", "ENG-004"]
+    assert [t.strip("⁦⁩") for t in cells(screen.table, "left")] == ["900.00", "-70.00", "0.00", "40.00"]
+    assert cells(screen.table, "is_active")[2:] == ["نشط", "موقوف"]
+    screen.table.select_id(four[0])
+    assert screen.name_ar.text() == "أحمد" and cells(screen.orders_table, "code") == ["A-2", "A-1"]
+    assert cells(screen.orders_table, "commission_basis") == ["صافي الربح", "إجمالي الإيرادات"]
+    assert cells(screen.orders_table, "commission_percent") == ["لسه", "⁦2.50 %⁩"]
+    screen.table.select_id(four[1])
+    assert cells(screen.orders_table, "code") == []
+
+
+def test_screen_opens_on_the_first_engineer(service, four, qapp):  # noqa: F811
+    from app.ui.screens.sales_engineers_screen import SalesEngineersScreen
+
+    s = SalesEngineersScreen(service)
+    assert s.current_id == four[0] and s.table.current_id() == four[0] and s.orders_table.rowCount() == 2
+    s.close()
+
+
+def test_screen_filters(service, four, screen):
+    chip = {b.property("status"): b for b in screen.status_buttons.buttons()}
+    assert [b.text() for b in screen.status_buttons.buttons()] == ["الكل", "نشط", "موقوف", "ليه فلوس"]
+    screen.load(four[1])
+    chip["owed"].click()
+    assert cells(screen.table, "code") == ["ENG-001", "ENG-004"] and screen.current_id is None      # المعروض اتخفى
+    assert screen.count_label.text() == "عدد المهندسين: 2 · نشط 1 · موقوف 1" and values(screen)["count"] == "4"
+    screen.load(four[3])
+    screen.toggle_button.click()                                                            # القايمة والكروت بيتحدّثوا
+    assert screen.cards["count"].note.text() == "4 نشط · 0 موقوف" and cells(screen.table, "is_active") == ["نشط", "نشط"]
+    screen.edit_record()
+    assert not any(b.isEnabled() for b in chip.values()) and not screen.search.isEnabled()
+    screen.cancel()
+    screen.new_record()
+    assert screen.orders_table.rowCount() == 0
+    screen.cancel()
+    chip["all"].click()
+    screen.search.setText("احمد")
+    assert cells(screen.table, "code") == ["ENG-001"]
 
 
 def test_screen_new_edit_stop_delete(env, service, screen):
@@ -329,18 +437,19 @@ def test_conflict_keeps_what_was_typed(env, service, screen, monkeypatch):
     assert screen.phone.text() == "من جهاز تاني"
 
 
-def test_export_has_every_engineer(service, screen, monkeypatch, tmp_path):
+def test_export_has_every_column(service, four, screen, monkeypatch, tmp_path):
     from openpyxl import load_workbook
     from PySide6.QtWidgets import QFileDialog
 
-    save(service, amount="500", phone="01000003001")
-    save(service, name="عليه", amount="70", side="dr")
     path = tmp_path / "e.xlsx"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a: (str(path), ""))
+    screen.refresh_screen()
     screen.export_excel()
-    rows = list(load_workbook(path).active.values)
-    assert rows[1] == ("ENG-001", "م/ طارق منصور", "01000003001", None, "500.00 له", "01/01/2026", "نشط")
-    assert len(rows) == 3 and rows[2][4] == "70.00 عليه"
+    rows = [[str(v).strip("⁦⁩") if v is not None else None for v in r] for r in load_workbook(path).active.values]
+    assert rows[0] == ["الكود", "المهندس", "الهاتف", "العنوان", "رصيد أول المدة", "تاريخ الرصيد", "الأوامر", "المستحق له",
+                       "المدفوع له", "المتبقي له", "الحالة"]
+    assert rows[1] == ["ENG-001", "أحمد", "0100", None, "500.00 له", "01/01/2026", "2", "1,500.00", "600.00", "900.00", "نشط"]
+    assert len(rows) == 5 and rows[2][4] == "70.00 عليه"
 
 
 def test_registered(qapp):  # noqa: F811

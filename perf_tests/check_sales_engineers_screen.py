@@ -1,6 +1,6 @@
 """شاشة «مهندسين المبيعات» على المليون مستند: الفتح والبحث والحفظ بقيد رصيد أول المدة.
 
-كله (سكريبت 0075 و``ENGINEERS`` مهندس وهمي) جوه transaction واحدة بترجع (ROLLBACK) ← قاعدة الاختبار زي ما هي.
+كله (سكريبتات 0075 و0076 وحركات على المهندسين و``ENGINEERS`` مهندس وهمي) جوه transaction واحدة بترجع (ROLLBACK) ← قاعدة الاختبار زي ما هي.
     py -3.11 perf_tests/check_sales_engineers_screen.py
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 import common  # noqa: E402
 
 ENGINEERS, ROUNDS = 500, 15
+ENTRIES, LINES = 20, 1000               # حركات وهمية مترحّلة على المهندسين
 
 
 class Rollback(Exception):
@@ -47,7 +48,11 @@ def main() -> None:
     try:
         with db.transaction() as cur:
             cur.execute("SET LOCAL statement_timeout = '60s'; SET LOCAL lock_timeout = '3s'")
-            cur.execute((HERE.parent / "app/database/migrations/0075_sales_engineers.sql").read_text(encoding="utf-8"))
+            cur.execute("SELECT max(version) AS v FROM core.schema_migrations")
+            version = cur.fetchone()["v"]
+            for name in ("0075_sales_engineers", "0076_project_engineer"):
+                if int(name[:4]) > version:
+                    cur.execute((HERE.parent / f"app/database/migrations/{name}.sql").read_text(encoding="utf-8"))
             service, ids = SalesEngineerService(db), []
             day = service.new_defaults()["opening_date"]
 
@@ -58,8 +63,23 @@ def main() -> None:
             timed("حفظ مهندس جديد بقيد رصيده", lambda i: ids.append(service.save_engineer(None, data(i, 100))))
             timed("تعديل الرصيد (إلغاء القيد وترحيل الجديد)", lambda i: service.save_engineer(ids[i], data(i, 250)))
             timed("تعديل البيانات بس", lambda i: service.save_engineer(ids[i], {**data(i, 250), "address": "عنوان"}))
+            extra = [service.save_engineer(None, data(1000 + i, 100)) for i in range(ROUNDS + 1)]
+            timed("حذف مهندس بقيده", lambda i: service.delete_engineer(extra[i]))
             cur.execute("INSERT INTO party.sales_engineers (seq, name_ar, phone) SELECT 1000 + n, 'مهندس وهمي ' || n, "
                         "'0111' || n FROM generate_series(1, %s) n", [ENGINEERS - len(ids)])
+            cur.execute("UPDATE acc.projects p SET engineer_id = e.id, commission_percent = 2.5 FROM (SELECT id, row_number() "
+                        "OVER (ORDER BY id) AS n FROM party.sales_engineers) e WHERE e.n = p.id %% %s + 1", [40])
+            for k in range(ENTRIES):                      # نص السطور له ونصها مدفوع
+                cur.execute("INSERT INTO acc.journal_entries (entry_date, fiscal_year_id, description) SELECT start_date, id, "
+                            "'قياس' FROM core.fiscal_years WHERE status = 'open' ORDER BY id DESC LIMIT 1 RETURNING id")
+                entry = cur.fetchone()["id"]
+                cur.execute("INSERT INTO acc.journal_lines (entry_id, line_no, account_id, debit, credit, engineer_id) "
+                            "SELECT %s, n, (SELECT account_id FROM acc.default_accounts WHERE key = 'eng_payable'), "
+                            "(n %% 2) * 10, (1 - n %% 2) * 10, e.id FROM generate_series(1, %s) n JOIN (SELECT id, row_number() "
+                            "OVER (ORDER BY id) AS r FROM party.sales_engineers) e ON e.r = (n / 2 + %s) %% %s + 1",
+                            [entry, LINES, k * 7, ENGINEERS])
+                cur.execute("UPDATE acc.journal_entries SET status = 'posted' WHERE id = %s", [entry])
+            timed(f"أرقام الكروت والقايمة ({ENTRIES * LINES:,} سطر)", lambda _i: service.overview())
             screens = []
 
             def open_screen(_i: int) -> None:
@@ -72,8 +92,9 @@ def main() -> None:
                 screen.TITLE, screen.LOOKUP_COLUMNS, screen.lookup_rows(), screen.format_cell, screen))
             dialog = LookupDialog(screen.TITLE, screen.LOOKUP_COLUMNS, screen.lookup_rows(), screen.format_cell, screen)
             timed("كتابة في البحث", lambda i: dialog.search.setText(f"وهمي {i}"))
-            timed("اختيار مهندس", lambda i: screen.load(ids[i]))
-            timed("حذف مهندس بقيده", lambda i: service.delete_engineer(ids[i]))
+            timed("كتابة في بحث القايمة", lambda i: screen.search.setText(f"وهمي {i}"))
+            screen.search.clear()
+            timed("اختيار مهندس بأوامره", lambda i: screen.load(ids[i]))
             raise Rollback
     except Rollback:
         pass

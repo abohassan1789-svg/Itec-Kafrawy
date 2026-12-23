@@ -86,3 +86,9 @@ CREATE TRIGGER sales_engineers_rename_trg
     AFTER UPDATE OF name_ar ON party.sales_engineers
     FOR EACH ROW WHEN (NEW.name_ar IS DISTINCT FROM OLD.name_ar)
     EXECUTE FUNCTION party.sales_engineers_rename();
+
+-- ---------------------------------------------------------------------------
+-- 4) إحصائيات عمود المهندس (0075): من غيرها القاعدة بتفتكر إن كل السطور عليها مهندسين، فأرصدتهم بتمشي على كل القيود
+-- ---------------------------------------------------------------------------
+ANALYZE acc.journal_lines (engineer_id);
+ANALYZE acc.projects;

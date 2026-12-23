@@ -91,6 +91,7 @@ class BaseScreen(QWidget):
     NEW_TEXT = "جديد"
     COLUMNS: list[Column] = []
     LOOKUP_COLUMNS: list[Column] = []   # أعمدة نافذة البحث F1 (الفاضي = نفس أعمدة القائمة)
+    EXPORT_COLUMNS: list[Column] = []   # أعمدة الإكسل (الفاضي = نفس أعمدة القائمة)
     FORM_STRETCH, LIST_STRETCH = 11, 10
     EXIT_LAST = False              # True = «خروج» آخر زرار (بعد الأزرار الإضافية و«تصدير إكسل»)
     SKIP_FIRST_LOAD = False        # True لحظة فتح تقرير بفلاتر جاهزة (لوحة المؤشرات) ← مايتحسبش بالافتراضي الأول
@@ -458,7 +459,8 @@ class BaseScreen(QWidget):
         if not path:
             return
         try:
-            export_rows_to_excel(Path(path), self.TITLE, self.COLUMNS, self.table.rows, self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.EXPORT_COLUMNS or self.COLUMNS, self.table.rows,
+                                 self.format_cell)
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

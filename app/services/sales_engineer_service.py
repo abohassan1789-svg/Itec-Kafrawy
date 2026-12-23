@@ -6,6 +6,7 @@
 * الحفظ بيرحّل قيد الرصيد لوحده (``engineer_opening``) **في نفس الـ transaction**: رصيد أو تاريخ اتغيّر ← القيد
   القديم بيتلغي والجديد بيترحّل · الرصيد صفر ← من غير قيد · الرصيد زي ما هو ← القيد مابيتلمسش.
 * **النسبة مش هنا** — مكانها أمر التوريد.
+* القايمة والكروت (طلب المستخدم 2026-12-23): المستحق والمدفوع والمتبقي من القيود المترحّلة بس.
 * «إيقاف / تفعيل» (طلب المستخدم 2026-12-23): الموقوف مابيتختارش في حركة جديدة، ورصيده مابيتغيّرش غير بعد التفعيل.
 """
 
@@ -32,6 +33,9 @@ PERM = "sales.sales_engineers"
 NOT_FOUND = "المهندس ده مش موجود (ممكن يكون اتمسح)."
 SIDES = {"cr": "له", "dr": "عليه"}
 OPENING_TEXT = "رصيد أول المدة لمهندس المبيعات"
+FILTERS = {"all": lambda r: True, "active": lambda r: r["is_active"], "stopped": lambda r: not r["is_active"],
+           "owed": lambda r: r["left"] > 0}
+_HAMZA = str.maketrans("أإآ", "ااا")
 # (المفتاح، الاسم، أقصى طول) للخانات النصية الاختيارية
 _TEXTS = (("phone", "رقم الهاتف", 30), ("address", "العنوان", 300))
 
@@ -49,6 +53,20 @@ class SalesEngineerService:
     def list_engineers(self) -> list[dict[str, Any]]:
         """كل المهندسين (نافذة البحث F1 وتصدير الإكسل)."""
         return self.repository.list_engineers()
+
+    def overview(self, keyword: str = "", status: str = "all") -> dict[str, Any]:
+        """القايمة بالبحث والفلتر + إجماليات الكروت (على **كل** المهندسين) — من نفس الاستعلام."""
+        everyone = self.repository.list_balances()
+        needle = " ".join(keyword.split()).translate(_HAMZA).casefold()
+        rows = [r for r in everyone if FILTERS[status](r) and any(
+            needle in (r[k] or "").translate(_HAMZA).casefold() for k in ("code", "name_ar", "phone"))]
+        active = sum(1 for r in everyone if r["is_active"])
+        totals = {"count": len(everyone), "active": active, "stopped": len(everyone) - active}
+        totals |= {k: sum((r[k] for r in everyone), Decimal("0")) for k in ("due", "paid", "left")}
+        return {"rows": rows, "totals": totals}
+
+    def engineer_orders(self, engineer_id: int) -> list[dict[str, Any]]:
+        return self.repository.engineer_orders(int(engineer_id))
 
     def get_engineer(self, engineer_id: int) -> dict[str, Any] | None:
         return self.repository.get_engineer(int(engineer_id))
