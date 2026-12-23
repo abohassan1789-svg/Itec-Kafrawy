@@ -99,6 +99,18 @@ class KpiDashboardRepository:
             tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
             yield tx
 
+    def options(self, name, row_id=None):
+        """صفوف خانة فلتر: كلها (وقت البحث بس) أو صف واحد — من قوايم التقارير نفسها."""
+        if name == "customer_id":
+            return SalesReportRepository(self.db).customers(customer_id=row_id)
+        if name == "supplier_id":
+            return PurchaseReportRepository(self.db).suppliers(supplier_id=row_id)
+        if name == "engineer":
+            return profitability.ProjectProfitabilityRepository(self.db).engineers(row_id)
+        return self.db.fetch_all(
+            "SELECT id, code, name FROM acc.projects WHERE %(id)s::int IS NULL OR id = %(id)s ORDER BY code",
+            {"id": row_id})
+
     def orders(self, tx, project_id, engineer):
         """أرقام الأوامر المطلوبة، أو ``None`` لو مفيش فلتر أمر ولا مهندس. ``engineer`` فاضي = اللي من غير مهندس."""
         if project_id is None and engineer is None:

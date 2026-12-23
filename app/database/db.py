@@ -73,6 +73,12 @@ class Database:
             self._conn.close()
         self._conn = None
 
+    def cancel(self) -> None:
+        """يوقف الأمر الشغال دلوقتي على الاتصال ده **من خيط تاني** (شغل في الخلفية مابقاش مطلوب)."""
+        conn = self._conn
+        if conn is not None and not conn.closed:
+            conn.cancel_safe(timeout=CONNECT_TIMEOUT_SECONDS)
+
     def _lost(self, conn: psycopg.Connection) -> bool:
         """الاتصال وقع فعلاً؟ (مش مجرد مهلة قفل / أمر اتلغى — دول الاتصال بيفضل سليم بعدهم)."""
         if conn.closed or conn.broken:

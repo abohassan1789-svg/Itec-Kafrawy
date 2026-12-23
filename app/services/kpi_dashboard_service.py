@@ -21,7 +21,9 @@ from app.services import project_profitability_service as profitability
 from app.services.customer_statement_service import CustomerStatementService
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.expense_report_service import ExpenseReportService
+from app.services.general_ledger_service import last_two_months
 from app.services.payment_report_service import PaymentReportService
+from app.services.permission_service import PermissionService
 from app.services.purchase_report_service import PurchaseReportService
 from app.services.receipt_report_service import ReceiptReportService
 from app.services.sales_report_service import SalesReportService
@@ -74,6 +76,8 @@ TRADE = {"sales": ("sales", "sale", 1), "sales_returns": ("sales", "return", -1)
 
 
 class KpiDashboardService:
+    PERM = "dashboard.kpi_dashboard"
+
     def __init__(self, db=None):
         self.db = db or get_db()
         self.repository = KpiDashboardRepository(self.db)
@@ -84,6 +88,29 @@ class KpiDashboardService:
         return tuple(key for key, card in CARDS.items() if SESSION.can(card.service.PERM + ".view")
                      and (key != "stock" or SESSION.can(StockValuationService.SHOW_COST)))
 
+    # ---- اختيارات الفلاتر (وقت البحث بس) ---------------------------------------------
+    @classmethod
+    def require_access(cls) -> None:
+        PermissionService.require(cls.PERM + ".view")
+
+    @classmethod
+    def filter_names(cls) -> tuple[str, ...]:
+        """الفلاتر اللي ليها كارت واحد على الأقل من المسموح — غير كده أسماء الطرف مابتتعرضش أصلاً."""
+        keys = cls.allowed()
+        return tuple(name for name in FILTERS if any(name in CARDS[key].filters for key in keys))
+
+    def options(self, name: str, row_id: int | None = None) -> list[dict[str, Any]]:
+        """اختيارات فلتر (كلها أو واحد) بصلاحية الداشبورد، من غير صلاحية شاشة العميل أو المورد نفسها."""
+        self.require_access()
+        if name not in self.filter_names():
+            raise PermissionDenied()
+        return self.repository.options(name, row_id)
+
+    @staticmethod
+    def default_period(today: date | None = None) -> tuple[date, date]:
+        return last_two_months(today)
+
+    # ---- الكروت --------------------------------------------------------------------
     def cards(self, filters: KpiFilters) -> Iterator[dict[str, Any]]:
         """الكروت المسموحة واحد ورا التاني. كل كارت:
 
