@@ -6,6 +6,7 @@
 │ ┌ بيانات الأمر ┐                      │ ┌ البحث والتسجيل ┐                         │
 │   رقم الأمر (Itec-001 مقترح ويتعدّل)  │   🔍 رقم الأمر أو المشروع أو العميل (F1)     │
 │   اسم المشروع* · العميل (اختياري)      │   [الكل][جاري][مقفول][ملغي]                 │
+│   مهندس المبيعات (نص اختياري)          │                                            │
 │   مركز التكلفة* (فرعي) · الحالة        │   المركز ▾ (الأب بيجيب الأبناء) · السنة ▾     │
 │ ┌ القيمة والفاتورة ┐                   │   الرقم│المشروع│العميل│الحالة│القيمة│المركز   │
 │   القيمة + العملة · شامل · فاتورة/بيان │   › السابق · صفحة 1 من 3 · التالي ‹          │
@@ -156,6 +157,9 @@ class ProjectsScreen(BaseScreen):
         self.customer.setToolTip("اختياري — اكتب جزء من الاسم أو الكود ثم Enter")
         self.customer.value_changed.connect(lambda _v: self._on_customer_changed())
         self.customer_find = self.customer.search_button()
+        self.sales_engineer = QLineEdit()
+        self.sales_engineer.setMaxLength(255)
+        self.sales_engineer.setPlaceholderText("اختياري")
         self.center = QComboBox()
         self.center.addItem("— اختار المركز —", None)
         for c in self._centers:
@@ -174,6 +178,7 @@ class ProjectsScreen(BaseScreen):
         customer_row.addWidget(self.customer, 1)
         customer_row.addWidget(self.customer_find)
         form.addRow("العميل", customer_row)
+        form.addRow("مهندس المبيعات", self.sales_engineer)
         form.addRow("مركز التكلفة *", self.center)
         form.addRow("الحالة", self.status_combo)
 
@@ -325,9 +330,9 @@ class ProjectsScreen(BaseScreen):
         self.year_filter.blockSignals(False)
 
     def editable_widgets(self) -> list[QWidget]:
-        return [self.code_edit, self.name_edit, self.customer, self.customer_find, self.center,
-                self.status_combo, self.amount, self.currency, self.tax_combo, self.kind_combo, self.order_date, self.has_start, self.has_end,
-                self.notes]
+        return [self.code_edit, self.name_edit, self.customer, self.customer_find, self.sales_engineer, self.center,
+                self.status_combo, self.amount, self.currency, self.tax_combo, self.kind_combo, self.order_date,
+                self.has_start, self.has_end, self.notes]
 
     def set_mode(self, mode: str) -> None:
         super().set_mode(mode)
@@ -450,6 +455,7 @@ class ProjectsScreen(BaseScreen):
         self.code_edit.setText(record.get("code") or "")
         self.name_edit.setText(record.get("name") or "")
         self.customer.set_party(record.get("customer_id"))
+        self.sales_engineer.setText(record.get("sales_engineer") or "")
         label = f"{record.get('center_code')} — {record.get('center_name')}"
         if not record.get("center_active"):
             label += " (موقوف)"
@@ -472,7 +478,7 @@ class ProjectsScreen(BaseScreen):
 
     def clear_form(self) -> None:
         self._suggested = ""
-        for edit in (self.code_edit, self.name_edit, self.notes):
+        for edit in (self.code_edit, self.name_edit, self.sales_engineer, self.notes):
             edit.clear()
         self.customer.set_party(None)
         self.center.setCurrentIndex(0)
@@ -498,7 +504,8 @@ class ProjectsScreen(BaseScreen):
         code = self.code_edit.text().strip()
         return {"code": code, "auto_code": self.mode == "new" and (not code or code == self._suggested),
                 "name": self.name_edit.text(), "customer_id": self._customer_id(),
-                "cost_center_id": self.center.currentData(), "status": self.status_combo.currentData(),
+                "sales_engineer": self.sales_engineer.text(), "cost_center_id": self.center.currentData(),
+                "status": self.status_combo.currentData(),
                 "amount": Decimal(str(round(self.amount.value(), 2))),
                 "currency_code": self.currency.currentData(), "tax_inclusive": self.tax_combo.currentData(),
                 "doc_kind": self.kind_combo.currentData(), "order_date": _pydate(self.order_date.date()),

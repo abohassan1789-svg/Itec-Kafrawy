@@ -8,6 +8,7 @@
   لو المستخدم كتب رقم بإيده بيتحفظ زي ما هو (بعد التأكد إنه مش متكرر).
 * **شامل / غير شامل · فاتورة / بيان · العملة** على الأمر = **افتراضي** بيتنقل للفاتورة ويتغيّر فيها.
 * **تاريخ بداية ونهاية** اختياريين (النهاية مش قبل البداية).
+* **مهندس المبيعات** (2026-12-23): نص حر اختياري لحد 255 حرف.
 
 * مركز التكلفة **فرعي نشط** ومطلوب · القيمة ≥ 0 (الصفر مسموح لحد ما تتحدد).
 * كل حفظ / مسح في ``sec.audit_log`` في نفس الـ transaction + ``row_version`` (جهازين على نفس الأمر).
@@ -125,6 +126,9 @@ class ProjectService:
                 raise BusinessError("رقم الأمر مطلوب.")
             if len(code) > 30:
                 raise BusinessError("«رقم الأمر» أطول من المسموح (30 حرف).")
+        engineer = " ".join((data.get("sales_engineer") or "").split()) or None
+        if engineer and len(engineer) > 255:
+            raise BusinessError("«مهندس المبيعات» أطول من المسموح (255 حرف).")
         center = self._int_or_none(data.get("cost_center_id"))
         if center is None:
             raise BusinessError("لازم تختار «مركز التكلفة» (مركز فرعي).")
@@ -153,7 +157,8 @@ class ProjectService:
         if notes and len(notes) > 500:
             raise BusinessError("«الملاحظات» أطول من المسموح (500 حرف).")
         return {"code": None if auto else code, "name": name,
-                "customer_id": self._int_or_none(data.get("customer_id")), "cost_center_id": center,
+                "customer_id": self._int_or_none(data.get("customer_id")), "sales_engineer": engineer,
+                "cost_center_id": center,
                 "amount": amount, "currency_code": currency, "tax_inclusive": bool(data.get("tax_inclusive", True)),
                 "doc_kind": doc_kind, "order_date": order_date, "start_date": start, "end_date": end,
                 "status": status, "notes": notes}

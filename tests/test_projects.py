@@ -307,6 +307,40 @@ def test_two_devices(env):
 
 
 # ---- الشاشة ----------------------------------------------------------------
+def test_sales_engineer(env):
+    """«مهندس المبيعات» (0074): نص اختياري لحد 255 حرف — القاعدة والـ Service والسجل والشاشة."""
+    db, service, cc = env["db"], env["service"], env["cc"]
+    with pytest.raises(psycopg.errors.StringDataRightTruncation):
+        ins(db, "X-1", cc["2101"], sales_engineer="م" * 256)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        ins(db, "X-1", cc["2101"], sales_engineer="  ")
+    with pytest.raises(BusinessError, match="255"):
+        service.save_project(None, payload(env, sales_engineer="م" * 256))
+    longest = "م" * 255
+    pid = service.save_project(None, payload(env, sales_engineer=longest))
+    assert service.get_project(pid)["sales_engineer"] == longest
+    service.save_project(pid, payload(env, code="Itec-001", auto_code=False, sales_engineer="  مهندس   اختبار 1 "))
+    assert service.get_project(pid)["sales_engineer"] == "مهندس اختبار 1"
+    after = db.fetch_value("SELECT details::text FROM sec.audit_log WHERE entity = 'acc.projects' "
+                           "ORDER BY id DESC LIMIT 1")
+    assert "sales_engineer" in after and "مهندس اختبار 1" in after
+    service.save_project(pid, payload(env, code="Itec-001", auto_code=False, sales_engineer=" "))
+    assert service.get_project(pid)["sales_engineer"] is None
+    screen = make_screen(db)
+    try:
+        assert not screen.sales_engineer.isEnabled() and screen.sales_engineer.maxLength() == 255
+        screen.edit_record()
+        screen.sales_engineer.setText("مهندس اختبار 2")
+        screen.save()
+        assert env["shown"][-1] == "saved" and service.get_project(pid)["sales_engineer"] == "مهندس اختبار 2"
+        assert screen.sales_engineer.text() == "مهندس اختبار 2"
+        screen.new_record()
+        assert screen.sales_engineer.text() == "" and screen.sales_engineer.isEnabled()
+        screen.cancel()
+    finally:
+        screen.close()
+
+
 def test_screen_new_save_edit_delete(env, monkeypatch):
     db, shown, cc = env["db"], env["shown"], env["cc"]
     screen = make_screen(db)

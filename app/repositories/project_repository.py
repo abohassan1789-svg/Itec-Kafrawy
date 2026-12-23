@@ -13,15 +13,15 @@ from app.database.db import Database, Executor, get_db
 from app.repositories.versioning import version_clause
 
 # الأعمدة اللي البرنامج بيكتبها في «حفظ».
-PROJECT_FIELDS = ("code", "name", "customer_id", "cost_center_id", "amount", "currency_code", "tax_inclusive",
-                  "doc_kind", "order_date", "start_date", "end_date", "status", "notes")
+PROJECT_FIELDS = ("code", "name", "customer_id", "sales_engineer", "cost_center_id", "amount", "currency_code",
+                  "tax_inclusive", "doc_kind", "order_date", "start_date", "end_date", "status", "notes")
 
 STATUSES = ("open", "closed", "cancelled")
 FILTERS = ("all", *STATUSES)
 
 _SELECT = """
     SELECT p.id, p.code, p.name, p.customer_id, cu.code AS customer_code, cu.name_ar AS customer_name,
-           cu.is_active AS customer_active,
+           cu.is_active AS customer_active, p.sales_engineer,
            p.cost_center_id, cc.code AS center_code, cc.name_ar AS center_name, cc.is_active AS center_active,
            cc.is_leaf AS center_leaf,
            p.amount, p.currency_code, p.tax_inclusive, p.doc_kind, p.order_date, p.start_date, p.end_date,
