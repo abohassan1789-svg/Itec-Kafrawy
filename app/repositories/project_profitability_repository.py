@@ -1,7 +1,7 @@
 """سطور الربحية بالجنيه من نفس نطاق قائمة الدخل، وبُعد الأمر على السطر نفسه."""
 
 
-def _engineer_key(value):
+def engineer_key(value):
     """الاسم بيتكتب بالإيد ← «أحمد» و«احمد» نفس المهندس (زي بحث الشاشة)."""
     return f"lower(translate({value}, 'أإآ', 'ااا'))"
 
@@ -27,17 +27,18 @@ class ProjectProfitabilityRepository:
                        count(*) AS orders
                   FROM acc.projects p
                  WHERE p.sales_engineer IS NOT NULL
-                 GROUP BY {_engineer_key("p.sales_engineer")}) e
+                 GROUP BY {engineer_key("p.sales_engineer")}) e
              WHERE %(id)s::int IS NULL OR e.id = %(id)s
              ORDER BY e.name
         """, {"id": row_id})
 
-    def lines(self, date_from, date_to, status, customer_id, engineer=None):
-        """``engineer``: ``None`` = الكل · فاضي = الأوامر اللي من غير مهندس.
+    def lines(self, date_from, date_to, status, customer_id, engineer=None, orders=None):
+        """``engineer``: ``None`` = الكل · فاضي = الأوامر اللي من غير مهندس · ``orders`` = أوامر معيّنة (لوحة المؤشرات).
 
         شرطه بيتضاف لما يتختار بس: لو فضل ``IS NULL OR`` في «الكل» القاعدة بتختار خطة أبطأ مع التكرار."""
         by_engineer = "" if engineer is None else (
-            f"""AND {_engineer_key("coalesce(p.sales_engineer, '')")} = {_engineer_key("%(engineer)s::text")}""")
+            f"""AND {engineer_key("coalesce(p.sales_engineer, '')")} = {engineer_key("%(engineer)s::text")}""")
+        only = "" if orders is None else "AND p.id = ANY(%(orders)s::int[])"
         # استعلام واحد للملخص والتفاصيل. الربط برأس المصروف فقط، لأن القيد متوزّع بالفعل.
         return self.db.fetch_all(f"""
             SELECT p.id AS project_id, p.code, p.name, p.status, p.customer_id,
@@ -56,7 +57,7 @@ class ProjectProfitabilityRepository:
                AND e.source_type IS DISTINCT FROM 'year_closing'
                AND (%(status)s::text IS NULL OR p.status = %(status)s)
                AND (%(customer)s::int IS NULL OR coalesce(p.customer_id, 0) = %(customer)s)
-               {by_engineer}
+               {by_engineer} {only}
              ORDER BY e.entry_date, e.id, l.line_no
         """, {"start": date_from, "end": date_to, "status": status, "customer": customer_id,
-              "engineer": engineer})
+              "engineer": engineer, "orders": orders})

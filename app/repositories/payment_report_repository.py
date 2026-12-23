@@ -127,17 +127,22 @@ class PaymentReportRepository:
         return list(kinds.values())
 
     # ---- التقرير -----------------------------------------------------------------
+    def _where(self, params: dict[str, Any]) -> str:
+        """شروط الإجماليات (لوحة المؤشرات بتزوّد عليها أوامر المهندس)."""
+        return _WHERE
+
     def summary(self, params: dict[str, Any], ex: Executor | None = None) -> list[dict]:
         """لكل مصدر (treasury / bank): عدد السندات + المبلغ بالجنيه والدفعات المقدمة وفرق العملة."""
         x = self._x(ex)
         if params["q"]:                       # البحث بيدوّر في أرقام الفواتير كمان ← لازم تفاصيل كل سند
             return self._found(params, ex)
+        where = self._where(params)
         # السندات اللي مالهاش توزيع: جمع مباشر من جدول السندات (بيتوزّع على الأنوية) ·
         # اللي ليها توزيع: مجموع توزيع كل سند الأول.
         free = x.fetch_all(
             f"SELECT v.source_kind, count(*) AS docs, coalesce(sum(v.amount_base), 0) AS amount, "
             f"       coalesce(sum(round(v.amount * v.fx_rate, 2)), 0) AS advance, 0::numeric AS alloc_base "
-            f"  FROM cash.supplier_payments v WHERE {_WHERE} "
+            f"  FROM cash.supplier_payments v WHERE {where} "
             f"   AND NOT EXISTS (SELECT 1 FROM cash.voucher_allocations a WHERE a.supplier_payment_id = v.id) "
             f"   AND (NOT %(adv)s OR round(v.amount * v.fx_rate, 2) > 0) GROUP BY v.source_kind", params)
         used = x.fetch_all(
@@ -146,7 +151,7 @@ class PaymentReportRepository:
             f"  FROM (SELECT v.id, v.source_kind, v.amount_base, sum(a.amount_base) AS alloc_base, "
             f"               round((v.amount - sum(a.amount)) * v.fx_rate, 2) AS advance "
             f"          FROM cash.supplier_payments v JOIN cash.voucher_allocations a ON a.supplier_payment_id = v.id "
-            f"         WHERE {_WHERE} GROUP BY v.id) y "
+            f"         WHERE {where} GROUP BY v.id) y "
             f" WHERE (NOT %(adv)s OR y.advance > 0) GROUP BY y.source_kind", params)
         kinds: dict[str, dict] = {}
         for row in free + used:

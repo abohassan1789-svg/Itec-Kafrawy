@@ -128,16 +128,21 @@ class ExpenseReportRepository:
         return list(kinds.values())
 
     # ---- التقرير -----------------------------------------------------------------
+    def _where(self, params: dict[str, Any]) -> str:
+        """شروط الإجماليات (لوحة المؤشرات بتزوّد عليها أوامر المهندس)."""
+        return _WHERE
+
     def summary(self, params: dict[str, Any], ex: Executor | None = None) -> list[dict]:
         """لكل مصدر (treasury / bank): عدد المصروفات + الإجمالي بالجنيه وقبل الضريبة والضريبة."""
         if params["q"]:                       # البحث بيدوّر في أكواد أوامر التوريد كمان ← لازم تفاصيل كل مصروف
             return self._found(params, ex)
+        where = self._where(params)
         # جمع مباشر من جدول المصروفات (من غير أسماء ولا أوامر توريد) — بيتوزّع على الأنوية.
         return self._x(ex).fetch_all(
             f"SELECT e.source_kind, count(*) AS docs, coalesce(sum(e.total_base), 0) AS amount, "
             f"       coalesce(sum(e.total_base - round(e.vat_amount * e.fx_rate, 2)), 0) AS net, "
             f"       coalesce(sum(round(e.vat_amount * e.fx_rate, 2)), 0) AS vat "
-            f"  FROM exp.expenses e WHERE {_WHERE} GROUP BY e.source_kind", params)
+            f"  FROM exp.expenses e WHERE {where} GROUP BY e.source_kind", params)
 
     def lines(self, params: dict[str, Any], limit: int | None, offset: int = 0,
               ex: Executor | None = None) -> list[dict]:
