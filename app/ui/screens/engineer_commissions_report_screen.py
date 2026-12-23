@@ -12,7 +12,7 @@ from typing import Any
 from PySide6.QtCore import QSignalBlocker, QTimer, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QBoxLayout, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QBoxLayout, QButtonGroup, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
 from app.printing.engineer_commissions_report import commissions_pdf
@@ -119,16 +119,21 @@ class EngineerCommissionsReportScreen(ReportPrintMixin, StockReportBase):
         start, end = last_two_months(self.today)
         self.from_edit, self.to_edit = QDateEdit(_qdate(start)), QDateEdit(_qdate(end))
         for label, edit in (("تاريخ الصرف من", self.from_edit), ("لحد", self.to_edit)):
+            edit.setLayoutDirection(Qt.LeftToRight)              # قبل التنسيق، وإلا Qt بيعكس اليوم والسنة
             edit.setDisplayFormat("dd/MM/yyyy")
             edit.setCalendarPopup(True)
-            edit.setLayoutDirection(Qt.LeftToRight)
             edit.setKeyboardTracking(False)
             edit.dateChanged.connect(self.run)
             row.addWidget(QLabel(label))
             row.addWidget(edit)
+        self.period_buttons = QButtonGroup(self)
         for key, text in PERIODS:
             button = QPushButton(text)
+            button.setCheckable(True)                            # الفترة المختارة بتنوّر أخضر زي تقرير المشتريات
+            button.setCursor(Qt.PointingHandCursor)
             button.setStyleSheet(CHIP_STYLE)
+            button.setProperty("value", key)
+            self.period_buttons.addButton(button)
             button.clicked.connect(lambda _checked=False, k=key: self._set_period(k))
             row.addWidget(button)
         self.engineer_edit = PartyEdit("اكتب كود المهندس أو اسمه…", self.service.engineers, "مهندسين المبيعات",
@@ -205,11 +210,26 @@ class EngineerCommissionsReportScreen(ReportPrintMixin, StockReportBase):
         if value is not None:
             self.run()
 
-    def _set_period(self, key: str) -> None:
+    def _period(self, key: str) -> tuple[dt.date, dt.date]:
         start, end = last_two_months(self.today)
         if key != "two":
             month = {"month": self.today.month, "quarter": (self.today.month - 1) // 3 * 3 + 1, "year": 1}[key]
             start = self.today.replace(month=month, day=1)
+        return start, end
+
+    def _mark_period(self) -> None:
+        """زرار الفترة اللي على التاريخين. لو أكتر من زرار بنفس الفترة (يناير) ← اللي اتداس."""
+        dates = _pydate(self.from_edit.date()), _pydate(self.to_edit.date())
+        buttons = self.period_buttons.buttons()
+        same = [b for b in buttons if self._period(b.property("value")) == dates]
+        chosen = next((b for b in same if b.isChecked()), same[0] if same else None)
+        self.period_buttons.setExclusive(False)                  # من غيرها مايطفوش كلهم
+        for button in buttons:
+            button.setChecked(button is chosen)
+        self.period_buttons.setExclusive(True)
+
+    def _set_period(self, key: str) -> None:
+        start, end = self._period(key)
         with QSignalBlocker(self.from_edit), QSignalBlocker(self.to_edit):
             self.from_edit.setDate(_qdate(start))
             self.to_edit.setDate(_qdate(end))
@@ -234,6 +254,7 @@ class EngineerCommissionsReportScreen(ReportPrintMixin, StockReportBase):
     def run(self) -> None:
         if not self._ready:
             return
+        self._mark_period()
         scope = self.filters()
         if scope["date_from"] > scope["date_to"]:
             self._clear_result()

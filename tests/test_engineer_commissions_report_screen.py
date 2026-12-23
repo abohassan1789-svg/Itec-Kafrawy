@@ -6,6 +6,7 @@ import datetime as dt
 
 import pytest
 from openpyxl import load_workbook
+from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QFileDialog
 
@@ -114,6 +115,46 @@ def test_filters_by_engineer_order_and_payment_date(make, moved):
     assert s.filters()["date_from"] == D(2026, 1, 1)
     s.from_edit.setDate(ui._qdate(D(2026, 5, 1)))
     assert s.table.rowCount() == 0 and "تاريخ البداية" in s.count_label.text()
+
+
+def active(screen):
+    return [b.text() for b in screen.period_buttons.buttons() if b.isChecked()]
+
+
+def test_chosen_period_button_is_highlighted(make):
+    """طلب المستخدم 2026-12-23: الزرار اللي اتداس ينوّر أخضر زي تقرير المشتريات والمبيعات."""
+    s = make()
+    assert active(s) == ["آخر شهرين"]                                      # الفترة اللي الشاشة بتفتح عليها
+    for button in s.period_buttons.buttons():
+        button.click()
+        assert active(s) == [button.text()]
+        button.click()                                                    # ضغطة تانية ماتطفيهوش
+        assert active(s) == [button.text()]
+    assert s.filters()["date_from"] == D(2026, 1, 1)
+    s.from_edit.setDate(ui._qdate(D(2026, 1, 15)))                        # تاريخ باليد مش زي أي زرار
+    assert active(s) == []
+    s.from_edit.setDate(ui._qdate(D(2026, 3, 1)))
+    assert active(s) == ["الشهر الحالي"]
+    s.reset()
+    assert active(s) == ["آخر شهرين"]
+
+
+def test_pressed_button_wins_when_periods_are_the_same(make):
+    s = make()
+    s.today = D(2026, 1, 20)                                              # يناير: الشهر = الربع = من أول السنة
+    for button in s.period_buttons.buttons():
+        button.click()
+        assert active(s) == [button.text()]
+
+
+def test_dates_are_day_first_in_the_right_to_left_app(make, qapp):  # noqa: F811
+    before = qapp.layoutDirection()
+    qapp.setLayoutDirection(Qt.RightToLeft)
+    try:
+        s = make()
+        assert (s.from_edit.text(), s.to_edit.text()) == ("01/02/2026", "31/03/2026")
+    finally:
+        qapp.setLayoutDirection(before)
 
 
 def test_check_bar_compares_with_the_profitability_report(make, moved):
