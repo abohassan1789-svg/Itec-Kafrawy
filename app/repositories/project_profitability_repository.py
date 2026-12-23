@@ -1,9 +1,13 @@
 """سطور الربحية بالجنيه من نفس نطاق قائمة الدخل، وبُعد الأمر على السطر نفسه."""
 
+NO_ENGINEER = 0                                # قيمة الفلتر للأوامر اللي من غير مهندس (``None`` = الكل)
 
-def engineer_key(value):
-    """الاسم بيتكتب بالإيد ← «أحمد» و«احمد» نفس المهندس (زي بحث الشاشة)."""
-    return f"lower(translate({value}, 'أإآ', 'ااا'))"
+
+def engineer_condition(engineer):
+    """شرط المهندس على الأمر ``p`` (بـ ``%(engineer)s``)، وفاضي = الكل."""
+    if engineer is None:
+        return ""
+    return "p.engineer_id IS NULL" if engineer == NO_ENGINEER else "p.engineer_id = %(engineer)s"
 
 
 class ProjectProfitabilityRepository:
@@ -19,25 +23,22 @@ class ProjectProfitabilityRepository:
              ORDER BY c.name_ar, c.code
         """, {"id": customer_id})
 
-    def engineers(self, row_id=None):
-        """أسماء «مهندس المبيعات» المكتوبة على الأوامر (بآخر كتابة للاسم) — ``id`` = أول أمر عليه الاسم."""
-        return self.db.fetch_all(f"""
-            SELECT * FROM (
-                SELECT min(p.id) AS id, '' AS code, (array_agg(p.sales_engineer ORDER BY p.id DESC))[1] AS name,
-                       count(*) AS orders
-                  FROM acc.projects p
-                 WHERE p.sales_engineer IS NOT NULL
-                 GROUP BY {engineer_key("p.sales_engineer")}) e
-             WHERE %(id)s::int IS NULL OR e.id = %(id)s
-             ORDER BY e.name
-        """, {"id": row_id})
+    def engineers(self, engineer_id=None):
+        """المهندسين اللي عليهم أوامر (الموقوف معاهم) بعدد أوامرهم — أو واحد برقمه حتى لو مابقاش عليه أوامر."""
+        return self.db.fetch_all("""
+            SELECT e.id, e.code, e.name_ar AS name, e.is_active, coalesce(o.orders, 0) AS orders
+              FROM party.sales_engineers e
+              LEFT JOIN (SELECT p.engineer_id, count(*) AS orders FROM acc.projects p
+                          WHERE p.engineer_id IS NOT NULL GROUP BY p.engineer_id) o ON o.engineer_id = e.id
+             WHERE CASE WHEN %(id)s::int IS NULL THEN o.orders > 0 ELSE e.id = %(id)s END
+             ORDER BY e.name_ar
+        """, {"id": engineer_id})
 
     def lines(self, date_from, date_to, status, customer_id, engineer=None, orders=None):
-        """``engineer``: ``None`` = الكل · فاضي = الأوامر اللي من غير مهندس · ``orders`` = أوامر معيّنة (لوحة المؤشرات).
+        """``engineer``: رقم المهندس · ``None`` = الكل · ``NO_ENGINEER`` = الأوامر اللي من غير مهندس · ``orders`` = أوامر معيّنة (لوحة المؤشرات).
 
         شرطه بيتضاف لما يتختار بس: لو فضل ``IS NULL OR`` في «الكل» القاعدة بتختار خطة أبطأ مع التكرار."""
-        by_engineer = "" if engineer is None else (
-            f"""AND {engineer_key("coalesce(p.sales_engineer, '')")} = {engineer_key("%(engineer)s::text")}""")
+        by_engineer = "" if engineer is None else f"AND {engineer_condition(engineer)}"
         only = "" if orders is None else "AND p.id = ANY(%(orders)s::int[])"
         # استعلام واحد للملخص والتفاصيل. الربط برأس المصروف فقط، لأن القيد متوزّع بالفعل.
         return self.db.fetch_all(f"""

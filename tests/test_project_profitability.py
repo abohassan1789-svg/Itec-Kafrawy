@@ -10,12 +10,13 @@ from app.security.session import SESSION
 from app.services import navigation_service as nav
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.income_statement_service import IncomeStatementService
-from app.services.project_profitability_service import ProjectProfitabilityService, details
+from app.services.project_profitability_service import NO_ENGINEER, ProjectProfitabilityService, details
 from app.services.purchase_return_service import PurchaseReturnService
 from tests.test_customer_receipt_allocations import D1, D2, D3, env as trade, sell
 from tests.test_expenses import D, data, env as expenses, fund, multi
 from tests.test_income_statement import Y0, Y1, entry, env, qapp
 from tests.test_purchase_invoices import item
+from tests.test_sales_engineers import engineer
 
 
 def check_profit(db, result):
@@ -214,23 +215,25 @@ def test_screen_details_filters_pages_and_exports(env, qapp, monkeypatch, tmp_pa
 
 
 def test_sales_engineer_search(env, qapp, monkeypatch, tmp_path):
-    """فلتر «مهندس المبيعات»: الأسماء المكتوبة على الأوامر، بتتحمّل وقت البحث بس، و«أحمد» = «احمد»."""
+    """فلتر «مهندس المبيعات» برقم المهندس: اللي عليهم أوامر بس، وبيتحمّلوا وقت البحث بس."""
     from app.ui.dialogs import lookup_dialog
     from app.ui.screens import project_profitability_screen as screen
 
     setup_orders(env)
     db = env["db"]
-    for code, name in (("Itec-901", "أحمد اختبار"), ("Itec-902", "احمد اختبار"), ("Itec-903", "منى اختبار")):
-        db.execute("UPDATE acc.projects SET sales_engineer = %s WHERE code = %s", [name, code])
+    engineer(db, "مهندس بلا أوامر")
+    mona, ahmed = engineer(db, "منى اختبار"), engineer(db, "أحمد اختبار")
+    for code, who in (("Itec-901", ahmed), ("Itec-902", ahmed), ("Itec-903", mona)):
+        db.execute("UPDATE acc.projects SET engineer_id = %s WHERE code = %s", [who, code])
     svc = ProjectProfitabilityService(db)
     rows = svc.engineers()
-    assert [(r["name"], r["orders"]) for r in rows] == [("احمد اختبار", 2), ("منى اختبار", 1)]
+    assert [(r["id"], r["name"], r["orders"]) for r in rows] == [(ahmed, "أحمد اختبار", 2), (mona, "منى اختبار", 1)]
     assert svc.engineers(rows[1]["id"]) == [rows[1]]
     codes = lambda **kw: [r["code"] for r in svc.report(Y0, Y1, sort="code", **kw)["rows"]]  # noqa: E731
-    assert codes(engineer="أحمد اختبار") == codes(engineer="احمد اختبار") == ["Itec-901", "Itec-902"]
-    assert codes(engineer="") == ["PRJ-I"] and len(codes()) == 4 and codes(engineer="حد تاني") == []
-    assert codes(engineer="منى اختبار", status="open") == []
-    check_profit(db, svc.report(Y0, Y1, engineer="منى اختبار"))
+    assert codes(engineer=ahmed) == ["Itec-901", "Itec-902"]
+    assert codes(engineer=NO_ENGINEER) == ["PRJ-I"] and len(codes()) == 4
+    assert codes(engineer=mona, status="open") == []
+    check_profit(db, svc.report(Y0, Y1, engineer=mona))
 
     loads = []
     original = svc.engineers
@@ -257,9 +260,9 @@ def test_sales_engineer_search(env, qapp, monkeypatch, tmp_path):
         monkeypatch.setattr(screen.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
         s.export_button.click()
         book = load_workbook(path)
-        assert ("مهندس المبيعات", "احمد اختبار") in [r[:2] for r in book.active.iter_rows(values_only=True)]
+        assert ("مهندس المبيعات", "أحمد اختبار") in [r[:2] for r in book.active.iter_rows(values_only=True)]
         book.close()
-        assert s._make_print_request().filters["engineer"] == "احمد اختبار"
+        assert s._make_print_request().filters["engineer"] == ahmed
         s.refresh_screen()
         assert len(s.result["rows"]) == 2                                                # «تحديث» مابيضيّعش الاختيار
         s.engineer_edit.setText("مهندس مش موجود")

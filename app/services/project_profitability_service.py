@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from app.database.db import get_db
-from app.repositories.project_profitability_repository import ProjectProfitabilityRepository
+from app.repositories.project_profitability_repository import NO_ENGINEER, ProjectProfitabilityRepository
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
 from app.services.project_service import STATUS_NAMES
@@ -73,10 +73,19 @@ class ProjectProfitabilityService:
         self.require_access()
         return self.repository.customers(customer_id)
 
-    def engineers(self, row_id=None):
-        """مهندسين المبيعات المكتوبين على الأوامر (وقت البحث بس)."""
+    def engineers(self, engineer_id=None):
+        """مهندسين المبيعات اللي عليهم أوامر (وقت البحث بس) أو واحد."""
         self.require_access()
-        return self.repository.engineers(row_id)
+        return self.repository.engineers(engineer_id)
+
+    def _engineer_name(self, engineer):
+        """اسم المهندس المختار وقت التقرير نفسه (``None`` = الكل أو بدون مهندس)."""
+        if engineer in (None, NO_ENGINEER):
+            return None
+        rows = self.repository.engineers(engineer)
+        if not rows:
+            raise BusinessError("مهندس المبيعات المختار مش موجود (ممكن يكون اتمسح).")
+        return rows[0]["name"]
 
     def report(self, date_from, date_to, *, status=None, customer_id=None, engineer=None, keyword="", outcome=None,
                sort="profit"):
@@ -86,6 +95,7 @@ class ProjectProfitabilityService:
         if ((status is not None and status not in STATUS_NAMES) or sort not in SORTS
                 or (outcome is not None and outcome not in OUTCOMES)):
             raise BusinessError("راجع اختيارات الحالة والنتيجة والترتيب.")
+        engineer_name = self._engineer_name(engineer)
         query = _search(keyword.strip())
         groups = {}
         for line in self.repository.lines(date_from, date_to, status, customer_id, engineer):
@@ -112,4 +122,5 @@ class ProjectProfitabilityService:
         lines = [line for row in rows for line in row["lines"]]
         return dict(rows=rows, counts=counts, lines=lines, date_from=date_from, date_to=date_to,
                     keyword=keyword, outcome=outcome, status=status, customer_id=customer_id, engineer=engineer,
+                    engineer_name=engineer_name,
                     **summarize(lines))

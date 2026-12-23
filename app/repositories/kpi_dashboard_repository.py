@@ -117,15 +117,14 @@ class KpiDashboardRepository:
             {"id": row_id})
 
     def orders(self, tx, project_id, engineer):
-        """أرقام الأوامر المطلوبة، أو ``None`` لو مفيش فلتر أمر ولا مهندس. ``engineer`` فاضي = اللي من غير مهندس."""
+        """أرقام الأوامر المطلوبة، أو ``None`` لو مفيش فلتر أمر ولا مهندس (``NO_ENGINEER`` = اللي من غير مهندس)."""
         if project_id is None and engineer is None:
             return None
         where, params = [], {"project": project_id, "engineer": engineer}
         if project_id is not None:
             where.append("p.id = %(project)s")
         if engineer is not None:
-            name = profitability.engineer_key("coalesce(p.sales_engineer, '')")
-            where.append(f"{name} = {profitability.engineer_key('%(engineer)s::text')}")
+            where.append(profitability.engineer_condition(engineer))
         return [r["id"] for r in tx.fetch_all(f"SELECT p.id FROM acc.projects p WHERE {' AND '.join(where)}", params)]
 
     @staticmethod
@@ -204,12 +203,8 @@ class KpiDashboardRepository:
         return profitability.ProjectProfitabilityRepository(tx).lines(start, end, None, customer_id, orders=orders)
 
     def order_engineers(self, tx, ids):
-        """لكل أمر: ``name`` المهندس زي ما هو مكتوب عليه، و``engineer_id`` و``engineer`` = رقمه واسمه في خانة الفلتر
-        (نفس صفوف ``ProjectProfitabilityRepository.engineers``)."""
-        key = profitability.engineer_key("sales_engineer")
-        return {r["id"]: r for r in tx.fetch_all(f"""
-            SELECT * FROM (
-                SELECT id, sales_engineer AS name, min(id) OVER (PARTITION BY {key}) AS engineer_id,
-                       first_value(sales_engineer) OVER (PARTITION BY {key} ORDER BY id DESC) AS engineer
-                  FROM acc.projects) p
-             WHERE id = ANY(%s::int[])""", [list(ids)])}
+        """لكل أمر: رقم مهندسه واسمه و``is_active`` — فاضيين لو من غير مهندس."""
+        return {r["id"]: r for r in tx.fetch_all("""
+            SELECT p.id, e.id AS engineer_id, e.name_ar AS name, e.is_active
+              FROM acc.projects p LEFT JOIN party.sales_engineers e ON e.id = p.engineer_id
+             WHERE p.id = ANY(%s::int[])""", [list(ids)])}

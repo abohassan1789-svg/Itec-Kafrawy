@@ -2,7 +2,7 @@
 
 * الحركات بين التاريخين، والأرصدة والمخزون لحد تاريخ «إلى».
 * الفلتر اللي مالوش علاقة بالكارت بيوقفه من غير رقم (``applies = False``) بدل ما يعرض رقم مضلل.
-* مهندس المبيعات مكتوب على أمر التوريد ← بيجيب مستندات أوامره بس (``via_order``)، واللي من غير أمر مابيدخلش.
+* مهندس المبيعات على أمر التوريد (``engineer_id``) ← بيجيب مستندات أوامره بس (``via_order``)، واللي من غير أمر مابيدخلش.
 * ``cards`` بتطلّع الكروت واحد ورا التاني من لقطة واحدة، والأبطأ في الآخر، عشان الشاشة ماتستناش الكل.
 * ``detail`` = إجمالي الكارت بنفس حسابه وسطوره كلها من لقطة واحدة، و``detail_page`` = صفحة منها: المستندات بأرقامها
   (الصفحة بتتجاب من القاعدة لوحدها)، والأرصدة والأرباح والمخزون سطورها كلها معانا من الأول.
@@ -61,7 +61,7 @@ class KpiFilters:
     date_to: date
     customer_id: int | None = None
     supplier_id: int | None = None
-    engineer: str | None = None                # ``None`` = الكل · فاضي = الأوامر اللي من غير مهندس
+    engineer: int | None = None                # ``None`` = الكل · ``NO_ENGINEER`` = الأوامر اللي من غير مهندس
     project_id: int | None = None
 
     @property
@@ -418,8 +418,8 @@ class KpiDashboardService:
         return self._order_rows(tx, lines), totals, totals["profit"]
 
     def _order_rows(self, tx, lines) -> list[dict[str, Any]]:
-        """سطر لكل أمر، الأعلى ربحًا الأول (المتساويين بترتيب الكود). ``engineer`` زي ما هو مكتوب على الأمر،
-        و``engineer_id`` و``engineer_name`` = اختياره في خانة الفلتر (``None`` لو من غير مهندس)."""
+        """سطر لكل أمر، الأعلى ربحًا الأول (المتساويين بترتيب الكود). ``engineer`` اسم المهندس،
+        و``engineer_id`` = اختياره في خانة الفلتر (``None`` لو من غير مهندس)."""
         groups: dict[int, list[dict]] = {}
         for line in lines:
             groups.setdefault(line["project_id"], []).append(line)
@@ -428,8 +428,8 @@ class KpiDashboardService:
         for order_id, own in groups.items():
             p, engineer = own[0], engineers[order_id]
             rows.append(dict(project_id=order_id, code=p["code"], name=p["name"], order=f"{p['code']} — {p['name']}",
-                             engineer=engineer["name"], engineer_name=engineer["engineer"],
-                             engineer_id=engineer["engineer_id"] if engineer["name"] is not None else None,
+                             engineer=engineer["name"], engineer_id=engineer["engineer_id"],
+                             engineer_active=engineer["is_active"],
                              party=p["customer"] if p["customer_id"] is not None else None, **self._profit_amounts(own)))
         rows.sort(key=lambda r: r["order"])
         rows.sort(key=lambda r: -r["profit"])
@@ -489,7 +489,8 @@ class KpiOrdersService(KpiDashboardService):
         out: dict[int | None, dict] = {}
         for row in rows:
             key = row["engineer_id"]
-            engineer = out.setdefault(key, dict(id=key, name=row["engineer_name"], profit=ZERO, count=0))
+            engineer = out.setdefault(key, dict(id=key, name=row["engineer"], active=row["engineer_active"],
+                                                 profit=ZERO, count=0))
             engineer["profit"] += row["profit"]
             engineer["count"] += 1
         return sorted(out.values(), key=lambda e: (-e["profit"], e["name"] or ""))

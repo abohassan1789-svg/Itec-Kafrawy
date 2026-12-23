@@ -20,18 +20,19 @@ from app.services.stock_valuation_service import StockValuationService
 
 common.banner()
 db = common.open_db()
+common.need_version(db, 76)               # المهندس رقم على الأمر
 common.login_admin(db)
 service = KpiDashboardService(db)
 year = date(2026, 1, 1), date(2026, 12, 31)
 two = date(2026, 11, 1), date(2026, 12, 31)
-order = db.fetch_one("SELECT p.id, p.customer_id, p.sales_engineer FROM acc.projects p WHERE p.sales_engineer IS NOT NULL "
+order = db.fetch_one("SELECT p.id, p.customer_id, p.engineer_id FROM acc.projects p WHERE p.engineer_id IS NOT NULL "
                      "AND p.customer_id IS NOT NULL ORDER BY (SELECT count(*) FROM sales.sales_invoices s "
                      "WHERE s.project_id = p.id) DESC, p.id LIMIT 1")
 supplier = db.fetch_value("SELECT supplier_id FROM purch.purchase_invoices GROUP BY 1 ORDER BY count(*) DESC LIMIT 1")
 CASES = {"آخر شهرين": KpiFilters(*two), "سنة": KpiFilters(*year),
          "سنة + عميل": KpiFilters(*year, customer_id=order["customer_id"]),
          "سنة + مورد": KpiFilters(*year, supplier_id=supplier),
-         "سنة + مهندس": KpiFilters(*year, engineer=order["sales_engineer"]),
+         "سنة + مهندس": KpiFilters(*year, engineer=order["engineer_id"]),
          "سنة + أمر توريد": KpiFilters(*year, project_id=order["id"])}
 
 

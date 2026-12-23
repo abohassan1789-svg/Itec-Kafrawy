@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from app.printing.project_profitability import profitability_pdf
 from app.printing.statement_job import StatementRequest
 from app.services.project_profitability_service import (
-    BUCKETS, OUTCOMES, SORTS, ProjectProfitabilityService, details,
+    BUCKETS, NO_ENGINEER, OUTCOMES, SORTS, ProjectProfitabilityService, details,
 )
 from app.services.errors import BusinessError
 from app.services.project_service import STATUS_NAMES
@@ -27,7 +27,7 @@ from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.ui.screens.valuation_report_base import fill_sheet, fill_table
 
 ALL_CUSTOMERS, NO_CUSTOMER = -1, 0
-ALL_ENGINEERS, NO_ENGINEER = -1, 0
+ALL_ENGINEERS = -1
 NO_ENGINEER_TEXT = "بدون مهندس مبيعات"
 AMOUNTS = {**BUCKETS, "cost": "إجمالي التكلفة", "profit": "ربح الفترة", "margin": "الهامش"}
 LINES = [("code", "أمر التوريد"), ("entry_no", "القيد"), ("entry_date", "التاريخ"),
@@ -68,7 +68,7 @@ def write_excel(path, result, columns):
             sheet.append(["العميل", result["rows"][0]["customer"]])
             sheet.cell(sheet.max_row, 2).data_type = "s"
         if result["engineer"] is not None:
-            sheet.append(["مهندس المبيعات", result["engineer"] or NO_ENGINEER_TEXT])
+            sheet.append(["مهندس المبيعات", result["engineer_name"] or NO_ENGINEER_TEXT])
             sheet.cell(sheet.max_row, 2).data_type = "s"
         if result["keyword"]:
             sheet.append(["البحث", result["keyword"]])
@@ -150,7 +150,7 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
         self.engineer_edit = PartyEdit("اكتب اسم مهندس المبيعات…", self.service.engineers, "مهندسين المبيعات",
                                        columns=[("orders", "عدد الأوامر"), ("name", "مهندس المبيعات")],
                                        extras=[(ALL_ENGINEERS, "كل المهندسين"), (NO_ENGINEER, NO_ENGINEER_TEXT)],
-                                       label=lambda r: r["name"])
+                                       include_inactive=True, label=lambda r: r["name"])
         self.engineer_edit.setAccessibleName("مهندس المبيعات")
         self.engineer_edit.value_changed.connect(self._on_choice)
         self.engineer_find = self.engineer_edit.search_button()
@@ -222,6 +222,7 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
 
     def refresh_screen(self):
         self.customer_edit.reload()
+        self.engineer_edit.reload()
         self.run()
 
     def reset(self):
@@ -234,18 +235,11 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
         self._ready = True
         self._set_period("year")
 
-    def _engineer(self):
-        """``None`` = الكل · فاضي = من غير مهندس · غير كده الاسم."""
-        row = self.engineer_edit.row()
-        if row is not None:
-            return row["name"]
-        return "" if self.engineer_edit.currentData() == NO_ENGINEER else None
-
     def filters(self):
-        customer = self.customer_edit.currentData()
+        customer, engineer = self.customer_edit.currentData(), self.engineer_edit.currentData()
         return dict(date_from=_pydate(self.from_edit.date()), date_to=_pydate(self.to_edit.date()),
                     customer_id=None if customer == ALL_CUSTOMERS else customer, status=self.status_combo.currentData(),
-                    engineer=self._engineer(), keyword=self.query.text(), outcome=self.outcome_combo.currentData(),
+                    engineer=None if engineer == ALL_ENGINEERS else engineer, keyword=self.query.text(), outcome=self.outcome_combo.currentData(),
                     sort=self.sort_combo.currentData())
 
     def run(self):

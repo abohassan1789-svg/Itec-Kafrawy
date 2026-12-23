@@ -11,7 +11,7 @@ from app.services.expense_report_service import ExpenseReportService
 from app.services.expense_service import ExpenseService
 from app.services.kpi_dashboard_service import CARDS, KpiDashboardService, KpiFilters
 from app.services.payment_report_service import PaymentReportService
-from app.services.project_profitability_service import ProjectProfitabilityService
+from app.services.project_profitability_service import NO_ENGINEER, ProjectProfitabilityService
 from app.services.purchase_report_service import PurchaseReportService
 from app.services.purchase_return_service import PurchaseReturnService
 from app.services.receipt_report_service import ReceiptReportService
@@ -22,6 +22,7 @@ from app.services.voucher_service import VoucherService
 from tests.helpers import check_custom_plans
 from tests.test_customer_receipt_allocations import D1, D2, D3, env as trade, qapp, receipt, sell
 from tests.test_expenses import data as expense, fund
+from tests.test_sales_engineers import engineer
 from tests.test_supplier_payment_allocations import pay
 
 START, END = dt.date(2026, 1, 1), dt.date(2026, 12, 31)
@@ -30,14 +31,16 @@ FLOWS = ("sales", "sales_returns", "purchases", "purchase_returns", "receipts", 
 
 @pytest.fixture
 def env(trade):
-    """أمرين لمهندس واحد (اسمه مكتوب بطريقتين) وأمر من غير مهندس، ومستندات من غير أوامر."""
+    """أمرين لمهندس واحد (``engineer``) وأمر من غير مهندس، ومستندات من غير أوامر، ومهندس من غير أوامر."""
     db = trade["db"]
     fund(db)
+    engineer(db, "مهندس بلا أوامر")
+    his = trade["engineer"] = engineer(db, "أحمد اختبار")
     orders = [db.fetch_value(
-        "INSERT INTO acc.projects (code, name, cost_center_id, currency_code, customer_id, sales_engineer) VALUES "
+        "INSERT INTO acc.projects (code, name, cost_center_id, currency_code, customer_id, engineer_id) VALUES "
         "(%s, %s, (SELECT id FROM acc.cost_centers WHERE is_leaf AND is_active ORDER BY code LIMIT 1), 'EGP', %s, %s) "
-        "RETURNING id", [f"Itec-95{i}", f"أمر اختبار {i}", trade[cust], name])
-        for i, (cust, name) in enumerate((("cust", "أحمد اختبار"), ("cust2", "احمد اختبار"), ("cust", None)))]
+        "RETURNING id", [f"Itec-95{i}", f"أمر اختبار {i}", trade[cust], who])
+        for i, (cust, who) in enumerate((("cust", his), ("cust2", his), ("cust", None)))]
     trade["orders"] = orders
     buy, common = trade["purchase"], dict(warehouse_id=trade["main"], currency_code="EGP")
     for n, (order, cust) in enumerate(((orders[0], "cust"), (orders[1], "cust2"), (orders[2], "cust"), (None, "cust"))):
@@ -62,7 +65,7 @@ def cards(db, **filters):
     return {c["key"]: c for c in KpiDashboardService(db).cards(f)}
 
 
-def reports(db, start, end, customer=None, supplier=None, order=None, engineer=None):
+def reports(db, start, end, customer=None, supplier=None, order=None):
     """نفس الأرقام من التقارير نفسها (المهندس مالوش فلتر فيها غير الربحية ← بنجمع أوامره)."""
     own = dict(customer_id=customer), dict(supplier_id=supplier)
     s = SalesReportService(db).report(start, end, project_id=order, **own[0])
@@ -126,32 +129,35 @@ def test_customer_supplier_and_order_filters(env):
 def test_engineer_means_the_documents_of_his_orders(env):
     db = env["db"]
     parts = [reports(db, START, END, order=o) for o in env["orders"][:2]]
-    for name in ("أحمد اختبار", "احمد اختبار"):                       # الاسم مكتوب بالإيد ← نفس المهندس
-        got = cards(db, engineer=name)
-        for key in FLOWS:
-            assert got[key]["value"] == sum(p[key][0] for p in parts) and got[key]["via_order"]
-            assert got[key]["count"] == sum(p[key][2] for p in parts)
-        for key in ("customers", "suppliers"):
-            assert got[key]["value"] == sum(p[key] for p in parts) and got[key]["via_order"]
-        assert got["profits"]["value"] == ProjectProfitabilityService(db).report(START, END, engineer=name)["profit"]
-        assert not got["profits"]["via_order"] and not got["stock"]["applies"]
-    both = cards(db, engineer="أحمد اختبار", project_id=env["orders"][1], customer_id=env["cust2"])
+    got = cards(db, engineer=env["engineer"])
+    for key in FLOWS:
+        assert got[key]["value"] == sum(p[key][0] for p in parts) and got[key]["via_order"]
+        assert got[key]["count"] == sum(p[key][2] for p in parts)
+    for key in ("customers", "suppliers"):
+        assert got[key]["value"] == sum(p[key] for p in parts) and got[key]["via_order"]
+    report = ProjectProfitabilityService(db).report
+    assert got["profits"]["value"] == report(START, END, engineer=env["engineer"])["profit"]
+    assert not got["profits"]["via_order"] and not got["stock"]["applies"]
+    rest, plain = cards(db, engineer=NO_ENGINEER), reports(db, START, END, order=env["orders"][2])
+    check(rest, plain, (*FLOWS, "customers", "suppliers"))
+    assert rest["profits"]["value"] == report(START, END, engineer=NO_ENGINEER)["profit"] and rest["sales"]["via_order"]
+    both = cards(db, engineer=env["engineer"], project_id=env["orders"][1], customer_id=env["cust2"])
     assert both["sales"]["value"] == parts[1]["sales"][0]
-    none = cards(db, engineer="أحمد اختبار", project_id=env["orders"][2])          # أمر مش بتاعه ← صفر مش الكل
+    none = cards(db, engineer=env["engineer"], project_id=env["orders"][2])          # أمر مش بتاعه ← صفر مش الكل
     assert none["sales"]["value"] == none["customers"]["value"] == none["profits"]["value"] == 0
 
 
 def test_blocked_card_has_no_number_and_no_query(env, monkeypatch):
     from app.repositories.kpi_dashboard_repository import KpiDashboardRepository
     monkeypatch.setattr(KpiDashboardRepository, "stock", lambda *a: pytest.fail("استعلام لكارت مالوش علاقة"))
-    card = cards(env["db"], supplier_id=env["sup"], engineer="أحمد اختبار")["stock"]
+    card = cards(env["db"], supplier_id=env["sup"], engineer=env["engineer"])["stock"]
     assert card["blocked"] == ("supplier_id", "engineer") and card["value"] is None
     assert "المورد" in card["note"] and "مهندس المبيعات" in card["note"]
 
 
 def test_permissions_dates_and_repeat(env):
     db = env["db"]
-    check_custom_plans(db, lambda: cards(db, customer_id=env["cust"], engineer="أحمد اختبار"))
+    check_custom_plans(db, lambda: cards(db, customer_id=env["cust"], engineer=env["engineer"]))
     with pytest.raises(BusinessError):
         cards(db, start=END, end=START)
     SESSION.start({"id": 1}, {"rep.sales_report.view", "rep.stock_valuation.view"})

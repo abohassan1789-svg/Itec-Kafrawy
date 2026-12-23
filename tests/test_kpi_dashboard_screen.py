@@ -103,15 +103,13 @@ def test_filters_change_numbers_and_f5_repeats(make, env):
     screen._set_period(START, END)
     settled(screen)
     matches(screen, cards(env["db"]))
-    for name, value, choice in (("customer_id", env["cust"], env["cust"]), ("supplier_id", env["sup"], env["sup"]),
-                                ("project_id", env["orders"][0], env["orders"][0]),
-                                ("engineer", env["orders"][0], None), ("engineer", mod.NO_ENGINEER, "")):
+    for name, value in (("customer_id", env["cust"]), ("supplier_id", env["sup"]), ("project_id", env["orders"][0]),
+                        ("engineer", env["engineer"]), ("engineer", mod.NO_ENGINEER)):
         edit = screen.edits[name]
         edit.set_value(value)
         settled(screen)
-        choice = edit.row()["name"] if choice is None else choice
-        assert getattr(screen.filters, name) == choice
-        expected = cards(env["db"], **{name: choice})
+        assert getattr(screen.filters, name) == value
+        expected = cards(env["db"], **{name: value})
         matches(screen, expected)
         for key, card in screen.cards.items():
             assert card.off == (not expected[key]["applies"])
@@ -266,7 +264,7 @@ def test_options_rows(env):
     assert [r["id"] for r in service.options("supplier_id", env["sup"])] == [env["sup"]]
     assert set(env["orders"]) <= {r["id"] for r in service.options("project_id")}
     assert [r["code"] for r in service.options("project_id", env["orders"][1])] == ["Itec-951"]
-    assert [r["orders"] for r in service.options("engineer")] == [2]
+    assert [(r["id"], r["orders"]) for r in service.options("engineer")] == [(env["engineer"], 2)]     # اللي من غير أوامر برّه
 
 
 LONG_NAME = "C-0012 — شركة الاختبار الوهمية للتوريدات العمومية والمقاولات الكهربائية"
@@ -392,7 +390,7 @@ def test_column_steps():
 
 def test_everything_shown_is_formal_arabic(make, env):
     screen = make()
-    screen.edits["engineer"].set_value(env["orders"][0])
+    screen.edits["engineer"].set_value(env["engineer"])
     settled(screen)
     found = [t for t in texts(screen) if SLANG.search(t)]
     assert not found

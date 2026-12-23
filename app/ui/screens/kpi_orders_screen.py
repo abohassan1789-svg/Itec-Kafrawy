@@ -410,7 +410,7 @@ class KpiOrdersScreen(KpiScreen):
     def _pick_engineer(self, row: dict) -> None:
         """الأمر المختار بيتفضّى: أمر مهندس واحد بس، ومع غيره كل الأرقام صفر."""
         value = self.panels["engineers"].key(row)
-        self._toggle("engineer", value, dict(id=value, code="", name=row["name"]))
+        self._toggle("engineer", value, dict(id=value, code="", name=row["name"], is_active=row["active"]))
         self.edits["project_id"].set_party(None)
         self._changed()
 

@@ -13,6 +13,7 @@ from time import perf_counter
 
 common.banner()
 db = common.open_db()
+common.need_version(db, 76)               # المهندس رقم على الأمر
 common.login_admin(db)
 
 from PySide6.QtCore import QEventLoop  # noqa: E402

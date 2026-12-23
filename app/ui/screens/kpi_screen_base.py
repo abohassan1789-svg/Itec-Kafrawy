@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from app.security.session import SESSION
 from app.services.kpi_dashboard_service import CARDS, FILTERS, TRADE, KpiDashboardService, KpiFilters
+from app.services.project_profitability_service import NO_ENGINEER
 from app.ui.common.kpi_charts import NOT_COUNTED, WAITING, ChartPanel
 from app.ui.common.kpi_feed import KpiFeed
 from app.ui.common.party_edit import PartyEdit
@@ -44,7 +45,7 @@ SPACE = 6                                       # هامش الكلام المك
 NARROW = 760                                    # أضيق من كده: خانات البحث عمودين بدل 4
 DATES = ("من تاريخ", "إلى تاريخ")
 UNITS_SHOWN = 4
-NO_ENGINEER, WITHOUT_ENGINEER = 0, "بلا مهندس مبيعات"
+WITHOUT_ENGINEER = "بلا مهندس مبيعات"
 VIA_ORDER = "عن طريق أمر التوريد"
 PLURALS = {"customer_id": "العملاء", "supplier_id": "الموردون", "engineer": "مهندسو المبيعات",
            "project_id": "أوامر التوريد"}
@@ -128,11 +129,11 @@ class FilterEdit(PartyEdit):
         painter.drawText(self.rect().adjusted(12, 0, -12, 0), Qt.AlignVCenter | Qt.AlignRight | Qt.AlignAbsolute,
                          self._shown_text())
 
-    def choice(self):  # noqa: ANN201 - رقم · اسم المهندس (فاضي = بلا مهندس) · None = الكل
-        value = self.currentData()
-        if not self._extras or value is None:
-            return value
-        return "" if value == NO_ENGINEER else self.row()["name"]
+    def renew(self) -> None:
+        """«تحديث»: اسم المختار من جديد — ولو مارجعش (القاعدة ماردتش أو اتمسح) الاختيار بيفضل زي ما هو."""
+        rows = self._load(self.currentData()) if self.row() is not None else None
+        if rows:
+            self.set_party(self.currentData(), rows[0])
 
     def search_button(self, width: int = 38, height: int = 40) -> QPushButton:
         find = super().search_button(width, height)
@@ -517,7 +518,7 @@ class KpiScreen(QWidget):
 
     def current_filters(self) -> KpiFilters:
         return KpiFilters(_pydate(self.from_edit.date()), _pydate(self.to_edit.date()),
-                          **{name: edit.choice() for name, edit in self.edits.items()})
+                          **{name: edit.currentData() for name, edit in self.edits.items()})
 
     def _changed(self, _value=None) -> None:  # noqa: ANN001
         """أي تغيير: الحساب القديم بيتلغي فوراً والأرقام القديمة بتختفي، والجديد بعد لحظة."""
@@ -556,6 +557,7 @@ class KpiScreen(QWidget):
     def refresh_screen(self) -> None:
         for edit in self.edits.values():
             edit.resolve()                           # كلام مكتوب ولسه مااتختارش
+        self.edits["engineer"].renew()               # الاسم ممكن يكون اتغيّر، وبيظهر جديد في الجدول والرسم
         self._changed()
         if self.timer.isActive():
             self.timer.start(0)

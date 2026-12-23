@@ -64,7 +64,7 @@ def test_stopped_engineer_stays_on_his_old_order_only(env):
 
 
 def test_text_name_follows_the_engineer(env):
-    """التقارير لسه بتقرا الاسم النص (لحد المرحلة 4) ← لازم يمشي مع المهندس: الاختيار والتغيير والشيل وتغيير اسمه."""
+    """نسخة الاسم النص (لسه في القاعدة، والتقارير مابقتش بتقراها من المرحلة 4): بتمشي مع الاختيار والتغيير والشيل."""
     db, cc = env["db"], env["cc"]["2101"]
     a, b = engineer(db, "مهندس أول"), engineer(db, "مهندس تاني")
     ins(db, "A-1", cc, engineer_id=a)
@@ -95,9 +95,9 @@ def test_upgrade_turns_typed_names_into_engineers(temp_db, tmp_path):
     long = "م" * 255
     for i, name in enumerate(("أحمد علي", "احمد علي", None, "مني سمير", "منى سمير", long, "Omar", "OMAR"), 1):
         ins(db, f"O-{i}", cc, sales_engineer=name)
-    report = lambda: [(r["id"], r["orders"]) for r in  # noqa: E731
-                      sorted(ProjectProfitabilityRepository(db).engineers(), key=lambda r: r["id"])]
-    before = report()
+    before = db.fetch_all("SELECT (array_agg(left(sales_engineer, 200) ORDER BY id DESC))[1] AS name, count(*) AS orders "
+                          "FROM acc.projects WHERE sales_engineer IS NOT NULL "
+                          "GROUP BY lower(translate(sales_engineer, 'أإآ', 'ااا')) ORDER BY name")
     migrator.migrate(db)
     rows = db.fetch_all("SELECT p.code, e.code AS eng, p.sales_engineer AS text, e.name_ar AS name, p.commission_percent AS pct, "
                         "p.commission_basis AS basis FROM acc.projects p LEFT JOIN party.sales_engineers e "
@@ -105,7 +105,8 @@ def test_upgrade_turns_typed_names_into_engineers(temp_db, tmp_path):
     assert [r["eng"] for r in rows] == ["ENG-002", "ENG-002", None, "ENG-003", "ENG-001", "ENG-004", "ENG-005", "ENG-005"]
     assert [r["name"] for r in rows] == ["احمد علي", "احمد علي", None, "مني سمير", "منى سمير", long[:200], "OMAR", "OMAR"]
     assert all(r["text"] == r["name"] and r["pct"] == 0 and r["basis"] == "revenue" for r in rows)
-    assert report() == before                                                # نفس المهندسين ونفس عدد الأوامر
+    after = ProjectProfitabilityRepository(db).engineers()                   # نفس المهندسين في فلتر التقارير ونفس عدد الأوامر
+    assert [(r["name"], r["orders"]) for r in after] == [(r["name"], r["orders"]) for r in before]
     assert db.fetch_value("SELECT is_active FROM party.sales_engineers WHERE id = %s", [known]) is False
     assert engineer(db, "بعد التحويل")                                        # الترقيم بيكمّل بعدهم
 

@@ -1,4 +1,4 @@
-"""ربط أمر التوريد بالمهندس على المليون مستند: وقت سكريبت 0076، وشاشة الأوامر والتقارير قبله وبعده بنفس الأرقام.
+"""ربط أمر التوريد بالمهندس على المليون مستند: وقت سكريبت 0076 وشاشة الأوامر (فلاتر التقارير في ``check_engineer_filter``).
 
 كله (0075 و0076 وأسماء وهمية على كل الأوامر) جوه transaction واحدة بترجع (ROLLBACK) ← قاعدة الاختبار زي ما هي.
     py -3.11 perf_tests/check_project_engineer.py
@@ -21,7 +21,6 @@ def main() -> None:
     common.banner()
     from PySide6.QtWidgets import QApplication
 
-    from app.repositories.project_profitability_repository import ProjectProfitabilityRepository
     from app.repositories.project_repository import ProjectRepository
     from app.security.session import SESSION
     from app.services.project_service import ProjectService
@@ -46,28 +45,9 @@ def main() -> None:
             # كل اسم مكتوب بطريقتين (بالهمزة ومن غيرها)
             cur.execute("UPDATE acc.projects SET sales_engineer = CASE WHEN id %% 3 = 0 THEN 'أحمد وهمي ' ELSE 'احمد وهمي ' END "
                         "|| id %% %s WHERE id %% 10 > 0", [NAMES])
-            reports = ProjectProfitabilityRepository(db)
-            year = cur.execute("SELECT min(start_date) AS f, max(end_date) AS t FROM core.fiscal_years").fetchone()
-
-            def snapshot() -> tuple:
-                rows = reports.engineers()
-                sums = []
-                for name in [r["name"] for r in rows[:5]] + [""]:
-                    start = time.perf_counter()
-                    lines = reports.lines(year["f"], year["t"], None, None, engineer=name)
-                    sums.append((len(lines), sum(x["effect"] for x in lines), round((time.perf_counter() - start) * 1000)))
-                return [(r["id"], r["name"], r["orders"]) for r in rows], [s[:2] for s in sums], [s[2] for s in sums]
-
-            snapshot()
-            before = snapshot()
             start = time.perf_counter()
             script("0076_project_engineer")
             print(f"سكريبت 0076: {time.perf_counter() - start:.2f} ث", flush=True)
-            snapshot()
-            after = snapshot()
-            print("المهندسين وأرقام الربحية قبل وبعد:", "متطابقين ✅" if before[:2] == after[:2] else "⚠️ مختلفين",
-                  "· سطور:", [n for n, _s in after[1]])
-            print("تقرير الربحية بفلتر المهندس (مللي):", before[2], "←", after[2], flush=True)
             cur.execute("SELECT count(*) AS n, count(engineer_id) AS e, count(DISTINCT engineer_id) AS d FROM acc.projects")
             print("أوامر · عليها مهندس · مهندسين:", tuple(cur.fetchone().values()))
 

@@ -101,7 +101,7 @@ def test_screen_follows_the_filters(make, env):
     matches(screen, cards(env["db"], start=dt.date(2026, 11, 1)))
     screen._set_period(START, END)
     for name, value in ((None, None), ("customer_id", env["cust"]), ("supplier_id", env["sup"]),
-                        ("project_id", env["orders"][0]), ("engineer", env["orders"][0])):
+                        ("project_id", env["orders"][0]), ("engineer", env["engineer"])):
         if name:
             screen.edits[name].set_value(value)
         settled(screen)

@@ -63,6 +63,13 @@ def banner() -> None:
     print(f"قاعدة الشغل (مش هنلمسها): {WORK_DB}  ·  قاعدة الاختبار: {TEST_DB}", flush=True)
 
 
+def need_version(db, version: int) -> None:
+    """الشاشات والاتصالات المنفصلة ماينفعش تتجرّب جوه ROLLBACK ← لازم السكريبتات تكون على قاعدة الاختبار نفسها."""
+    found = db.fetch_value("SELECT max(version) FROM core.schema_migrations")
+    if found < version:
+        sys.exit(f"وقف: قاعدة الاختبار على سكريبت {found}، والقياس ده محتاج {version:04d}.")
+
+
 def login_admin(db) -> None:
     from app.security.session import SESSION
     from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService

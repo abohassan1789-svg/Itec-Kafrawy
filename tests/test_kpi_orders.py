@@ -33,8 +33,9 @@ from tests.test_kpi_dashboard_screen import (
     LONG_NAME, SLANG, TODAY, check_filter_rows, check_texts, laid_out, matches, not_clipped, settled, shown_number,
     texts, wait,
 )
-from tests.test_kpi_detail import ENGINEER, filter_sets, make_filters, number, ready
+from tests.test_kpi_detail import filter_sets, make_filters, number, ready
 from tests.test_kpi_map import SLEEPING, place
+from tests.test_sales_engineers import engineer
 
 VIEW = KpiOrdersService.PERM + ".view"
 PROFITS = "rep.project_profitability.view"
@@ -97,14 +98,14 @@ def test_cards_engineers_and_orders_equal_the_report_with_every_filter(env):
         assert sum((e["profit"] for e in engineers), Decimal(0)) == everyone["profit"], values
         assert sum(e["count"] for e in engineers) == len(everyone["rows"])
         for one in engineers:
-            own = report(*dates, customer_id=f.customer_id, engineer=one["name"] or "")
+            own = report(*dates, customer_id=f.customer_id, engineer=NO_ENGINEER if one["id"] is None else one["id"])
             assert (one["profit"], one["count"]) == (own["profit"], len(own["rows"])), (values, one)
         assert engineers == sorted(engineers, key=lambda e: -e["profit"])
         seen += len(engineers) == 2 and len(orders["rows"]) == 3
     assert seen >= 2
 
 
-def test_engineer_written_two_ways_is_one_and_opens_the_same_choice(env):
+def test_engineer_in_the_panel_is_the_same_choice_in_the_filter(env):
     service = KpiOrdersService(env["db"])
     engineers = overview(env["db"], KpiFilters(START, END))["profits"]["engineers"]
     assert len(engineers) == 2 and {e["count"] for e in engineers} == {1, 2}
@@ -112,13 +113,13 @@ def test_engineer_written_two_ways_is_one_and_opens_the_same_choice(env):
     (option,) = service.options("engineer")
     assert (his["id"], his["name"]) == (option["id"], option["name"])
     (none,) = [e for e in engineers if e["id"] is None]
-    assert none["name"] is None and none["profit"] == cards(env["db"], engineer="")["profits"]["value"]
+    assert none["name"] is None and none["profit"] == cards(env["db"], engineer=NO_ENGINEER)["profits"]["value"]
 
 
 def test_one_profit_query_and_no_slow_plan(env, monkeypatch):
     asked, real = [], KpiDashboardRepository.profits
     monkeypatch.setattr(KpiDashboardRepository, "profits", lambda self, tx, *a: asked.append(a) or real(self, tx, *a))
-    f = KpiFilters(START, END, engineer=ENGINEER, project_id=env["orders"][0])
+    f = KpiFilters(START, END, engineer=env["engineer"], project_id=env["orders"][0])
     overview(env["db"], f)
     assert len(asked) == 1
     check_custom_plans(env["db"], lambda: overview(env["db"], f))
@@ -130,7 +131,7 @@ def test_table_is_from_the_same_snapshot_as_the_cards(env):
     before = overview(db, f)
     stream = KpiOrdersService(Database(db.settings)).overview(f)
     first = next(stream)
-    db.execute("UPDATE acc.projects SET sales_engineer = 'اسم جديد' WHERE id = %s", [env["orders"][2]])
+    db.execute("UPDATE acc.projects SET engineer_id = %s WHERE id = %s", [engineer(db, "اسم جديد"), env["orders"][2]])
     assert first == before["profits"] and {r["key"]: r for r in stream} == {k: v for k, v in before.items() if k != "profits"}
     assert len(overview(db, f)["profits"]["engineers"]) == 2
 
@@ -215,15 +216,15 @@ def test_picking_an_engineer_filters_the_table_and_clears_the_order(year, env):
     QTest.mouseClick(panel.bars.rows[line][1], Qt.LeftButton)                # على الشريط نفسه
     assert screen.edits["project_id"].currentData() is None and screen.panels["orders"].message.text() == WAITING
     settled(screen)
-    matches(screen, cards(env["db"], engineer=ENGINEER))
+    matches(screen, cards(env["db"], engineer=env["engineer"]))
     assert names(panel)[line].startswith(MARK) and len(panel.rows) == 2 and len(order_cells(screen)) == 2
     other = 1 - line
     panel.bars.rows[other][0].setFocus()
     QTest.keyClick(panel.bars.rows[other][0], Qt.Key_Return)                 # بلا مهندس مبيعات
     settled(screen)
-    assert screen.filters.engineer == "" and screen.edits["engineer"].currentData() == NO_ENGINEER
+    assert screen.filters.engineer == screen.edits["engineer"].currentData() == NO_ENGINEER
     assert names(panel)[other] == MARK + WITHOUT_ENGINEER
-    matches(screen, cards(env["db"], engineer=""))
+    matches(screen, cards(env["db"], engineer=NO_ENGINEER))
     assert [r["project_id"] for r in screen.panels["orders"].rows] == [env["orders"][2]]
     QTest.keyClick(panel.bars.rows[other][0], Qt.Key_Space)
     settled(screen)
@@ -277,7 +278,7 @@ def fake(count, engineers=3, value=Decimal("8424310.55"), name="أمر اختب�
         profit = value * (count - 2 * i) / max(count, 1)
         who = i % engineers or None
         rows.append(dict(project_id=i + 1, code=f"Itec-{i + 1}", name=name, order=f"Itec-{i + 1} — {name}",
-                         engineer=who and f"مهندس اختبار {who}", engineer_name=who and f"مهندس اختبار {who}", engineer_id=who,
+                         engineer=who and f"مهندس اختبار {who}", engineer_id=who, engineer_active=True,
                          party=LONG_NAME, revenue=value, cost=value - profit, profit=profit, margin=Decimal("-12.345")))
     totals = {k: sum((r[k] for r in rows), Decimal(0)) for k in ("revenue", "cost", "profit")}
     return dict(key="profits", applies=True, value=totals["profit"], net=totals["revenue"], margin=Decimal("0.1"), count=count,

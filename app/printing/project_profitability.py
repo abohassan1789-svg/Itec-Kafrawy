@@ -50,7 +50,7 @@ class _OrderReport(DetailReport):
         filters = ["بالجنيه المصري", "القيود المرحّلة دون الإقفال", STATUS_NAMES.get(result["status"], "كل الحالات"),
                    OUTCOMES.get(result["outcome"], "كل النتائج"), result["sort_label"]]
         if result.get("engineer") is not None:
-            filters.append(f"مهندس المبيعات: {result['engineer'] or 'بدون'}")
+            filters.append(f"مهندس المبيعات: {result['engineer_name'] or 'بدون'}")
         if result["keyword"].strip():
             filters.append(f"بحث «{result['keyword'].strip()}»")
         self.scope = wrap("  •  ".join(filters), WIDTH - 230, 10, True)

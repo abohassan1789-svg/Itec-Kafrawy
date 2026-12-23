@@ -22,7 +22,7 @@ from app.services.errors import BusinessError, PermissionDenied
 from app.services.kpi_dashboard_service import (
     BALANCES, CARDS, TRADE, VOUCHERS, KpiDashboardService, KpiFilters, chart_months,
 )
-from app.services.project_profitability_service import ProjectProfitabilityService
+from app.services.project_profitability_service import NO_ENGINEER, ProjectProfitabilityService
 from app.services.stock_valuation_service import StockValuationService
 from app.services.supplier_statement_service import SupplierStatementService
 from app.ui.common import kpi_feed, kpi_report
@@ -35,16 +35,15 @@ from tests.test_customer_receipt_allocations import D1, D2, D3, env as trade, qa
 from tests.test_kpi_dashboard import END, START, cards, env
 from tests.test_kpi_dashboard_screen import SLANG, VIEW, laid_out, make, settled, shown_number, texts, wait
 
-ENGINEER = "أحمد اختبار"
-
 
 def filter_sets(env):
     order, other, plain = env["orders"]
+    his = env["engineer"]
     return [{}, dict(start=D2, end=D2), dict(start=D3), dict(end=D1), dict(customer_id=env["cust"]),
-            dict(supplier_id=env["sup"]), dict(project_id=order), dict(engineer=ENGINEER), dict(engineer=""),
-            dict(customer_id=env["cust"], project_id=order), dict(supplier_id=env["sup"], engineer=ENGINEER),
-            dict(customer_id=env["cust2"], engineer=ENGINEER, project_id=other),
-            dict(engineer=ENGINEER, project_id=plain)]             # أمر مش بتاع المهندس ← صفر ومن غير سطور
+            dict(supplier_id=env["sup"]), dict(project_id=order), dict(engineer=his), dict(engineer=NO_ENGINEER),
+            dict(customer_id=env["cust"], project_id=order), dict(supplier_id=env["sup"], engineer=his),
+            dict(customer_id=env["cust2"], engineer=his, project_id=other),
+            dict(engineer=his, project_id=plain)]             # أمر مش بتاع المهندس ← صفر ومن غير سطور
 
 
 def make_filters(values):
@@ -105,7 +104,7 @@ def test_rows_equal_the_reports_themselves(env):
     assert [(r["order"], r["profit"], r["margin"]) for r in rows] == [
         (r["item"], r["profit"], r["margin"]) for r in report["rows"]]
     assert {r["order"][:8]: r["engineer"] for r in rows} == {
-        "Itec-950": "أحمد اختبار", "Itec-951": "احمد اختبار", "Itec-952": None}
+        "Itec-950": "أحمد اختبار", "Itec-951": "أحمد اختبار", "Itec-952": None}
     stock = StockValuationService(db).report(END)["rows"]
     assert [(r["item"], r["kind"], r["qty"], r["value"]) for r in service.detail("stock", f)["rows"]] == [
         (r["item"], r["kind"], r["qty"], r["value"]) for r in stock]
@@ -269,7 +268,7 @@ def test_errors_and_changed_numbers_are_said_in_the_window(screen, env, monkeypa
 
 
 def test_empty_details(screen, env):
-    screen.edits["engineer"].set_value(env["orders"][0])
+    screen.edits["engineer"].set_value(env["engineer"])
     screen.edits["project_id"].set_value(env["orders"][2])
     settled(screen)
     screen.open_detail("sales")
@@ -354,7 +353,7 @@ def test_old_filters_in_an_open_report_are_cleared(env, reports):
 
 def test_report_button_shows_only_when_the_report_can_match(screen, env, reports, monkeypatch):
     monkeypatch.setattr(mod.opening, "_main_window_opener", reports.open)
-    screen.edits["engineer"].set_value(env["orders"][0])
+    screen.edits["engineer"].set_value(env["engineer"])
     settled(screen)
     for key in ("sales", "profits"):
         screen.open_detail(key)
@@ -410,7 +409,7 @@ def check_sizes():
         screen.resize(*size)
         laid_out(screen)
         for key, card in screen.cards.items():
-            for f in (KpiFilters(START, END), KpiFilters(START, END, 1, 1, "مهندس", 1)):
+            for f in (KpiFilters(START, END), KpiFilters(START, END, 1, 1, 1, 1)):
                 dialog = mod.KpiDetailDialog(screen.service, card, f, names, screen)
                 dialog.feed.stop()
                 dialog.months.start = lambda job, d=dialog, key=key: d.chart.show_result(dict(

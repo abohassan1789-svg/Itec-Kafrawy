@@ -18,8 +18,6 @@ from app.ui.common.base_screen import BaseScreen
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.screens.account_statement_screen import _qdate
 
-NO_ENGINEER = 0
-
 
 def report_title(key: str) -> str:
     return registry.find_target("rep", KpiDashboardService.report_target(key)).name_ar
@@ -65,7 +63,7 @@ def _fill(screen: QWidget, key: str, f: KpiFilters) -> bool:
             if getattr(f, name) is not None:
                 getattr(screen, name.removesuffix("_id") + "_edit").set_value(getattr(f, name))
         if f.engineer is not None:
-            screen.engineer_edit.set_value(_engineer_id(screen, f.engineer))
+            screen.engineer_edit.set_value(f.engineer)
         if f.project_id is not None:
             if hasattr(screen, "project_edit"):
                 screen.project_edit.set_value(f.project_id)
@@ -88,21 +86,8 @@ def _clear(screen: QWidget) -> None:
         check.setChecked(False)
 
 
-def _engineer_id(screen: QWidget, name: str) -> int | None:
-    if not name:
-        return NO_ENGINEER
-    return next((r["id"] for r in screen.service.engineers() if _spelling(r["name"]) == _spelling(name)), None)
-
-
-def _spelling(name: str | None) -> str | None:
-    """الاسم بيتكتب بالإيد ← «أحمد» و«احمد» نفس المهندس (زي شرط التقرير)."""
-    return name and name.casefold().translate(str.maketrans("أإآ", "ااا"))
-
-
 def _matches(got: dict[str, Any], key: str, f: KpiFilters) -> bool:
     wanted = {name: getattr(f, name) for name in ("date_from", "date_to", *f.active)}
-    if f.engineer is not None:
-        got, wanted["engineer"] = got | {"engineer": _spelling(got.get("engineer"))}, _spelling(f.engineer)
     if "date_from" not in got:                               # تقييم المخزون: الرصيد في يوم
         del wanted["date_from"]
     if key in TRADE:

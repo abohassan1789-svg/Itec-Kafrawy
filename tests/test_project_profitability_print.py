@@ -21,6 +21,7 @@ from app.ui.screens import project_profitability_screen as ui
 from tests.helpers import intercept_statement_preview
 from tests.test_income_statement import Y0, Y1, entry, env, qapp
 from tests.test_project_profitability import check_profit, setup_orders
+from tests.test_sales_engineers import engineer
 from tests.test_statement_preview import wait_for
 
 
@@ -96,8 +97,9 @@ def test_filters_sort_visibility_and_pending_search(screen, env):
     text = preview(screen._make_preview(), env)
     assert all(v in text for v in ("بدون عميل", "مقفول", "خاسر", "902", "125.00"))
     assert "0.00%" not in text and "توريدات" not in text and "مهندس المبيعات" not in text
-    env["db"].execute("UPDATE acc.projects SET sales_engineer = 'مهندس اختبار' WHERE code = 'Itec-902'")
-    screen.engineer_edit.set_value(screen.service.engineers()[0]["id"])
+    his = engineer(env["db"], "مهندس اختبار")
+    env["db"].execute("UPDATE acc.projects SET engineer_id = %s WHERE code = 'Itec-902'", [his])
+    screen.engineer_edit.set_value(his)
     text = preview(screen._make_preview(), env)
     assert "مهندس المبيعات" in text and "مهندس اختبار" in text and "125.00" in text
     screen.reset()

@@ -35,7 +35,7 @@ from tests.helpers import check_custom_plans
 from tests.test_customer_receipt_allocations import D1, D2, D3, env as trade, qapp, sell
 from tests.test_kpi_dashboard import END, START, cards, env
 from tests.test_kpi_dashboard_screen import SLANG, VIEW, laid_out, make, settled, shown_number, texts, wait
-from tests.test_kpi_detail import ENGINEER, filter_sets, make_filters, number, ready
+from tests.test_kpi_detail import filter_sets, make_filters, number, ready
 
 
 
@@ -226,7 +226,7 @@ def test_dates_stock_and_repeat(env):
         service.monthly("sales", KpiFilters(END, START))
     with pytest.raises(BusinessError):
         service.monthly("stock", KpiFilters(START, END))
-    f = KpiFilters(dt.date(2026, 11, 1), END, customer_id=env["cust"], engineer=ENGINEER)
+    f = KpiFilters(dt.date(2026, 11, 1), END, customer_id=env["cust"], engineer=env["engineer"])
     check_custom_plans(env["db"], lambda: [service.monthly(k, f) for k in ("sales", "receipts", "customers", "profits")])
 
 
@@ -372,7 +372,7 @@ def test_screen_charts_follow_the_filters(make, env):
     screen = make()
     screen._set_period(START, END)
     for name, value in ((None, None), ("customer_id", env["cust"]), ("supplier_id", env["sup"]),
-                        ("project_id", env["orders"][0]), ("engineer", env["orders"][0])):
+                        ("project_id", env["orders"][0]), ("engineer", env["engineer"])):
         if name:
             screen.edits[name].set_value(value)
         settled(screen)
