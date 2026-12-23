@@ -13,9 +13,15 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QLabel, QVBoxLayout
 
+from app.printing.engineer_statement import statement_pdf
+from app.printing.statement_job import StatementRequest
 from app.repositories.engineer_payment_repository import PAYMENT_DOC
 from app.repositories.project_profitability_repository import COMMISSION_DOC
-from app.services.engineer_statement_service import KINDS, EngineerStatementService, balance_text, cell_text
+from app.services.engineer_statement_service import (
+    EVERYONE, KINDS, EngineerStatementService, balance_column, balance_text, balance_title, card_notes, cell_text, engineer_info,
+    engineers_text, ledger_check, moves_text, opening_text,
+)
+from app.services.errors import BusinessError
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common.data_table import DataTable
 from app.ui.common.party_edit import PartyEdit
@@ -23,20 +29,12 @@ from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import _pydate, _qdate, ltr  # noqa: F401 - _qdate للاختبارات
 from app.ui.screens.engineer_report_base import ALL, EngineerReportBase, money, write_scope
 from app.ui.screens.stock_report_base import NAVY, RED
+from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.ui.screens.valuation_report_base import fill_sheet
 
 BLUE, TEAL, MUTED, CUT = "#19569A", "#0E7490", "#64748B", "#9A3412"
 OPENING_BG = "#EFF6FF"
-EVERYONE = "جميع المهندسين"
 SCREENS = {COMMISSION_DOC: "engineer_commissions", PAYMENT_DOC: "engineer_payments"}
-
-
-def moves_text(count: int) -> str:
-    return {1: "حركة واحدة", 2: "حركتان"}.get(count) or f"{count:,} {'حركات' if 3 <= count % 100 <= 10 else 'حركة'}"
-
-
-def engineers_text(count: int) -> str:
-    return {1: "مهندس واحد", 2: "مهندسان"}.get(count) or f"{count:,} {'مهندسين' if 3 <= count % 100 <= 10 else 'مهندسًا'}"
 
 
 def write_excel(path: str, result: dict[str, Any], columns: list[tuple[str, str]]) -> None:
@@ -55,7 +53,7 @@ def write_excel(path: str, result: dict[str, Any], columns: list[tuple[str, str]
     book.save(path)
 
 
-class EngineerStatementScreen(EngineerReportBase):
+class EngineerStatementScreen(ReportPrintMixin, EngineerReportBase):
     TARGET = "engineer_statement"
     TITLE = "كشف حساب مهندسي المبيعات"
     ICON = "📒"
@@ -81,6 +79,7 @@ class EngineerStatementScreen(EngineerReportBase):
     def add_toolbar_buttons(self, layout: QHBoxLayout) -> None:
         super().add_toolbar_buttons(layout)
         self.run_button.setToolTip("عرض الكشف حسب المهندس والفترة")
+        self.print_button.setToolTip("معاينة الكشف وطباعته أو حفظه بصيغة PDF")
         self.columns_button.setToolTip("اختر الأعمدة الظاهرة، ويُحفظ اختيارك")
         self.export_button.setText(self.TEXT["export"])
         self.export_button.setMinimumWidth(self.export_button.fontMetrics().horizontalAdvance(self.TEXT["export"]) + 30)
@@ -168,8 +167,7 @@ class EngineerStatementScreen(EngineerReportBase):
         r = self.result
         if start:
             return {"kind": "opening", "text": "رصيد منقول من الصفحة السابقة", "balance": r["rows"][start - 1]["balance"]}
-        before = "" if r["opening_inside"] else f" (قبل {ltr(format(r['date_from'], '%d/%m/%Y'))})"
-        return {"kind": "opening", "text": "رصيد أول المدة" + before, "balance": r["opening"]}
+        return {"kind": "opening", "text": opening_text(r, ltr), "balance": r["opening"]}
 
     def refresh_list(self) -> None:
         if not self._ready or not self._allowed():
@@ -222,32 +220,22 @@ class EngineerStatementScreen(EngineerReportBase):
 
     def _show_cards(self) -> None:
         r = self.result
-        day = lambda value: ltr(f"{value:%d/%m/%Y}")  # noqa: E731
         for key in ("opening", "due", "paid"):
             self.cards[key].setText(money(r[key]))
-        whom = "له" if r["engineer"] else "لهم"
-        self.card_titles["balance"].setText(f"المتبقي {whom}" if r["balance"] >= 0 else f"المستحق {whom.replace('ل', 'علي', 1)}")
+        self.card_titles["balance"].setText(balance_title(r))
         self.cards["balance"].setText(money(abs(r["balance"])))
-        self.notes["opening"].setText("شامل الرصيد الافتتاحي" if r["opening_inside"] else f"قبل {day(r['date_from'])}")
-        self.notes["due"].setText(f"بعد خصم {money(r['deducted'])}" if r["deducted"] else "")
-        self.notes["paid"].setText(moves_text(r["payments"]) if r["payments"] else "لا يوجد سداد")
-        self.notes["balance"].setText(f"حتى {day(r['date_to'])}")
+        for key, note in card_notes(r, ltr).items():
+            self.notes[key].setText(note)
 
     def _show_info(self) -> None:
         engineer = self.result["engineer"]
-        self.table.horizontalHeaderItem(self.column_keys().index("balance")).setText("الرصيد" if engineer else "الرصيد الإجمالي")
+        self.table.horizontalHeaderItem(self.column_keys().index("balance")).setText(balance_column(self.result))
         self.table.parentWidget().setTitle(f"{engineer['name_ar'] if engineer else EVERYONE}  •  بالجنيه")
         self.info.setVisible(engineer is not None)
         if engineer is None:
             return
-        parts = [ltr(engineer["code"])]
-        if engineer["phone"]:
-            parts.append(f"الهاتف: {ltr(escape(engineer['phone']))}")
-        parts.append(f"عدد أوامر التوريد ذات النسب: {self.result['orders']}")
-        if not engineer["is_active"]:
-            parts.append("موقوف")
         self.info.setText(f"<b>{escape(engineer['name_ar'])}</b>" + "".join(
-            f"<span style='color:#5B6B80'>&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;{part}</span>" for part in parts))
+            f"<span style='color:#5B6B80'>&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;{escape(part)}</span>" for part in engineer_info(self.result, ltr)))
 
     def _show_summary(self) -> None:
         self.summary.set_rows(self.result["summary"])
@@ -260,11 +248,9 @@ class EngineerStatementScreen(EngineerReportBase):
             self.summary.item(i, 2).setForeground(QColor(RED if row["value"] < 0 else BLUE if row["paid"] else GREEN))
 
     def _show_check(self) -> None:
-        r = self.result
-        same = r["balance"] == r["ledger"]
-        verdict = "مطابق للرصيد في دفتر الأستاذ ✔" if same else f"≠ الرصيد في دفتر الأستاذ {money(r['ledger'])} ⚠"
+        equation, verdict, same = ledger_check(self.result, ltr)
         self.check.show()
-        self._show_verdict(f"{money(r['opening'])} + {money(r['due'])} − {money(r['paid'])} = {money(r['balance'])}      {verdict}", same)
+        self._show_verdict(f"{equation}      {verdict} {'✔' if same else '⚠'}", same)
 
     # ---- التفاصيل وفتح المستند ----------------------------------------------------------------------
     def detail_title(self, row: dict[str, Any]) -> str:
@@ -277,6 +263,15 @@ class EngineerStatementScreen(EngineerReportBase):
     def _details(self, index: int, column: int) -> None:
         if index < len(self.table.rows) and self.table.rows[index]["kind"] != "opening":
             super()._details(index, column)
+
+    # ---- الطباعة ----------------------------------------------------------------------------------
+    def _make_print_request(self) -> StatementRequest:
+        self.engineer_edit.resolve()                             # كلام مكتوب والخانة لسه ماتسابتش
+        if self.engineer_edit.currentData() is None:
+            raise BusinessError(self.TEXT["bad_party"])
+        service = type(self.service)
+        return StatementRequest(settings=self.service.db.settings, service_type=service, load=service.report, filters=self.filters(),
+                                columns=tuple(self.shown_columns()), render=statement_pdf, options=dict(cards=self.CARDS))
 
     # ---- الإكسل -----------------------------------------------------------------------------------
     def write_excel(self, path: str) -> None:

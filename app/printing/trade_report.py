@@ -87,6 +87,10 @@ class DetailReport:
     grand_style = (LIGHT, GREEN)
     weights = WEIGHTS
     compact = False      # الفلاتر والبطاقات في أول صفحة بس، وسطر «ينقل» في آخر كل صفحة
+    carried_in, carried_out = "إجمالي منقول من الصفحة السابقة", "ينقل للصفحة التالية"
+    detail_color = DARK
+    note_style = ("#ECFDF3", "#B7E4C7", DARK)
+    kinds_height = 0     # ارتفاع اللي ``_after_totals`` بترسمه بين الإجمالي والملاحظات
 
     def __init__(self, pdf, result, logo, columns, layout, cards, draft_bg, dimensions, demo, cancelled):
         self.layout = layout
@@ -108,7 +112,7 @@ class DetailReport:
         self._prepare(result, dimensions)
         self.totals = [row for row in result["rows"] if row["kind"] != "line"]
         self.note_height = 11 + LEADING * len(self.notes)
-        self.finish_height = (22 * len(self.totals) if self.amounts else 0) + 7 + self.note_height
+        self.finish_height = (22 * len(self.totals) if self.amounts else 0) + self.kinds_height + 7 + self.note_height
         pdf.setTitle(self.layout.title)
 
     def _heading(self, result):
@@ -159,7 +163,7 @@ class DetailReport:
         text(pdf, RIGHT, 13, self.layout.title + ("   •   بيانات تجريبية" if self.demo else ""), 9, MUTED)
         text(pdf, LEFT, 13, f"صفحة {self.page}", 9.5, GREEN, True, "left")
         if self.page > 1 and (self.amounts or continued):
-            label = "إجمالي منقول من الصفحة السابقة" if self.amounts else ""
+            label = self.carried_in if self.amounts else ""
             if continued:
                 label += "    تابع " + self._reference(continued)
             top = self._total(top, label, self.carry, "carry")
@@ -180,7 +184,7 @@ class DetailReport:
 
     def _next_page(self, y, continued=None):
         if self.compact:
-            self._total(y, "ينقل للصفحة التالية", self.carry, "carry")
+            self._total(y, self.carried_out, self.carry, "carry")
         return self._header(continued)
 
     def _total_amount(self, key, values):
@@ -242,17 +246,23 @@ class DetailReport:
         if self.amounts:
             for row in self.totals:
                 y = self._total(y, self._total_label(row), row, row["kind"])
-        y -= 7
-        panel(self.pdf, LEFT, y, WIDTH, self.note_height, "#ECFDF3", "#B7E4C7")
+        y = self._after_totals(y) - 7
+        background, border, color = self.note_style
+        panel(self.pdf, LEFT, y, WIDTH, self.note_height, background, border)
         for i, line in enumerate(self.notes):
-            text(self.pdf, RIGHT - 10, y - 15 - LEADING * i, line, 10, DARK, True, prepared=True)
+            text(self.pdf, RIGHT - 10, y - 15 - LEADING * i, line, 10, color, True, prepared=True)
+
+    def _after_totals(self, y):
+        return y
+
+    def _empty(self, y):
+        grid(self.pdf, y, 30, [WIDTH])
+        text(self.pdf, W / 2, y - 19, self.empty_message, 11, MUTED, False, "center")
 
     def draw(self):
         top = y = self._header()
         if not self.line_count:
-            grid(self.pdf, y, 30, [WIDTH])
-            text(self.pdf, W / 2, y - 19, self.empty_message,
-                 11, MUTED, False, "center")
+            self._empty(y)
             return
         previous, group = None, -1
         for index, row in enumerate(tracked(self.r["rows"])):
@@ -270,7 +280,7 @@ class DetailReport:
                 background = self.draft_bg
             elif not counted:
                 background = EXCLUDED_BG
-            detail_color = RED if row.get("is_return") else (DARK if counted else EXCLUDED_INK)
+            detail_color = RED if row.get("is_return") else (self.detail_color if counted else EXCLUDED_INK)
             # احتفظ بالإجماليات مع آخر سطر وكرّر هوية المستند لو بدأ سطر جديد منه في صفحة جديدة.
             bottom = BOTTOM + (self.finish_height if index == self.line_count - 1 else 19 if self.compact else 0)
             cells = self._cells(row, first or y == top)

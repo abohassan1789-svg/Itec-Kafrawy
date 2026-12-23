@@ -38,7 +38,7 @@ def print_document(document, printer):
     ranges = printer.pageRanges()
     pages = [i for i in range(document.pageCount()) if ranges.isEmpty() or ranges.contains(i + 1)]
     if not pages:
-        raise BusinessError("مفيش صفحات في النطاق المطلوب.")
+        raise BusinessError("لا توجد صفحات في النطاق المطلوب.")
     painter = QPainter()
     if not painter.begin(printer):
         raise BusinessError("تعذّر بدء الطباعة.")

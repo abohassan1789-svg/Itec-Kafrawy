@@ -99,7 +99,7 @@ def error_text(exc: BaseException) -> str:
 
         return describe_db_error(exc, password=get_settings().db_password)
     logger.exception("خطأ غير متوقع", exc_info=exc)
-    return f"حصل خطأ غير متوقع:\n{exc}"
+    return f"حدث خطأ غير متوقع:\n{exc}"
 
 
 def show_error(parent: QWidget | None, title: str, exc: BaseException) -> None:

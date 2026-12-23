@@ -1,4 +1,4 @@
-"""«كشف حساب مهندسي المبيعات» على المليون مستند: السرعة، ومطابقة رصيد كل مهندس لشاشة المهندسين ودفتر الأستاذ.
+"""«كشف حساب مهندسي المبيعات» على المليون مستند: السرعة (الشاشة وزرار «طباعة / PDF»)، ومطابقة رصيد كل مهندس لشاشة المهندسين ودفتر الأستاذ.
 
 كله (0075–0078 ومهندسين وحركات الصرف والسداد الوهمية بقيودها) جوه transaction واحدة بترجع (ROLLBACK).
     PYTHONUTF8=1 py -3.11 perf_tests/check_engineer_statement.py
@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import common  # noqa: E402
 from check_engineer_commissions import show  # noqa: E402
-from check_engineer_commissions_report import TODAY, TWO, YEAR, seed  # noqa: E402
+from check_engineer_commissions_report import TODAY, TWO, YEAR, print_click, seed  # noqa: E402
 from check_sales_engineers_screen import Rollback  # noqa: E402
 
 ROUNDS = 8
@@ -26,6 +26,7 @@ def main() -> None:
 
     from app.database.db import Tx
     from app.security.session import SESSION
+    from app.services.company_service import CompanyService
     from app.services.engineer_statement_service import EngineerStatementService
     from app.ui.common.theme import apply_app_theme
     from app.ui.screens.engineer_statement_screen import EngineerStatementScreen
@@ -72,6 +73,18 @@ def main() -> None:
             one = service.engineers(ids[3])[0]
             show("اختيار مهندس، السنة", [timed(lambda: (screen.engineer_edit.set_party(ids[3], one), screen.run()))[1] for _ in range(ROUNDS)])
             print(f"    {len(screen.result['rows']):,} سطر")
+
+            print("\nزرار «طباعة / PDF»:", flush=True)
+            CompanyService(db).seed_logo()
+            for label, key, who, rounds in (("مهندس، السنة", "full", ids[3], 3), ("الجميع، شهرين", "two", None, 4), ("الجميع، السنة", "full", None, 2)):
+                screen.engineer_edit.set_party(ids[3] if who else -1, one if who else None)
+                screen._set_period(key)
+                clicks = [print_click(app, screen, db) for _ in range(rounds)]
+                name = f"{label} ({len(screen.result['rows']):,} سطر · {clicks[0][2]:,} صفحة)"
+                show(f"{name} أول صفحة", [c[0] for c in clicks])
+                show(f"{name} الملف كله", [c[1] for c in clicks])
+                if any(f"{screen.result[k]:,.2f}" not in c[3] for c in clicks for k in ("opening", "due", "paid", "balance")):
+                    wrong.append(f"إجمالي الورقة ({label})")
             screen.close()
 
             print("\nService:")

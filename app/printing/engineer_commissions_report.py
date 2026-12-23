@@ -1,6 +1,7 @@
 """طباعة «صرف نسب مهندسين المبيعات» · النموذج 1 «زي طباعة الربحية» (mockups/phase12/printing/engineer-commissions-report.html)."""
 from app.printing.arial import GREEN, INK, LIGHT, MUTED, RED, WIDTH, wrap
-from app.printing.trade_report import BLUE, DetailReport, detail_pdf
+from app.printing.engineer_report import EngineerReport, ltr
+from app.printing.trade_report import BLUE, detail_pdf
 from app.services.engineer_commission_report_service import cell_text
 from app.services.posting_service import fmt
 
@@ -13,19 +14,10 @@ class _Layout:
     money = ("revenue", "cost", "profit", "rate", "value", "settled")     # النسبة بينهم من غير إجمالي
 
 
-def _ltr(value):
-    return f"\u200e{value}\u200e"
-
-
-def _line(value):
-    plain = value.replace("\u200e", "")
-    return plain if plain.isascii() else "\u200f" + value     # السطر اللي بيبدأ بكود لاتيني يفضل من اليمين
-
-
-class _CommissionReport(DetailReport):
+class _CommissionReport(EngineerReport):
     subtitle = "تقرير الصرف"
     main_amount = "value"
-    compact = True
+    bold = ("order", "value")
     weights = {"number": 82, "engineer": 84, "order": 155, "period": 74, "revenue": 74, "cost": 74, "profit": 74, "rate": 54,
                "value": 99, "settled": 68}
 
@@ -40,7 +32,7 @@ class _CommissionReport(DetailReport):
         self.line_count = result["lines"]
         self.empty_message = "مفيش نسب اتصرفت بالفلاتر المختارة"
         self.count = f"{result['commissions']:,} حركة  /  {result['engineers']:,} مهندس  /  {result['orders']:,} أمر"
-        order = f"أمر التوريد {_ltr(result['order'])}" if result["order"] else "كل أوامر التوريد"
+        order = f"أمر التوريد {ltr(result['order'])}" if result["order"] else "كل أوامر التوريد"
         self.scope = wrap(f"بالجنيه المصري  •  حسب تاريخ الصرف  •  الحركات المترحّلة  •  {order}", WIDTH - 230, 10, True)
         self.values = {key: fmt(result[key]) for key, *_ in self.cards}
         notes = {"profit": " (قبل قيمة النسب)", "value": f" (بعد خصم {fmt(result['deducted'])})" if result["deducted"] else ""}
@@ -68,20 +60,8 @@ class _CommissionReport(DetailReport):
             return GREEN if row["full"] else ORANGE
         return INK
 
-    def _cells(self, row, first):
-        cells = []
-        for key, width in self.widths.items():
-            bold = key in ("order", "value")
-
-            def fit(value, size):
-                value = _line(value)
-                # الأرقام والتواريخ سطر واحد (بتصغر لو أعرض من العمود)، والأسماء بتتلف.
-                return [value] if value.isascii() and key != "engineer" else self.wrap(value, width - 2 * self.pad, size, bold)
-
-            main, *under = cell_text(key, row, self.shown, _ltr).split("\n")
-            cells.append((fit(main, self.size), self.size, self._color(key, row), bold,
-                          [line for text in under for line in fit(text, self.size - .85)]))
-        return cells
+    def _text(self, key, row):
+        return cell_text(key, row, self.shown, ltr)
 
 
 def commissions_pdf(result, company, shown_columns, *, cards, demo=False, first_page=None, cancelled=None):

@@ -24,6 +24,7 @@ from app.services.permission_service import PermissionService
 from app.services.posting_service import fmt
 
 ZERO = Decimal("0.00")
+EVERYONE = "جميع المهندسين"
 KINDS = {"commission": "نسبة أمر توريد", "deduction": "خصم", "cash": "سداد نقدي", "bank": "سداد بنكي", "manual": "قيد يدوي"}
 # (العنوان، النوع، المبلغ) — القيود اليدوية بتظهر لو موجودة بس.
 SUMMARY = (("نسب أوامر التوريد", "commission", "due"), ("خصومات النسب", "deduction", "due"), ("سداد نقدي", "cash", "paid"),
@@ -77,6 +78,49 @@ def cell_text(key: str, row: dict[str, Any], ltr=str) -> str:
     if key == "balance":
         return balance_text(value, ltr)
     return "" if value is None else str(value)
+
+
+# ---- كلام الكشف (الشاشة والورقة بيقروه من هنا) ----------------------------------------------------------
+def moves_text(count: int) -> str:
+    return {1: "حركة واحدة", 2: "حركتان"}.get(count) or f"{count:,} {'حركات' if 3 <= count % 100 <= 10 else 'حركة'}"
+
+
+def engineers_text(count: int) -> str:
+    return {1: "مهندس واحد", 2: "مهندسان"}.get(count) or f"{count:,} {'مهندسين' if 3 <= count % 100 <= 10 else 'مهندسًا'}"
+
+
+def engineer_info(result: dict[str, Any], ltr=str) -> list[str]:
+    engineer = result["engineer"]
+    return [ltr(engineer["code"]), *([f"الهاتف: {ltr(engineer['phone'])}"] if engineer["phone"] else []),
+            f"عدد أوامر التوريد ذات النسب: {result['orders']}", *([] if engineer["is_active"] else ["موقوف"])]
+
+
+def opening_text(result: dict[str, Any], ltr=str) -> str:
+    return "رصيد أول المدة" + ("" if result["opening_inside"] else f" (قبل {ltr(_day(result['date_from']))})")
+
+
+def balance_column(result: dict[str, Any]) -> str:
+    return "الرصيد" if result["engineer"] else "الرصيد الإجمالي"
+
+
+def balance_title(result: dict[str, Any]) -> str:
+    whom = "ه" if result["engineer"] else "هم"
+    return f"المتبقي ل{whom}" if result["balance"] >= 0 else f"المستحق علي{whom}"
+
+
+def card_notes(result: dict[str, Any], ltr=str) -> dict[str, str]:
+    """التوضيح اللي مع كل كارت."""
+    return {"opening": "شامل الرصيد الافتتاحي" if result["opening_inside"] else f"قبل {ltr(_day(result['date_from']))}",
+            "due": f"بعد خصم {ltr(fmt(result['deducted']))}" if result["deducted"] else "",
+            "paid": moves_text(result["payments"]) if result["payments"] else "لا يوجد سداد",
+            "balance": f"حتى {ltr(_day(result['date_to']))}"}
+
+
+def ledger_check(result: dict[str, Any], ltr=str) -> tuple[str, str, bool]:
+    """(المعادلة، نتيجة المطابقة مع دفتر الأستاذ، مطابق؟)."""
+    opening, due, paid, balance, ledger = (ltr(fmt(result[k])) for k in ("opening", "due", "paid", "balance", "ledger"))
+    same = result["balance"] == result["ledger"]
+    return f"{opening} + {due} − {paid} = {balance}", "مطابق للرصيد في دفتر الأستاذ" if same else f"≠ الرصيد في دفتر الأستاذ {ledger}", same
 
 
 class EngineerStatementService:

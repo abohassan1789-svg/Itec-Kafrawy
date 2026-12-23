@@ -20,6 +20,7 @@ from tests.test_engineer_statement import books, opening, statements  # noqa: F4
 from tests.test_sales_engineers import engineer
 
 TODAY = D(2026, 3, 15)
+SLANG = re.compile(r"(?<!\w)(مفيش|دوس|اللي|لحد|زي|بس|كام|اتسدد|لوحده|جوه|ده|دي|عشان|اختار|تشوف|بيتحفظ|القايمة|لسه|مش|إكسل زي)(?!\w)")
 
 
 def plain(text):
@@ -238,5 +239,4 @@ def test_every_word_on_the_screen_is_formal(make, books):
     words = [w.text() for kind in (QLabel, QPushButton) for w in s.findChildren(kind)]
     words += [w.toolTip() for w in s.findChildren(QPushButton)] + [s.table.toolTip(), s.engineer_edit.placeholderText()]
     words += [a.text() for a in s.column_actions.values()] + [t for _k, t in s.COLUMNS]
-    slang = re.compile(r"(?<!\w)(مفيش|دوس|اللي|لحد|زي|بس|كام|اتسدد|لوحده|جوه|ده|دي|عشان|اختار|تشوف|بيتحفظ|القايمة|لسه|مش|إكسل زي)(?!\w)")
-    assert not [w for w in words if slang.search(w)]
+    assert not [w for w in words if SLANG.search(w)]
