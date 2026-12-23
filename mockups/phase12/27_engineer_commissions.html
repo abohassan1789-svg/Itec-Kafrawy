@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>صرف نسب مهندسين المبيعات — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6B30;--tx:#111827;--mut:#5B6B80;--card:#E2E8F0;--inp:#CBD5E1;--bg:#F1F5F9;--alt:#F8FAFC;--sel:#DDF3E6;--first:#ECFDF3;--red:#B91C1C;--blue:#1D4ED8;--or:#B45309;--teal:#0E7490;--vio:#7C3AED}
+*{box-sizing:border-box}
+body{margin:0;background:#E3E9F0;color:var(--tx);font:600 13.5px/1.4 Cairo,"Segoe UI",Tahoma,Arial,sans-serif;height:100vh;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible,tr:focus-visible{outline:2px solid #4286dd;outline-offset:1px}
+h1,h2,h3,p{margin:0}
+bdi{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+
+/* إطار النماذج (مش من الشاشة) */
+.mk{background:var(--gd);color:#fff;padding:6px 14px 7px;flex-shrink:0}
+.mk>div{display:flex;align-items:center;gap:5px 12px;flex-wrap:wrap}
+.mk h1{font-size:15px;font-weight:800}
+.mk .ds{font-size:13.5px;color:#D5F0DE}.mk .ds b{color:#fff;font-weight:800;margin-inline-end:6px}
+.mk nav{display:flex;gap:4px;margin-inline-start:auto}
+.mk nav button{width:32px;height:27px;border-radius:6px;background:#ffffff24;font-weight:800}
+.mk nav button:hover,.mk .sc button:hover{background:#ffffff45}
+.mk [aria-pressed=true]{background:#fff!important;color:var(--gd)}
+.mk .sc{margin-top:6px;font-size:13px}
+.mk .sc button{padding:2px 11px;border-radius:11px;background:#ffffff24}
+.stage{flex:1;min-height:0;padding:8px}
+
+/* نافذة البرنامج */
+.win{height:100%;min-height:560px;background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.wt{height:28px;background:#fff;border-bottom:1px solid var(--card);font-weight:800;display:flex;align-items:center;justify-content:space-between;padding:0 14px;flex-shrink:0}
+.wt span:last-child{color:var(--mut);letter-spacing:6px}
+.body{flex:1;min-height:0;padding:8px 10px;display:flex;flex-direction:column;gap:8px}
+.tb{background:#fff;border:1px solid var(--card);border-radius:7px;padding:5px 7px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;flex-shrink:0}
+.bt{color:#fff;border-radius:6px;height:34px;padding:0 13px;font-weight:800;white-space:nowrap}
+.bt:hover:not(:disabled){filter:brightness(.9)}
+.bt:disabled{background:#CBD5E1!important;color:#fff!important;border-color:#CBD5E1!important}
+.new{background:#1A7A3C}.edit{background:#64748B}.save{background:#2563EB}.post{background:var(--g)}.un{background:#B45309}.del{background:#DC2626}.can{background:#6B7280}
+.ref{background:#fff;color:#111827;border:1px solid var(--inp)}.exp{background:#0E7490}.exit{background:#374151}
+.mode{margin-inline-start:auto;min-width:86px;text-align:center;background:#ECFDF3;color:#087443;border:1px solid #B7E4C7;border-radius:7px;padding:6px 10px;font-weight:900}
+
+/* الكروت */
+.kp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;flex-shrink:0}
+.k{background:#fff;border:1px solid var(--card);border-right:5px solid var(--c,var(--g));border-radius:8px;padding:6px 13px 7px;min-width:0}
+.k>span{color:#475569;font-size:13px;font-weight:700;display:block}
+.k strong{font-size:20px;line-height:1.35;display:block;color:var(--c,var(--g))}
+.k small{color:var(--mut);font-size:12.5px;display:block;min-height:17px}
+.k small bdi{font-weight:700}
+.k.neg{background:#FEF2F2;border-color:#FECACA;border-right-color:#B91C1C;--c:#B91C1C}
+.kp.two{grid-template-columns:repeat(2,minmax(0,1fr))}.kp.two .k:last-child{grid-column:1/-1}
+.kp.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+/* الصناديق والتقسيم */
+.gb{background:#fff;border:1px solid var(--card);border-radius:8px;padding:16px 13px 11px;position:relative;margin-top:8px;min-width:0}
+.gb>h3{position:absolute;top:-10px;right:12px;background:#fff;color:var(--g);font-size:13.5px;font-weight:900;padding:0 8px;border-radius:4px}
+.lb{display:flex;flex-direction:column;gap:7px;min-height:0}
+.sp{flex:1;min-height:0;display:grid;gap:10px;grid-template-rows:minmax(0,1fr)}
+.sp>*{min-height:0;min-width:0}
+.s1{grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+.col{display:flex;flex-direction:column;gap:9px;overflow:auto;min-height:0;padding:0 1px 2px}
+.grow{flex:1;min-height:0}
+
+/* الخانات */
+.f{display:grid;grid-template-columns:86px minmax(0,1fr);gap:3px 9px;align-items:center;margin-bottom:9px}
+.f:last-child{margin-bottom:0}
+.f>label{font-weight:700;color:#334155}
+.up .f{grid-template-columns:1fr;margin:0;align-content:start}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.r2>.f{margin-bottom:0}
+.lk{display:flex;gap:6px}
+.lk button{width:36px;flex-shrink:0;border-radius:6px;background:var(--g);font-size:14px}
+.lk button:disabled{background:#CBD5E1}
+input{width:100%;height:33px;border:1px solid var(--inp);border-radius:7px;background:#fff;padding:0 10px;min-width:0;text-align:right}
+input:disabled{background:#F1F5F9;color:#334155;opacity:1}
+input[readonly]{cursor:pointer}
+input.num{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;direction:ltr}
+.ft{display:flex;align-items:center;gap:7px}
+.ft i{font-style:normal;color:var(--mut)}
+.qk{display:flex;gap:5px;flex-wrap:wrap}
+.chip{border:1px solid var(--inp);background:#fff;color:#334155;border-radius:11px;padding:2px 12px;font-weight:800}
+.chip:hover:not(:disabled){background:#EFF8F2}
+.chip:disabled{color:#94A3B8}
+.chip[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
+.pct{background:#F8FAFC;border:1px solid var(--card);border-radius:7px;padding:6px 10px;color:var(--mut)}
+.pct b{color:var(--tx)}
+
+/* التوضيح */
+.ex{border-radius:7px;padding:8px 12px;border:1px solid #FED7AA;background:#FFF7ED;color:#7C2D12;flex-shrink:0}
+.ex p+p{margin-top:5px}
+.ex.neg{border-color:#FECACA;background:#FEF2F2;color:#991B1B}
+.ex.ok{border-color:var(--card);background:#F8FAFC;color:var(--mut)}
+.inf{border:1px dashed #94A3B8;border-radius:7px;padding:6px 11px;color:#475569;background:#fff;flex-shrink:0}
+.inf b{color:var(--tx)}
+
+/* الجداول */
+.scroll{overflow:auto;flex:1;min-height:0;border:1px solid var(--card);border-radius:7px;background:#fff}
+.fit{overflow:auto;border:1px solid var(--card);border-radius:7px;flex-shrink:0}
+table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+th{background:var(--g);color:#fff;font-weight:800;padding:6px 9px;text-align:right;position:sticky;top:0;z-index:2;white-space:nowrap}
+td{padding:6px 9px;border-bottom:1px solid #EAEFF4;text-align:right;white-space:nowrap}
+td.w{white-space:normal;min-width:120px}
+tbody tr[data-id],tbody tr[data-pick],tbody tr[data-ord]{cursor:pointer}
+tbody tr:nth-child(even) td{background:var(--alt)}
+tbody td:first-child{background:var(--first)!important}
+tbody tr[data-id]:hover td,tbody tr[data-pick]:hover td,tbody tr[data-ord]:hover td{background:#EFF8F2}
+tbody tr.sel td{background:var(--sel)!important}
+tbody tr.off td{color:#94A3B8}
+.sub th{background:#E8EEF4;color:#334155;position:static;padding:5px 10px}
+.sub td{background:#fff!important;padding:5px 10px}
+.sub tr.t td{font-weight:900;background:#F1F5F9!important}
+.sub tr.i td{color:var(--mut);background:#fff!important;border-top:1px dashed #94A3B8}
+.c{color:#087443}.o{color:var(--red)}.z{color:#7A8898}.or{color:var(--or)}
+.tag{display:inline-block;font-size:12px;font-weight:900;border-radius:9px;padding:0 9px;border:1px solid}
+.tag.draft{background:#FEF3C7;color:#92400E;border-color:#FDE68A}.tag.posted{background:#ECFDF3;color:#087443;border-color:#B7E4C7}.tag.cancelled{background:#F1F5F9;color:#64748B;border-color:#CBD5E1}.tag.new{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE}.tag.o{background:#FEF2F2;border-color:#FECACA}
+.cnt{color:var(--mut);display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;flex-shrink:0}
+.cnt .pg{margin-inline-start:auto;display:flex;gap:7px;align-items:center}
+.fl{display:flex;gap:7px;align-items:center;flex-wrap:wrap;flex-shrink:0}
+.fl .q{flex:1 1 120px;width:auto}.fl .d{width:94px;padding:0 6px;text-align:center}.fl .chip{padding:2px 10px}
+.none{padding:22px;text-align:center;color:var(--mut)}
+.tabs{display:flex;gap:4px;flex-shrink:0}
+.tabs button{background:#E2E8F0;color:#334155;padding:6px 17px;border-radius:7px 7px 0 0;font-weight:800}
+.tabs button[aria-pressed=true]{background:var(--g);color:#fff}
+.hd{background:#fff;border:1px solid var(--card);border-radius:8px;padding:7px 14px;display:flex;gap:6px 22px;align-items:center;flex-wrap:wrap;flex-shrink:0}
+.hd h2{font-size:17px;font-weight:800}
+
+/* النوافذ */
+.veil{position:absolute;inset:0;background:#0F172A73;display:grid;place-items:center;z-index:5;padding:14px}
+.dlg{background:#fff;border-radius:10px;width:min(820px,100%);max-height:100%;overflow:hidden;box-shadow:0 18px 50px #0004;display:flex;flex-direction:column}
+.dlg.lg{width:min(1180px,100%);height:min(560px,100%)}.dlg.sm{width:min(560px,100%)}
+.dlg header{background:var(--g);color:#fff;padding:9px 16px;font-size:15px;font-weight:800}
+.dlg .in{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+.dlg footer{padding:10px 16px;border-top:1px solid var(--card);display:flex;gap:8px;background:#F8FAFC}
+.toast{position:absolute;bottom:16px;right:50%;transform:translateX(50%);background:#1F2937;color:#fff;padding:9px 20px;border-radius:8px;z-index:9;box-shadow:0 6px 20px #0004;text-align:center;max-width:90%}
+
+/* 2 */
+.v2{display:grid;grid-template-columns:1.25fr 1.5fr 105px 105px 105px 1.1fr;gap:9px 14px}
+.v2b{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;flex-shrink:0;align-items:start}
+/* 3 */
+.v3{grid-template-columns:minmax(0,25fr) minmax(0,36fr) minmax(0,39fr)}
+.pk{overflow:auto;flex:1;min-height:0;border:1px solid var(--card);border-radius:7px;background:#fff}
+.pk button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;width:100%;text-align:right;padding:7px 11px;border-bottom:1px solid #EAEFF4}
+.pk button:hover:not(:disabled){background:#EFF8F2}
+.pk button[aria-pressed=true]{background:var(--sel)}
+.pk small{color:var(--mut);font-size:12.5px}
+.pk button:disabled b{color:#94A3B8}
+/* 5 */
+.eq{display:flex;gap:5px;align-items:stretch;flex-shrink:0}
+.eq .k{flex:1 1 0;padding-inline:10px}.eq .k.sm{flex:.72 1 0}
+.eq .k strong{font-size:18px}
+.eq i{font-style:normal;font-weight:900;font-size:21px;color:#64748B;align-self:center;min-width:15px;text-align:center}
+.v5{grid-template-columns:minmax(0,36fr) minmax(0,64fr)}.v5t{display:grid;grid-template-columns:1fr 1.1fr;gap:10px;margin-top:8px;align-items:start;flex-shrink:0}
+/* 6 */
+.v6{display:grid;grid-template-columns:1.5fr 260px 1fr 1.1fr;gap:9px 16px;align-items:end}
+/* 7 */
+.tl{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
+.tl button{border:1px solid var(--inp);border-radius:7px;background:#fff;padding:4px 3px 5px;text-align:center;line-height:1.35}
+.tl button:hover:not(:disabled){border-color:var(--g)}
+.tl b{display:block;font-size:13px}.tl small{font-size:12px;color:var(--mut);display:block;white-space:nowrap}
+.tl .posted{background:#DDF3E6;border-color:#8CCBA3}.tl .draft{background:#FEF3C7;border-color:#F5D67B}
+.tl .on{outline:3px solid #2563EB;outline-offset:-1px;background:#EFF6FF}
+.v7{display:grid;grid-template-columns:1.1fr 1.5fr 105px 105px 105px;gap:8px 14px;margin-bottom:10px}
+/* 8 */
+.v8{grid-template-columns:minmax(0,1fr) 430px}
+.pn{background:#fff;border:1px solid var(--card);border-top:4px solid var(--g);border-radius:8px;display:flex;flex-direction:column;min-height:0;margin-top:8px}
+.pn header{padding:6px 14px;font-size:15px;font-weight:800;color:var(--g);border-bottom:1px solid var(--card);display:flex;gap:10px;align-items:center}
+.pn .in{padding:10px 14px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:9px}
+.pn .k{padding:4px 10px 5px}.pn .k strong{font-size:17px}
+/* 9 */
+.v9{grid-template-columns:minmax(0,37fr) minmax(0,63fr)}
+/* 10 */
+.v10{grid-template-columns:225px minmax(0,1fr)}
+.v10r{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:10px;flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+
+@media(min-width:1600px){body{font-size:15px}.k strong,.eq .k strong{font-size:24px}.k>span{font-size:14.5px}.k small{font-size:13.5px}.tag{font-size:13px}td{padding:8px 12px}th{padding:9px 12px}.f{margin-bottom:12px;grid-template-columns:104px minmax(0,1fr)}input{height:37px}.bt{height:38px;padding:0 17px}.gb{padding:20px 18px 14px}.v8{grid-template-columns:minmax(0,1fr) 560px}.v10{grid-template-columns:330px minmax(0,1fr)}.v2{grid-template-columns:1.25fr 1.5fr 130px 130px 130px 1.4fr}.v7{grid-template-columns:1.1fr 1.5fr 130px 130px 130px}.fl .d{width:122px}.tl small,.pk small{font-size:13.5px}.tl b{font-size:14.5px}.pn .k strong{font-size:20px}}
+@media(max-width:1000px){.body{overflow:auto}.sp,.v2,.v2b,.v6,.v7,.v10r{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;flex:none}.kp,.kp.four{grid-template-columns:1fr 1fr}.eq{flex-wrap:wrap}.eq .k{flex:1 1 40%}.scroll,.pk{min-height:240px}.tl{grid-template-columns:repeat(4,1fr)}.mk nav{margin:0;flex-wrap:wrap}.stage{padding:4px}}
+</style>
+</head>
+<body>
+<div class="mk">
+  <div><h1>صرف نسب مهندسين المبيعات</h1><span class="ds" id="desc"></span><nav id="nav" aria-label="النماذج"></nav></div>
+  <div class="sc" id="sc"></div>
+</div>
+<div class="stage" id="stage"></div>
+
+<script>
+/* كل الأسماء والأرقام وهمية. الحساب شغال بنفس قواعد البرنامج: الفترة ماتتكررش، والفروق على صاحب الفترة القديمة. */
+const TODAY="2026-12-23",YS="2026-01-01",YE="2026-12-31";
+const E=[
+ {id:1,name:"م/ طارق منصور",open:18500,paid:40000,on:1},
+ {id:2,name:"م/ هشام رأفت",open:0,paid:0,on:1},
+ {id:3,name:"م/ دينا شوقي",open:0,paid:0,on:1},
+ {id:4,name:"م/ شريف حلمي",open:2300,paid:15000,on:1},
+ {id:5,name:"م/ مازن فاروق",open:0,paid:0,on:1},
+ {id:6,name:"م/ رامي جلال",open:0,paid:0,on:0},
+];
+// tx: [التاريخ، الإيراد، التكلفة، 1 = اتسجلت متأخر بعد ما النسبة اتحسبت]
+const P=[
+ {id:901,name:"لوحات توزيع — مصنع النور",eng:1,st:"open",basis:"profit",pct:10,tx:[["2026-01-20",420000,310000],["2026-03-12",380000,265000],["2026-03-29",60000,38000,1],["2026-04-18",350000,262000],["2026-06-09",290000,214500],["2026-08-15",410000,298000],["2026-10-06",180000,129000]]},
+ {id:902,name:"كابلات — مول الربيع",eng:1,st:"closed",basis:"revenue",pct:2,tx:[["2026-02-11",500000,410000],["2026-05-22",360000,298000],["2026-07-16",275000,221000],["2026-09-24",190000,158500]]},
+ {id:903,name:"مولد احتياطي — مستشفى الأمل",eng:1,st:"open",basis:"profit",pct:8,tx:[["2026-07-08",640000,455000],["2026-09-14",210000,150000],["2026-09-27",-300000,-205000,1],["2026-10-19",120000,84500]]},
+ {id:904,name:"إنارة — طريق الواحة",eng:2,st:"open",basis:"profit",pct:7.5,tx:[["2026-02-17",300000,236000],["2026-04-25",260000,199000],["2026-08-04",150000,187400]]},
+ {id:905,name:"غرفة محولات — قرية المرجان",eng:2,st:"open",basis:"profit",pct:10,tx:[["2026-03-05",520000,398000],["2026-05-30",-45000,-31000,1],["2026-08-21",310000,236500]]},
+ {id:906,name:"لوحات تحكم — محطة السلام",eng:3,st:"open",basis:"revenue",pct:0,tx:[["2026-06-14",130000,99000]]},
+ {id:907,name:"صيانة — برج الياسمين",eng:3,st:"cancelled",basis:"revenue",pct:1,tx:[]},
+ {id:908,name:"تجهيز معمل — مدرسة الفجر",eng:4,st:"open",basis:"revenue",pct:1.5,tx:[["2026-03-19",700000,560000],["2026-08-02",240000,190000],["2026-08-28",50000,41000,1],["2026-10-11",95000,70000]]},
+ {id:909,name:"توريد مفاتيح — مخازن الشروق",eng:6,st:"open",basis:"revenue",pct:1,tx:[["2026-04-09",80000,61000]]},
+ {id:910,name:"شبكة أرضي — مصنع الزهراء",eng:3,st:"open",basis:"revenue",pct:1,tx:[["2026-05-13",410000,335000],["2026-09-09",220000,171000]]},
+];
+let C=[],DN=1,NO=1;
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const r2=n=>Math.round(n*100+(n<0?-1e-6:1e-6))/100;
+const nf=n=>Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const m=n=>`<bdi dir="ltr">${n<0?"-":""}${nf(n)}</bdi>`;
+const sg=n=>`<bdi dir="ltr" class="${n<0?"o":"c"}">${n<0?"-":"+"}${nf(n)}</bdi>`;
+const dm=d=>d?d.split("-").reverse().join("/"):"";
+const D=d=>`<bdi dir="ltr">${dm(d)}</bdi>`;
+const parse=t=>{const x=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(t.trim());if(!x)return null;const s=`${x[3]}-${x[2].padStart(2,"0")}-${x[1].padStart(2,"0")}`,d=new Date(s+"T12:00:00Z");return !isNaN(d)&&d.toISOString().slice(0,10)===s?s:null;};
+const next=d=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+1);return x.toISOString().slice(0,10);};
+const eom=(y,mo)=>new Date(Date.UTC(y,mo,0,12)).toISOString().slice(0,10);
+const eng=id=>E.find(e=>e.id===id),pro=id=>P.find(p=>p.id===id),com=id=>C.find(c=>c.id===id);
+const ecode=e=>"ENG-"+String(e.id).padStart(3,"0"),pcode=p=>"Itec-"+p.id;
+const lab=c=>c.no||"مسودة "+c.dn;
+const per=(a,b)=>`من ${D(a)} لـ ${D(b)}`;
+const BASIS={revenue:"إجمالي الإيرادات",profit:"صافي الربح"},ST={draft:"مسودة",posted:"مرحّلة ✔",cancelled:"ملغية"};
+const tag=c=>`<span class="tag ${c.st}">${ST[c.st]}</span>`;
+
+/* ===== الحساب ===== */
+const figs=(p,a,b,late=true)=>{let r=0,c=0;for(const t of p.tx)if(t[0]>=a&&t[0]<=b&&(late||!t[3])){r+=t[1];c+=t[2];}return{rev:r,cost:c,prof:r-c};};
+const amt=(basis,pct,f)=>r2((basis==="revenue"?f.rev:Math.max(f.prof,0))*pct/100);
+const paidFor=c=>r2(c.amt+C.filter(x=>x.st==="posted").reduce((s,x)=>s+x.adj.filter(a=>a.src===c.id).reduce((q,a)=>q+a.amt,0),0));
+function calc(pid,a,b,except,late=true){
+  const p=pro(pid); if(!p) return {err:"اختار أمر التوريد."};
+  if(!a||!b) return {err:"اكتب الفترة: من تاريخ ولحد تاريخ (يوم/شهر/سنة)."};
+  if(a>b) return {err:"تاريخ البداية لازم يكون قبل النهاية أو نفس اليوم."};
+  const e=eng(p.eng);
+  if(!e.on) return {err:`المهندس «${e.name}» موقوف — فعّله الأول من شاشة «مهندسين المبيعات».`};
+  if(!p.pct) return {err:`أمر التوريد «${pcode(p)}» لسه نسبة المهندس عليه ماتحددتش — اكتبها في شاشة «أوامر التوريد».`};
+  const o=C.find(c=>c.p===pid&&c.st!=="cancelled"&&c.id!==except&&c.from<=b&&c.to>=a);
+  if(o) return {err:`أمر التوريد «${pcode(p)}» عليه الحركة «${lab(o)}» ${per(o.from,o.to)}، وفيها أيام من الفترة دي — اختار فترة مالهاش حركة.`};
+  const f=figs(p,a,b,late),adj=[];
+  for(const c of C)if(c.p===pid&&c.st==="posted"&&c.id!==except){
+    const now=amt(c.basis,c.pct,figs(p,c.from,c.to,late)),was=paidFor(c);
+    if(now!==was)adj.push({src:c.id,no:c.no,eng:c.eng,from:c.from,to:c.to,was,now,amt:r2(now-was)});
+  }
+  const x=amt(p.basis,p.pct,f);
+  return {p:pid,eng:p.eng,from:a,to:b,basis:p.basis,pct:p.pct,...f,amt:x,adj,total:r2(x+adj.reduce((s,q)=>s+q.amt,0))};
+}
+const shares=r=>{const s=new Map([[r.eng,r.amt]]);for(const a of r.adj)s.set(a.eng,r2((s.get(a.eng)||0)+a.amt));return [...s].map(([id,v])=>({id,v}));};
+function notes(r){
+  const n=[];
+  if(r.basis==="profit"&&r.prof<0)n.push(`الأمر خسران ${m(-r.prof)} في الفترة دي، فنسبتها صفر.`);
+  if(r.amt<0)n.push(`المرتجعات أكبر من المبيعات في الفترة دي بـ ${m(-r.rev)}، فنسبتها بالسالب ${m(-r.amt)}.`);
+  for(const a of r.adj)n.push(`${a.amt<0?"خصم":"زيادة"} ${m(Math.abs(a.amt))} على «${eng(a.eng).name}»: فرق الحركة <bdi>${a.no}</bdi> (${per(a.from,a.to)})، نسبتها كانت ${m(a.was)} وبقت ${m(a.now)} بعد حركات اتسجلت بتاريخها.`);
+  for(const s of shares(r))if(s.v<0)n.push(`الصافي على «${eng(s.id).name}» بالسالب، فـ ${m(-s.v)} هتتخصم من رصيده.`);
+  return n;
+}
+const bal=id=>r2(eng(id).open-eng(id).paid+C.filter(c=>c.st==="posted").reduce((s,c)=>s+(shares(c).find(x=>x.id===id)?.v||0),0));
+const who=v=>`${m(Math.abs(v))} ${v>0?"له":v<0?"عليه":""}`;
+
+function seed(){
+  C=[];DN=1;NO=1;
+  const add=(p,a,b,date,st,no=true,e)=>{const r=calc(p,a,b,null,false);C.push({id:C.length+1,dn:DN++,no:no?"EC-2026-"+String(NO++).padStart(5,"0"):null,date,st,note:"",...r,...(e?{eng:e}:{})});};
+  add(901,"2026-01-01","2026-03-31","2026-04-02","posted");
+  add(904,"2026-01-01","2026-03-31","2026-04-05","posted");
+  add(902,"2026-01-01","2026-06-30","2026-07-01","posted");
+  add(905,"2026-01-01","2026-06-30","2026-07-04","posted",true,4);
+  add(908,"2026-01-01","2026-06-30","2026-07-04","posted");
+  add(901,"2026-04-01","2026-06-30","2026-07-08","cancelled");
+  add(904,"2026-04-01","2026-06-30","2026-07-09","draft");
+  add(903,"2026-07-01","2026-09-30","2026-10-03","posted");
+  add(908,"2026-07-01","2026-09-30","2026-10-05","draft",false);
+}
+
+/* ===== الحالة ===== */
+const M=[
+ ["زي شاشة المهندسين","الكروت فوق، والبيانات والتوضيح والقيد يمين، وكل الحركات شمال."],
+ ["البيانات في سطر فوق","الخانات في سطر واحد بعرض الشاشة، والقايمة تحت بكل أعمدتها."],
+ ["تلات خطوات","دوس على المهندس تظهر أوامره، دوس على الأمر يظهر حسابه. من غير نوافذ."],
+ ["زي شاشة المصروفات","الحركة واخدة الشاشة كلها وتحتها تبويبات، والقايمة في نافذة «🔍 بحث»."],
+ ["الكروت معادلة","تشوف القيمة جت منين خطوة خطوة، سواء النسبة على الربح أو على الإيراد."],
+ ["كل أوامر المهندس","تختار المهندس والفترة، فتشوف أوامره كلها محسوبة، وتصرف لكل أمر من سطره."],
+ ["شريط شهور السنة","الشهور اللي اتصرفت ملوّنة. دوس على أول شهر وآخر شهر من الفاضي."],
+ ["القايمة الأول ولوحة جانبية","القايمة هي الأساس وفوقها ملخصها، والحركة بتتفتح في لوحة جنبها."],
+ ["جدول مقارنة","الفترة والفروق والصافي، وتحتهم الأمر من أوله للعلم، في جدول واحد."],
+ ["صفحة المهندس","المهندسين بأرصدتهم يمين، والحركة برصيده قبلها وبعدها، وحركاته هو بس."],
+];
+const SC=[["normal","عادية (أمر مقفول)"],["plus","فرق بالزيادة"],["neg","القيمة بالسالب"],["loss","أمر خسران"],["moved","المهندس اتغيّر"],["nopct","من غير نسبة"],["changed","الأرقام اتغيّرت وقت الترحيل"],["posted","حركة مرحّلة"],["blank","حركة جديدة فاضية"]];
+const S={m:1,sc:"plus",mode:"new",id:null,d:null,q:"",eq:"",oq:"",st:"all",lf:YS,lt:YE,tab:"why",dlg:null,dq:"",toast:"",eng3:1};
+const editing=()=>S.mode!=="view";
+const res=()=>{
+  if(!editing()){const c=com(S.id);return c||{err:"اختار حركة من القايمة أو دوس «حركة جديدة»."};}
+  const d=S.d;
+  if(!d.eng)return {err:"اختار المهندس الأول.",soft:1};
+  if(!d.p)return {err:"اختار أمر من أوامر المهندس.",soft:1};
+  return calc(d.p,d.from,d.to,S.mode==="edit"?S.id:null);
+};
+let R=null;
+function defPeriod(p){
+  const l=C.filter(c=>c.p===p&&c.st!=="cancelled").map(c=>c.to).sort().pop();
+  const a=l?next(l):YS; let b="2026-11-30"; if(a>b)b=YE; return {from:a,to:b};
+}
+function setOrder(p){S.d.p=p;S.d.eng=pro(p).eng;Object.assign(S.d,defPeriod(p));}
+const blank=(e=null)=>({eng:e,p:null,from:YS,to:"2026-11-30",date:TODAY,note:""});
+function scene(k){
+  seed();S.sc=k;S.dlg=null;S.mode="new";S.id=null;S.d=blank();S.q=S.eq=S.oq="";S.st="all";S.tab="why";
+  const n=(p,a,b)=>{setOrder(p);S.d.from=a;S.d.to=b;};
+  if(k==="normal")n(902,"2026-07-01","2026-11-30");
+  if(k==="plus")n(901,"2026-04-01","2026-09-30");
+  if(k==="neg")n(903,"2026-10-01","2026-11-30");
+  if(k==="loss")n(904,"2026-07-01","2026-09-30");
+  if(k==="moved")n(905,"2026-07-01","2026-11-30");
+  if(k==="nopct")n(906,"2026-01-01","2026-11-30");
+  if(k==="posted"){S.mode="view";S.id=3;}
+  if(k==="changed"){S.mode="view";S.id=9;act("post",true);}
+}
+const V=()=>{if(editing())return S.d;const c=com(S.id);return c?{eng:c.eng,p:c.p,from:c.from,to:c.to,date:c.date,note:c.note}:blank();};
+
+/* ===== الخانات ===== */
+const dis=()=>editing()?"":"disabled";
+const look=(k,v,ph)=>`<div class="lk"><input readonly data-dlg="${k}" aria-label="${ph}" placeholder="${ph}" value="${esc(v)}" ${dis()}><button data-dlg="${k}" title="بحث" ${dis()}>🔍</button></div>`;
+const fl=(l,h)=>`<div class="f"><label>${l}</label>${h}</div>`;
+const engName=id=>id?`${eng(id).name} — ${ecode(eng(id))}${eng(id).on?"":" (موقوف)"}`:"";
+const ordName=id=>id?`${pcode(pro(id))} — ${pro(id).name}${pro(id).st==="closed"?" (مقفول)":""}`:"";
+const dt=(k,l)=>`<input type="text" class="num" data-k="${k}" aria-label="${l}" value="${dm(V()[k])}" ${dis()} maxlength="10">`;
+const F={
+ eng:()=>fl("المهندس *",look("eng",engName(V().eng),"اختار المهندس")),
+ ord:()=>fl("أمر التوريد *",look("ord",ordName(V().p),V().eng?"اختار أمر من أوامره":"اختار المهندس الأول")),
+ per:()=>fl("الفترة *",`<div class="ft"><i>من</i>${dt("from","من تاريخ")}<i>لـ</i>${dt("to","لحد تاريخ")}</div>`),
+ from:()=>fl("من *",dt("from","من تاريخ")),to:()=>fl("لـ *",dt("to","لحد تاريخ")),
+ date:()=>fl("تاريخ الحركة",dt("date","تاريخ الحركة")),
+ note:()=>fl("ملاحظات",`<input type="text" data-k="note" aria-label="ملاحظات" placeholder="اختياري" value="${esc(V().note)}" ${dis()}>`),
+ quick:()=>`<div class="qk">${[["after","من بعد آخر فترة"],["mon","الشهر اللي فات"],["qtr","الربع اللي فات"],["yr","السنة كلها"]].map(([k,t])=>`<button class="chip" data-per="${k}" ${editing()&&S.d.p?"":"disabled"}>${t}</button>`).join("")}</div>`,
+ no:()=>fl("رقم الحركة",`<div class="ft"><input type="text" disabled value="${S.mode==="new"?"بيتاخد مع الترحيل":esc(com(S.id)?lab(com(S.id)):"")}">${stTag()}</div>`),
+};
+const stTag=()=>S.mode==="new"?'<span class="tag new">جديدة</span>':com(S.id)?tag(com(S.id)):"";
+const pctLine=()=>{const p=pro(V().p);if(!p)return "";const x=R.err?p:R;return `<div class="pct">النسبة من أمر التوريد: ${x.pct?`<b><bdi>${x.pct}%</bdi> من ${BASIS[x.basis]}</b>`:'<b class="o">لسه ماتحددتش</b>'}</div>`;};
+const form1=()=>F.no()+F.eng()+F.ord()+F.per()+fl("",F.quick())+`<div class="r2">${F.date()+F.note()}</div>`;
+
+/* ===== الأجزاء ===== */
+const btn=(cls,t,a,off)=>`<button class="bt ${cls}" data-act="${a}" ${off?"disabled":""}>${t}</button>`;
+function toolbar(find){
+  const e=editing(),c=e?null:com(S.id),d=c?.st==="draft";
+  return `<div class="tb">${btn("new","حركة جديدة","new",e)}${find?btn("ref","🔍 بحث (F1)","find",e):""}${btn("edit","تعديل","edit",!d)}${btn("save","حفظ مسودة","save",!e||!!R.err)}${btn("post","ترحيل ✔","post",!(d||e&&!R.err))}${btn("un","إلغاء الترحيل","askun",c?.st!=="posted")}${btn("del",d&&c.no?"إلغاء الحركة":"حذف","askdel",!d)}${btn("can","تراجع","cancel",!e)}${btn("ref","تحديث","ref",e)}${btn("exp","تصدير إكسل","exp",e)}${btn("exit","خروج","exit")}<span class="mode">${{view:"عرض",new:"جديد",edit:"تعديل"}[S.mode]}</span></div>`;
+}
+const card=(c,t,v,s,x="")=>`<div class="k ${x}" style="${x.includes("neg")?"":`--c:${c}`}"><span>${t}</span><strong>${v}</strong><small>${s}</small></div>`;
+const dash='<bdi class="z">—</bdi>';
+const all=()=>{const v=V();return v.p?figs(pro(v.p),"2000-01-01",v.to||YE):null;};
+const since=()=>{const a=all(),v=V();return a?`<div class="inf">للعلم بس: ربح الأمر من أوله لحد ${D(v.to)} = <b>${m(a.prof)}</b> (إيراد ${m(a.rev)} · تكلفة ${m(a.cost)})</div>`:"";};
+const valNote=r=>r.total<0?"بالسالب: هتتخصم من الرصيد":r.adj.length?`نسبة الفترة ${m(r.amt)} والفروق ${m(r2(r.total-r.amt))}`:r.total?"بتنزل لحساب المهندس":"من غير قيد";
+function kpis(cls=""){
+  const r=R,a=all();
+  if(r.err)return `<div class="kp ${cls}">${card("#2563EB","💰 الإيراد",dash,"")}${card("#B45309","📦 التكلفة",dash,"")}${card("#0E7490","📈 ربح الفترة",dash,"")}${card("#7C3AED","％ النسبة",dash,"")}${card("#137A38","✅ القيمة",dash,"")}</div>`;
+  return `<div class="kp ${cls}">${card("#2563EB","💰 الإيراد",m(r.rev),"قبل الضريبة وبعد المرتجعات")}${card("#B45309","📦 التكلفة",m(r.cost),"تكلفة البضاعة والمصروفات")}${card("#0E7490","📈 ربح الفترة",m(r.prof),a?`للعلم، من أول الأمر: ${m(a.prof)}`:"",r.prof<0?"neg":"")}${card("#7C3AED","％ النسبة",`<bdi>${r.pct}%</bdi>`,`من ${BASIS[r.basis]}`)}${card("#137A38","✅ القيمة",m(r.total),valNote(r),r.total<0?"neg":"")}</div>`;
+}
+function why(){
+  const r=R;
+  if(r.err)return `<div class="ex ${r.soft||!editing()?"ok":"neg"}">${r.soft?"":"⚠️ "}${r.err}</div>`;
+  const n=notes(r);
+  return n.length?`<div class="ex ${r.total<0?"neg":""}">${n.map(x=>`<p>${x}</p>`).join("")}</div>`:'<div class="ex ok">مفيش فروق من فترات سابقة على الأمر ده.</div>';
+}
+const adjT=()=>!R.err&&R.adj.length?`<div class="fit"><table class="sub"><thead><tr><th>حركة سابقة</th><th>فترتها</th><th>على المهندس</th><th>كانت</th><th>بقت</th><th>الفرق</th></tr></thead><tbody>${R.adj.map(a=>`<tr><td><bdi>${a.no}</bdi></td><td><bdi dir="ltr">${dm(a.from)}</bdi> – <bdi dir="ltr">${dm(a.to)}</bdi></td><td>${eng(a.eng).name}</td><td>${m(a.was)}</td><td>${m(a.now)}</td><td>${sg(a.amt)}</td></tr>`).join("")}</tbody></table></div>`:"";
+function je(){
+  if(R.err)return '<div class="ex ok">القيد هيظهر بعد الحساب.</div>';
+  const s=shares(R).filter(x=>x.v);
+  if(!s.length)return '<div class="ex ok">القيمة صفر: الحركة بتترحّل من غير قيد، وبتحجز الفترة.</div>';
+  const p=pro(R.p),L=[];
+  for(const x of s){const a=[`عمولات بيع <small class="z">${pcode(p)}</small>`],b=[`مستحقات مهندسين المبيعات <small class="z">${eng(x.id).name}</small>`],v=Math.abs(x.v);
+    L.push([(x.v>0?a:b)[0],v,0],[(x.v>0?b:a)[0],0,v]);}
+  return `<div class="fit"><table class="sub"><thead><tr><th>الحساب</th><th>مدين</th><th>دائن</th></tr></thead><tbody>${L.map(l=>`<tr><td class="w">${l[0]}</td><td>${l[1]?m(l[1]):""}</td><td>${l[2]?m(l[2]):""}</td></tr>`).join("")}</tbody></table></div>`;
+}
+const norm=s=>String(s).trim().toLowerCase().replace(/[أإآ]/g,"ا");
+function rows(only){
+  const q=norm(S.q);
+  return C.filter(c=>(!only||only(c))&&(S.st==="all"||c.st===S.st)&&c.date>=S.lf&&c.date<=S.lt&&(!q||norm([lab(c),eng(c.eng).name,pcode(pro(c.p)),pro(c.p).name].join(" ")).includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+}
+const filters=()=>`<div class="fl"><input type="search" class="q" data-k="q" aria-label="بحث" placeholder="🔍 الرقم أو المهندس أو الأمر… (F1)" value="${esc(S.q)}"><i style="font-style:normal">من</i><input type="text" class="num d" data-k="lf" aria-label="القايمة من تاريخ" value="${dm(S.lf)}"><i style="font-style:normal">لـ</i><input type="text" class="num d" data-k="lt" aria-label="القايمة لحد تاريخ" value="${dm(S.lt)}">${[["all","الكل"],["draft","مسودة"],["posted","مرحّلة"],["cancelled","ملغية"]].map(([k,t])=>`<button class="chip" data-st="${k}" aria-pressed="${S.st===k}">${t}</button>`).join("")}</div>`;
+function table(full,only,solo){
+  const l=rows(only),H=full?["رقم الحركة","التاريخ","المهندس","أمر التوريد","الفترة","الإيراد","الربح","النسبة","الفروق","القيمة","الحالة"]:["رقم الحركة",...(solo?[]:["المهندس"]),"الأمر","الفترة","القيمة","الحالة"];
+  const row=c=>{const p=pro(c.p),cl=c.st==="cancelled"?"off":"",df=r2(c.total-c.amt),pr=`<bdi dir="ltr">${dm(c.from)}</bdi> – <bdi dir="ltr">${dm(c.to)}</bdi>`,v=`<bdi dir="ltr" class="${c.total<0?"o":""}">${c.total<0?"-":""}${nf(c.total)}</bdi>`;
+    return `<tr data-id="${c.id}" tabindex="0" class="${cl} ${c.id===S.id&&S.mode!=="new"?"sel":""}">`+(full
+      ?`<td><bdi>${lab(c)}</bdi></td><td>${D(c.date)}</td><td>${eng(c.eng).name}</td><td class="w"><bdi>${pcode(p)}</bdi> ${esc(p.name)}</td><td>${pr}</td><td>${m(c.rev)}</td><td>${m(c.prof)}</td><td><bdi>${c.pct}%</bdi> ${c.basis==="profit"?"ربح":"إيراد"}</td><td>${df?sg(df):""}</td><td>${v}</td><td>${tag(c)}</td>`
+      :`<td><bdi>${lab(c)}</bdi></td>${solo?"":`<td>${eng(c.eng).name}</td>`}<td><bdi>${pcode(p)}</bdi></td><td>${pr}</td><td>${v}</td><td>${tag(c)}</td>`)+"</tr>";};
+  return `<div class="scroll"><table><thead><tr>${H.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${l.map(row).join("")||`<tr><td colspan="${H.length}" class="none">مفيش حركات بالفلتر ده.</td></tr>`}</tbody></table></div>`;
+}
+function count(only){const l=rows(only),t=l.filter(c=>c.st==="posted");return `<div class="cnt"><span>${l.length} حركة · مسودة ${l.filter(c=>c.st==="draft").length} · مرحّلة ${t.length} بـ ${m(t.reduce((s,c)=>s+c.total,0))}</span><span class="pg"><button class="chip" disabled>السابق</button>صفحة 1 من 1<button class="chip" disabled>التالي</button></span></div>`;}
+const gb=(t,c,x="")=>`<section class="gb ${x}"><h3>${t}</h3>${c}</section>`;
+const listBox=(full,only,t="الحركات",x="",solo)=>gb(t,filters()+table(full,only,solo)+count(only),"lb "+x);
+const balLine=()=>{if(R.err)return"";const s=shares(R),done=!editing()&&R.st==="posted";return `<div class="inf">${s.map(x=>{const b=bal(x.id);return `رصيد «${eng(x.id).name}» ${done?`دلوقتي <b>${who(b)}</b>`:`<b>${who(b)}</b> ← بعد الترحيل <b>${who(r2(b+x.v))}</b>`}`;}).join("<br>")}</div>`;};
+
+/* ===== النماذج ===== */
+const inq=(k,ph)=>`<input type="search" data-k="${k}" aria-label="${ph}" placeholder="🔍 ${ph}" value="${esc(S[k])}">`;
+const engs=()=>E.filter(x=>!S.eq||norm(ecode(x)+" "+x.name).includes(norm(S.eq)));
+const V1=()=>toolbar()+kpis()+`<div class="sp s1"><div class="col">${gb("بيانات الحركة",form1().replace(fl("",F.quick()),""))}${why()}${gb("القيد",je())}${balLine()}</div>${listBox()}</div>`;
+const V2=()=>toolbar()+gb("بيانات الحركة",`<div class="v2 up">${F.eng()+F.ord()+F.from()+F.to()+F.date()+F.note()}</div>`)+kpis()+`<div class="v2b">${why()}${je()}</div>`+listBox(true,null,"الحركات","grow");
+function V3(){
+  const v=V(),e=v.eng||(editing()?S.d.eng:null);
+  const tabs=`<div class="tabs"><button data-tab="why" aria-pressed="${S.tab!=="list"}">الحركة</button><button data-tab="list" aria-pressed="${S.tab==="list"}">كل الحركات (${C.length})</button></div>`;
+  if(S.tab==="list")return toolbar()+tabs+listBox(true,null,"كل الحركات","grow");
+  const L1=inq("eq","كود أو اسم المهندس…")+`<div class="pk">${engs().map(x=>`<button data-peng="${x.id}" aria-pressed="${x.id===e}" ${dis()}><b>${x.name}${x.on?"":' <span class="tag o">موقوف</span>'}</b><small>${P.filter(p=>p.eng===x.id&&p.st!=="cancelled").length} أمر</small><small><bdi>${ecode(x)}</bdi></small><small>${bal(x.id)?who(bal(x.id)):"من غير رصيد"}</small></button>`).join("")}</div>`;
+  const os=P.filter(p=>(p.eng===e&&p.st!=="cancelled"||p.id===v.p)&&(!S.oq||norm(pcode(p)+" "+p.name).includes(norm(S.oq))));
+  const L2=inq("oq","رقم الأمر أو المشروع…")+`<div class="pk">${os.map(p=>{const l=C.filter(c=>c.p===p.id&&c.st!=="cancelled").map(c=>c.to).sort().pop();return `<button data-pord="${p.id}" aria-pressed="${p.id===v.p}" ${dis()}><b>${esc(p.name)}</b><span>${p.st==="closed"?'<span class="tag cancelled">مقفول</span>':""}</span><small><bdi>${pcode(p)}</bdi> · ${p.pct?`<bdi>${p.pct}%</bdi> من ${BASIS[p.basis]}`:'<span class="o">النسبة ناقصة</span>'}</small><small>${l?`لحد ${D(l)}`:"أول مرة"}</small></button>`;}).join("")||`<div class="none">${e?"مالوش أوامر توريد.":"اختار المهندس الأول."}</div>`}</div>`;
+  return toolbar()+tabs+kpis()+`<div class="sp v3">${gb("① المهندس",L1,"lb")}${gb("② أمر من أوامره",L2,"lb")}<div class="col">${gb("③ الفترة",F.per()+fl("",F.quick())+`<div class="r2">${F.date()+F.note()}</div>`)}${why()}${gb("القيد",je())}</div></div>`;
+}
+function V4(){
+  const t=[["why","💡 التوضيح والفروق"],["je","📒 القيد"],["hist","🗓 حركات الأمر"]],p=V().p,k=S.tab==="list"?"why":S.tab;
+  const B={why:()=>why()+adjT()+balLine()+since(),je:()=>je()+balLine(),hist:()=>table(true,c=>c.p===p)};
+  return toolbar(true)+gb("الحركة",`<div class="r2" style="gap:0 34px"><div>${F.no()+F.eng()+F.ord()}</div><div>${F.per()+fl("",F.quick())}<div class="r2">${F.date()+F.note()}</div></div></div><div style="margin-top:9px">${pctLine()}</div>`)+kpis()+`<div class="grow" style="display:flex;flex-direction:column"><div class="tabs">${t.map(x=>`<button data-tab="${x[0]}" aria-pressed="${k===x[0]}">${x[1]}</button>`).join("")}</div><section class="gb lb grow" style="margin:0;padding-top:12px;overflow:auto">${B[k]()}</section></div>`;
+}
+function V5(){
+  const r=R,x=r.err?null:r,df=x?r2(x.total-x.amt):0,a=all();
+  const k=(c,t,v,s,cl="")=>card(c,t,x?v:dash,x?s:"",cl);
+  const rv=k("#2563EB","💰 الإيراد",x&&m(x.rev),"بعد المرتجعات"),co=k("#B45309","📦 التكلفة",x&&m(x.cost),"بضاعة ومصروفات"),pf=k("#0E7490","📈 ربح الفترة",x&&m(x.prof),a?`من أول الأمر: ${m(a.prof)}`:"",x&&x.prof<0?"neg":""),
+    pc=k("#7C3AED","％ النسبة",x&&`<bdi>${x.pct}%</bdi>`,x&&(x.basis==="revenue"?"من الإيراد":x.prof<0?"خسران = صفر":"من الربح"),"sm"),byRev=x&&x.basis==="revenue";
+  const eq=`<div class="eq">${byRev?`${co}${pf}<i>│</i>${rv}`:`${rv}<i>−</i>${co}<i>=</i>${pf}`}<i>×</i>${pc}<i>${df<0?"−":"+"}</i>${k("#B45309","↕ فروق سابقة",x&&`<bdi>${nf(df)}</bdi>`,x&&(x.adj.length>1?`${x.adj.length} فروق`:x.adj.length?"فرق واحد":"مفيش"),"sm")}<i>=</i>${k("#137A38","✅ القيمة",x&&m(x.total),x&&(x.total<0?"هتتخصم من رصيده":`نسبة الفترة ${m(x.amt)}`),x&&x.total<0?"neg":"")}</div>`;
+  return toolbar()+eq+`<div class="sp v5"><div class="col">${gb("بيانات الحركة",F.no()+F.eng()+F.ord()+F.per()+F.date()+F.note())}${balLine()}${since()}</div><div class="col" style="overflow:hidden"><div class="v5t">${why()}${je()}</div>${listBox(false,null,"الحركات","grow")}</div></div>`;
+}
+function V6(){
+  const v=V(),e=v.eng,os=P.filter(p=>p.eng===e&&p.st!=="cancelled"||p.id===v.p);
+  const row=p=>{const cur=p.id===v.p,r=cur?R:(editing()?calc(p.id,v.from,v.to,null):calc(p.id,v.from,v.to,S.id));
+    const h=`<td><bdi>${pcode(p)}</bdi></td><td class="w">${esc(p.name)}${p.st==="closed"?' <span class="tag cancelled">مقفول</span>':""}</td><td>${p.pct?`<bdi>${p.pct}%</bdi> ${p.basis==="profit"?"ربح":"إيراد"}`:'<span class="o">ناقصة</span>'}</td>`;
+    return `<tr data-ord="${p.id}" tabindex="0" class="${cur?"sel":""}">${h}${r.err?`<td colspan="4" class="w z">${r.err}</td>`:`<td>${m(r.rev)}</td><td>${m(r.prof)}</td><td>${r.adj.length?sg(r2(r.total-r.amt)):""}</td><td><b>${m(r.total)}</b></td>`}</tr>`;};
+  const t=`<div class="scroll"><table><thead><tr><th>الأمر</th><th>المشروع</th><th>النسبة</th><th>الإيراد</th><th>الربح</th><th>الفروق</th><th>القيمة</th></tr></thead><tbody>${os.map(row).join("")||`<tr><td colspan="7" class="none">${e?"مالوش أوامر توريد.":"اختار المهندس تظهر أوامره كلها بأرقام الفترة."}</td></tr>`}</tbody></table></div>`;
+  return toolbar()+gb("المهندس والفترة",`<div class="v6 up">${F.eng()+F.per()+fl("",F.quick())+F.note()}</div>`)+kpis()+`<div class="sp" style="grid-template-columns:minmax(0,49fr) minmax(0,51fr)"><div class="col" style="overflow:hidden">${gb("دوس على الأمر اللي هتصرف نسبته",t,"lb grow")}${why()}${je()}</div>${listBox()}</div>`;
+}
+function V7(){
+  const v=V(),MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"],p=pro(v.p);
+  const cell=i=>{const a=`2026-${String(i+1).padStart(2,"0")}-01`,b=eom(2026,i+1),c=p&&C.find(c=>c.p===p.id&&c.st!=="cancelled"&&c.id!==(editing()?S.id:0)&&c.from<=b&&c.to>=a),on=p&&v.from<=b&&v.to>=a&&(!c||!editing()),f=p?figs(p,a,b):null;
+    return `<button data-mon="${i+1}" class="${c?c.st:""} ${on?"on":""}" ${editing()&&p&&!c?"":"disabled"}><b>${MN[i]}</b><small>${c?`<bdi>${c.no?c.no.slice(-5):"مسودة "+c.dn}</bdi>`:f&&f.rev?m(f.rev).replace(".00",""):"—"}</small></button>`;};
+  return toolbar()+gb("المهندس والأمر والفترة",`<div class="v7 up">${F.eng()+F.ord()+F.from()+F.to()+F.date()}</div><div class="tl">${MN.map((_,i)=>cell(i)).join("")}</div><div class="cnt" style="margin-top:6px"><span><span class="tag posted">أخضر</span> اتصرفت · <span class="tag draft">أصفر</span> محجوزة بمسودة · الأبيض فاضي وعليه إيراد الشهر · الإطار الأزرق فترة الحركة</span></div>`)+kpis()+`<div class="sp s1"><div class="col"><div style="margin-top:8px">${why()}</div>${gb("القيد",je())}${balLine()}</div>${listBox()}</div>`;
+}
+function V8(){
+  const s=k=>C.filter(c=>c.st===k),t=l=>m(l.reduce((a,c)=>a+c.total,0)),dr=s("draft"),po=s("posted"),mn=po.filter(c=>c.total!==c.amt||c.total<0);
+  const top=`<div class="kp four">${card("#B45309","⏳ مسودات مستنية الترحيل",t(dr),`${dr.length} حركة`)}${card("#137A38","✅ اترحّل السنة دي",t(po),`${po.length} حركة`)}${card("#7C3AED","↕ حركات فيها فروق",`<bdi>${mn.length}</bdi>`,"فروق فترات سابقة")}${card("#64748B","🚫 ملغية",`<bdi>${s("cancelled").length}</bdi>`,"فترتها فضيت")}</div>`;
+  const has=editing()||com(S.id);
+  return toolbar()+top+`<div class="sp ${has?"v8":""}">${gb("الحركات",filters()+(has?table():table(true))+count(),"lb")}${has?`<section class="pn"><header>${S.mode==="new"?"حركة جديدة":`<bdi>${lab(com(S.id))}</bdi>`} ${stTag()}</header><div class="in"><div>${F.eng()+F.ord()+F.per()+`<div class="r2">${F.date()+F.note()}</div>`}</div>${kpis("two")}${why()}${je()}</div></section>`:""}</div>`;
+}
+function V9(){
+  const r=R,a=all();let t='<div class="ex ok">الأرقام هتظهر بعد اختيار الأمر والفترة.</div>';
+  if(!r.err){const p=pro(r.p);t=`<div class="fit"><table class="sub"><thead><tr><th>البند</th><th>الإيراد</th><th>التكلفة</th><th>الربح</th><th>النسبة</th><th>القيمة</th></tr></thead><tbody><tr><td>الفترة ${per(r.from,r.to)}</td><td>${m(r.rev)}</td><td>${m(r.cost)}</td><td>${m(r.prof)}</td><td><bdi>${r.pct}%</bdi></td><td>${m(r.amt)}</td></tr>${r.adj.map(x=>{const f=figs(p,x.from,x.to);return `<tr><td class="w">فرق <bdi>${x.no}</bdi> · ${eng(x.eng).name}<br><small class="z">كانت ${m(x.was)} وبقت ${m(x.now)}</small></td><td>${m(f.rev)}</td><td>${m(f.cost)}</td><td>${m(f.prof)}</td><td><bdi>${com(x.src).pct}%</bdi></td><td>${sg(x.amt)}</td></tr>`;}).join("")}<tr class="t"><td>صافي الحركة</td><td></td><td></td><td></td><td></td><td class="${r.total<0?"o":"c"}">${m(r.total)}</td></tr><tr class="i"><td>للعلم: الأمر من أوله</td><td>${m(a.rev)}</td><td>${m(a.cost)}</td><td>${m(a.prof)}</td><td></td><td></td></tr></tbody></table></div>`;}
+  return toolbar()+kpis()+`<div class="sp v9"><div class="col">${gb("بيانات الحركة",form1().replace(fl("",F.quick()),""))}${why()}${gb("القيد",je())}</div><div class="col" style="overflow:hidden">${gb("الحساب بالتفصيل",t)}${listBox(false,null,"الحركات","grow")}</div></div>`;
+}
+function V10(){
+  const v=V(),e=v.eng,b=e?bal(e):0,sh=!R.err&&shares(R).find(x=>x.id===e),done=!editing()&&R.st==="posted";
+  const names=inq("eq","كود أو اسم المهندس…")+`<div class="pk">${engs().map(x=>`<button data-peng="${x.id}" aria-pressed="${x.id===e}"><b>${x.name}</b><small>${x.on?"":"موقوف"}</small><small><bdi>${ecode(x)}</bdi></small><small>${bal(x.id)?who(bal(x.id)):"من غير رصيد"}</small></button>`).join("")}</div>`;
+  return toolbar()+`<div class="sp v10">${gb("المهندسين",names,"lb")}<div class="col" style="overflow:hidden"><div class="hd" style="margin-top:8px"><h2>${e?eng(e).name:"اختار المهندس"}</h2>${stTag()}${e?`<span>رصيده دلوقتي <b>${who(b)||m(0)}</b></span>`:""}${sh&&!done?`<span>بعد الحركة <b class="${b+sh.v<0?"o":"c"}">${who(r2(b+sh.v))}</b></span>`:""}</div>${kpis()}<div class="v10r"><div class="col">${gb("الحركة",F.ord()+F.per()+`<div class="r2">${F.date()+F.note()}</div>`)}${why()}${gb("القيد",je())}</div>${listBox(false,c=>shares(c).some(x=>x.id===e),"حركاته","",true)}</div></div></div>`;
+}
+const VIEWS=[V1,V2,V3,V4,V5,V6,V7,V8,V9,V10];
+
+/* ===== النوافذ ===== */
+function dialog(){
+  const k=S.dlg;if(!k)return"";
+  const box=(t,b,f,c="")=>`<div class="veil"><div class="dlg ${c}" role="dialog" aria-label="${t}"><header>${t}</header><div class="in">${b}</div><footer>${f}</footer></div></div>`;
+  const close=btn("can","إلغاء","close"),q=norm(S.dq),srch=ph=>`<input type="search" data-k="dq" aria-label="بحث" placeholder="🔍 ${ph}" value="${esc(S.dq)}">`;
+  if(k==="eng"){
+    const l=E.filter(e=>!q||norm(ecode(e)+" "+e.name).includes(q));
+    return box("اختيار المهندس",srch("الكود أو الاسم…")+`<div class="fit"><table><thead><tr><th>الكود</th><th>المهندس</th><th>أوامره</th><th>رصيده</th></tr></thead><tbody>${l.map(e=>`<tr data-pick="${e.id}" tabindex="0"><td><bdi>${ecode(e)}</bdi></td><td>${e.name}${e.on?"":" (موقوف)"}</td><td>${P.filter(p=>p.eng===e.id&&p.st!=="cancelled").length}</td><td>${who(bal(e.id))}</td></tr>`).join("")||'<tr><td colspan="4" class="none">مفيش مهندس بالبحث ده.</td></tr>'}</tbody></table></div>`,close);
+  }
+  if(k==="ord"){
+    const l=P.filter(p=>p.eng===S.d.eng&&p.st!=="cancelled"&&(!q||norm(pcode(p)+" "+p.name).includes(q)));
+    return box(`أوامر «${eng(S.d.eng).name}»`,srch("رقم الأمر أو المشروع…")+`<div class="fit"><table><thead><tr><th>الأمر</th><th>المشروع</th><th>النسبة</th><th>اتصرف لحد</th><th>الحالة</th></tr></thead><tbody>${l.map(p=>{const t=C.filter(c=>c.p===p.id&&c.st!=="cancelled").map(c=>c.to).sort().pop();return `<tr data-pick="${p.id}" tabindex="0"><td><bdi>${pcode(p)}</bdi></td><td>${esc(p.name)}</td><td>${p.pct?`<bdi>${p.pct}%</bdi> من ${BASIS[p.basis]}`:'<span class="o">النسبة ناقصة</span>'}</td><td>${t?D(t):"لسه"}</td><td>${p.st==="closed"?"مقفول":"جاري"}</td></tr>`;}).join("")||'<tr><td colspan="5" class="none">مفيش أوامر على المهندس ده.</td></tr>'}</tbody></table></div>`,close);
+  }
+  if(k==="find")return box("بحث في الحركات",filters()+table(true)+count(),close,"lg");
+  const c=com(S.id);
+  if(k==="un")return box("إلغاء الترحيل",`<p>تلغي ترحيل <bdi>${c.no}</bdi>؟ القيد هيتشال من حساب المهندس، والحركة هترجع مسودة بنفس رقمها وتفضل حاجزة الفترة.</p>`,btn("un","إلغاء الترحيل","unpost")+btn("can","رجوع","close"),"sm");
+  if(k==="del")return box(c.no?"إلغاء الحركة":"حذف المسودة",c.no?`<p>تلغي الحركة <bdi>${c.no}</bdi>؟ رقمها هيفضل وحالتها هتبقى «ملغية»، والفترة هتفضى.</p>`:`<p>تمسح «${lab(c)}»؟ الفترة هتفضى.</p>`,btn("del",c.no?"إلغاء الحركة":"حذف","del")+btn("can","رجوع","close"),"sm");
+  if(k==="chg"){
+    const n=calc(c.p,c.from,c.to,c.id),L=[["الإيراد",c.rev,n.rev],["التكلفة",c.cost,n.cost],["الربح",c.prof,n.prof],["نسبة الفترة",c.amt,n.amt],["الفروق",r2(c.total-c.amt),r2(n.total-n.amt)],["القيمة",c.total,n.total]];
+    return box("الأرقام اتغيّرت — مااترحّلتش",`<p>فيه حركات اتسجلت على أمر التوريد بعد ما حفظت «${lab(c)}». راجع الأرقام الجديدة قبل الترحيل.</p><div class="fit"><table class="sub"><thead><tr><th>البند</th><th>في المسودة</th><th>دلوقتي</th><th>الفرق</th></tr></thead><tbody>${L.map((l,i)=>`<tr class="${i===5?"t":""}"><td>${l[0]}</td><td>${m(l[1])}</td><td>${m(l[2])}</td><td>${l[1]===l[2]?"":sg(r2(l[2]-l[1]))}</td></tr>`).join("")}</tbody></table></div>`,btn("save","حدّث المسودة بالأرقام الجديدة","renew")+btn("can","إلغاء","close"),"sm");
+  }
+  return"";
+}
+
+/* ===== الرسم والأفعال ===== */
+function render(focus){
+  const keep=[...document.querySelectorAll(".scroll,.pk,.col")].map(e=>e.scrollTop);
+  R=res();
+  $("#nav").innerHTML=M.map((x,i)=>`<button data-m="${i+1}" aria-pressed="${S.m===i+1}" title="${x[0]}">${i+1}</button>`).join("");
+  $("#desc").innerHTML=`<b>${S.m}. ${M[S.m-1][0]}</b> — ${M[S.m-1][1]}`;
+  $("#sc").innerHTML=`<span>جرّب الحالات:</span>`+SC.map(x=>`<button data-sc="${x[0]}" aria-pressed="${S.sc===x[0]}">${x[1]}</button>`).join("");
+  $("#stage").innerHTML=`<div class="win"><div class="wt"><span>💼 صرف نسب مهندسين المبيعات</span><span aria-hidden="true">_ ▢ ✕</span></div><div class="body">${VIEWS[S.m-1]()}</div>${dialog()}${S.toast?`<div class="toast" role="status">${S.toast}</div>`:""}</div>`;
+  document.querySelectorAll(".scroll,.pk,.col").forEach((e,i)=>e.scrollTop=keep[i]||0);
+  if(focus){const l=document.querySelectorAll(`[data-k="${focus.k}"]`),el=l[l.length-1];if(el&&!el.disabled){el.focus();if(focus.p!=null)el.setSelectionRange(focus.p,focus.p);}}
+}
+let tm;function toast(t){S.toast=t;render();clearTimeout(tm);tm=setTimeout(()=>{S.toast="";$(".toast")?.remove();},3200);}
+const hash=()=>history.replaceState(null,"",`#${S.m}/${S.sc}`);
+function store(){const o={...R,date:S.d.date,note:S.d.note};if(S.mode==="new"){const id=Math.max(0,...C.map(c=>c.id))+1;C.push({id,dn:DN++,no:null,st:"draft",...o});S.id=id;}else Object.assign(com(S.id),o);S.mode="view";S.d=null;}
+function doPost(){const c=com(S.id);if(!c.no)c.no="EC-2026-"+String(NO++).padStart(5,"0");c.st="posted";toast(`اترحّلت ${c.no}${c.total||c.adj.length?" ونزلت على حساب المهندس":" من غير قيد (القيمة صفر)"}.`);}
+function act(a,quiet){
+  const c=com(S.id);
+  if(a==="close"){S.dlg=null;return render();}
+  if(a==="new"){S.mode="new";S.d=blank();S.id=null;S.tab="why";return render();}
+  if(a==="edit"&&c){S.mode="edit";S.d={eng:c.eng,p:c.p,from:c.from,to:c.to,date:c.date,note:c.note};return render();}
+  if(a==="cancel"){S.mode="view";S.d=null;S.id=S.id||rows()[0]?.id;return render();}
+  if(a==="save"){store();return toast(`اتحفظت «${lab(com(S.id))}» والفترة اتحجزت.`);}
+  if(a==="post"){
+    if(editing()){store();return doPost();}
+    const n=calc(c.p,c.from,c.to,c.id);
+    if(n.err)return toast(n.err);
+    if(["rev","cost","amt","total"].some(k=>n[k]!==c[k])||JSON.stringify(n.adj)!==JSON.stringify(c.adj)){S.dlg="chg";return quiet||render();}
+    return doPost();
+  }
+  if(a==="renew"){Object.assign(c,calc(c.p,c.from,c.to,c.id));S.dlg=null;return toast("المسودة اتحدّثت بالأرقام الجديدة. راجعها ودوس «ترحيل».");}
+  if(a==="askun"){const x=C.find(q=>q.st==="posted"&&q.adj.some(j=>j.src===c.id));if(x)return toast(`فرق الحركة ${c.no} محسوب في ${x.no} — الغي ترحيلها هي الأول.`);S.dlg="un";return render();}
+  if(a==="unpost"){c.st="draft";S.dlg=null;return toast(`اتلغى ترحيل ${c.no} ورجعت مسودة برقمها.`);}
+  if(a==="askdel"){S.dlg="del";return render();}
+  if(a==="del"){S.dlg=null;if(c.no){c.st="cancelled";return toast(`اتلغت ${c.no} والفترة فضيت.`);}C=C.filter(x=>x!==c);S.id=rows()[0]?.id;return toast("اتمسحت المسودة والفترة فضيت.");}
+  if(a==="find"){S.dlg="find";return render({k:"q"});}
+  if(a==="ref")return toast("اتحدّثت القايمة.");
+  if(a==="exp")return toast("هنا بينزل ملف إكسل بالحركات المعروضة.");
+  if(a==="exit")return toast("هنا الشاشة بتتقفل.");
+}
+function period(k){
+  const d=S.d;
+  if(k==="after")Object.assign(d,defPeriod(d.p));
+  if(k==="mon"){d.from="2026-11-01";d.to="2026-11-30";}
+  if(k==="qtr"){d.from="2026-07-01";d.to="2026-09-30";}
+  if(k==="yr"){d.from=YS;d.to=YE;}
+}
+function pickEng(id){if(!editing()){S.id=rows(c=>shares(c).some(x=>x.id===id))[0]?.id;if(!S.id){S.mode="new";S.d=blank(id);}return;}if(S.d.eng!==id){S.d.eng=id;S.d.p=null;}}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-m],[data-sc],[data-act],[data-dlg],[data-per],[data-st],[data-tab],[data-pick],[data-peng],[data-pord],[data-ord],[data-mon],[data-id]");
+  if(!t||t.disabled)return;const x=t.dataset;
+  if(x.m){S.m=+x.m;S.dlg=S.dlg==="chg"?"chg":null;if(S.tab==="list")S.tab="why";hash();return render();}
+  if(x.sc){scene(x.sc);hash();return render();}
+  if(x.act)return act(x.act);
+  if(x.dlg){if(x.dlg==="ord"&&!S.d.eng)return toast("اختار المهندس الأول.");S.dlg=x.dlg;S.dq="";return render({k:"dq"});}
+  if(x.per){period(x.per);return render();}
+  if(x.st){S.st=x.st;return render();}
+  if(x.tab){S.tab=x.tab;return render();}
+  if(x.pick){if(S.dlg==="eng")pickEng(+x.pick);else setOrder(+x.pick);S.dlg=null;return render();}
+  if(x.peng){pickEng(+x.peng);return render();}
+  if(x.pord){setOrder(+x.pord);return render();}
+  if(x.ord){if(!editing())return;const d=S.d,k=[d.from,d.to];d.p=+x.ord;[d.from,d.to]=k;return render();}
+  if(x.mon){const i=+x.mon,a=`2026-${String(i).padStart(2,"0")}-01`,b=eom(2026,i),d=S.d;if(S.mon&&a>=S.mon){d.from=S.mon;d.to=b;S.mon=null;}else{d.from=a;d.to=b;S.mon=a;}return render();}
+  if(x.id){if(editing())return toast("احفظ أو دوس «تراجع» الأول.");S.id=+x.id;S.dlg=null;return render();}
+});
+document.addEventListener("input",e=>{const k=e.target.dataset?.k;
+  if(["q","dq","eq","oq"].includes(k)){S[k]=e.target.value;return render({k,p:e.target.selectionStart});}
+  if(k==="note")S.d.note=e.target.value;});
+document.addEventListener("change",e=>{const k=e.target.dataset?.k;if(!["from","to","date","lf","lt"].includes(k))return;const v=parse(e.target.value);
+  if(!v)return toast("اكتب التاريخ يوم/شهر/سنة.");if(k==="lf"||k==="lt")S[k]=v;else S.d[k]=v;setTimeout(render);});
+document.addEventListener("keydown",e=>{
+  if(e.key==="F1"){e.preventDefault();return S.m===4&&!editing()?act("find"):$('[data-k="q"]')?.focus();}
+  if(e.key==="Escape"){if(S.dlg)return act("close");}
+  if(e.key==="Enter"&&e.target.tagName==="TR")return e.target.click();
+  if(e.target.tagName==="INPUT"||S.dlg)return;
+  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){S.m=(S.m-1+(e.key==="ArrowLeft"?1:9))%10+1;hash();render();}
+});
+function boot(){const [a,b]=location.hash.slice(1).split("/");S.m=Math.min(10,Math.max(1,+a||1));scene(SC.some(x=>x[0]===b)?b:"plus");render();}
+addEventListener("hashchange",boot);boot();
+</script>
+</body>
+</html>
