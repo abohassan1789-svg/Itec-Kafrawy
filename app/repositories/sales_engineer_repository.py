@@ -10,6 +10,7 @@ from datetime import date
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.project_profitability_repository import COMMISSION_DOC
 from app.repositories.versioning import version_clause
 
 # الأعمدة اللي البرنامج بيكتبها في «حفظ» (المسلسل مع الإضافة بس · ``is_active`` من «إيقاف / تفعيل» بس).
@@ -44,8 +45,8 @@ class SalesEngineerRepository:
         return self._x(ex).fetch_all(_SELECT + " ORDER BY e.seq")
 
     def list_balances(self, ex: Executor | None = None) -> list[dict]:
-        """كل المهندسين بعدد أوامرهم وأرصدتهم من القيود المترحّلة: ``due`` المستحق (رصيد أول المدة + النسب) ·
-        ``paid`` المدفوع (أي مدين غير رصيد أول المدة) · ``left`` المتبقي = رصيد حسابه في دفتر الأستاذ."""
+        """كل المهندسين بعدد أوامرهم وأرصدتهم من القيود المترحّلة: ``due`` المستحق (رصيد أول المدة + النسب، والنسبة
+        السالبة بتتخصم منه) · ``paid`` المدفوع (أي مدين تاني) · ``left`` المتبقي = رصيد حسابه في دفتر الأستاذ."""
         return self._x(ex).fetch_all("""
             SELECT e.id, e.code, e.name_ar, e.phone, e.address, e.opening_balance, e.opening_date, e.is_active,
                    coalesce(o.orders, 0) AS orders, coalesce(b.due, 0) AS due, coalesce(b.paid, 0) AS paid,
@@ -53,15 +54,15 @@ class SalesEngineerRepository:
               FROM party.sales_engineers e
               LEFT JOIN (SELECT engineer_id, count(*) AS orders FROM acc.projects
                           WHERE engineer_id IS NOT NULL GROUP BY engineer_id) o ON o.engineer_id = e.id
-              LEFT JOIN (SELECT m.engineer_id, sum(m.credit) - coalesce(sum(m.debit) FILTER (WHERE m.opening), 0) AS due,
-                                sum(m.debit) FILTER (WHERE NOT m.opening) AS paid
+              LEFT JOIN (SELECT m.engineer_id, sum(m.credit) - coalesce(sum(m.debit) FILTER (WHERE m.earned), 0) AS due,
+                                sum(m.debit) FILTER (WHERE NOT m.earned) AS paid
                            FROM (SELECT l.engineer_id, l.debit, l.credit,
-                                        j.source_type IS NOT DISTINCT FROM %s AS opening
+                                        coalesce(j.source_type = ANY(%s), false) AS earned
                                    FROM acc.journal_lines l JOIN acc.journal_entries j ON j.id = l.entry_id
                                   WHERE l.engineer_id IS NOT NULL AND j.status = 'posted') m
                           GROUP BY m.engineer_id) b ON b.engineer_id = e.id
              ORDER BY e.seq
-        """, [OPENING_DOC])
+        """, [[OPENING_DOC, COMMISSION_DOC]])
 
     def engineer_orders(self, engineer_id: int, ex: Executor | None = None) -> list[dict]:
         """أوامر التوريد على المهندس بنسبتها — الأحدث الأول."""
@@ -120,6 +121,10 @@ class SalesEngineerRepository:
 
     def orders_count(self, engineer_id: int, ex: Executor) -> int:
         return int(ex.fetch_value("SELECT count(*) FROM acc.projects WHERE engineer_id = %s", [engineer_id]))
+
+    def commissions_count(self, engineer_id: int, ex: Executor) -> int:
+        """حركات صرف النسب عليه (المسودة كمان: ممكن أمرها يكون اتنقل لغيره)."""
+        return int(ex.fetch_value("SELECT count(*) FROM sales.engineer_commissions WHERE engineer_id = %s", [engineer_id]))
 
     def delete_engineer(self, engineer_id: int, ex: Executor, expected_version: int | None = None) -> int:
         cond, extra = version_clause(expected_version)

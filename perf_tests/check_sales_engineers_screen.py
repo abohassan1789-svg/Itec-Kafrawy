@@ -1,6 +1,6 @@
 """شاشة «مهندسين المبيعات» على المليون مستند: الفتح والبحث والحفظ بقيد رصيد أول المدة.
 
-كله (سكريبتات 0075 و0076 وحركات على المهندسين و``ENGINEERS`` مهندس وهمي) جوه transaction واحدة بترجع (ROLLBACK) ← قاعدة الاختبار زي ما هي.
+كله (سكريبتات 0075–0077 وحركات على المهندسين و``ENGINEERS`` مهندس وهمي) جوه transaction واحدة بترجع (ROLLBACK) ← قاعدة الاختبار زي ما هي.
     py -3.11 perf_tests/check_sales_engineers_screen.py
 """
 from __future__ import annotations
@@ -50,7 +50,7 @@ def main() -> None:
             cur.execute("SET LOCAL statement_timeout = '60s'; SET LOCAL lock_timeout = '3s'")
             cur.execute("SELECT max(version) AS v FROM core.schema_migrations")
             version = cur.fetchone()["v"]
-            for name in ("0075_sales_engineers", "0076_project_engineer"):
+            for name in ("0075_sales_engineers", "0076_project_engineer", "0077_engineer_commissions"):
                 if int(name[:4]) > version:
                     cur.execute((HERE.parent / f"app/database/migrations/{name}.sql").read_text(encoding="utf-8"))
             service, ids = SalesEngineerService(db), []

@@ -3,6 +3,9 @@
 NO_ENGINEER = 0                                # قيمة الفلتر للأوامر اللي من غير مهندس (``None`` = الكل)
 
 
+COMMISSION_DOC = "engineer_commission"         # مستند «صرف نسبة مهندس مبيعات» (0077)
+
+
 def engineer_condition(engineer):
     """شرط المهندس على الأمر ``p`` (بـ ``%(engineer)s``)، وفاضي = الكل."""
     if engineer is None:
@@ -34,12 +37,16 @@ class ProjectProfitabilityRepository:
              ORDER BY e.name_ar
         """, {"id": engineer_id})
 
-    def lines(self, date_from, date_to, status, customer_id, engineer=None, orders=None):
+    def lines(self, date_from, date_to, status, customer_id, engineer=None, orders=None, before_commission=False):
         """``engineer``: رقم المهندس · ``None`` = الكل · ``NO_ENGINEER`` = الأوامر اللي من غير مهندس · ``orders`` = أوامر معيّنة (لوحة المؤشرات).
+        ``before_commission`` = من غير نسبة المهندس نفسها (مستندها أو حسابها الافتراضي) — النسبة بتتحسب على الربح قبلها.
 
         شرطه بيتضاف لما يتختار بس: لو فضل ``IS NULL OR`` في «الكل» القاعدة بتختار خطة أبطأ مع التكرار."""
         by_engineer = "" if engineer is None else f"AND {engineer_condition(engineer)}"
         only = "" if orders is None else "AND p.id = ANY(%(orders)s::int[])"
+        no_commission = "" if not before_commission else f"""
+               AND e.source_type IS DISTINCT FROM '{COMMISSION_DOC}'
+               AND l.account_id IS DISTINCT FROM (SELECT account_id FROM acc.default_accounts WHERE key = 'eng_commission')"""
         # استعلام واحد للملخص والتفاصيل. الربط برأس المصروف فقط، لأن القيد متوزّع بالفعل.
         return self.db.fetch_all(f"""
             SELECT p.id AS project_id, p.code, p.name, p.status, p.customer_id,
@@ -58,7 +65,7 @@ class ProjectProfitabilityRepository:
                AND e.source_type IS DISTINCT FROM 'year_closing'
                AND (%(status)s::text IS NULL OR p.status = %(status)s)
                AND (%(customer)s::int IS NULL OR coalesce(p.customer_id, 0) = %(customer)s)
-               {by_engineer} {only}
+               {by_engineer} {only} {no_commission}
              ORDER BY e.entry_date, e.id, l.line_no
         """, {"start": date_from, "end": date_to, "status": status, "customer": customer_id,
               "engineer": engineer, "orders": orders})

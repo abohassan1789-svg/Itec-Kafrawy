@@ -196,6 +196,10 @@ class SalesEngineerService:
             if orders:
                 raise BusinessError(f"المهندس «{before['name_ar']}» عليه أوامر توريد (عددها: {orders}) — "
                                     "وقّفه بدل ما تمسحه.")
+            commissions = self.repository.commissions_count(engineer_id, ex=tx)
+            if commissions:
+                raise BusinessError(f"المهندس «{before['name_ar']}» عليه حركات صرف نسب (عددها: {commissions}) — "
+                                    "وقّفه بدل ما تمسحه.")
             used = self.repository.entries_count(engineer_id, ex=tx)
             if used:
                 raise BusinessError(f"المهندس «{before['name_ar']}» عليه حركات (عدد القيود: {used}) — "

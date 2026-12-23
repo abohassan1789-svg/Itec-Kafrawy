@@ -29,6 +29,7 @@ DRAFT_DOCS: tuple[tuple[str, str], ...] = (
     ("sales.sales_returns", "مرتجع مبيعات"), ("sales.fake_dispatches", "صرف وهمي"), ("exp.expenses", "مصروف"),
     ("acc.fixed_assets", "أصل ثابت"), ("acc.depreciation_runs", "إهلاك"),
     ("acc.asset_disposals", "بيع / استبعاد أصول"), ("acc.fx_revaluations", "إعادة تقييم عملات"),
+    ("sales.engineer_commissions", "صرف نسبة مهندس مبيعات"),
 )
 CHEQUE_OPEN = {"portfolio": "في الحافظة", "under_collection": "تحت التحصيل", "endorsed": "مظهّر",
                "issued": "صادر لسه ماتصرفش"}
