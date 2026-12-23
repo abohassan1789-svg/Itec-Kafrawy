@@ -19,7 +19,9 @@ from app.security.session import SESSION
 from app.services import kpi_dashboard_service as service_mod
 from app.services.customer_statement_service import CustomerStatementService
 from app.services.errors import BusinessError, PermissionDenied
-from app.services.kpi_dashboard_service import BALANCES, CARDS, TRADE, VOUCHERS, KpiDashboardService, KpiFilters
+from app.services.kpi_dashboard_service import (
+    BALANCES, CARDS, TRADE, VOUCHERS, KpiDashboardService, KpiFilters, chart_months,
+)
 from app.services.project_profitability_service import ProjectProfitabilityService
 from app.services.stock_valuation_service import StockValuationService
 from app.services.supplier_statement_service import SupplierStatementService
@@ -144,7 +146,8 @@ def screen(make):
     screen._set_period(START, END)
     settled(screen)
     yield screen
-    kpi_feed._pool("details").waitForDone(5000)
+    for pool in ("details", "charts"):
+        kpi_feed._pool(pool).waitForDone(5000)
 
 
 def ready(dialog):
@@ -212,7 +215,7 @@ def test_why_blocked_covers_every_card_and_filter():
 def test_details_do_not_wait_for_the_cards(make, env, monkeypatch):
     """آخر كارت واقف في الحساب ← تفاصيل كارت تاني بتظهر، وتفاصيل كارت لسه ماظهرش كمان."""
     screen = make()
-    release, real = Event(), KpiDashboardService.cards
+    release, real = Event(), KpiDashboardService.overview
     expected = cards(env["db"], start=dt.date(2026, 11, 1))
 
     def slow(self, f):
@@ -220,7 +223,7 @@ def test_details_do_not_wait_for_the_cards(make, env, monkeypatch):
             release.wait(15) if card["key"] == "receipts" else None
             yield card
 
-    monkeypatch.setattr(KpiDashboardService, "cards", slow)
+    monkeypatch.setattr(KpiDashboardService, "overview", slow)
     screen.refresh_screen()
     wait(lambda: not screen.cards["sales"].pending)
     try:
@@ -389,7 +392,7 @@ def fake_detail(key, rows=40):
     row = {k: words.get(k, Decimal("-0.125") if k == "margin" else Decimal("-126193917713.69")) for k, _t in mod.COLUMNS[key]}
     totals = {k: v for k, v in row.items() if k not in words}
     value = Decimal("-9876126193917713.69")
-    return dict(key=key, value=value, count=123456, totals=totals, first=[row] * rows, rows=[row], ids=None)
+    return dict(key=key, value=value, count=123456, totals=totals, first=[row] * rows, rows=[row], ids=None, months=None)
 
 
 def check_sizes():
@@ -410,36 +413,48 @@ def check_sizes():
             for f in (KpiFilters(START, END), KpiFilters(START, END, 1, 1, "مهندس", 1)):
                 dialog = mod.KpiDetailDialog(screen.service, card, f, names, screen)
                 dialog.feed.stop()
+                dialog.months.start = lambda job, d=dialog, key=key: d.chart.show_result(dict(
+                    key=key, months=chart_months(END), blocked={}, series=[dict(
+                        key=key, title=d.title, values=[Decimal("-9876126193917713.69") / (n + 1) for n in range(12)])]),
+                    d.filters)
                 dialog.setAttribute(Qt.WA_DontShowOnScreen)
                 dialog.show()
                 if not dialog.blocked:
                     dialog._show(fake_detail(key))
-                laid_out(dialog)
-                assert dialog.width() <= size[0] and dialog.height() <= size[1], (size, key)
-                for widget in dialog.findChildren(QLabel) + dialog.findChildren(QPushButton):
-                    if not widget.isVisible() or not widget.text():
-                        continue
-                    note = (size, key, widget.text())
-                    assert widget.width() >= widget.minimumSizeHint().width(), note
-                    if isinstance(widget, QLabel) and widget.wordWrap():
-                        assert widget.height() >= widget.heightForWidth(widget.width()), note
-                    left = widget.mapTo(dialog, widget.rect().topLeft()).x()
-                    assert left >= 0 and left + widget.width() <= dialog.width(), note
-                if dialog.table.isVisible():
-                    body, foot = dialog.table.body, dialog.table.foot
-                    assert body.height() >= 90, (size, key, body.height())
-                    for c, (column, _title) in enumerate(dialog.table.columns):
-                        assert body.columnWidth(c) == foot.columnWidth(c), (size, key, column)
-                        assert body.columnViewportPosition(c) == foot.columnViewportPosition(c), (size, key, column)
-                        assert body.columnWidth(c) >= body.horizontalHeader().sectionSizeHint(c), (size, key, column)
-                        if column not in mod.WRAPS:                          # المبالغ والتواريخ عمرها ما بتتقص
-                            for table in (body, foot):
-                                item = table.item(0, c)
-                                need = table.fontMetrics().horizontalAdvance(item.text()) + 8
-                                assert table.columnWidth(c) >= need, (size, key, column)
+                for _view in range(1 + (not dialog.blocked and dialog.chart_button.isVisibleTo(dialog))):
+                    check_dialog(dialog, size, key)
+                    dialog.chart_button.click()
                 dialog.close()
                 dialog.deleteLater()
     screen.close()
+
+
+def check_dialog(dialog, size, key):
+    laid_out(dialog)
+    assert dialog.width() <= size[0] and dialog.height() <= size[1], (size, key)
+    for widget in dialog.findChildren(QLabel) + dialog.findChildren(QPushButton):
+        if not widget.isVisible() or not widget.text():
+            continue
+        note = (size, key, widget.text())
+        assert widget.width() >= widget.minimumSizeHint().width(), note
+        if isinstance(widget, QLabel) and widget.wordWrap():
+            assert widget.height() >= widget.heightForWidth(widget.width()), note
+        left = widget.mapTo(dialog, widget.rect().topLeft()).x()
+        assert left >= 0 and left + widget.width() <= dialog.width(), note
+    if dialog.table.isVisible():
+        body, foot = dialog.table.body, dialog.table.foot
+        assert body.height() >= 90, (size, key, body.height())
+        for c, (column, _title) in enumerate(dialog.table.columns):
+            assert body.columnWidth(c) == foot.columnWidth(c), (size, key, column)
+            assert body.columnViewportPosition(c) == foot.columnViewportPosition(c), (size, key, column)
+            assert body.columnWidth(c) >= body.horizontalHeader().sectionSizeHint(c), (size, key, column)
+            if column not in mod.WRAPS:                          # المبالغ والتواريخ عمرها ما بتتقص
+                for table in (body, foot):
+                    item = table.item(0, c)
+                    need = table.fontMetrics().horizontalAdvance(item.text()) + 8
+                    assert table.columnWidth(c) >= need, (size, key, column)
+    if dialog.chart.isVisible() and not dialog.chart.content.isHidden():
+        assert dialog.chart.chart.height() == mod.CHART_HEIGHT and dialog.chart.geometry().bottom() < dialog.height(), size
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="خطوط ويندوز")

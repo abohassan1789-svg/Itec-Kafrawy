@@ -1,9 +1,10 @@
-"""لوحة المؤشرات ← المؤشرات الإجمالية (النموذج 1): الفلاتر وكروت الأرقام، والضغط على الكارت بيفتح تفاصيله.
+"""لوحة المؤشرات ← المؤشرات الإجمالية (النموذج 1): الفلاتر وكروت الأرقام والرسوم تحتها، والكارت بيفتح تفاصيله.
 
 * الكروت بتتحسب في الخلفية (``KpiFeed``) وبتظهر كارت كارت، وأي تغيير في الفلاتر بيلغي الحساب اللي قبله.
 * الفلاتر صفّين (طلب المستخدم 2026-12-23): التاريخين والفترات السريعة، وتحتهم خانات البحث الأربعة بعرض الشاشة.
   الاسم الأطول من خانته بينتهي بـ «…» وبيتكتب كامل في سطر الفلاتر.
 * عدد الأعمدة من عرض الشاشة نفسها (6 · 4 · 3 · 2) من غير سكرول أفقي.
+* الرسوم (``kpi_charts``) بتيجي بعد الكروت في نفس الطلب ونفس اللقطة ← مابتأخّرهاش، ومابتتحسبش لو الفلتر اتغيّر.
 * كل النصوص اللي بتظهر هنا بالعربية الفصحى (طلب المستخدم 2026-12-23) ← الأخطاء بتتعرض في سطر جوه الشاشة بنصها هنا،
   مش بالرسائل المشتركة اللي بالعامية.
 """
@@ -14,12 +15,13 @@ import datetime as dt
 from PySide6.QtCore import QEvent, QTimer, Qt, Signal
 from PySide6.QtGui import QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QDateEdit, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QStyle,
+    QBoxLayout, QDateEdit, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QStyle,
     QStyleOptionFrame, QVBoxLayout, QWidget,
 )
 
 from app.security.session import SESSION
-from app.services.kpi_dashboard_service import CARDS, FILTERS, TRADE, KpiDashboardService, KpiFilters
+from app.services.kpi_dashboard_service import CARDS, FILTERS, TRADE, TRADE_CHART, KpiDashboardService, KpiFilters
+from app.ui.common.kpi_charts import NOT_COUNTED, WAITING, MonthsPanel, SplitPanel, TopPanel
 from app.ui.common.kpi_feed import KpiFeed
 from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import (
@@ -38,6 +40,7 @@ LOOK = {"sales": ("🛒", GREEN), "sales_returns": ("↩️", GREEN), "purchases
         "profits": ("📋", GREEN)}
 COLUMNS = (6, 4, 3, 2, 1)
 CARD_WIDTH, GAP, MARGIN = 255, 10, 16
+CHARTS_SIDE = 900                               # أضيق من كده: كل رسم بعرض الشاشة
 NARROW = 760                                    # أضيق من كده: خانات البحث عمودين بدل 4
 DATES = ("من تاريخ", "إلى تاريخ")
 UNITS_SHOWN = 4
@@ -311,6 +314,7 @@ class KpiDashboardScreen(QWidget):
         self.grid = QGridLayout()
         self.grid.setSpacing(GAP)
         self.body.addLayout(self.grid)
+        self._chart_rows()
         self.body.addStretch(1)
         self.scroll.setWidget(body)
         self.scroll.viewport().installEventFilter(self)
@@ -433,6 +437,21 @@ class KpiDashboardScreen(QWidget):
         outer.addWidget(self.scope)
         return frame
 
+    def _chart_rows(self) -> None:
+        """الرسوم بمفاتيح نتايجها: ``trade`` من آخر الطلب، والباقي من كارته."""
+        tones = {key: LOOK[key][1] for key in LOOK}
+        self.panels = {"trade": MonthsPanel("المبيعات والمشتريات بالشهر", tones), "profits": SplitPanel(
+            "توزيع إيراد أوامر التوريد"), "customers": TopPanel("أكبر 5 أرصدة على العملاء", tones["customers"]),
+            "suppliers": TopPanel("أكبر 5 أرصدة للموردين", tones["suppliers"])}
+        self.chart_rows = []
+        for names, stretch in ((("trade", "profits"), (2, 1)), (("customers", "suppliers"), (1, 1))):
+            row = QBoxLayout(QBoxLayout.LeftToRight)
+            row.setSpacing(12)
+            for name, share in zip(names, stretch):
+                row.addWidget(self.panels[name], share)
+            self.chart_rows.append(row)
+            self.body.addLayout(row)
+
     def _sync_cards(self) -> None:
         keys = self.service.allowed() if SESSION.can(self.service.PERM + ".view") else ()
         if set(keys) != self._keys:
@@ -448,6 +467,10 @@ class KpiDashboardScreen(QWidget):
         self.cards = {key: KpiCard(key, CARDS[key].title) for key in LOOK if key in keys}
         for card in self.cards.values():
             card.clicked.connect(self.open_detail)
+        trade = [CARDS[key].title.removeprefix("إجمالي ") for key in TRADE_CHART if key in keys]
+        self.panels["trade"].heading.setText(" و".join(trade) + " بالشهر")
+        for name, panel in self.panels.items():
+            panel.setVisible(bool(trade) if name == "trade" else name in keys)
         names = self.service.filter_names() if keys else ()
         self.shown_fields = [self.fields[name] for name in FILTERS if name in names]
         for name, edit in self.edits.items():
@@ -474,6 +497,8 @@ class KpiDashboardScreen(QWidget):
                 rearrange(self.grid, list(self.cards.values()), columns, fill=True)
                 rearrange(self.filter_grid, self.shown_fields, across)
             self._layout_key = columns, across, inside
+            for row in self.chart_rows:
+                row.setDirection(QBoxLayout.LeftToRight if width >= CHARTS_SIDE else QBoxLayout.TopToBottom)
             self._place_chips(inside)
         self._show_scope()
 
@@ -542,21 +567,27 @@ class KpiDashboardScreen(QWidget):
             return
         self.filters = self.current_filters()
         self._waiting()
-        self.feed.start(lambda service, f=self.filters: service.cards(f))
+        self.feed.start(lambda service, f=self.filters: service.overview(f))
 
     def _waiting(self) -> None:
         self._say("")
         for card in self.cards.values():
-            card.show_empty("جارٍ الحساب…")
+            card.show_empty(WAITING)
+        for panel in self.panels.values():
+            panel.wait()
         self.status.setText("جارٍ حساب المؤشرات…")
 
     def _show_card(self, result: dict) -> None:
-        card = self.cards.get(result["key"])
+        """كارت، أو رسم ``trade`` بعد آخر كارت."""
+        panel, card = self.panels.get(result["key"]), self.cards.get(result["key"])
+        if panel is not None:
+            panel.show_result(result, self.filters)
         if card is not None:
             card.show_card(result, self.filters)
             self._arrange()
         done = sum(not c.pending for c in self.cards.values())
-        self.status.setText(f"جارٍ حساب المؤشرات… {done} من {len(self.cards)}")
+        self.status.setText("جارٍ حساب الرسوم…" if done == len(self.cards) else
+                            f"جارٍ حساب المؤشرات… {done} من {len(self.cards)}")
 
     def _finish(self) -> None:
         self.status.setText(f"المبالغ بالجنيه المصري  •  آخر تحديث {dt.datetime.now():%H:%M:%S}")
@@ -567,7 +598,10 @@ class KpiDashboardScreen(QWidget):
     def _stop_with(self, text: str) -> None:
         for card in self.cards.values():
             if card.pending:
-                card.show_empty("لم يُحسب")
+                card.show_empty(NOT_COUNTED)
+        for panel in self.panels.values():
+            if panel.pending:
+                panel.wait(NOT_COUNTED)
         self.status.clear()
         self._say(text)
 

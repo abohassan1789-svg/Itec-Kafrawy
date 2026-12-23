@@ -53,11 +53,13 @@ def details():
         dialog = screen.dialog
         assert dialog.data is not None and dialog.notice.isHidden(), dialog.notice.text()
         assert dialog.data["value"] == card.value, key
+        chart = seconds(lambda: dialog.months, lambda: None)                 # من بعد ظهور السطور
         again = seconds(lambda: dialog.feed, dialog.refresh)
+        chart_again = seconds(lambda: dialog.months, lambda: None)
         second = seconds(lambda: dialog.feed, lambda: dialog.go(2))
         last = seconds(lambda: dialog.feed, lambda: dialog.go(dialog.pages))
-        print(f"{key:17} {dialog.data['count']:>8,} سطر · الفتح {opened:.2f} ث · تكرار {again:.2f} · الصفحة 2 "
-              f"{second * 1000:4.0f} مللي · الأخيرة {last * 1000:4.0f} · الرقم مطابق", flush=True)
+        print(f"{key:17} {dialog.data['count']:>8,} سطر · الفتح {opened:.2f} ث + الرسم {chart:.2f} · تكرار {again:.2f} + {chart_again:.2f} · "
+              f"الصفحة 2 {second * 1000:4.0f} مللي · الأخيرة {last * 1000:4.0f} · الرقم مطابق", flush=True)
         dialog.close()
 
 

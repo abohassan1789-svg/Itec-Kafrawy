@@ -184,6 +184,27 @@ class PartyStatementRepository(CashStatementRepository):
             f"JOIN {self.TABLE} p ON p.id = x.id WHERE x.opening <> 0 OR x.debit <> 0 OR x.credit <> 0 ORDER BY p.code",
             self._params(scope) | {"st": list(statuses), "f": date_from, "t": date_to})
 
+    def top(self, scope: Any, date_to: date, statuses: list[str], sign: int, limit: int,
+            ex: Executor | None = None) -> list[dict]:
+        """أكبر أرصدة ``balances`` آخر يوم ``date_to`` (‏``sign`` = طبيعة الرصيد) من غير الصفر، ومع كل سطر ``total`` =
+        رصيد كل الأطراف — مرور واحد، والأطراف مابترجعش كلها."""
+        return self._x(ex).fetch_all(
+            f"SELECT x.*, p.code, p.name_ar AS name FROM (SELECT l.{self.PARTY}_id AS id, "
+            "        %(sign)s::int * sum(l.debit - l.credit) AS balance, "
+            "        %(sign)s::int * sum(sum(l.debit - l.credit)) OVER () AS total "
+            f" {_LINES} WHERE {self.SCOPE} AND e.status = ANY(%(st)s) AND e.entry_date <= %(t)s GROUP BY 1) x "
+            f"JOIN {self.TABLE} p ON p.id = x.id WHERE x.balance <> 0 ORDER BY x.balance DESC, p.code LIMIT %(lim)s",
+            self._params(scope) | {"st": list(statuses), "t": date_to, "sign": sign, "lim": limit})
+
+    def monthly(self, scope: Any, date_from: date, date_to: date, statuses: list[str],
+                ex: Executor | None = None) -> dict[date | None, Decimal]:
+        """{أول الشهر: مدين − دائن} لحد «إلى»، و``None`` = الرصيد قبل «من» كله — مرور واحد على الدفتر زي ``balances``."""
+        return {r["month"]: r["net"] for r in self._x(ex).fetch_all(
+            "SELECT CASE WHEN e.entry_date >= %(f)s THEN date_trunc('month', e.entry_date)::date END AS month, "
+            f"       sum(l.debit - l.credit) AS net {_LINES} "
+            f"WHERE {self.SCOPE} AND e.status = ANY(%(st)s) AND e.entry_date <= %(t)s GROUP BY 1",
+            self._params(scope) | {"st": list(statuses), "f": date_from, "t": date_to})}
+
     # ---- الاختيارات ------------------------------------------------------------------
     def holder(self, holder_id: int, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(f"SELECT h.* FROM ({HOLDERS[self.PARTY]}) h WHERE h.id = %s", [holder_id])

@@ -6,12 +6,15 @@
 * ``cards`` بتطلّع الكروت واحد ورا التاني من لقطة واحدة، والأبطأ في الآخر، عشان الشاشة ماتستناش الكل.
 * ``detail`` = إجمالي الكارت بنفس حسابه وسطوره كلها من لقطة واحدة، و``detail_page`` = صفحة منها: المستندات بأرقامها
   (الصفحة بتتجاب من القاعدة لوحدها)، والأرصدة والأرباح والمخزون سطورها كلها معانا من الأول.
+* ``overview`` = الكروت وبعدها رسم المبيعات والمشتريات من نفس اللقطة، و``monthly`` = رسم كارت واحد. تقسيم الإيراد
+  (``parts``) وأكبر الأرصدة (``top``) بيطلعوا مع كروتهم نفسها، وشهور الفترة من الكارت ← مفيش رقم بيتحسب مرتين.
 * النصوص اللي بتظهر في الشاشة بالعربية الفصحى (طلب المستخدم 2026-12-23).
 """
 from __future__ import annotations
 
+from calendar import monthrange
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -36,6 +39,16 @@ from app.services.supplier_statement_service import SupplierStatementService
 ZERO = Decimal("0.00")
 FILTERS = {"customer_id": "العميل", "supplier_id": "المورد", "engineer": "مهندس المبيعات", "project_id": "أمر التوريد"}
 ORDER = frozenset({"engineer", "project_id"})
+
+
+def chart_months(day: date) -> tuple[date, ...]:
+    """أول يوم في كل شهر من شهور الرسم: 12 شهر آخرهم شهر ``day``، الأقدم الأول."""
+    last = day.year * 12 + day.month - 1
+    return tuple(date(n // 12, n % 12 + 1, 1) for n in range(last - CHART_MONTHS + 1, last + 1))
+
+
+def month_end(month: date) -> date:
+    return month.replace(day=monthrange(month.year, month.month)[1])
 
 
 @dataclass(frozen=True)
@@ -76,7 +89,10 @@ CARDS = {
 }
 TRADE = {"sales": ("sales", "sale", 1), "sales_returns": ("sales", "return", -1),
          "purchases": ("purchases", "purchase", 1), "purchase_returns": ("purchases", "return", -1)}
+TRADE_CHART = ("sales", "purchases")
 VOUCHERS = ("receipts", "payments", "expenses")
+MONTHLY = frozenset({*TRADE, *VOUCHERS, "customers", "suppliers", "profits"})   # المخزون لـ 12 شهر: 20 ث على قاعدة الاختبار
+CHART_MONTHS, TOP = 12, 5
 BALANCES = {"customers": 1, "suppliers": -1}   # طبيعة الرصيد: المورد دائن ← موجب = مستحق له
 
 _SALES = {"supplier_id": "مستندات البيع تخص العملاء، ولا يُسجَّل عليها مورد."}
@@ -159,18 +175,27 @@ class KpiDashboardService:
         """الكروت المسموحة واحد ورا التاني. كل كارت:
 
         ``value`` (شامل الضريبة للمستندات) · ``net`` (قبلها، وللأرباح = الإيراد) · ``count`` · ``applies`` ·
-        ``blocked`` (الفلاتر اللي وقّفته) · ``note`` · ``via_order`` — و``units`` للمخزون و``margin`` للأرباح.
+        ``blocked`` (الفلاتر اللي وقّفته) · ``note`` · ``via_order`` — و``units`` للمخزون و``margin`` و``parts`` للأرباح
+        و``top`` للأرصدة و``months`` للفواتير.
         """
+        return self._open(filters, charts=False)
+
+    def overview(self, filters: KpiFilters) -> Iterator[dict[str, Any]]:
+        """``cards`` وبعد آخر كارت رسم ``trade`` (شكله في ``_chart``) لو المستخدم معاه تقرير المبيعات أو المشتريات."""
+        return self._open(filters, charts=True)
+
+    def _open(self, filters: KpiFilters, charts: bool) -> Iterator[dict[str, Any]]:
         keys = self.allowed()
         if not keys:
             raise PermissionDenied()
         self._check_dates(filters)
-        return self._stream(filters, keys)
+        return self._stream(filters, keys, charts)
 
-    def _stream(self, f: KpiFilters, keys: tuple[str, ...]) -> Iterator[dict[str, Any]]:
+    def _stream(self, f: KpiFilters, keys: tuple[str, ...], charts: bool) -> Iterator[dict[str, Any]]:
         with self.repository.read_snapshot() as tx:
             orders = self.repository.orders(tx, f.project_id, f.engineer)
             trades: dict[str, dict] = {}       # الفواتير ومرتجعاتها من استعلام واحد
+            known: dict[str, dict] = {}        # شهور الفترة من كارتها ← الرسم بيجيب الباقي بس
             for key in keys:
                 spec = CARDS[key]
                 blocked = self.blocked(key, f)
@@ -181,7 +206,11 @@ class KpiDashboardService:
                     card["note"] = f"لا ينطبق {names} على هذا المؤشر"
                 else:
                     card.update(self._value(tx, key, f, orders, trades))
+                    known[key] = card.get("months")
                 yield card
+            shown = [key for key in TRADE_CHART if key in keys and key in self.allowed()]
+            if charts and shown:
+                yield self._chart(tx, "trade", shown, f, orders, known)
 
     def _value(self, tx, key, f, orders, trades=None) -> dict[str, Any]:
         """``trades``: الفواتير ومرتجعاتها لكارتين ورا بعض — ومن غيرها نوع الكارت بس."""
@@ -193,7 +222,8 @@ class KpiDashboardService:
                 trades[side] = repository.trade(tx, side, start, end, self._party(key, f), orders, only)
             row = trades[side].get(bucket, {})
             total, net, vat = (sign * row.get(name, ZERO) or ZERO for name in ("total", "net", "vat"))
-            return dict(value=total, net=net, vat=vat, count=row.get("docs", 0))
+            return dict(value=total, net=net, vat=vat, count=row.get("docs", 0),
+                        months={month: sign * amount for month, amount in row.get("months", {}).items()})
         if key in VOUCHERS:
             rows = repository.vouchers(tx, key, start, end, self._party(key, f), orders)
             out = dict(value=sum((r["amount"] for r in rows), ZERO), count=sum(r["docs"] for r in rows))
@@ -201,11 +231,15 @@ class KpiDashboardService:
                 out.update({name: sum((r[name] for r in rows), ZERO) for name in ("net", "vat")})
             return out
         if key in BALANCES:
-            return dict(value=BALANCES[key] * repository.balance(tx, key, end, self._party(key, f), orders) or ZERO)
+            rows = repository.top_balances(tx, key, end, self._party(key, f), orders, BALANCES[key], TOP)
+            return dict(value=rows[0]["total"] or ZERO if rows else ZERO,
+                        top=[(f"{r['code']} — {r['name']}", r["balance"]) for r in rows])
         if key == "profits":
             lines = self._profit_lines(tx, f, orders)
             totals = profitability.summarize(lines)
-            return dict(value=totals["profit"], net=totals["revenue"], margin=totals["margin"],
+            parts = dict(goods=totals["cogs"] + totals["buy"], expenses=totals["direct"] + totals["shared"],
+                         profit=totals["profit"])          # مجموعهم = الإيراد
+            return dict(value=totals["profit"], net=totals["revenue"], margin=totals["margin"], parts=parts,
                         count=len({line["project_id"] for line in lines}))
         result = StockValuationService.calculate(*repository.stock(tx, end))
         units: dict[int, dict] = {}            # الكميات لكل وحدة لوحدها: جمع القطعة على المتر مالوش معنى
@@ -225,6 +259,53 @@ class KpiDashboardService:
             line["bucket"] = profitability.bucket(line)
         return lines
 
+    # ---- الرسوم الشهرية ------------------------------------------------------------------
+    def monthly(self, key: str, f: KpiFilters, known: dict[date, Decimal] | None = None) -> dict[str, Any]:
+        """رسم كارت واحد. ``known`` = ``months`` من تفاصيله لو معانا."""
+        self._require_card(key)
+        self._check_dates(f)
+        if key not in MONTHLY or self.blocked(key, f):
+            raise BusinessError("لا يتوفر رسم شهري لهذا المؤشر.")
+        with self.repository.read_snapshot() as tx:
+            return self._chart(tx, key, [key], f, self.repository.orders(tx, f.project_id, f.engineer), {key: known})
+
+    def _chart(self, tx, name, keys, f, orders, known) -> dict[str, Any]:
+        """``months`` (أول كل شهر) · ``series`` لكل كارت ينطبق عليه الفلتر ``key`` و``title`` و``values`` بترتيب الشهور ·
+        ``blocked`` = الكروت اللي ماينطبقش عليها والفلاتر السبب. آخر شهر لحد تاريخ «إلى» بس."""
+        months = chart_months(f.date_to)
+        blocked = {key: names for key in keys if (names := self.blocked(key, f))}
+        series = [dict(key=key, title=CARDS[key].title,
+                       values=self._month_values(tx, key, f, orders, months, known.get(key)))
+                  for key in keys if key not in blocked]
+        return dict(key=name, months=months, series=series, blocked=blocked)
+
+    def _month_values(self, tx, key, f, orders, months, known) -> list[Decimal]:
+        """الحركات = إجمالي الشهر · الأرصدة = الرصيد آخر الشهر · الأرباح = ربح الشهر."""
+        repository, party = self.repository, self._party(key, f)
+        if key in BALANCES:
+            nets = repository.balance_months(tx, key, months[0], f.date_to, party, orders)
+            balance, out = nets.get(None, ZERO), []
+            for month in months:
+                balance += nets.get(month, ZERO)
+                out.append(BALANCES[key] * balance or ZERO)
+            return out
+        if key == "profits":
+            groups: dict[date, list[dict]] = {}
+            for line in self._profit_lines(tx, replace(f, date_from=months[0]), orders):
+                groups.setdefault(line["entry_date"].replace(day=1), []).append(line)
+            return [profitability.summarize(groups.get(month, ()))["profit"] for month in months]
+        if key in VOUCHERS:
+            found = repository.voucher_months(tx, key, months[0], f.date_to, party, orders)
+            return [found.get(month, ZERO) for month in months]
+        side, bucket, sign = TRADE[key]
+        # الشهور اللي جوه الفترة بالكامل من الكارت، والأقدم منها من القاعدة (الفترة آخرها دايمًا آخر الرسم).
+        older = [month for month in months if known is None or month < f.date_from]
+        found = dict(known or {})
+        if older:
+            rows = repository.trade_months(tx, side, bucket, older[0], min(f.date_to, month_end(older[-1])), party, orders)
+            found |= {month: sign * rows.get(month, ZERO) for month in older}
+        return [found.get(month) or ZERO for month in months]
+
     # ---- تفاصيل الكارت ----------------------------------------------------------------
     def _require_card(self, key: str) -> None:
         self.require_access()
@@ -233,18 +314,19 @@ class KpiDashboardService:
 
     def detail(self, key: str, f: KpiFilters) -> dict[str, Any]:
         """``value`` = رقم الكارت · ``totals`` = إجمالي كل عمود على كل الصفحات · ``count`` = عدد السطور ·
-        ``first`` = أول صفحة · ``rows`` = كل السطور، أو ``None`` للمستندات و``ids`` أرقامها كلها."""
+        ``first`` = أول صفحة · ``rows`` = كل السطور، أو ``None`` للمستندات و``ids`` أرقامها كلها ·
+        ``months`` = شهور الفترة للفواتير (``monthly``)."""
         self._require_card(key)
         self._check_dates(f)
         if self.blocked(key, f):
             raise BusinessError("لا ينطبق أحد الفلاتر المختارة على هذا المؤشر.")
         with self.repository.read_snapshot() as tx:
             orders = self.repository.orders(tx, f.project_id, f.engineer)
-            out = dict(key=key, rows=None, ids=None)
+            out = dict(key=key, rows=None, ids=None, months=None)
             if key in TRADE or key in VOUCHERS:
                 card = self._value(tx, key, f, orders)
-                out.update(value=card["value"], ids=self._document_ids(tx, key, f, orders), totals=dict(
-                    net=card.get("net"), vat=card.get("vat"), total=card["value"]))
+                out.update(value=card["value"], months=card.get("months"), ids=self._document_ids(tx, key, f, orders),
+                           totals=dict(net=card.get("net"), vat=card.get("vat"), total=card["value"]))
                 out["count"] = len(out["ids"])
                 out["first"] = self._documents(tx, key, out["ids"][:PAGE_SIZE])
                 return out

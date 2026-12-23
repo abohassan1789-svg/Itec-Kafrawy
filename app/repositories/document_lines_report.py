@@ -80,10 +80,11 @@ class DocumentLinesRepository:
         where = " OR ".join(f"{c} ILIKE %(like)s" for c in columns)
         return [r["id"] for r in self._x(ex).fetch_all(f"SELECT id FROM {table} WHERE {where}", {"like": like})]
 
-    def totals(self, params: dict[str, Any], ex: Executor | None = None) -> tuple[dict[str, dict], dict[date, int]]:
+    def totals(self, params: dict[str, Any], ex: Executor | None = None,
+               months: dict[tuple[str, date], Any] | None = None) -> tuple[dict[str, dict], dict[date, int]]:
         """(إجماليات كل ``bucket``: docs · lines · ``AMOUNTS``) و(عدد سطور كل يوم فيه سطور).
 
-        ``params`` من ``with_search``."""
+        ``params`` من ``with_search`` · ``months`` (اختياري) بيتملي إجمالي كل ``(bucket، أول الشهر)`` من نفس السطور."""
         buckets: dict[str, dict] = {}
         days: dict[date, int] = {}
         # استعلام لكل نوع، والمبالغ باليوم على طول، وعدد المستندات (اللي ليها سطر مطابق) لوحده — كده القاعدة بتوزّع
@@ -101,6 +102,9 @@ class DocumentLinesRepository:
                 for name in ("lines", *AMOUNTS):
                     total[name] += row[name]
                 days[row["day"]] = days.get(row["day"], 0) + row["lines"]
+                if months is not None:
+                    month = row["bucket"], row["day"].replace(day=1)
+                    months[month] = months.get(month, 0) + row["total"]
             for row in self._x(ex).fetch_all(
                     f"SELECT {k.bucket_sql} AS bucket, count(*) AS docs FROM {k.header} h WHERE EXISTS ("
                     f"SELECT FROM {k.lines} l, inv.items it{f', {self.PARTY_TABLE} p' if params['whole'] else ''} "
@@ -139,6 +143,17 @@ class DocumentLinesRepository:
             for n, k in enumerate(self.KINDS)]
         return self._x(ex).fetch_all(
             f"SELECT * FROM ({' UNION ALL '.join(parts)}) x ORDER BY doc_date, kind_order, doc_id, line_no{page}", params)
+
+    def monthly(self, params: dict[str, Any], bucket: str, ex: Executor | None = None) -> dict[date, Any]:
+        """{أول الشهر: الإجمالي} لنوع واحد بشروط ``totals`` نفسها ومن غير باقي أرقامه (رسوم لوحة المؤشرات)."""
+        months: dict[date, Any] = {}
+        for k in self.KINDS:
+            for row in self._x(ex).fetch_all(
+                    f"SELECT date_trunc('month', h.{k.day})::date AS month, sum({k.sign}l.total_base) AS total "
+                    f"  {self._from(k, party=params['whole'])} WHERE {self._where(k, params)} "
+                    f"   AND {k.bucket_sql} = %(bucket)s GROUP BY 1", params | {"bucket": bucket}):
+                months[row["month"]] = months.get(row["month"], 0) + row["total"]
+        return months
 
     # ---- سطر لكل مستند (تفاصيل كارت لوحة المؤشرات) ------------------------------------
     def documents(self, params: dict[str, Any], ex: Executor | None = None) -> list[tuple[int, int]]:

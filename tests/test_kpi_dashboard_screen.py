@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QWidget
 from app.security.session import SESSION
 from app.services import navigation_service as nav
 from app.services.errors import PermissionDenied
-from app.services.kpi_dashboard_service import KpiDashboardService, KpiFilters
+from app.services.kpi_dashboard_service import CARDS, TRADE_CHART, KpiDashboardService, KpiFilters, chart_months
 from app.ui.common import kpi_feed
 from app.ui.common.theme import apply_app_theme
 from app.ui.screens import kpi_dashboard_screen as mod
@@ -161,14 +161,14 @@ def test_dates_in_wrong_order_and_errors_show_inside_the_screen(make, monkeypatc
     settled(screen)
     assert screen.notice.isHidden()
 
-    real = KpiDashboardService.cards
+    real = KpiDashboardService.overview
 
     def broken(self, filters):
         stream = real(self, filters)
         yield next(stream)
         raise psycopg.OperationalError("connection is lost")
 
-    monkeypatch.setattr(KpiDashboardService, "cards", broken)
+    monkeypatch.setattr(KpiDashboardService, "overview", broken)
     screen.refresh_screen()
     settled(screen)
     assert "تعذّر الاتصال" in screen.notice.text()
@@ -182,7 +182,7 @@ def test_new_filter_while_counting_drops_the_old_result(make, env, monkeypatch):
     """الحساب القديم واقف على كارته التاني ← الفلتر اتغيّر ← ولا كارت منه يظهر، واتصاله يتقفل."""
     screen = make()
     runs, stuck, release = [], Event(), Event()
-    real_run, real_cards = kpi_feed._Run, KpiDashboardService.cards
+    real_run, real_cards = kpi_feed._Run, KpiDashboardService.overview
 
     class Run(real_run):
         def __init__(self, *args):
@@ -199,7 +199,7 @@ def test_new_filter_while_counting_drops_the_old_result(make, env, monkeypatch):
             yield card
 
     monkeypatch.setattr(kpi_feed, "_Run", Run)
-    monkeypatch.setattr(KpiDashboardService, "cards", slow)
+    monkeypatch.setattr(KpiDashboardService, "overview", slow)
     screen.refresh_screen()
     wait(stuck.is_set)
     wait(lambda: shown_number(screen.cards["sales"]) == Decimal("123456.78"))     # أول كارت ظهر والباقي لسه
@@ -267,6 +267,7 @@ def test_options_rows(env):
     assert [r["orders"] for r in service.options("engineer")] == [2]
 
 
+LONG_NAME = "C-0012 — شركة الاختبار الوهمية للتوريدات العمومية والمقاولات الكهربائية"
 SIZES = {(1920, 1010): 6, (1366, 700): 4, (1280, 650): 4, (1024, 700): 3, (640, 480): 2}
 
 
@@ -300,7 +301,12 @@ def check_sizes():
         value = Decimal(value)
         for key, card in screen.cards.items():
             screen._show_card(dict(key=key, applies=key != "stock", value=value, net=value, via_order=True, count=1234567,
-                                   margin=Decimal("-12.345"), note="لا ينطبق «العميل» و«المورد» و«مهندس المبيعات» على هذا المؤشر"))
+                                   margin=Decimal("-12.345"), top=[(LONG_NAME, value / n) for n in range(1, 6)],
+                                   parts=dict(goods=-value, expenses=value, profit=value),
+                                   note="لا ينطبق «العميل» و«المورد» و«مهندس المبيعات» على هذا المؤشر"))
+        months = chart_months(END)
+        screen._show_card(dict(key="trade", months=months, blocked={}, series=[
+            dict(key=key, title=CARDS[key].title, values=[value / (n + 1) for n in range(12)]) for key in TRADE_CHART]))
         for size, columns in SIZES.items():
             screen.resize(*size)
             laid_out(screen)
@@ -331,7 +337,7 @@ def check_sizes():
 
 def check_filter_rows(screen):
     """الفلاتر صفّين من 1024 وفوق، ومفيش خانة فوق خانة، والاسم الطويل بينتهي بـ «…» ومكتوب كامل تحت."""
-    long = "C-0012 — شركة الاختبار الوهمية للتوريدات العمومية والمقاولات الكهربائية"
+    long = LONG_NAME
     for filled in (False, True):
         for name, edit in screen.edits.items():
             edit.set_party(7, dict(id=7, code="C-0012", name=long if name == "engineer" else long.partition(" — ")[2])

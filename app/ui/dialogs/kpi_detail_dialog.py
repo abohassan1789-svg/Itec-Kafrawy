@@ -2,6 +2,8 @@
 
 * الحساب في الخلفية بطابور لوحده (``KpiFeed`` ← ``details``) ← مابيستناش الكروت، وقفل النافذة بيوقف الاستعلام.
 * الكارت اللي الفلتر مالوش علاقة بيه: السبب، وزرار بيشيل الفلتر ده من الشاشة ويعرض الرقم.
+* الرسم الشهري بيتحسب بعد ما السطور تظهر وفي طابور لوحده (``charts``) ← مابيأخّرهاش ولا بيوقف الصفحات. النافذة القصيرة
+  بتعرض الجدول أو الرسم بزرار، والمخزون من غير رسم (12 شهر = 20 ث).
 * «فتح التقرير الكامل» بيظهر لما التقرير يقدر يعرض نفس الرقم بس، وغير كده بيتكتب السبب.
 * النصوص كلها بالعربية الفصحى (طلب المستخدم 2026-12-23).
 """
@@ -20,9 +22,10 @@ from PySide6.QtWidgets import (
 
 from app.services.errors import BusinessError
 from app.services.kpi_dashboard_service import (
-    BALANCES, FILTERS, PAGE_SIZE, TRADE, WHY_BLOCKED, KpiDashboardService, KpiFilters,
+    BALANCES, FILTERS, MONTHLY, PAGE_SIZE, TRADE, WHY_BLOCKED, KpiDashboardService, KpiFilters,
 )
 from app.ui.common import kpi_report
+from app.ui.common.kpi_charts import LOSS, MonthsPanel, quoted
 from app.ui.common.kpi_feed import KpiFeed
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED, WARNING_BG, WARNING_TEXT, toolbar_button_style
 from app.ui.screens import account_statement_screen as opening
@@ -32,7 +35,6 @@ from app.ui.screens.stock_report_base import NAVY, qty
 
 logger = logging.getLogger(__name__)
 
-LOSS = "#AD1928"
 VIA_ORDER_TIP = "يُحسب هذا الرقم من المستندات المرتبطة بأوامر التوريد فقط، ولا تدخل فيه المستندات التي بلا أمر."
 AMOUNTS = [("net", "قبل الضريبة"), ("vat", "ض.ق.م"), ("total", "الإجمالي")]
 STATEMENT = [("opening", "رصيد أول المدة"), ("debit", "مدين"), ("credit", "دائن"), ("balance", "الرصيد")]
@@ -72,8 +74,12 @@ NOTES = {
     "expenses": _TAXED + " يظهر المصروف الموزّع على عدة أوامر بمبلغه الكامل، كما في التقرير.",
     "customers": _BALANCE.format("على العميل", "العملاء"), "suppliers": _BALANCE.format("للمورد", "الموردين"),
     "profits": "الإيراد والتكلفة قبل الضريبة.",
-    "stock": "الكميات بمتوسط التكلفة، ولا تُجمع لاختلاف وحداتها.",
+    "stock": "الكميات بمتوسط التكلفة، ولا تُجمع لاختلاف وحداتها. لا يتضمن رسمًا شهريًا، لأن حساب رصيد المخزون في نهاية "
+             "كل شهر يستغرق وقتًا طويلًا.",
 }
+MONTH_TITLES = {"customers": "أرصدة العملاء في نهاية كل شهر", "suppliers": "أرصدة الموردين في نهاية كل شهر",
+                "profits": "ربح أوامر التوريد في كل شهر"}
+CHART_HEIGHT, ROOMY = 150, 600                   # أقصر من ``ROOMY``: الجدول أو الرسم، مش الاتنين
 
 
 def error_text(exc: BaseException) -> str:
@@ -85,10 +91,6 @@ def error_text(exc: BaseException) -> str:
     if isinstance(exc, psycopg.OperationalError):
         return "تعذّر الاتصال بقاعدة البيانات. تحقّق من اتصال الجهاز بالشبكة ثم اضغط «تحديث»."
     return "حدث خطأ غير متوقّع. اضغط «تحديث» لإعادة المحاولة، وإن تكرّر الخطأ فأبلغ مسؤول النظام."
-
-
-def quoted(names) -> str:  # noqa: ANN001
-    return " و".join(f"«{FILTERS[name]}»" for name in names)
 
 
 def cell_text(key: str, value) -> str:  # noqa: ANN001
@@ -232,6 +234,9 @@ class KpiDetailDialog(QDialog):
         self.feed.result.connect(lambda result: setattr(self, "_result", result))
         self.feed.done.connect(lambda: self._show(self._result))
         self.feed.failed.connect(self._fail)
+        self.months = KpiFeed(service.db.settings, self, pool="charts")
+        self.months.result.connect(lambda result: self.chart.show_result(result, self.filters))
+        self.months.failed.connect(lambda exc: self.chart.say(f"تعذّر حساب الرسم. {error_text(exc)}"))
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 14, 16, 12)
         root.setSpacing(9)
@@ -244,6 +249,9 @@ class KpiDetailDialog(QDialog):
         self.empty.setAlignment(Qt.AlignCenter)
         for note in (self.source, self.no_report, self.notice):
             root.addWidget(note)
+        self.chart = MonthsPanel(MONTH_TITLES.get(self.key, f"{self.title} في كل شهر"), {self.key: self.tone},
+                                 CHART_HEIGHT, framed=False)
+        root.addWidget(self.chart)
         self.table = DetailTable(COLUMNS[self.key])
         root.addWidget(self.table, 1)
         root.addWidget(self.empty, 1)
@@ -296,6 +304,10 @@ class KpiDetailDialog(QDialog):
         self.counts = label("", TEXT_MUTED, 13)
         self.counts.setWordWrap(True)
         row.addWidget(self.counts, 1)
+        self.chart_button = button("الرسم الشهري", self._place, CHIP_STYLE)
+        self.chart_button.setCheckable(True)
+        self.chart_button.setToolTip("عرض الرسم الشهري مكان الجدول")
+        row.addWidget(self.chart_button)
         self.previous = button("السابق", lambda: self.go(self.page - 1), CHIP_STYLE)
         self.next = button("التالي", lambda: self.go(self.page + 1), CHIP_STYLE)
         self.page_label = label("", TEXT_MUTED, 13)
@@ -327,6 +339,8 @@ class KpiDetailDialog(QDialog):
         if self.blocked:
             return
         self.data, self.page = None, 1
+        self.months.stop()
+        self.chart.wait()
         self._ask(1, lambda service, key=self.key, f=self.filters: [service.detail(key, f)])
 
     def go(self, page: int) -> None:
@@ -349,6 +363,9 @@ class KpiDetailDialog(QDialog):
     def _show(self, result) -> None:  # noqa: ANN001
         if self.data is None:
             self.data, rows = result, result["first"]
+            if self.key in MONTHLY:
+                self.months.start(lambda service, key=self.key, f=self.filters, known=result["months"]:
+                                  [service.monthly(key, f, known)])
         else:
             rows = result
         self.page = self._asked
@@ -369,7 +386,7 @@ class KpiDetailDialog(QDialog):
         self.number.setVisible(not self.blocked)
         color = "#A9B5C2" if value is None else LOSS if value < 0 else self.tone
         self.number.setStyleSheet(f"color:{color};font-size:22px;font-weight:800;background:transparent;")
-        self.table.setVisible(bool(data and data["count"]))
+        self._place()
         self._put(self.empty, empty)
         self._put(self.notice, notice)
         self.drop_line.setVisible(bool(self.blocked))
@@ -386,6 +403,22 @@ class KpiDetailDialog(QDialog):
         self.previous.setEnabled(not busy and self.page > 1)
         self.next.setEnabled(not busy and self.page < self.pages)
 
+    def _place(self) -> None:
+        """الجدول والرسم مع بعض لو الطول يكفّي، وإلا واحد منهم على حسب الزرار."""
+        table, chart = bool(self.data and self.data["count"]), bool(self.data) and self.key in MONTHLY
+        choose = table and chart and self.height() < ROOMY
+        alone = choose and self.chart_button.isChecked()     # الرسم مكان الجدول ← من غير تنقّل بين صفحاته
+        self.chart_button.setVisible(choose)
+        self.chart.setVisible(chart and (alone or not choose))
+        self.table.setVisible(table and not alone)
+        for each in (self.previous, self.page_label, self.next):
+            each.setVisible(not alone)
+
+    def resizeEvent(self, event) -> None:  # noqa: ANN001, N802 - Qt
+        super().resizeEvent(event)
+        if hasattr(self, "pager"):                           # أول مقاس بييجي قبل بناء العناصر
+            self._place()
+
     @staticmethod
     def _put(note: QLabel, text: str) -> None:
         note.setText(text)
@@ -393,6 +426,7 @@ class KpiDetailDialog(QDialog):
 
     def _show_blocked(self) -> None:
         self.feed.stop()
+        self.months.stop()
         self.data = None
         why = " ".join(WHY_BLOCKED[self.key][name] for name in self.blocked)
         self._refresh_state("", f"لا ينطبق {quoted(self.blocked)} على هذا المؤشر. {why}")
@@ -410,5 +444,6 @@ class KpiDetailDialog(QDialog):
             self._put(self.notice, error_text(exc))
 
     def done(self, result: int) -> None:
+        self.months.stop()
         self.feed.stop()                                     # Esc و«إغلاق» وعلامة القفل كلهم بيعدّوا من هنا
         super().done(result)

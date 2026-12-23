@@ -1,4 +1,4 @@
-"""قياس شاشة «المؤشرات الإجمالية» على قاعدة الاختبار (قراية بس): أول كارت وكل الكروت، وأطول وقفة للشاشة، والإلغاء.
+"""قياس شاشة «المؤشرات الإجمالية» على قاعدة الاختبار (قراية بس): أول كارت وكل الكروت والرسوم، وأطول وقفة، والإلغاء.
 
     PYTHONUTF8=1 py -3.11 perf_tests/check_kpi_screen.py
 
@@ -26,13 +26,13 @@ TODAY = date(2026, 12, 23)
 
 
 def measure(screen, begin):
-    """(أول كارت، كل الكروت، أطول وقفة للواجهة) بالثواني من ``begin``.
+    """(أول كارت، كل الكروت، الرسوم، أطول وقفة للواجهة) بالثواني من ``begin``.
 
     بـ event loop حقيقي زي البرنامج: ``QTest.qSleep`` بيمسك الـ GIL وهو نايم فبيبطّأ خيط الحساب 3 أضعاف (قياس غلط)."""
-    loop, first, beats = QEventLoop(), [], [perf_counter()]
+    loop, times, beats = QEventLoop(), [], [perf_counter()]
     pulse = QTimer(interval=5)
     pulse.timeout.connect(lambda: beats.append(perf_counter()))
-    screen.feed.result.connect(on_card := lambda _c: first.append(perf_counter() - begin))
+    screen.feed.result.connect(on_card := lambda _c: times.append(perf_counter() - begin))
     for signal in (screen.feed.done, screen.feed.failed):
         signal.connect(loop.quit)
     pulse.start()
@@ -40,11 +40,12 @@ def measure(screen, begin):
     end = perf_counter()
     screen.feed.result.disconnect(on_card)
     assert screen.notice.isHidden(), screen.notice.text()
-    return first[0], end - begin, max(b - a for a, b in zip(beats, [*beats[1:], end]))
+    return times[0], times[len(screen.cards) - 1], end - begin, max(b - a for a, b in zip(beats, [*beats[1:], end]))
 
 
 def show(name, got):
-    print(f"{name:32} أول كارت {got[0]:.2f} ث · كل الكروت {got[1]:.2f} ث · أطول وقفة {got[2] * 1000:.0f} مللي", flush=True)
+    print(f"{name:32} أول كارت {got[0]:.2f} ث · كل الكروت {got[1]:.2f} ث · والرسوم {got[2]:.2f} ث · "
+          f"أطول وقفة {got[3] * 1000:.0f} مللي", flush=True)
 
 
 start = perf_counter()
