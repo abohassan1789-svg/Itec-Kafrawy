@@ -72,7 +72,7 @@ def plain(text: str) -> str:
 def test_seed_keys_and_new_accounts(env):
     db = env["db"]
     m = mapping(db)
-    assert len(m) == 37 and all(m.values())                                  # كله متحدد من أول يوم
+    assert len(m) == 39 and all(m.values())                                  # كله متحدد من أول يوم
     assert m == {
         "sales": "4101", "services": "4102", "sales_ret": "42", "disc_allowed": "5303", "customers": "1103",
         "cust_adv": "2105", "suppliers": "2101", "disc_received": "4302", "inventory": "1105", "cogs": "51",
@@ -80,7 +80,8 @@ def test_seed_keys_and_new_accounts(env):
         "cheques_coll": "1108", "notes_pay": "2102", "bank_charges": "5402", "custody": "1107", "vat_out": "2103", "vat_in": "110601",
         "wht_rec": "110602", "wht_pay": "2104", "fx_gain": "4301", "fx_loss": "5401", "rounding": "5403",
         "opening": "34", "retained": "33", "capital": "31", "partner_cur": "3299", "depr": "120901", "depr_exp": "5211",
-        "asset_gain": "4303", "asset_loss": "5501", "fx_unreal_gain": "4304", "fx_unreal_loss": "5404"}   # 0060: 1209 اتفرّع («— عام» خد الدور) + مصروف الإهلاك
+        "asset_gain": "4303", "asset_loss": "5501", "fx_unreal_gain": "4304", "fx_unreal_loss": "5404",
+        "eng_payable": "2106", "eng_commission": "5302"}   # 0060: 1209 اتفرّع («— عام» خد الدور) + مصروف الإهلاك
     # كله 1 — غير fx_gain / fx_loss: 0065 غيّر اسمهم لـ «… — محققة» (التعديل بيزوّد row_version)
     assert db.fetch_value("SELECT count(DISTINCT row_version) FROM acc.default_accounts "
                           "WHERE key NOT IN ('fx_gain', 'fx_loss')") == 1
@@ -104,8 +105,10 @@ def test_database_rules(env):
         db.execute(upd, [ids["5401"], "sales"])                             # مصروف على مفتاح إيرادات
     with pytest.raises(raise_, match="فرعي ونشط"):
         db.execute(upd, [ids["41"], "sales"])                               # رئيسي
+    db.execute("INSERT INTO acc.accounts (code, name_ar, parent_id, is_leaf, account_type, nature, classification, is_active) "
+               "SELECT '5299', 'موقوف', id, true, 'expense', 'dr', 'operating_exp', false FROM acc.accounts WHERE code = '52'")
     with pytest.raises(raise_, match="فرعي ونشط"):
-        db.execute(upd, [ids["5302"], "disc_allowed"])                      # موقوف
+        db.execute(upd, [db.fetch_value("SELECT id FROM acc.accounts WHERE code = '5299'"), "disc_allowed"])                    # موقوف
     with pytest.raises(raise_, match="ثابت"):
         db.execute("DELETE FROM acc.default_accounts WHERE key = 'sales'")
     with pytest.raises(raise_, match="ثابتين"):
@@ -155,7 +158,7 @@ def test_service_read_save_and_account_for(env):
     assert {r["key"] for r in found} == {"disc_allowed", "disc_received", "wht_rec", "wht_pay"}
     assert {r["key"] for r in service.list_keys(None, "4301")} == {"fx_gain"}
     summary = service.group_summary()
-    assert summary["sales"] == {"total": 6, "missing": 0} and sum(s["total"] for s in summary.values()) == 37                     # + depr_exp (0060) + asset_gain / asset_loss (0064) + fx_unreal_gain / fx_unreal_loss (0065)
+    assert summary["sales"] == {"total": 8, "missing": 0} and sum(s["total"] for s in summary.values()) == 39                     # + depr_exp (0060) + asset_gain / asset_loss (0064) + fx_unreal_gain / fx_unreal_loss (0065)
     assert [a["code"] for a in service.account_choices("asset")][:3] == ["110101", "110102", "110201"]
     assert service.suggested_account("bank")["code"] == "110201"
     assert service.suggested_account("services") is None                     # مالوش دور
@@ -275,15 +278,15 @@ def test_screen_groups_list_and_form(env):
     assert not screen.new_button.isVisibleTo(screen) and not screen.delete_button.isVisibleTo(screen)
     assert screen.edit_button.isVisibleTo(screen) and screen.suggest_button.isVisibleTo(screen)
     assert screen.groups_list.count() == 7 and screen.current_group == "sales"
-    assert plain(screen.groups_list.item(0).text()).endswith("(6)")
+    assert plain(screen.groups_list.item(0).text()).endswith("(8)")
     assert [r["key"] for r in screen.table.rows] == ["sales", "services", "sales_ret", "disc_allowed",
-                                                     "customers", "cust_adv"]
+                                                     "customers", "cust_adv", "eng_payable", "eng_commission"]
     assert screen.current_id == "sales" and screen.key_name.text() == "المبيعات (بضاعة)"
     assert plain(screen.account_combo.currentText()).startswith("4101")
     assert screen.type_name.text().startswith("الإيرادات") and "متحدد" in screen.status_label.text()
     assert not screen.account_combo.isEnabled() and not screen.suggest_button.isEnabled()
-    assert plain(screen.count_label.text()) == "«المبيعات»: 6 مفتاح · 6 متحدد · 0 ناقص"
-    assert plain(screen.total_label.text()).startswith("37 مفتاح · 37 متحدد")
+    assert plain(screen.count_label.text()) == "«المبيعات»: 8 مفتاح · 8 متحدد · 0 ناقص"
+    assert plain(screen.total_label.text()).startswith("39 مفتاح · 39 متحدد")
     assert screen.format_cell("account", None, screen.table.rows[0]) == "⁦4101⁩ مبيعات بضاعة"
     # قسم تاني
     screen.groups_list.setCurrentRow(5)                                   # العملات
@@ -343,7 +346,7 @@ def test_screen_conflict_and_missing(env, monkeypatch):
     db.execute("UPDATE acc.default_accounts SET account_id = NULL WHERE key = 'disc_allowed'")
     screen.refresh_screen()
     assert plain(screen.groups_list.item(0).text()).endswith("⚠ ناقص 1")
-    assert plain(screen.count_label.text()) == "«المبيعات»: 6 مفتاح · 5 متحدد · 1 ناقص"
+    assert plain(screen.count_label.text()) == "«المبيعات»: 8 مفتاح · 7 متحدد · 1 ناقص"
     assert "⚠ ناقص 1" in screen.total_label.text()
     screen.load("disc_allowed")
     assert "ناقص" in screen.status_label.text() and screen.account_combo.currentData() is None

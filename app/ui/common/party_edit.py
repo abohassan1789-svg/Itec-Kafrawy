@@ -27,7 +27,8 @@ from app.ui.common.lookup_edit import LookupEdit
 Fetch = Callable[[int | None], list[dict]]
 INACTIVE = " (موقوف)"
 COLUMNS = (("code", "الكود"), ("name", "الاسم"))
-PARTY_TITLES = {"customer": "العملاء", "supplier": "الموردين", "employee": "الموظفين", "partner": "الشركاء"}
+PARTY_TITLES = {"customer": "العملاء", "supplier": "الموردين", "employee": "الموظفين", "partner": "الشركاء",
+                "engineer": "مهندسين المبيعات"}
 BUTTON_STYLE = ("QPushButton { background:#137A38; color:#FFFFFF; border:none; border-radius:6px; font-weight:800; }"
                 "QPushButton:hover { background:#0F6A30; } QPushButton:disabled { background:#CBD5E1; }")
 

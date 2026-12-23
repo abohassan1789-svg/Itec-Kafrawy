@@ -200,8 +200,10 @@ def test_tax_accounts_seed_and_database_rules(env):
                      "WHT1": ("110602", "2104"), "WHT3": ("110602", "2104"), "WHT5": ("110602", "2104")}
     assert db.fetch_value("SELECT max(row_version) FROM acc.tax_codes") == 1           # التجهيز مش تعديل
     raise_ = psycopg.errors.RaiseException
+    db.execute("INSERT INTO acc.accounts (code, name_ar, parent_id, is_leaf, account_type, nature, classification, is_active) "
+               "SELECT '5299', 'موقوف', id, true, 'expense', 'dr', 'operating_exp', false FROM acc.accounts WHERE code = '52'")
     for code, text in (("1102", "لازم يبقى فرعي ونشط"), ("5202", "من حسابات الميزانية"),
-                       ("5302", "لازم يبقى فرعي ونشط")):
+                       ("5299", "لازم يبقى فرعي ونشط")):
         with pytest.raises(raise_, match=text):
             db.execute("UPDATE acc.tax_codes SET sales_account_id = %s WHERE code = 'VAT14'", [acc_id(db, code)])
     # الحساب المربوط: مايتمسحش ولا يتوقف ولا يتحوّل رئيسي

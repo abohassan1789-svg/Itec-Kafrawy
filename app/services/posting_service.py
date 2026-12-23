@@ -44,7 +44,8 @@ HALF_CENT = Decimal("0.005")
 MAX_AMOUNT = Decimal("9999999999999999.99")
 DEFAULTS_SCREEN = "الحسابات الافتراضية"
 PARTNER_CURRENT_KEY = "partner_cur"   # جاري الشريك ← حسابه لوحده تحت 32 (0042)
-PARTY_LABELS = {"customer": "العميل", "supplier": "المورد", "employee": "الموظف", "partner": "الشريك"}
+PARTY_LABELS = {"customer": "العميل", "supplier": "المورد", "employee": "الموظف", "partner": "الشريك",
+                "engineer": "مهندس المبيعات"}
 SIDE_LABELS = {"dr": "مدين", "cr": "دائن"}
 # قيد إقفال السنة (0058): سطر لكل حساب من غير مركز تكلفة حتى لو الحساب «لازم مركز تكلفة» (قرار المستخدم).
 NO_COST_CENTER_DOCS = frozenset({"year_closing"})

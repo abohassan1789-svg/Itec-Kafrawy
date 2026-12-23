@@ -15,7 +15,8 @@ from app.database.db import Database, Executor, get_db
 _PARTY_TABLES = {"customer": ("party.customers", "party.customer_groups"),
                  "supplier": ("party.suppliers", "party.supplier_groups"),
                  "employee": ("party.employees", None),
-                 "partner": ("party.partners", None)}
+                 "partner": ("party.partners", None),
+                 "engineer": ("party.sales_engineers", None)}
 _MASTER_TABLES = {"treasury": "cash.treasuries", "bank": "cash.bank_accounts", "expense": "exp.expense_types"}
 
 

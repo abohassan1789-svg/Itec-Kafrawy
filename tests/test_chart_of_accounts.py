@@ -67,7 +67,7 @@ def row(db, code):
 # ---- الدليل الجاهز ----------------------------------------------------------
 def test_seeded_chart_shape(env):
     db, ids = env["db"], env["ids"]
-    assert len(ids) == 77                       # 51 من 0009 + 5 من 0012 (الحسابات الافتراضية) + 5 من 0025 (المصروفات) + 1108 (0038) + 3299 (0042) + 5210 (0046) + 8 من 0060 (1203 · 1204 · 5211 · 120901–120905) + 3 من 0064 (4303 · 55 · 5501) + 2 من 0065 (4304 · 5404)
+    assert len(ids) == 78                       # 51 من 0009 + 5 من 0012 (الحسابات الافتراضية) + 5 من 0025 (المصروفات) + 1108 (0038) + 3299 (0042) + 5210 (0046) + 8 من 0060 (1203 · 1204 · 5211 · 120901–120905) + 3 من 0064 (4303 · 55 · 5501) + 2 من 0065 (4304 · 5404) + 2106 (0075)
     roots = db.fetch_all("SELECT code, account_type, statement FROM acc.accounts WHERE parent_id IS NULL ORDER BY code")
     assert [(r["code"], r["account_type"], r["statement"]) for r in roots] == [
         ("1", "asset", "bs"), ("2", "liability", "bs"), ("3", "equity", "bs"),
@@ -88,12 +88,12 @@ def test_seeded_chart_shape(env):
         "ORDER BY role_code, length(code)")}
     assert roles["customers"] == "1103" and roles["suppliers"] == "2101" and roles["vat_in"] == "110601"
     assert roles["vat_out"] == "2103" and roles["partner"] == "32" and roles["cash"] == "1101"
-    assert db.fetch_value("SELECT count(*) FROM acc.account_roles") == 31           # 23 + 5 من 0012 + شيكات تحت التحصيل (0038) + بضاعة المخزن الوهمي (0046) + ضريبة الدخل (0073)
+    assert db.fetch_value("SELECT count(*) FROM acc.account_roles") == 32           # 23 + 5 من 0012 + شيكات تحت التحصيل (0038) + بضاعة المخزن الوهمي (0046) + ضريبة الدخل (0073) + مستحقات المهندسين (0075)
     assert row(db, "1103")["party_kind"] == "customer" and row(db, "2101")["party_kind"] == "supplier"
     assert row(db, "1103")["is_system"] and row(db, "1")["is_system"] and not row(db, "110101")["is_system"]
     assert row(db, "1209")["nature"] == "cr" and row(db, "42")["nature"] == "dr"            # مجمع إهلاك / مردودات
     assert row(db, "51")["classification"] == "cogs" and row(db, "42")["classification"] == "returns"
-    assert row(db, "5302")["is_active"] is False and row(db, "5201")["requires_cost_center"]
+    assert row(db, "5302")["is_active"] and row(db, "5201")["requires_cost_center"]
     assert not row(db, "4101")["requires_cost_center"]                     # 0033: رد (ج) — اتشالت
     assert db.fetch_value("SELECT count(*) FROM acc.accounts WHERE currency_code <> 'EGP'") == 0
     assert db.fetch_value("SELECT row_version FROM acc.accounts WHERE code = '1103'") == 1
@@ -239,7 +239,7 @@ def test_service_defaults_save_and_rules(env):
     assert set(logs[1]["details"]["changed"]) >= {"name_ar", "nature"}
     totals = service.summary(service.list_accounts())
     assert totals["asset"] == {"total": 28, "leaf": 21, "main": 7, "inactive": 0}   # + 0060 (1203 · 1204 · 1209 اتفرّع ← 120901–120905)
-    assert totals["expense"]["inactive"] == 1
+    assert totals["expense"]["inactive"] == 0
 
 
 def test_permissions(env):
@@ -290,8 +290,9 @@ def tab_counts(screen) -> list[str]:
 
 
 def test_screen_tabs_tree_and_expand_collapse(env):
+    env["db"].execute("UPDATE acc.accounts SET is_active = false WHERE code = '5204'")
     screen = make_screen(env["db"])
-    assert tab_counts(screen) == ["1 الأصول (27)", "2 الخصوم (7)", "3 حقوق الملكية (6)",
+    assert tab_counts(screen) == ["1 الأصول (27)", "2 الخصوم (8)", "3 حقوق الملكية (6)",
                                   "4 الإيرادات (10)", "5 المصروفات (27)"]   # + 4303 · 55 · 5501 (0064) + 4304 · 5404 (0065)
     assert screen.current_type == "asset" and screen.type_tabs["asset"].isChecked()
     assert screen.code_edit.text() == "1" and screen.type_edit.text().startswith("أصول")
@@ -313,7 +314,7 @@ def test_screen_tabs_tree_and_expand_collapse(env):
     screen.type_tabs["expense"].click()
     assert screen.current_type == "expense" and len(screen.items) == 27 and screen.code_edit.text() == "5"
     assert screen.class_combo.currentData() == "operating_exp"
-    assert "موقوف" in screen.items[ids["5302"]].text(2)
+    assert "موقوف" in screen.items[ids["5204"]].text(2)
     assert screen.count_label.text().replace("⁦", "").replace("⁩", "") == "27 حساب · 22 فرعي (بيقبل قيود) · 5 رئيسي · موقوف 1"   # + 55 · 5501 (0064) + 5404 (0065)
     # الرجوع للأصول بيفتح آخر حساب كان مفتوح فيها + الطي بيفضل
     screen.type_tabs["asset"].click()
@@ -386,7 +387,7 @@ def test_screen_f1_and_search(env, monkeypatch):
 
     class FakeLookup:
         def __init__(self, _title, _columns, rows, _fmt, _parent):
-            assert len(rows) == 77                               # الدليل كله
+            assert len(rows) == 78                               # الدليل كله
             self.selected_id = ids["2103"]
 
         def exec(self):
@@ -461,7 +462,8 @@ def test_split_account_database(env):
     general = db.fetch_value("SELECT acc.split_account(%s, %s)", [ids["1103"], "110305"])
     assert row(db, "110305")["id"] == general and row(db, "110305")["party_kind"] == "customer"
     # الأخطاء
-    for target, text in ((ids["52"], "رئيسي أصلاً"), (ids["5302"], "موقوف"),
+    db.execute("UPDATE acc.accounts SET is_active = false WHERE code = '5204'")
+    for target, text in ((ids["52"], "رئيسي أصلاً"), (ids["5204"], "موقوف"),
                          (row(db, "11060101")["id"], "المستوى الخامس"), (999999, "مش موجود")):
         with pytest.raises(raise_, match=text):
             db.fetch_value("SELECT acc.split_account(%s)", [target])
@@ -523,7 +525,8 @@ def test_split_account_service(env):
     plan = service.branch_plan(ids["5201"])
     assert plan["general"]["code"] == "520102" and plan["defaults"]["code"] == "520103"
     # الأخطاء: الرئيسي والمستوى الخامس والموقوف + غلط في الجديد = ولا حاجة اتحفظت
-    for target, text in ((ids["52"], "رئيسي أصلاً"), (ids["5302"], "موقوف"), (general_id, "المستوى الخامس")):
+    db.execute("UPDATE acc.accounts SET is_active = false WHERE code = '5204'")
+    for target, text in ((ids["52"], "رئيسي أصلاً"), (ids["5204"], "موقوف"), (general_id, "المستوى الخامس")):
         with pytest.raises(BusinessError, match=text):
             service.branch_plan(target)
     plan = service.branch_plan(ids["1103"])
@@ -687,5 +690,6 @@ def test_screen_branch_button(env, monkeypatch):
     assert row(db, "2104")["is_leaf"] and row(db, "210401") is None
     # الزرار مقفول: الموقوف
     screen.type_tabs["expense"].click()
-    screen.load(ids["5302"])
+    env["db"].execute("UPDATE acc.accounts SET is_active = false WHERE code = '5204'")
+    screen.load(ids["5204"])
     assert not screen.branch_button.isEnabled() and "موقوف" in screen.branch_button.toolTip()

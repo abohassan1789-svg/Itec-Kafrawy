@@ -371,11 +371,13 @@ class OpeningBalanceRepository:
 
     def account_choices(self, ex: Executor | None = None) -> list[dict]:
         """الحسابات الفرعية (والموقوفة عشان السطر القديم يتعرض) بنوعها — الشاشة بتفلتر الميزانية / الكل.
-        ``owner_partner_*`` = حساب شريك تحت 32 (0042) ← الشريك بيتملى لوحده."""
+        ``owner_partner_*`` = حساب شريك تحت 32 (0042) ← الشريك بيتملى لوحده.
+        من غير حساب مهندسين المبيعات: رصيدهم من شاشتهم (0075)."""
         return self._x(ex).fetch_all(
             "SELECT a.id, a.code, a.name_ar, a.account_type, a.party_kind, a.requires_cost_center, a.is_active, "
             "a.role_code, pr.id AS owner_partner_id, pr.code AS owner_partner_code, pr.name_ar AS owner_partner_name "
-            "FROM acc.accounts a LEFT JOIN party.partners pr ON pr.account_id = a.id WHERE a.is_leaf ORDER BY a.code")
+            "FROM acc.accounts a LEFT JOIN party.partners pr ON pr.account_id = a.id "
+            "WHERE a.is_leaf AND a.party_kind IS DISTINCT FROM 'engineer' ORDER BY a.code")
 
     def opening_account(self, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(

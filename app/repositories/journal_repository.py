@@ -20,9 +20,10 @@ _JV_NO = re.compile(r"^JV-\d{4}-\d+$", re.IGNORECASE)
 STATUSES = ("all", "draft", "posted")
 SOURCES = ("all", "manual", "auto")
 PARTY_COLUMNS = {"customer": "customer_id", "supplier": "supplier_id", "employee": "employee_id",
-                 "partner": "partner_id"}
+                 "partner": "partner_id", "engineer": "engineer_id"}
 LINE_FIELDS = ("line_no", "account_id", "description", "debit", "credit", "cost_center_id", "project_id",
-               "customer_id", "supplier_id", "employee_id", "partner_id", "currency_code", "fx_rate", "amount_fc")
+               "customer_id", "supplier_id", "employee_id", "partner_id", "engineer_id", "currency_code", "fx_rate",
+               "amount_fc")
 
 _SELECT = """
     SELECT e.id, e.entry_no, e.draft_no, e.entry_date, e.fiscal_year_id, e.description, e.reference, e.status,
@@ -44,15 +45,15 @@ _LIST = """
 
 _LINES = """
     SELECT l.id, l.entry_id, l.line_no, l.account_id, l.description, l.debit, l.credit, l.cost_center_id,
-           l.project_id, l.customer_id, l.supplier_id, l.employee_id, l.partner_id,
+           l.project_id, l.customer_id, l.supplier_id, l.employee_id, l.partner_id, l.engineer_id,
            l.currency_code, l.fx_rate, l.amount_fc,
            a.code AS account_code, a.name_ar AS account_name, a.party_kind, a.requires_cost_center,
            a.is_active AS account_active, a.is_leaf AS account_leaf,
            cc.code AS cost_center_code, cc.name_ar AS cost_center_name,
            p.code AS project_code, p.name AS project_name,
-           coalesce(c.code, s.code, em.code, pr.code) AS party_code,
-           coalesce(c.name_ar, s.name_ar, em.name_ar, pr.name_ar) AS party_name,
-           coalesce(c.is_active, s.is_active, em.is_active, pr.is_active) AS party_active
+           coalesce(c.code, s.code, em.code, pr.code, en.code) AS party_code,
+           coalesce(c.name_ar, s.name_ar, em.name_ar, pr.name_ar, en.name_ar) AS party_name,
+           coalesce(c.is_active, s.is_active, em.is_active, pr.is_active, en.is_active) AS party_active
     FROM acc.journal_lines l
     JOIN acc.accounts a ON a.id = l.account_id
     LEFT JOIN acc.cost_centers cc ON cc.id = l.cost_center_id
@@ -61,6 +62,7 @@ _LINES = """
     LEFT JOIN party.suppliers s ON s.id = l.supplier_id
     LEFT JOIN party.employees em ON em.id = l.employee_id
     LEFT JOIN party.partners pr ON pr.id = l.partner_id
+    LEFT JOIN party.sales_engineers en ON en.id = l.engineer_id
 """
 
 
@@ -194,7 +196,7 @@ class JournalRepository:
     def party_choices(self, kind: str, ex: Executor | None = None, party_id: int | None = None) -> list[dict]:
         """أطراف النوع ده: كلهم (وقت البحث) أو واحد بـ ``party_id``."""
         table = {"customer": "party.customers", "supplier": "party.suppliers", "employee": "party.employees",
-                 "partner": "party.partners"}[kind]
+                 "partner": "party.partners", "engineer": "party.sales_engineers"}[kind]
         order = "code" if kind == "customer" else "seq"
         if kind == "customer":
             order = "CASE WHEN code ~ '^[0-9]+$' THEN lpad(code, 10, '0') ELSE code END"

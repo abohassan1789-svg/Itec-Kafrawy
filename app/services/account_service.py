@@ -54,7 +54,8 @@ CLASSIFICATIONS: dict[str, dict[str, str]] = {
 }
 CASH_FLOWS = {"op": "أنشطة تشغيلية", "inv": "أنشطة استثمارية", "fin": "أنشطة تمويلية",
               "cash": "نقدية (مش بند)", "none": "— مش في التدفقات"}
-PARTY_KINDS = {"customer": "عميل", "supplier": "مورد", "employee": "موظف", "partner": "شريك"}
+PARTY_KINDS = {"customer": "عميل", "supplier": "مورد", "employee": "موظف", "partner": "شريك",
+               "engineer": "مهندس مبيعات"}
 GENERAL_SUFFIX = " — عام"
 BRANCH_BUTTON = "+ فرعي تحت المحدد"
 

@@ -35,7 +35,8 @@ MAX_LINES = 500
 MAX_AMOUNT = Decimal("9999999999999999.99")
 NOT_FOUND = "القيد ده مش موجود (ممكن يكون اتمسح)."
 AUTO_READ_ONLY = "القيد ده أوتوماتيك من مستند ({no}) — بيتعدّل من المستند نفسه، مش من هنا."
-PARTY_LABELS = {"customer": "العميل", "supplier": "المورد", "employee": "الموظف", "partner": "الشريك"}
+PARTY_LABELS = {"customer": "العميل", "supplier": "المورد", "employee": "الموظف", "partner": "الشريك",
+                "engineer": "مهندس المبيعات"}
 STATUS_LABELS = {"draft": "مسودة", "posted": "مرحّل"}
 CENT = Decimal("0.01")
 

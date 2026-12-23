@@ -257,9 +257,10 @@ def test_upgrade_preflight_uses_real_backup(temp_db, tmp_path, monkeypatch):
     from app.services.startup_service import prepare_database
     # Keep the already deployed scripts intact and simulate a new additive release in the test only.
     scripts = migrator.discover()
-    path = tmp_path / "0075_example.sql"
+    last = scripts[-1].version
+    path = tmp_path / f"{last + 1:04d}_example.sql"
     path.write_text("ALTER TABLE party.customers ADD COLUMN backup_note text", encoding="utf8")
-    scripts.append(migrator.Migration(75, "example", path))
+    scripts.append(migrator.Migration(last + 1, "example", path))
     monkeypatch.setattr(migrator, "discover", lambda folder=None: scripts)
     backup = BackupService(temp_db, tmp_path)
     monkeypatch.setattr(backups, "BackupService", lambda *_: backup)
@@ -269,10 +270,10 @@ def test_upgrade_preflight_uses_real_backup(temp_db, tmp_path, monkeypatch):
         raise BusinessError("unavailable")
     monkeypatch.setattr(backups, "dump", fail)
     result = prepare_database(temp_db)
-    assert not result.ok and "unavailable" in result.message and migrator.current_version(temp_db) == 74
+    assert not result.ok and "unavailable" in result.message and migrator.current_version(temp_db) == last
     monkeypatch.setattr(backups, "dump", original_dump)
     result = prepare_database(temp_db)
-    assert result.ok and result.schema_version == 75
+    assert result.ok and result.schema_version == last + 1
     records = backup.repository.recent()
     assert [r["status"] for r in records] == ["success", "failed"]
     raw = Path(records[0]["file_path"]).read_bytes()
