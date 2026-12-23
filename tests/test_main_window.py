@@ -130,6 +130,73 @@ def test_popup_lists_screens_and_opens_them(qapp, monkeypatch):
     w.close()
 
 
+def test_back_to_the_main_window_highlights_home(qapp, monkeypatch):
+    """ملاحظة المستخدم 2026-12-23: القسم كان بيفضل منوّر بعد ما الشاشة تتقفل."""
+    SESSION.start(ADMIN, set())
+    w = make_window(qapp, monkeypatch, factories={"users": lambda: Screen()})
+    w.show()
+    qapp.processEvents()
+    for leave in ("close", "showMinimized", "lower"):                   # اتقفلت · اتصغّرت · لسه مفتوحة وراها
+        screen = w.open_screen("users")
+        qapp.processEvents()
+        assert w.active_rail() == "sys", leave
+        getattr(screen, leave)()
+        w.activateWindow()
+        qapp.processEvents()
+        assert w.active_rail() == "home", leave
+        w.show_popup("sys")
+        assert not w._popup_buttons["users"].property("active"), leave
+        w.close_popup()
+    w._quitting = True
+    w.close()
+
+
+def columns(w):
+    """أسماء الشاشات في كل عمود في القايمة، من اليمين."""
+    by_x = {}
+    for key, button in w._popup_buttons.items():
+        by_x.setdefault(button.mapTo(w._popup, button.rect().topLeft()).x(), []).append(key)
+    return [by_x[x] for x in sorted(by_x, reverse=True)]
+
+
+def test_long_sections_open_in_two_columns(qapp, monkeypatch):
+    from app.ui.main_window import POPUP_WIDE, POPUP_WIDTH
+
+    SESSION.start(ADMIN, set())
+    w = make_window(qapp, monkeypatch)
+    w.resize(1707, 890)
+    w.show()
+    for sid, sec in w._by_id.items():
+        w.show_popup(sid)
+        qapp.processEvents()
+        groups = [[item["key"] for item in g["items"]] for g in sec["groups"]]
+        got, wide = columns(w), sid in ("acc", "rep")
+        assert w._popup.width() == (POPUP_WIDE if wide else POPUP_WIDTH), sid
+        assert w._popup.geometry().right() < w._rail.geometry().x() + 2, sid
+        assert len(got) == (2 if wide else 1), sid
+        assert sum(got, []) == sum(groups, []), sid                     # نفس الترتيب
+        assert all(any(set(g) <= set(col) for col in got) for g in groups), sid     # المجموعة ماتتقسمش
+        if wide:
+            assert w._popup_scroll.verticalScrollBar().maximum() == 0, sid          # من غير سكرول
+            assert all(b.width() >= b.sizeHint().width() for b in w._popup_buttons.values()), sid   # الأسماء كاملة
+    w._quitting = True
+    w.close()
+
+
+def test_few_allowed_reports_stay_in_one_column(qapp, monkeypatch):
+    from app.ui.main_window import POPUP_WIDTH
+
+    SESSION.start(CLERK, {"rep.debt_aging.view", "rep.cash_flow.view"})
+    w = make_window(qapp, monkeypatch)
+    w.show()
+    w.show_popup("rep")
+    qapp.processEvents()
+    assert columns(w) == [["debt_aging", "cash_flow"]]
+    assert w._popup.width() == POPUP_WIDTH
+    w._quitting = True
+    w.close()
+
+
 def test_open_screen_without_permission_is_refused(qapp, monkeypatch):
     SESSION.start(CLERK, {"sys.users.view"})
     w = make_window(qapp, monkeypatch, factories={"roles": lambda: Screen("المجموعات")})

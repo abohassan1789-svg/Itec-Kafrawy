@@ -44,6 +44,8 @@ HOME = "home"
 RAIL_WIDTH = 220          # النموذج 4: الاسم جنب الأيقونة
 TOP_BAR_HEIGHT = 66
 POPUP_WIDTH = 340
+POPUP_WIDE = 650          # القسم الطويل (الحسابات والتقارير) على عمودين من غير سكرول
+ONE_COLUMN_MAX = 12       # أكتر من كده شاشات ← عمودين
 OPEN_DELAY_MS = 120       # الماوس يعدّي على القسم ← القائمة تطلع بعد لحظة
 CLOSE_DELAY_MS = 300      # الماوس يخرج ← تقفل بعد لحظة (عشان ماتقفلش وهو رايح لها)
 LOGOUT_TEXT = "تسجيل الخروج"
@@ -84,9 +86,20 @@ QLabel#popSub {{ color:{TEXT_MUTED}; font-size:15px; font-weight:900; background
 QLabel#popEmpty {{ color:{TEXT_MUTED}; font-size:15px; font-weight:700; background:transparent; padding:14px 6px; }}
 QPushButton#popItem {{ text-align:left; color:{TEXT}; background:transparent; border:1px solid transparent;
     border-radius:10px; padding:8px 12px; font-size:16px; font-weight:800; }}
+QWidget#popBody[wide="true"] QPushButton#popItem {{ padding:6px 10px; }}
 QPushButton#popItem:hover {{ background:#E8F5EC; color:{GREEN_DARK}; border-color:#BBE5C8; }}
 QPushButton#popItem[active="true"] {{ background:{GREEN}; color:#FFFFFF; }}
 """
+
+
+def _popup_columns(sec: dict) -> list[list[dict]]:
+    """مجموعات القسم في عمود واحد، أو عمودين متقاربين في الطول لو شاشاته كتير (المجموعة ماتتقسمش)."""
+    groups = sec["groups"]
+    if sec["count"] <= ONE_COLUMN_MAX or len(groups) < 2:
+        return [groups]
+    rows = [len(g["items"]) + 1 for g in groups]                      # + سطر العنوان
+    cut = min(range(1, len(groups)), key=lambda i: max(sum(rows[:i]), sum(rows[i:])))
+    return [groups[:cut], groups[cut:]]
 
 
 def _set_flag(widget: QWidget, name: str, value: bool) -> None:
@@ -377,7 +390,6 @@ class MainWindow(QMainWindow):
         popup = QFrame(self.centralWidget())
         popup.setObjectName("popup")
         popup.setStyleSheet(_POPUP_STYLE)
-        popup.setFixedWidth(POPUP_WIDTH)
         shadow = QGraphicsDropShadowEffect(popup)
         shadow.setBlurRadius(28)
         shadow.setOffset(-6, 0)
@@ -417,16 +429,30 @@ class MainWindow(QMainWindow):
     def _build_popup_body(self, sec: dict) -> QWidget:
         body = QWidget()
         body.setObjectName("popBody")
-        lines = QVBoxLayout(body)
-        lines.setContentsMargins(0, 2, 0, 0)
-        lines.setSpacing(3)
+        row = QHBoxLayout(body)
+        row.setContentsMargins(0, 2, 0, 0)
+        row.setSpacing(14)
         self._popup_buttons = {}
+        columns = _popup_columns(sec)
+        body.setProperty("wide", len(columns) > 1)
+        for index, groups in enumerate(columns):
+            if index:
+                line = QFrame()
+                line.setFixedWidth(1)
+                line.setStyleSheet(f"background:{BORDER};")
+                row.addWidget(line)
+            row.addLayout(self._popup_column(groups), 1)
         if sec["coming_soon"]:
             empty = QLabel("الشاشات بتاعة القسم ده هتتضاف في المراحل الجاية.")
             empty.setObjectName("popEmpty")
             empty.setWordWrap(True)
-            lines.addWidget(empty)
-        for group in sec["groups"]:
+            row.itemAt(0).layout().insertWidget(0, empty)
+        return body
+
+    def _popup_column(self, groups: list[dict]) -> QVBoxLayout:
+        lines = QVBoxLayout()
+        lines.setSpacing(3)
+        for group in groups:
             if group["title"]:
                 sub = QLabel(f"{group['icon']}  {group['title']}".strip())
                 sub.setObjectName("popSub")
@@ -444,7 +470,7 @@ class MainWindow(QMainWindow):
                 lines.addWidget(button)
                 self._popup_buttons[item["key"]] = button
         lines.addStretch(1)
-        return body
+        return lines
 
     def _place_popup(self) -> None:
         popup, central = self._popup, self.centralWidget()
@@ -452,8 +478,10 @@ class MainWindow(QMainWindow):
             return
         rail = self._rail.geometry()
         # جنب الشريط من الناحية التانية (الشريط يمين ← القائمة على شماله)، بطول الشباك.
-        x = rail.x() - POPUP_WIDTH if rail.center().x() > central.width() // 2 else rail.right() + 1
-        popup.setGeometry(QRect(x, 0, POPUP_WIDTH, central.height()))
+        width = POPUP_WIDE if self._popup_scroll.widget().property("wide") else POPUP_WIDTH
+        x = rail.x() - width if rail.center().x() > central.width() // 2 else rail.right() + 1
+        popup.setFixedWidth(width)
+        popup.setGeometry(QRect(x, 0, width, central.height()))
 
     def show_popup(self, section_id: str) -> None:
         sec = self._by_id.get(section_id)
@@ -590,6 +618,8 @@ class MainWindow(QMainWindow):
         result = super().event(event)
         if event.type() == QEvent.WindowDeactivate and self._popup is not None:
             self.close_popup()
+        elif event.type() == QEvent.WindowActivate:                   # رجع للرئيسية ← القسم مايفضلش منوّر
+            self._highlight(HOME)
         return result
 
     # ---- التلوين -----------------------------------------------------------
