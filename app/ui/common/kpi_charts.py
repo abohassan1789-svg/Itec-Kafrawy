@@ -385,13 +385,14 @@ class BarList(QWidget):
         self.grid.setColumnStretch(1, 6)
         self.rows: list[tuple[QLabel, Bar, QLabel]] = []
 
-    def set_rows(self, rows, color: str) -> None:  # noqa: ANN001 - (الاسم، القيمة)
+    def set_rows(self, rows, color: str, most=None) -> None:  # noqa: ANN001 - (الاسم، القيمة)
+        """``most`` = القيمة اللي بتملا الشريط لو السطور دي صفحة من أكتر."""
         for widget in (w for row in self.rows for w in row):
             self.grid.removeWidget(widget)
             widget.hide()
             widget.deleteLater()
         self.rows = []
-        most = max((abs(value) for _name, value in rows), default=0) or 1
+        most = most or max((abs(value) for _name, value in rows), default=0) or 1
         for i, (name, value) in enumerate(rows):
             title = label(name, "#182334", 13, False)
             title.setWordWrap(True)

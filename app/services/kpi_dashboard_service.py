@@ -8,7 +8,7 @@
   (الصفحة بتتجاب من القاعدة لوحدها)، والأرصدة والأرباح والمخزون سطورها كلها معانا من الأول.
 * ``overview`` = الكروت وبعدها رسم الشاشة الشهري (``CHART``) من نفس اللقطة، و``monthly`` = رسم كارت واحد. تقسيم الإيراد
   (``parts``) وأكبر الأرصدة (``top``) بيطلعوا مع كروتهم نفسها، وشهور الفترة من الكارت ← مفيش رقم بيتحسب مرتين.
-* كل شاشة في اللوحة ليها service بصلاحيتها ورسمها: ``KpiDashboardService`` و``KpiMapService``.
+* كل شاشة في اللوحة ليها service بصلاحيتها ورسمها: ``KpiDashboardService`` و``KpiMapService`` و``KpiOrdersService``.
 * النصوص اللي بتظهر في الشاشة بالعربية الفصحى (طلب المستخدم 2026-12-23).
 """
 from __future__ import annotations
@@ -239,12 +239,7 @@ class KpiDashboardService:
             return dict(value=rows[0]["total"] or ZERO if rows else ZERO,
                         top=[(f"{r['code']} — {r['name']}", r["balance"]) for r in rows])
         if key == "profits":
-            lines = self._profit_lines(tx, f, orders)
-            totals = profitability.summarize(lines)
-            parts = dict(goods=totals["cogs"] + totals["buy"], expenses=totals["direct"] + totals["shared"],
-                         profit=totals["profit"])          # مجموعهم = الإيراد
-            return dict(value=totals["profit"], net=totals["revenue"], margin=totals["margin"], parts=parts,
-                        count=len({line["project_id"] for line in lines}))
+            return self._profit_card(self._profit_lines(tx, f, orders))
         result = StockValuationService.calculate(*repository.stock(tx, end))
         units: dict[int, dict] = {}            # الكميات لكل وحدة لوحدها: جمع القطعة على المتر مالوش معنى
         for row in result["rows"]:
@@ -256,6 +251,14 @@ class KpiDashboardService:
     @staticmethod
     def _party(key: str, f: KpiFilters) -> int | None:
         return f.customer_id if "customer_id" in CARDS[key].filters else f.supplier_id
+
+    @staticmethod
+    def _profit_card(lines) -> dict[str, Any]:
+        totals = profitability.summarize(lines)
+        parts = dict(goods=totals["cogs"] + totals["buy"], expenses=totals["direct"] + totals["shared"],
+                     profit=totals["profit"])              # مجموعهم = الإيراد
+        return dict(value=totals["profit"], net=totals["revenue"], margin=totals["margin"], parts=parts,
+                    count=len({line["project_id"] for line in lines}))
 
     def _profit_lines(self, tx, f, orders) -> list[dict]:
         lines = self.repository.profits(tx, f.date_from, f.date_to, f.customer_id, orders)
@@ -386,19 +389,26 @@ class KpiDashboardService:
 
     def _profit_rows(self, tx, _key, f, orders):
         lines = self._profit_lines(tx, f, orders)
+        totals = self._profit_amounts(lines)
+        return self._order_rows(tx, lines), totals, totals["profit"]
+
+    def _order_rows(self, tx, lines) -> list[dict[str, Any]]:
+        """سطر لكل أمر، الأعلى ربحًا الأول (المتساويين بترتيب الكود). ``engineer`` زي ما هو مكتوب على الأمر،
+        و``engineer_id`` و``engineer_name`` = اختياره في خانة الفلتر (``None`` لو من غير مهندس)."""
         groups: dict[int, list[dict]] = {}
         for line in lines:
             groups.setdefault(line["project_id"], []).append(line)
         engineers = self.repository.order_engineers(tx, groups)
         rows = []
         for order_id, own in groups.items():
-            p = own[0]
-            rows.append(dict(order=f"{p['code']} — {p['name']}", engineer=engineers.get(order_id),
+            p, engineer = own[0], engineers[order_id]
+            rows.append(dict(project_id=order_id, code=p["code"], name=p["name"], order=f"{p['code']} — {p['name']}",
+                             engineer=engineer["name"], engineer_name=engineer["engineer"],
+                             engineer_id=engineer["engineer_id"] if engineer["name"] is not None else None,
                              party=p["customer"] if p["customer_id"] is not None else None, **self._profit_amounts(own)))
         rows.sort(key=lambda r: r["order"])
         rows.sort(key=lambda r: -r["profit"])
-        totals = self._profit_amounts(lines)
-        return rows, totals, totals["profit"]
+        return rows
 
     @staticmethod
     def _profit_amounts(lines) -> dict[str, Any]:
@@ -416,3 +426,45 @@ class KpiMapService(KpiDashboardService):
 
     PERM = "dashboard.kpi_map"
     CHART = ("cash", VOUCHERS)
+
+
+class KpiOrdersService(KpiDashboardService):
+    """«أوامر التوريد والمهندسون»: كارت الأرباح أول كارت، ومعاه من نفس سطوره ربح كل مهندس (``engineers``) وجدول
+    الأوامر (``orders``) ← مفيش استعلام تاني ليهم.
+
+    المهندسين بفلتر العميل والتاريخين بس، والجدول بيزوّد المهندس المختار ← الاختيار من أي واحد فيهم مابيفضّيش الباقي."""
+
+    PERM = "dashboard.kpi_orders"
+    CHART = ("", ())                           # الجدول مكان الرسم الشهري، وبييجي مع كارته
+
+    @staticmethod
+    def allowed() -> tuple[str, ...]:
+        return tuple(sorted(KpiDashboardService.allowed(), key=lambda key: key != "profits"))
+
+    def _value(self, tx, key, f, orders, trades=None) -> dict[str, Any]:
+        if key != "profits":
+            return super()._value(tx, key, f, orders, trades)
+        lines = self._profit_lines(tx, f, None)
+        theirs = orders if f.project_id is None else self.repository.orders(tx, None, f.engineer)
+        rows = self._order_rows(tx, lines)
+        return self._profit_card(self._within(lines, orders)) | dict(
+            engineers=self._engineers(rows),
+            orders=dict(rows=self._within(rows, theirs), totals=self._profit_amounts(self._within(lines, theirs))))
+
+    @staticmethod
+    def _within(rows: list[dict], orders: list[int] | None) -> list[dict]:
+        if orders is None:
+            return rows
+        wanted = set(orders)
+        return [row for row in rows if row["project_id"] in wanted]
+
+    @staticmethod
+    def _engineers(rows) -> list[dict[str, Any]]:
+        """ربح كل مهندس وعدد أوامره، الأعلى الأول (``id`` فاضي = الأوامر اللي من غير مهندس)."""
+        out: dict[int | None, dict] = {}
+        for row in rows:
+            key = row["engineer_id"]
+            engineer = out.setdefault(key, dict(id=key, name=row["engineer_name"], profit=ZERO, count=0))
+            engineer["profit"] += row["profit"]
+            engineer["count"] += 1
+        return sorted(out.values(), key=lambda e: (-e["profit"], e["name"] or ""))

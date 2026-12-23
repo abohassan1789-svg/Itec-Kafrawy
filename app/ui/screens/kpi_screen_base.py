@@ -43,7 +43,7 @@ GAP, MARGIN = 10, 16
 NARROW = 760                                    # أضيق من كده: خانات البحث عمودين بدل 4
 DATES = ("من تاريخ", "إلى تاريخ")
 UNITS_SHOWN = 4
-NO_ENGINEER = 0
+NO_ENGINEER, WITHOUT_ENGINEER = 0, "بلا مهندس مبيعات"
 VIA_ORDER = "عن طريق أمر التوريد"
 PLURALS = {"customer_id": "العملاء", "supplier_id": "الموردون", "engineer": "مهندسو المبيعات",
            "project_id": "أوامر التوريد"}
@@ -100,7 +100,7 @@ class FilterEdit(PartyEdit):
         super().__init__("الكل", lambda row_id: service.options(name, row_id), PLURALS[name], include_inactive=True,
                          columns=(("orders", "عدد الأوامر"), ("name", FILTERS[name])) if engineer else
                                  (("code", "الكود"), ("name", FILTERS[name])),
-                         extras=[(NO_ENGINEER, "بلا مهندس مبيعات")] if engineer else (),
+                         extras=[(NO_ENGINEER, WITHOUT_ENGINEER)] if engineer else (),
                          label=(lambda r: r["name"]) if engineer else None)
         self.set_party(None)
         self.setAccessibleName(FILTERS[name])
@@ -245,15 +245,20 @@ class KpiCard(QFrame):
 
 
 def rearrange(grid: QGridLayout, widgets: list[QWidget], columns: int, fixed: tuple[int, ...] = (),
-              fill: bool = False) -> None:
-    """نفس العناصر على عدد أعمدة تاني. ``fixed`` = أعمدة بعرض محتواها · ``fill`` = الأخير بيكمّل صفّه."""
+              fill: bool = False, lead: int = 1) -> None:
+    """نفس العناصر على عدد أعمدة تاني. ``fixed`` = أعمدة بعرض محتواها · ``fill`` = الأخير بيكمّل صفّه ·
+    ``lead`` = عرض أول عنصر بالأعمدة."""
     for widget in widgets:
         grid.removeWidget(widget)
     for i in range(max(columns, grid.columnCount())):
         grid.setColumnStretch(i, int(i < columns and i not in fixed))
+    at = 0
     for i, widget in enumerate(widgets):
+        row, column = divmod(at, columns)
         last = fill and i == len(widgets) - 1
-        grid.addWidget(widget, i // columns, i % columns, 1, columns - i % columns if last else 1)
+        span = columns - column if last else min(lead, columns) if i == 0 else 1
+        grid.addWidget(widget, row, column, 1, span)
+        at += span
 
 
 class KpiScreen(QWidget):

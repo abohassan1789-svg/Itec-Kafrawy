@@ -1,7 +1,7 @@
-"""قياس شاشات لوحة المؤشرات («المؤشرات الإجمالية»، ومع ``map`` «خريطة البضاعة والنقدية») على قاعدة الاختبار
-(قراية بس): أول كارت وكل الكروت والرسوم، وأطول وقفة، والإلغاء.
+"""قياس شاشات لوحة المؤشرات («المؤشرات الإجمالية»، ومع ``map`` «خريطة البضاعة والنقدية»، ومع ``orders``
+«أوامر التوريد والمهندسون») على قاعدة الاختبار (قراية بس): أول كارت وكل الكروت والرسوم، وأطول وقفة، والإلغاء.
 
-    PYTHONUTF8=1 py -3.11 perf_tests/check_kpi_screen.py [map]
+    PYTHONUTF8=1 py -3.11 perf_tests/check_kpi_screen.py [map | orders]
 
 «أول فتح» = أول شاشة في البروسيس · «تكرار» = نفس الشاشة بـ F5. مابيطبعش أي أسماء.
 """
@@ -22,6 +22,7 @@ from app.ui.common import kpi_feed  # noqa: E402
 from app.ui.common.theme import apply_app_theme  # noqa: E402
 from app.ui.screens.kpi_dashboard_screen import KpiDashboardScreen  # noqa: E402
 from app.ui.screens.kpi_map_screen import KpiMapScreen  # noqa: E402
+from app.ui.screens.kpi_orders_screen import KpiOrdersScreen  # noqa: E402
 
 qt = QApplication([])
 apply_app_theme(qt)
@@ -52,7 +53,8 @@ def show(name, got):
 
 
 start = perf_counter()
-screen = (KpiMapScreen if "map" in sys.argv else KpiDashboardScreen)(today=TODAY)
+SCREENS = {"map": KpiMapScreen, "orders": KpiOrdersScreen}
+screen = SCREENS.get(sys.argv[-1], KpiDashboardScreen)(today=TODAY)
 screen.resize(1366, 700)
 screen.show()
 qt.processEvents()
@@ -72,6 +74,14 @@ start = perf_counter()
 screen.chips["السنة الحالية"].click()
 show("السنة الحالية · أول مرة", measure(screen, start))
 repeat("السنة الحالية")
+if screen.POOL == "orders":                      # الضغط على أول مهندس وأول أمر في الجدول
+    for name in ("engineers", "orders"):
+        panel, start = screen.panels[name], perf_counter()
+        print(f"{name}: {len(panel.rows):,} سطر")
+        panel.picked.emit(panel.page_rows[0])
+        show(f"السنة + ضغطة {name}", measure(screen, start))
+    for name in ("engineer", "project_id"):
+        screen.edits[name].set_party(None)
 for name, edit in screen.edits.items():
     start = perf_counter()
     rows = screen.service.options(name)

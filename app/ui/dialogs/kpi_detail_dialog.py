@@ -108,6 +108,8 @@ def cell_text(key: str, value) -> str:  # noqa: ANN001
 class DetailTable(QWidget):
     """جدول الصفحة وتحته صف الإجمالي ثابت: نفس الأعمدة بنفس عرضها، وبيتحرك معاه بالعرض."""
 
+    LEAST = WRAPS                                # أقل عرض لأعمدة الكلام
+
     def __init__(self, columns: list[tuple[str, str]]) -> None:
         super().__init__()
         self.columns = columns
@@ -203,7 +205,7 @@ class DetailTable(QWidget):
                 widths[c] += spare * widths[c] // words
             widths[wraps[0]] += room - sum(widths)
         else:
-            give = {c: max(0, widths[c] - WRAPS[self.columns[c][0]]) for c in wraps}
+            give = {c: max(0, widths[c] - self.LEAST[self.columns[c][0]]) for c in wraps}
             need, can = -spare, sum(give.values())
             for c, most in give.items():
                 widths[c] -= most if need >= can else -(-need * most // can)

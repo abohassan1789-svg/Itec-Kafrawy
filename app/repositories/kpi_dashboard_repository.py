@@ -204,5 +204,12 @@ class KpiDashboardRepository:
         return profitability.ProjectProfitabilityRepository(tx).lines(start, end, None, customer_id, orders=orders)
 
     def order_engineers(self, tx, ids):
-        return {r["id"]: r["sales_engineer"] for r in tx.fetch_all(
-            "SELECT id, sales_engineer FROM acc.projects WHERE id = ANY(%s::int[])", [list(ids)])}
+        """لكل أمر: ``name`` المهندس زي ما هو مكتوب عليه، و``engineer_id`` و``engineer`` = رقمه واسمه في خانة الفلتر
+        (نفس صفوف ``ProjectProfitabilityRepository.engineers``)."""
+        key = profitability.engineer_key("sales_engineer")
+        return {r["id"]: r for r in tx.fetch_all(f"""
+            SELECT * FROM (
+                SELECT id, sales_engineer AS name, min(id) OVER (PARTITION BY {key}) AS engineer_id,
+                       first_value(sales_engineer) OVER (PARTITION BY {key} ORDER BY id DESC) AS engineer
+                  FROM acc.projects) p
+             WHERE id = ANY(%s::int[])""", [list(ids)])}
