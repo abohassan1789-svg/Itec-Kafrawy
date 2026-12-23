@@ -99,7 +99,7 @@ app/
  │                         auth_service (دخول/خروج/المدير الافتراضي) · user_service · audit_service
  │                         navigation_service (شجرة القائمة حسب الصلاحيات — القسم الفاضي «قريباً»)
  └─ ui/
-     ├─ common/            theme (كل الألوان من Hr GAD) · loading_splash · no_wheel
+     ├─ common/            theme (كل الألوان من Hr GAD) · loading_splash · no_wheel · layout_guard
      ├─ common/ +          permission_tree (محرر صلاحيات المجموعة: شجرة + خانات الشاشة المختارة + 🔑)
      │                     override_matrix (مصفوفة تخصيص المستخدم: الفعلية بالألوان، الضغط بيلف وراثة/سماح/منع)
      │                     user_header (صورة + اسم + مهنة | الساعة) · home_page (لوجو ITEC في النص + A-H CODE تحت شمال)

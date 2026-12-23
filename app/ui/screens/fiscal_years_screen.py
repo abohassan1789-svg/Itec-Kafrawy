@@ -248,7 +248,7 @@ class FiscalYearsScreen(BaseScreen):
                     font.setBold(True)
                     item.setFont(font)
                 # بعد ما الشاشة تترسم (قبلها الـ scroll مالوش أثر)
-                QTimer.singleShot(0, lambda row=r, v=self._periods_version: self._scroll_period(row, v))
+                QTimer.singleShot(0, self, lambda row=r, v=self._periods_version: self._scroll_period(row, v))
 
     def _scroll_period(self, row: int, version: int) -> None:
         item = self.periods_table.item(row, 0)
