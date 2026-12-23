@@ -73,7 +73,13 @@ class ProjectProfitabilityService:
         self.require_access()
         return self.repository.customers(customer_id)
 
-    def report(self, date_from, date_to, *, status=None, customer_id=None, keyword="", outcome=None, sort="profit"):
+    def engineers(self, row_id=None):
+        """مهندسين المبيعات المكتوبين على الأوامر (وقت البحث بس)."""
+        self.require_access()
+        return self.repository.engineers(row_id)
+
+    def report(self, date_from, date_to, *, status=None, customer_id=None, engineer=None, keyword="", outcome=None,
+               sort="profit"):
         self.require_access()
         if not date_from or not date_to or date_from > date_to:
             raise BusinessError("تاريخ البداية لازم يكون قبل النهاية أو نفس اليوم.")
@@ -82,7 +88,7 @@ class ProjectProfitabilityService:
             raise BusinessError("راجع اختيارات الحالة والنتيجة والترتيب.")
         query = _search(keyword.strip())
         groups = {}
-        for line in self.repository.lines(date_from, date_to, status, customer_id):
+        for line in self.repository.lines(date_from, date_to, status, customer_id, engineer):
             if query and query not in _search(" ".join(line[k] or "" for k in ("code", "name", "customer", "customer_code"))):
                 continue
             key = bucket(line)
@@ -105,4 +111,5 @@ class ProjectProfitabilityService:
             rows.sort(key=lambda r: (r[sort] is not None, r[sort] or ZERO), reverse=True)
         lines = [line for row in rows for line in row["lines"]]
         return dict(rows=rows, counts=counts, lines=lines, date_from=date_from, date_to=date_to,
-                    keyword=keyword, outcome=outcome, status=status, customer_id=customer_id, **summarize(lines))
+                    keyword=keyword, outcome=outcome, status=status, customer_id=customer_id, engineer=engineer,
+                    **summarize(lines))

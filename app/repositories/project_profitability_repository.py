@@ -1,6 +1,11 @@
 """سطور الربحية بالجنيه من نفس نطاق قائمة الدخل، وبُعد الأمر على السطر نفسه."""
 
 
+def _engineer_key(value):
+    """الاسم بيتكتب بالإيد ← «أحمد» و«احمد» نفس المهندس (زي بحث الشاشة)."""
+    return f"lower(translate({value}, 'أإآ', 'ااا'))"
+
+
 class ProjectProfitabilityRepository:
     def __init__(self, db):
         self.db = db
@@ -14,9 +19,27 @@ class ProjectProfitabilityRepository:
              ORDER BY c.name_ar, c.code
         """, {"id": customer_id})
 
-    def lines(self, date_from, date_to, status, customer_id):
+    def engineers(self, row_id=None):
+        """أسماء «مهندس المبيعات» المكتوبة على الأوامر (بآخر كتابة للاسم) — ``id`` = أول أمر عليه الاسم."""
+        return self.db.fetch_all(f"""
+            SELECT * FROM (
+                SELECT min(p.id) AS id, '' AS code, (array_agg(p.sales_engineer ORDER BY p.id DESC))[1] AS name,
+                       count(*) AS orders
+                  FROM acc.projects p
+                 WHERE p.sales_engineer IS NOT NULL
+                 GROUP BY {_engineer_key("p.sales_engineer")}) e
+             WHERE %(id)s::int IS NULL OR e.id = %(id)s
+             ORDER BY e.name
+        """, {"id": row_id})
+
+    def lines(self, date_from, date_to, status, customer_id, engineer=None):
+        """``engineer``: ``None`` = الكل · فاضي = الأوامر اللي من غير مهندس.
+
+        شرطه بيتضاف لما يتختار بس: لو فضل ``IS NULL OR`` في «الكل» القاعدة بتختار خطة أبطأ مع التكرار."""
+        by_engineer = "" if engineer is None else (
+            f"""AND {_engineer_key("coalesce(p.sales_engineer, '')")} = {_engineer_key("%(engineer)s::text")}""")
         # استعلام واحد للملخص والتفاصيل. الربط برأس المصروف فقط، لأن القيد متوزّع بالفعل.
-        return self.db.fetch_all("""
+        return self.db.fetch_all(f"""
             SELECT p.id AS project_id, p.code, p.name, p.status, p.customer_id,
                    coalesce(c.name_ar, 'بدون عميل') AS customer, c.code AS customer_code,
                    e.entry_date, e.entry_no, e.source_type, e.source_no, x.alloc_mode,
@@ -33,5 +56,7 @@ class ProjectProfitabilityRepository:
                AND e.source_type IS DISTINCT FROM 'year_closing'
                AND (%(status)s::text IS NULL OR p.status = %(status)s)
                AND (%(customer)s::int IS NULL OR coalesce(p.customer_id, 0) = %(customer)s)
+               {by_engineer}
              ORDER BY e.entry_date, e.id, l.line_no
-        """, {"start": date_from, "end": date_to, "status": status, "customer": customer_id})
+        """, {"start": date_from, "end": date_to, "status": status, "customer": customer_id,
+              "engineer": engineer})

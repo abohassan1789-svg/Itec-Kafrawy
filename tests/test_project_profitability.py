@@ -211,3 +211,66 @@ def test_screen_details_filters_pages_and_exports(env, qapp, monkeypatch, tmp_pa
         s.close()
         s.deleteLater()
         qapp.processEvents()
+
+
+def test_sales_engineer_search(env, qapp, monkeypatch, tmp_path):
+    """فلتر «مهندس المبيعات»: الأسماء المكتوبة على الأوامر، بتتحمّل وقت البحث بس، و«أحمد» = «احمد»."""
+    from app.ui.dialogs import lookup_dialog
+    from app.ui.screens import project_profitability_screen as screen
+
+    setup_orders(env)
+    db = env["db"]
+    for code, name in (("Itec-901", "أحمد اختبار"), ("Itec-902", "احمد اختبار"), ("Itec-903", "منى اختبار")):
+        db.execute("UPDATE acc.projects SET sales_engineer = %s WHERE code = %s", [name, code])
+    svc = ProjectProfitabilityService(db)
+    rows = svc.engineers()
+    assert [(r["name"], r["orders"]) for r in rows] == [("احمد اختبار", 2), ("منى اختبار", 1)]
+    assert svc.engineers(rows[1]["id"]) == [rows[1]]
+    codes = lambda **kw: [r["code"] for r in svc.report(Y0, Y1, sort="code", **kw)["rows"]]  # noqa: E731
+    assert codes(engineer="أحمد اختبار") == codes(engineer="احمد اختبار") == ["Itec-901", "Itec-902"]
+    assert codes(engineer="") == ["PRJ-I"] and len(codes()) == 4 and codes(engineer="حد تاني") == []
+    assert codes(engineer="منى اختبار", status="open") == []
+    check_profit(db, svc.report(Y0, Y1, engineer="منى اختبار"))
+
+    loads = []
+    original = svc.engineers
+    monkeypatch.setattr(svc, "engineers", lambda *a: loads.append(a) or original(*a))
+    s = screen.ProjectProfitabilityScreen(svc, today=Y1)
+    try:
+        assert not loads and s.engineer_edit.text() == "كل المهندسين" and len(s.result["rows"]) == 4
+        assert not isinstance(s.engineer_edit, screen.QComboBox) and s.engineer_edit.completer() is None
+        s.engineer_edit.setText("منى")
+        s.engineer_edit.editingFinished.emit()                                          # مطابق واحد ← بيتختار
+        assert loads and s.engineer_edit.text() == "منى اختبار"
+        assert [r["code"] for r in s.result["rows"]] == ["Itec-903"]
+        opened = []
+
+        def pick(dialog):
+            opened.append(dialog)
+            dialog.selected_id = rows[0]["id"]
+            return True
+
+        monkeypatch.setattr(lookup_dialog.LookupDialog, "exec", pick)
+        s.engineer_find.click()                                                          # 🔍 ← نافذة البحث
+        assert opened and {r["code"] for r in s.result["rows"]} == {"Itec-901", "Itec-902"}
+        path = tmp_path / "engineer.xlsx"
+        monkeypatch.setattr(screen.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+        s.export_button.click()
+        book = load_workbook(path)
+        assert ("مهندس المبيعات", "احمد اختبار") in [r[:2] for r in book.active.iter_rows(values_only=True)]
+        book.close()
+        assert s._make_print_request().filters["engineer"] == "احمد اختبار"
+        s.refresh_screen()
+        assert len(s.result["rows"]) == 2                                                # «تحديث» مابيضيّعش الاختيار
+        s.engineer_edit.setText("مهندس مش موجود")
+        s.engineer_edit.editingFinished.emit()
+        with pytest.raises(BusinessError, match="مهندس المبيعات"):
+            s._make_print_request()
+        s.reset()
+        assert s.engineer_edit.text() == "كل المهندسين" and len(s.result["rows"]) == 4
+        s.engineer_edit.set_value(screen.NO_ENGINEER)
+        assert [r["code"] for r in s.result["rows"]] == ["PRJ-I"]
+    finally:
+        s.close()
+        s.deleteLater()
+        qapp.processEvents()

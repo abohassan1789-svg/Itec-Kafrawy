@@ -27,6 +27,8 @@ from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.ui.screens.valuation_report_base import fill_sheet, fill_table
 
 ALL_CUSTOMERS, NO_CUSTOMER = -1, 0
+ALL_ENGINEERS, NO_ENGINEER = -1, 0
+NO_ENGINEER_TEXT = "بدون مهندس مبيعات"
 AMOUNTS = {**BUCKETS, "cost": "إجمالي التكلفة", "profit": "ربح الفترة", "margin": "الهامش"}
 LINES = [("code", "أمر التوريد"), ("entry_no", "القيد"), ("entry_date", "التاريخ"),
          ("source_no", "المستند"), ("category", "البند"), ("account", "الحساب"),
@@ -64,6 +66,9 @@ def write_excel(path, result, columns):
         sheet.append(["النتيجة", OUTCOMES.get(result["outcome"], "الكل")])
         if result["customer_id"] is not None:
             sheet.append(["العميل", result["rows"][0]["customer"]])
+            sheet.cell(sheet.max_row, 2).data_type = "s"
+        if result["engineer"] is not None:
+            sheet.append(["مهندس المبيعات", result["engineer"] or NO_ENGINEER_TEXT])
             sheet.cell(sheet.max_row, 2).data_type = "s"
         if result["keyword"]:
             sheet.append(["البحث", result["keyword"]])
@@ -103,6 +108,8 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
     def _make_print_request(self):
         if self.customer_edit.currentData() is None:
             raise BusinessError("راجع اختيار العميل قبل الطباعة. اختار عميل من البحث أو اختار الكل.")
+        if self.engineer_edit.currentData() is None:
+            raise BusinessError("راجع اختيار مهندس المبيعات قبل الطباعة. اختار اسم من البحث أو اختار الكل.")
         service = type(self.service)
         return StatementRequest(
             settings=self.service.db.settings, service_type=service, load=service.report,
@@ -139,7 +146,14 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
                                        extras=[(ALL_CUSTOMERS, "كل العملاء"), (NO_CUSTOMER, "بدون عميل")],
                                        include_inactive=True)
         self.customer_edit.setAccessibleName("العميل")
-        self.customer_edit.value_changed.connect(self._on_customer)
+        self.customer_edit.value_changed.connect(self._on_choice)
+        self.engineer_edit = PartyEdit("اكتب اسم مهندس المبيعات…", self.service.engineers, "مهندسين المبيعات",
+                                       columns=[("orders", "عدد الأوامر"), ("name", "مهندس المبيعات")],
+                                       extras=[(ALL_ENGINEERS, "كل المهندسين"), (NO_ENGINEER, NO_ENGINEER_TEXT)],
+                                       label=lambda r: r["name"])
+        self.engineer_edit.setAccessibleName("مهندس المبيعات")
+        self.engineer_edit.value_changed.connect(self._on_choice)
+        self.engineer_find = self.engineer_edit.search_button()
         self.status_combo, self.outcome_combo, self.sort_combo = QComboBox(), QComboBox(), QComboBox()
         self.status_combo.addItem("كل الحالات", None)
         self.outcome_combo.addItem("كل النتائج", None)
@@ -157,6 +171,8 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
         filters.addWidget(self.query, 3)
         filters.addWidget(self.customer_edit, 2)
         filters.addWidget(self.customer_edit.search_button())
+        filters.addWidget(self.engineer_edit, 2)
+        filters.addWidget(self.engineer_find)
         for combo, label in ((self.status_combo, "الحالة"), (self.outcome_combo, "النتيجة"),
                              (self.sort_combo, "الترتيب")):
             combo.setAccessibleName(label)
@@ -200,7 +216,7 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
             self._clear_result()
             self.timer.start()
 
-    def _on_customer(self, value):
+    def _on_choice(self, value):
         if value is not None:
             self.run()
 
@@ -212,16 +228,24 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
         self._ready = False
         self.query.clear()
         self.customer_edit.set_party(ALL_CUSTOMERS)
+        self.engineer_edit.set_party(ALL_ENGINEERS)
         for combo in (self.status_combo, self.outcome_combo, self.sort_combo):
             combo.setCurrentIndex(0)
         self._ready = True
         self._set_period("year")
 
+    def _engineer(self):
+        """``None`` = الكل · فاضي = من غير مهندس · غير كده الاسم."""
+        row = self.engineer_edit.row()
+        if row is not None:
+            return row["name"]
+        return "" if self.engineer_edit.currentData() == NO_ENGINEER else None
+
     def filters(self):
         customer = self.customer_edit.currentData()
         return dict(date_from=_pydate(self.from_edit.date()), date_to=_pydate(self.to_edit.date()),
                     customer_id=None if customer == ALL_CUSTOMERS else customer, status=self.status_combo.currentData(),
-                    keyword=self.query.text(), outcome=self.outcome_combo.currentData(),
+                    engineer=self._engineer(), keyword=self.query.text(), outcome=self.outcome_combo.currentData(),
                     sort=self.sort_combo.currentData())
 
     def run(self):

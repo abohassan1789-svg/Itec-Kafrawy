@@ -95,7 +95,11 @@ def test_filters_sort_visibility_and_pending_search(screen, env):
     screen.outcome_combo.setCurrentIndex(screen.outcome_combo.findData(-1))
     text = preview(screen._make_preview(), env)
     assert all(v in text for v in ("بدون عميل", "مقفول", "خاسر", "902", "125.00"))
-    assert "0.00%" not in text and "توريدات" not in text
+    assert "0.00%" not in text and "توريدات" not in text and "مهندس المبيعات" not in text
+    env["db"].execute("UPDATE acc.projects SET sales_engineer = 'مهندس اختبار' WHERE code = 'Itec-902'")
+    screen.engineer_edit.set_value(screen.service.engineers()[0]["id"])
+    text = preview(screen._make_preview(), env)
+    assert "مهندس المبيعات" in text and "مهندس اختبار" in text and "125.00" in text
     screen.reset()
     screen.outcome_combo.setCurrentIndex(screen.outcome_combo.findData(0))
     text = preview(screen._make_preview(), env)
