@@ -92,6 +92,7 @@ class BaseScreen(QWidget):
     COLUMNS: list[Column] = []
     FORM_STRETCH, LIST_STRETCH = 11, 10
     EXIT_LAST = False              # True = «خروج» آخر زرار (بعد الأزرار الإضافية و«تصدير إكسل»)
+    SKIP_FIRST_LOAD = False        # True لحظة فتح تقرير بفلاتر جاهزة (لوحة المؤشرات) ← مايتحسبش بالافتراضي الأول
     VERSION_FIELD = "row_version"  # عمود الإصدار في السجل (Optimistic Locking — المرحلة 1ج)
 
     _timer: QTimer | None = None

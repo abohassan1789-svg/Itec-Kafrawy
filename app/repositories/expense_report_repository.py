@@ -156,7 +156,17 @@ class ExpenseReportRepository:
             ids = [r["id"] for r in x.fetch_all(
                 f"SELECT e.id FROM exp.expenses e WHERE {_WHERE} ORDER BY e.expense_date, e.id "
                 f"LIMIT %(lim)s OFFSET %(off)s", params | {"lim": limit, "off": offset})]
+        return self.rows(ids, ex)
+
+    def ids(self, params: dict[str, Any], ex: Executor | None = None) -> list[int]:
+        """أرقام كل المصروفات بشروط الإجماليات، الأحدث الأول (تفاصيل كارت لوحة المؤشرات بتاخد صفحاتها منها)."""
+        return self._x(ex).fetch_value(
+            f"SELECT array_agg(e.id ORDER BY e.expense_date DESC, e.id DESC) FROM exp.expenses e "
+            f"WHERE {self._where(params)}", params) or []
+
+    def rows(self, ids: list[int], ex: Executor | None = None) -> list[dict]:
+        """تفاصيل المصروفات دي بترتيب التقرير (التاريخ ثم الرقم)."""
         if not ids:
             return []
-        return x.fetch_all(f"SELECT x.* FROM ({_SELECT} WHERE e.id = ANY(%(ids)s::int[])) x "
-                           f"ORDER BY x.expense_date, x.id", {"ids": ids})
+        return self._x(ex).fetch_all(f"SELECT x.* FROM ({_SELECT} WHERE e.id = ANY(%(ids)s::int[])) x "
+                                    f"ORDER BY x.expense_date, x.id", {"ids": ids})

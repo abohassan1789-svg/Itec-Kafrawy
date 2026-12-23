@@ -137,7 +137,8 @@ class SalesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScreen):
         self.table.setToolTip("دبل كليك على السطر = يفتح الفاتورة / المرتجع / الإذن")
         self._ready = True
         self._load_choices()
-        self.refresh_list()
+        if not self.SKIP_FIRST_LOAD:
+            self.refresh_list()
 
     # ---- ⚙ الأعمدة ----------------------------------------------------------------
     def auto_hidden_columns(self) -> set[str]:

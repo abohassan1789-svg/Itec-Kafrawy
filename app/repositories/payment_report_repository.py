@@ -174,8 +174,18 @@ class PaymentReportRepository:
             ids = [r["id"] for r in x.fetch_all(
                 f"SELECT v.id FROM cash.supplier_payments v WHERE {_WHERE} AND (NOT %(adv)s OR {_ADVANCE} > 0) "
                 f"ORDER BY v.voucher_date, v.id LIMIT %(lim)s OFFSET %(off)s", params | {"lim": limit, "off": offset})]
+        return self.rows(ids, ex)
+
+    def ids(self, params: dict[str, Any], ex: Executor | None = None) -> list[int]:
+        """أرقام كل السندات بشروط الإجماليات، الأحدث الأول (تفاصيل كارت لوحة المؤشرات بتاخد صفحاتها منها)."""
+        return self._x(ex).fetch_value(
+            f"SELECT array_agg(v.id ORDER BY v.voucher_date DESC, v.id DESC) FROM cash.supplier_payments v "
+            f"WHERE {self._where(params)}", params) or []
+
+    def rows(self, ids: list[int], ex: Executor | None = None) -> list[dict]:
+        """تفاصيل السندات دي بترتيب التقرير (التاريخ ثم الرقم)."""
         if not ids:
             return []
-        return x.fetch_all(
+        return self._x(ex).fetch_all(
             f"SELECT x.*, x.amount_bs - x.alloc_base - x.advance AS fx_diff "
             f"FROM ({_SELECT} WHERE v.id = ANY(%(ids)s::int[])) x ORDER BY x.voucher_date, x.id", {"ids": ids})

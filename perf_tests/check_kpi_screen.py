@@ -32,13 +32,13 @@ def measure(screen, begin):
     loop, first, beats = QEventLoop(), [], [perf_counter()]
     pulse = QTimer(interval=5)
     pulse.timeout.connect(lambda: beats.append(perf_counter()))
-    screen.feed.card.connect(on_card := lambda _c: first.append(perf_counter() - begin))
+    screen.feed.result.connect(on_card := lambda _c: first.append(perf_counter() - begin))
     for signal in (screen.feed.done, screen.feed.failed):
         signal.connect(loop.quit)
     pulse.start()
     loop.exec()
     end = perf_counter()
-    screen.feed.card.disconnect(on_card)
+    screen.feed.result.disconnect(on_card)
     assert screen.notice.isHidden(), screen.notice.text()
     return first[0], end - begin, max(b - a for a, b in zip(beats, [*beats[1:], end]))
 

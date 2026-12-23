@@ -94,6 +94,9 @@ class PartyEdit(LookupEdit):
         row = row or self._one(value)
         self._put(value if row else None, row, emit=False)
 
+    def first_value(self) -> Any:
+        return super().first_value() if self._fetch is None else self._extras[0][0] if self._extras else None
+
     def reload(self) -> None:
         """«تحديث» (من غير إشارة): بيانات المختار من جديد — ولو اتمسح يرجع لأول اختيار ثابت («الكل»)."""
         self.set_party(self._value)

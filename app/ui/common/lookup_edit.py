@@ -54,6 +54,10 @@ class LookupEdit(QLineEdit):
     def set_value(self, value: Any) -> None:
         self._set(value, emit=True)
 
+    def first_value(self) -> Any:
+        """أول اختيار في القايمة («الكل» في فلاتر التقارير)."""
+        return self._rows[0][0] if self._rows else None
+
     def currentData(self) -> Any:  # noqa: N802 - نفس اسم QComboBox
         return self._value
 

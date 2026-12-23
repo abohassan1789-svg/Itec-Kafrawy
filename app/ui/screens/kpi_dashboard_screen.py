@@ -1,6 +1,8 @@
-"""لوحة المؤشرات ← المؤشرات الإجمالية (النموذج 1): الفلاتر وكروت الأرقام.
+"""لوحة المؤشرات ← المؤشرات الإجمالية (النموذج 1): الفلاتر وكروت الأرقام، والضغط على الكارت بيفتح تفاصيله.
 
 * الكروت بتتحسب في الخلفية (``KpiFeed``) وبتظهر كارت كارت، وأي تغيير في الفلاتر بيلغي الحساب اللي قبله.
+* الفلاتر صفّين (طلب المستخدم 2026-12-23): التاريخين والفترات السريعة، وتحتهم خانات البحث الأربعة بعرض الشاشة.
+  الاسم الأطول من خانته بينتهي بـ «…» وبيتكتب كامل في سطر الفلاتر.
 * عدد الأعمدة من عرض الشاشة نفسها (6 · 4 · 3 · 2) من غير سكرول أفقي.
 * كل النصوص اللي بتظهر هنا بالعربية الفصحى (طلب المستخدم 2026-12-23) ← الأخطاء بتتعرض في سطر جوه الشاشة بنصها هنا،
   مش بالرسائل المشتركة اللي بالعامية.
@@ -8,30 +10,27 @@
 from __future__ import annotations
 
 import datetime as dt
-import logging
 
-import psycopg
 from PySide6.QtCore import QEvent, QTimer, Qt, Signal
-from PySide6.QtGui import QShortcut
+from PySide6.QtGui import QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QDateEdit, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
+    QDateEdit, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QStyle,
+    QStyleOptionFrame, QVBoxLayout, QWidget,
 )
 
 from app.security.session import SESSION
-from app.services.errors import BusinessError
 from app.services.kpi_dashboard_service import CARDS, FILTERS, TRADE, KpiDashboardService, KpiFilters
 from app.ui.common.kpi_feed import KpiFeed
 from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import (
     BG_CONTENT, BORDER_CARD, GREEN, TEXT_MUTED, WARNING_BG, WARNING_TEXT, toolbar_button_style,
 )
+from app.ui.dialogs.kpi_detail_dialog import LOSS, VIA_ORDER_TIP, KpiDetailDialog, error_text
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.daily_summary_screen import BLUE, button, label, money
 from app.ui.screens.stock_report_base import NAVY
 
-logger = logging.getLogger(__name__)
-
-LOSS, ORANGE, OFF = "#AD1928", "#B45309", "#64748B"
+ORANGE, OFF = "#B45309", "#64748B"
 # بترتيب العرض في النموذج (ترتيب الحساب في الـ service: الأسرع الأول).
 LOOK = {"sales": ("🛒", GREEN), "sales_returns": ("↩️", GREEN), "purchases": ("📦", BLUE),
         "purchase_returns": ("↩️", BLUE), "receipts": ("📥", GREEN), "payments": ("📤", BLUE),
@@ -39,11 +38,11 @@ LOOK = {"sales": ("🛒", GREEN), "sales_returns": ("↩️", GREEN), "purchases
         "profits": ("📋", GREEN)}
 COLUMNS = (6, 4, 3, 2, 1)
 CARD_WIDTH, GAP, MARGIN = 255, 10, 16
-WIDE, NARROW = 1180, 760                        # الفلاتر: سطر واحد · 4 أعمدة · عمودين
+NARROW = 760                                    # أضيق من كده: خانات البحث عمودين بدل 4
+DATES = ("من تاريخ", "إلى تاريخ")
 UNITS_SHOWN = 4
 NO_ENGINEER = 0
 VIA_ORDER = "عن طريق أمر التوريد"
-VIA_ORDER_TIP = "يُحسب هذا الرقم من المستندات المرتبطة بأوامر التوريد فقط، ولا تدخل فيه المستندات التي بلا أمر."
 PLURALS = {"customer_id": "العملاء", "supplier_id": "الموردون", "engineer": "مهندسو المبيعات",
            "project_id": "أوامر التوريد"}
 
@@ -60,17 +59,6 @@ def periods(today: dt.date) -> dict[str, tuple[dt.date, dt.date]]:
     return {"الشهر الحالي": (today.replace(day=1), end), "آخر شهرين": (two, end), "آخر 3 أشهر": (three, end),
             "السنة الحالية": (dt.date(today.year, 1, 1), dt.date(today.year, 12, 31)),
             "السنة الماضية": (dt.date(today.year - 1, 1, 1), dt.date(today.year - 1, 12, 31))}
-
-
-def error_text(exc: BaseException) -> str:
-    if isinstance(exc, BusinessError):
-        return str(exc)
-    logger.error("لوحة المؤشرات", exc_info=exc)
-    if isinstance(exc, psycopg.errors.QueryCanceled):
-        return "استغرق الحساب وقتًا أطول من المسموح. اختر فترة أقصر أو أعد المحاولة."
-    if isinstance(exc, psycopg.OperationalError):
-        return "تعذّر الاتصال بقاعدة البيانات. تحقّق من اتصال الجهاز بالشبكة ثم اضغط «تحديث»."
-    return "حدث خطأ غير متوقّع. اضغط «تحديث» لإعادة المحاولة، وإن تكرّر الخطأ فأبلغ مسؤول النظام."
 
 
 def quantity(value) -> str:  # noqa: ANN001 - Decimal
@@ -120,6 +108,28 @@ class FilterEdit(PartyEdit):
         self.set_party(None)
         self.setAccessibleName(FILTERS[name])
 
+    def _shown_text(self) -> str:
+        """النص بعد ما ينتهي بـ «…» لو أطول من الخانة (وهي مش بتتكتب)."""
+        margins = self.textMargins()
+        clear = 30 if self.text() else 0         # مكان علامة المسح
+        room = self.width() - 26 - clear - margins.left() - margins.right()
+        return self.fontMetrics().elidedText(self.text(), Qt.ElideRight, max(20, room))
+
+    def is_cut(self) -> bool:
+        return bool(self.text()) and self._shown_text() != self.text()
+
+    def paintEvent(self, event) -> None:  # noqa: ANN001, N802 - Qt
+        if self.hasFocus() or not self.is_cut():
+            super().paintEvent(event)
+            return
+        option = QStyleOptionFrame()
+        self.initStyleOption(option)
+        painter = QPainter(self)
+        self.style().drawPrimitive(QStyle.PE_PanelLineEdit, option, painter, self)
+        painter.setPen(self.palette().text().color())
+        painter.drawText(self.rect().adjusted(12, 0, -12, 0), Qt.AlignVCenter | Qt.AlignRight | Qt.AlignAbsolute,
+                         self._shown_text())
+
     def choice(self):  # noqa: ANN201 - رقم · اسم المهندس (فاضي = بلا مهندس) · None = الكل
         value = self.currentData()
         if not self._extras or value is None:
@@ -161,18 +171,23 @@ class FilterEdit(PartyEdit):
 
 
 class KpiCard(QFrame):
+    clicked = Signal(str)                        # مفتاح الكارت: ضغطة ماوس أو Enter أو مسافة
+
     def __init__(self, key: str, title: str) -> None:
         super().__init__()
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setToolTip("عرض التفاصيل")
         self.key, self.title = key, title
         self.setObjectName("kpi")
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        icon, self.tone = LOOK[key]
+        self.icon, self.tone = LOOK[key]
         box = QVBoxLayout(self)
         box.setContentsMargins(13, 8, 13, 10)
         box.setSpacing(2)
         head = QHBoxLayout()
         head.setSpacing(7)
-        head.addWidget(label(icon, NAVY, 15))
+        head.addWidget(label(self.icon, NAVY, 15))
         self.heading = label(title, NAVY, 15)
         self.heading.setWordWrap(True)
         head.addWidget(self.heading, 1)
@@ -195,22 +210,33 @@ class KpiCard(QFrame):
                via: bool = False) -> None:
         self.off = off
         self.setStyleSheet(f"QFrame#kpi {{background:{'#EBEFF4' if off else 'white'};border:1px solid {BORDER_CARD};"
-                           f"border-top:4px solid {'#A9B5C2' if off else self.tone};border-radius:9px;}}")
+                           f"border-top:4px solid {'#A9B5C2' if off else self.tone};border-radius:9px;}}"
+                           f"QFrame#kpi:hover, QFrame#kpi:focus {{border-color:{OFF if off else self.tone};}}")
         self.number.setText(number)
         self.number.setStyleSheet(f"color:{color};font-size:22px;font-weight:800;background:transparent;")
         self.via.setVisible(via)
         self.detail.setText(detail_text)
         self.detail.setToolTip(tip)
         self.setAccessibleName(self.title)
-        self.setAccessibleDescription(detail_text)
+        self.setAccessibleDescription(f"{detail_text}. اضغط Enter لعرض التفاصيل.")
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: ANN001, N802 - Qt
+        if event.button() == Qt.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit(self.key)
+
+    def keyPressEvent(self, event) -> None:  # noqa: ANN001, N802 - Qt
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space) and not event.isAutoRepeat():
+            self.clicked.emit(self.key)
+        else:
+            super().keyPressEvent(event)
 
     def show_empty(self, text: str) -> None:
         """من غير رقم: لسه بيتحسب، أو الحساب مااكتملش."""
-        self.pending = True
+        self.pending, self.value = True, None
         self._paint("—", "#A9B5C2", text)
 
     def show_card(self, card: dict, filters: KpiFilters) -> None:
-        self.pending = False
+        self.pending, self.value = False, card["value"]
         text, tip = detail(card, filters)
         if not card["applies"]:
             self._paint("—", OFF, text, off=True)
@@ -246,6 +272,7 @@ class KpiDashboardScreen(QWidget):
         self.cards: dict[str, KpiCard] = {}
         self.edits: dict[str, FilterEdit] = {}
         self.filters: KpiFilters | None = None       # فلاتر الأرقام المعروضة أو اللي بتتحسب
+        self.dialog: KpiDetailDialog | None = None   # نافذة التفاصيل المفتوحة
         self._keys: set[str] | None = None           # الكروت المسموحة وقت البناء
         self._layout_key = None
         self._ready = False
@@ -255,7 +282,7 @@ class KpiDashboardScreen(QWidget):
         self.setObjectName("kpiDashboard")
         self.setStyleSheet(f"QWidget#kpiDashboard, QWidget#kpiBody {{background:{BG_CONTENT};}}")
         self.feed = KpiFeed(self.service.db.settings, self)
-        self.feed.card.connect(self._show_card)
+        self.feed.result.connect(self._show_card)
         self.feed.done.connect(self._finish)
         self.feed.failed.connect(self._fail)
         self.timer = QTimer(self, interval=250, singleShot=True)
@@ -323,6 +350,55 @@ class KpiDashboardScreen(QWidget):
         box.addLayout(row)
         return host
 
+    def _date_row(self, dates: list[QWidget]) -> QVBoxLayout:
+        """الصف الأول: التاريخين والفترات السريعة و«مسح الفلاتر» — والفترات بتنزل تحتهم لو العرض مايكفّيش."""
+        rows = QVBoxLayout()
+        rows.setSpacing(9)
+        self.date_line = QHBoxLayout()
+        self.date_line.setSpacing(12)
+        for field in dates:
+            self.date_line.addWidget(field)
+        self.chip_box = QWidget()
+        self.chip_grid = QGridLayout(self.chip_box)
+        self.chip_grid.setContentsMargins(0, 0, 0, 0)
+        self.chip_grid.setSpacing(7)
+        self.chips = {}
+        for text, period in periods(self.today).items():
+            chip = self.chips[text] = button(text, lambda _=False, p=period: self._set_period(*p), CHIP_STYLE)
+            chip.setCheckable(True)
+            chip.setFixedHeight(34)
+        self.clear_button = button("مسح الفلاتر", self.reset, toolbar_button_style("refresh"))
+        self.clear_button.setToolTip("العودة إلى آخر شهرين وكل الأطراف")
+        self.clear_button.setFixedHeight(40)
+        self.date_line.addStretch(1)
+        self.date_line.addWidget(self.clear_button, 0, Qt.AlignBottom)
+        self.date_rows = rows
+        rows.addLayout(self.date_line)
+        return rows
+
+    def _place_chips(self, width: int) -> None:
+        """``width`` = المتاح جوه لوحة الفلاتر. لو ضاق: خانات التاريخ والأزرار بمقاس أصغر الأول، عشان تفضل صف واحد."""
+        chips = list(self.chips.values())
+        for date_width, style in ((142, CHIP_STYLE), (128, CHIP_STYLE.replace("3px 12px", "3px 7px"))):
+            for edit in (self.from_edit, self.to_edit):
+                edit.setMinimumWidth(date_width)
+            for chip in chips:
+                chip.setStyleSheet(style)
+            hint = sum(chip.sizeHint().width() for chip in chips) + 7 * (len(chips) - 1)
+            fixed = 2 * date_width + self.clear_button.sizeHint().width()
+            beside = fixed + hint + 12 * 3 <= width
+            if beside:
+                break
+        self.date_line.removeWidget(self.chip_box)
+        self.date_rows.removeWidget(self.chip_box)
+        rearrange(self.chip_grid, chips, len(chips) if hint <= width else 3, tuple(range(len(chips))) if beside else ())
+        if beside:
+            self.date_line.insertWidget(len(DATES), self.chip_box, 0, Qt.AlignBottom)
+            self.chip_grid.setContentsMargins(0, 0, 0, 3)            # في نص ارتفاع خانة التاريخ
+        else:
+            self.date_rows.addWidget(self.chip_box)
+            self.chip_grid.setContentsMargins(0, 0, 0, 0)
+
     def _filter_panel(self) -> QFrame:
         frame = QFrame()
         frame.setObjectName("filters")
@@ -332,12 +408,11 @@ class KpiDashboardScreen(QWidget):
         outer.setSpacing(10)
         self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
         self.fields: dict[str, QWidget] = {}
-        for title, edit in (("من تاريخ", self.from_edit), ("إلى تاريخ", self.to_edit)):
+        for title, edit in zip(DATES, (self.from_edit, self.to_edit)):
             edit.setLayoutDirection(Qt.LeftToRight)      # قبل الصيغة: Qt بيعكس اليوم والسنة لو الخانة لسه من اليمين
             edit.setDisplayFormat("dd/MM/yyyy")
             edit.setCalendarPopup(True)
             edit.setKeyboardTracking(False)
-            edit.setMinimumWidth(142)
             edit.setAccessibleName(title)
             edit.dateChanged.connect(self._changed)
             self.fields[title] = self._field(title, edit)
@@ -347,23 +422,12 @@ class KpiDashboardScreen(QWidget):
             edit.rejected.connect(self._changed)
             edit.failed.connect(self._options_failed)
             self.fields[name] = self._field(FILTERS[name], edit, edit.search_button())
-        clear = button("مسح الفلاتر", self.reset, toolbar_button_style("refresh"))
-        clear.setToolTip("العودة إلى آخر شهرين وكل الأطراف")
-        self.fields["clear"] = self._field(" ", clear)
-        self.shown_fields = list(self.fields.values())
+        self.shown_fields = [self.fields[name] for name in FILTERS]
+        outer.addLayout(self._date_row([self.fields[name] for name in DATES]))
         self.filter_grid = QGridLayout()
         self.filter_grid.setHorizontalSpacing(12)
         self.filter_grid.setVerticalSpacing(9)
         outer.addLayout(self.filter_grid)
-        chips = QHBoxLayout()
-        chips.setSpacing(7)
-        self.chips = {}
-        for text, period in periods(self.today).items():
-            chip = self.chips[text] = button(text, lambda _=False, p=period: self._set_period(*p), CHIP_STYLE)
-            chip.setCheckable(True)
-            chips.addWidget(chip)
-        chips.addStretch(1)
-        outer.addLayout(chips)
         self.scope = label("", TEXT_MUTED, 13, False)
         self.scope.setWordWrap(True)
         outer.addWidget(self.scope)
@@ -382,8 +446,10 @@ class KpiDashboardScreen(QWidget):
             card.hide()
             card.deleteLater()
         self.cards = {key: KpiCard(key, CARDS[key].title) for key in LOOK if key in keys}
+        for card in self.cards.values():
+            card.clicked.connect(self.open_detail)
         names = self.service.filter_names() if keys else ()
-        self.shown_fields = [f for name, f in self.fields.items() if name not in FILTERS or name in names]
+        self.shown_fields = [self.fields[name] for name in FILTERS if name in names]
         for name, edit in self.edits.items():
             self.fields[name].setVisible(name in names)
             if name not in names:
@@ -401,13 +467,15 @@ class KpiDashboardScreen(QWidget):
         width = self.scroll.viewport().width()
         need = max((card.minimumSizeHint().width() for card in self.cards.values()), default=0)
         columns = min(columns_for(width, max(CARD_WIDTH, need)), max(1, len(self.cards)))
-        shown = self.shown_fields
-        across = len(shown) if width >= WIDE else 4 if width >= NARROW else 2
-        if self._layout_key == (columns, across, width >= WIDE):
-            return
-        self._layout_key = columns, across, width >= WIDE
-        rearrange(self.grid, list(self.cards.values()), columns, fill=True)
-        rearrange(self.filter_grid, shown, across, (0, 1, across - 1) if width >= WIDE else ())
+        across = min(4 if width >= NARROW else 2, max(1, len(self.shown_fields)))
+        inside = width - 2 * MARGIN - 30                                 # عرض لوحة الفلاتر من جوه
+        if self._layout_key != (columns, across, inside):
+            if (self._layout_key or ())[:2] != (columns, across):
+                rearrange(self.grid, list(self.cards.values()), columns, fill=True)
+                rearrange(self.filter_grid, self.shown_fields, across)
+            self._layout_key = columns, across, inside
+            self._place_chips(inside)
+        self._show_scope()
 
     # ---- الفلاتر ----------------------------------------------------------------
     def _set_period(self, start: dt.date, end: dt.date) -> None:
@@ -435,8 +503,7 @@ class KpiDashboardScreen(QWidget):
         f = self.current_filters()
         for text, period in periods(self.today).items():
             self.chips[text].setChecked(period == (f.date_from, f.date_to))
-        self.scope.setText(f"الحركات بين التاريخين · الأرصدة والمخزون حتى {f.date_to:%d/%m/%Y}" + (
-            " · تدخل المستندات المرتبطة بأوامر المهندس المختار فقط" if f.engineer is not None else ""))
+        self._show_scope()
         self._waiting()
         bad = [FILTERS[name] for name, edit in self.edits.items() if edit.bad]
         if bad:
@@ -444,6 +511,18 @@ class KpiDashboardScreen(QWidget):
             self._stop_with(f"القيمة المكتوبة في {names} غير محدّدة. اختر من نافذة البحث أو امسح الخانة.")
             return
         self.timer.start()
+
+    def _show_scope(self) -> None:
+        """سطر تحت الفلاتر: الأرقام دي على إيه، والأسماء اللي أطول من خاناتها كاملة."""
+        if not self._ready:
+            return
+        f = self.current_filters()
+        text = f"الحركات بين التاريخين · الأرصدة والمخزون حتى {f.date_to:%d/%m/%Y}"
+        if f.engineer is not None:
+            text += " · تدخل المستندات المرتبطة بأوامر المهندس المختار فقط"
+        cut = [f"{FILTERS[name]}: {edit.text()}" for name, edit in self.edits.items()
+               if edit.currentData() is not None and edit.is_cut()]
+        self.scope.setText(text + ("\n" + " · ".join(cut) if cut else ""))
 
     def _options_failed(self, exc: BaseException) -> None:
         self._say(f"تعذّر تحميل قائمة الاختيارات. {error_text(exc)}")
@@ -463,7 +542,7 @@ class KpiDashboardScreen(QWidget):
             return
         self.filters = self.current_filters()
         self._waiting()
-        self.feed.start(self.filters)
+        self.feed.start(lambda service, f=self.filters: service.cards(f))
 
     def _waiting(self) -> None:
         self._say("")
@@ -496,7 +575,38 @@ class KpiDashboardScreen(QWidget):
         self.notice.setText(text)
         self.notice.setVisible(bool(text))
 
+    # ---- تفاصيل الكارت --------------------------------------------------------------
+    def open_detail(self, key: str) -> None:
+        """بنفس فلاتر الرقم المعروض، ومن غير ما تستنى باقي الكروت."""
+        if self.dialog is not None or any(edit.bad for edit in self.edits.values()):
+            return
+        # الفلتر لسه متغيّر من لحظة ← الكروت كلها فاضية وهتتحسب بالجديد
+        filters = self.current_filters() if self.timer.isActive() or self.filters is None else self.filters
+        self.dialog = dialog = KpiDetailDialog(self.service, self.cards[key], filters, self._filter_names(), self)
+        dialog.drop.connect(self._drop_filters)
+        dialog.finished.connect(self._detail_closed)
+        dialog.open()
+
+    def _filter_names(self) -> dict[str, str]:
+        return {name: edit.text() for name, edit in self.edits.items() if edit.currentData() is not None}
+
+    def _drop_filters(self, names: tuple[str, ...]) -> None:
+        """زرار الكارت اللي ماينطبقش: يشيل الفلاتر اللي وقّفته من الشاشة نفسها ويعرض رقمه."""
+        for name in names:
+            self.edits[name].set_party(None)
+        self._changed()
+        self.dialog.load(self.current_filters(), self._filter_names())
+
+    def _detail_closed(self) -> None:
+        dialog, self.dialog = self.dialog, None
+        card = self.cards.get(dialog.key)
+        dialog.deleteLater()
+        if card is not None:
+            card.setFocus()
+
     def closeEvent(self, event) -> None:  # noqa: ANN001, N802 - Qt
+        if self.dialog is not None:
+            self.dialog.close()
         self.timer.stop()
         self.feed.stop()
         super().closeEvent(event)

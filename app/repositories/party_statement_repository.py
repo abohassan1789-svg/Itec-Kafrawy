@@ -170,6 +170,20 @@ class PartyStatementRepository(CashStatementRepository):
             return super().by_type(scope, date_from, date_to, statuses, net_transfers, ex)
         return [dict(t) for t in self._period(scope, date_from, date_to, statuses, ex)["types"]]
 
+    def balances(self, scope: Any, date_from: date, date_to: date, statuses: list[str],
+                 ex: Executor | None = None) -> list[dict]:
+        """سطر لكل طرف عليه رصيد أو حركة: ``opening`` (مدين − دائن قبل «من») · ``debit`` و``credit`` جوه الفترة.
+
+        المجموع = ``previous_balance`` لليوم اللي بعد «إلى» (تفاصيل كارت الأرصدة في لوحة المؤشرات)."""
+        return self._x(ex).fetch_all(
+            f"SELECT x.*, p.code, p.name_ar AS name FROM (SELECT l.{self.PARTY}_id AS id, "
+            "        coalesce(sum(l.debit - l.credit) FILTER (WHERE e.entry_date < %(f)s), 0) AS opening, "
+            "        coalesce(sum(l.debit) FILTER (WHERE e.entry_date >= %(f)s), 0) AS debit, "
+            "        coalesce(sum(l.credit) FILTER (WHERE e.entry_date >= %(f)s), 0) AS credit "
+            f" {_LINES} WHERE {self.SCOPE} AND e.status = ANY(%(st)s) AND e.entry_date <= %(t)s GROUP BY 1) x "
+            f"JOIN {self.TABLE} p ON p.id = x.id WHERE x.opening <> 0 OR x.debit <> 0 OR x.credit <> 0 ORDER BY p.code",
+            self._params(scope) | {"st": list(statuses), "f": date_from, "t": date_to})
+
     # ---- الاختيارات ------------------------------------------------------------------
     def holder(self, holder_id: int, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(f"SELECT h.* FROM ({HOLDERS[self.PARTY]}) h WHERE h.id = %s", [holder_id])

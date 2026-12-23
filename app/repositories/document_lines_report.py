@@ -140,6 +140,32 @@ class DocumentLinesRepository:
         return self._x(ex).fetch_all(
             f"SELECT * FROM ({' UNION ALL '.join(parts)}) x ORDER BY doc_date, kind_order, doc_id, line_no{page}", params)
 
+    # ---- سطر لكل مستند (تفاصيل كارت لوحة المؤشرات) ------------------------------------
+    def documents(self, params: dict[str, Any], ex: Executor | None = None) -> list[tuple[int, int]]:
+        """كل المستندات اللي ليها سطر مطابق، الأحدث الأول: ``(رقم النوع في KINDS، رقم المستند)`` — نفس عدد ``totals``."""
+        parts = [f"SELECT {n} AS kind, h.id, h.{k.day} AS day FROM {k.header} h WHERE EXISTS (SELECT FROM {k.lines} l, "
+                 f"inv.items it WHERE l.{k.key} = h.id AND it.id = l.item_id AND {self._where(k, params)})"
+                 for n, k in enumerate(self.KINDS)]
+        order = "ORDER BY day DESC, kind DESC, id DESC"
+        row = self._x(ex).fetch_one(f"SELECT array_agg(kind {order}) AS kinds, array_agg(id {order}) AS ids "
+                                    f"FROM ({' UNION ALL '.join(parts)}) x", params)
+        return list(zip(row["kinds"] or (), row["ids"] or ()))
+
+    def document_rows(self, documents: list[tuple[int, int]], ex: Executor | None = None) -> list[dict]:
+        """المستندات دي بنفس ترتيبها، ومبالغ كل واحد = مجموع سطوره بالجنيه (المرتجع بالسالب زي التقرير)."""
+        found = {}
+        for n, k in enumerate(self.KINDS):
+            ids = [doc_id for kind, doc_id in documents if kind == n]
+            if ids:
+                for row in self._x(ex).fetch_all(
+                        f"SELECT h.id, h.status, h.{k.day} AS doc_date, h.{k.number} AS doc_no, p.name_ar AS party, "
+                        f"       pj.code AS project_code, pj.name AS project_name, sum({k.sign}l.net_base) AS net, "
+                        f"       sum({k.sign}l.vat_base) AS vat, sum({k.sign}l.total_base) AS total "
+                        f"  {self._from(k, party=True)} LEFT JOIN acc.projects pj ON pj.id = h.project_id "
+                        f" WHERE h.id = ANY(%(ids)s::int[]) GROUP BY h.id, p.name_ar, pj.code, pj.name", {"ids": ids}):
+                    found[n, row["id"]] = row
+        return [found[key] for key in documents if key in found]
+
     # ---- بناء الاستعلام ------------------------------------------------------------
     def _from(self, k: DocumentKind, party: bool) -> str:
         sql = f"FROM {k.header} h JOIN {k.lines} l ON l.{k.key} = h.id JOIN inv.items it ON it.id = l.item_id"

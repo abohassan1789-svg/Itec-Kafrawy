@@ -48,8 +48,9 @@ class StockReportBase(ColumnChooserMixin, BaseScreen):
         self._order_toolbar()
         self._configure_table()
         self._footer()
-        self._ready = True
+        self._ready = not self.SKIP_FIRST_LOAD
         self.refresh_screen()
+        self._ready = True
 
     def _configure_table(self):
         raise NotImplementedError
@@ -197,7 +198,7 @@ class StockReportBase(ColumnChooserMixin, BaseScreen):
         self._set_period("month")
 
     def refresh_screen(self):
-        self._ready = False
+        ready, self._ready = self._ready, False
         try:
             self.items, options = self.service.choices()
             current = self.item_edit.currentData()
@@ -211,7 +212,7 @@ class StockReportBase(ColumnChooserMixin, BaseScreen):
             messages.show_error(self, "تعذّر تحميل الفلاتر", exc)
             return
         finally:
-            self._ready = True
+            self._ready = ready
         self.run()
 
     def _load_options(self, warehouses):

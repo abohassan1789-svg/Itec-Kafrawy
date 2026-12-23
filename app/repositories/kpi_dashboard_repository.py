@@ -1,8 +1,10 @@
-"""أرقام كروت لوحة المؤشرات من استعلامات التقارير نفسها — مفيش معادلة جديدة هنا.
+"""أرقام كروت لوحة المؤشرات وتفاصيلها من استعلامات التقارير نفسها — مفيش معادلة جديدة هنا.
 
 * كل كارت بينده استعلام الإجماليات بتاع تقريره، والزيادة شرط واحد بس: أوامر التوريد (``orders``) — أمر واحد أو كل
   أوامر المهندس. الشرط بيتضاف لما يتختار بس (``IS NULL OR`` بيبطّأ الاستعلام مع التكرار).
 * ``orders``: ``None`` = من غير فلتر · قايمة فاضية = مفيش أمر مطابق ← صفر (مش الكل).
+* تفاصيل المستندات: أرقام المستندات كلها من نفس شروط ولقطة الإجمالي (``documents`` · ``ids``)، وبعدين كل صفحة
+  بمستنداتها هي بس ← مستند جديد من جهاز تاني مايحرّكش الصفحات.
 """
 from __future__ import annotations
 
@@ -123,28 +125,54 @@ class KpiDashboardRepository:
             where.append(f"{name} = {profitability.engineer_key('%(engineer)s::text')}")
         return [r["id"] for r in tx.fetch_all(f"SELECT p.id FROM acc.projects p WHERE {' AND '.join(where)}", params)]
 
-    def trade(self, tx, side, start, end, party_id, orders):
-        """إجماليات كل نوع (فاتورة / مرتجع) من تقرير المبيعات أو المشتريات."""
-        params = {"f": start, "t": end, "st": ["posted"], "party": party_id, "item": None, "cats": None, "wh": None,
-                  "prj": None, "kind": None, "sk": None, "pk": None, "noe": False, "fake": False, "q": "",
-                  "w": None, "whole": False, "orders": orders}
-        return TRADE[side](self.db).totals(params, tx)[0]
+    @staticmethod
+    def _trade_params(start, end, party_id, orders, kind=None):
+        return {"f": start, "t": end, "st": ["posted"], "party": party_id, "item": None, "cats": None, "wh": None,
+                "prj": None, "kind": kind, "sk": None, "pk": None, "noe": False, "fake": False, "q": "",
+                "w": None, "whole": False, "orders": orders}
+
+    def trade(self, tx, side, start, end, party_id, orders, kind=None):
+        """إجماليات كل نوع (فاتورة / مرتجع) من تقرير المبيعات أو المشتريات — أو نوع واحد (``kind``)."""
+        return TRADE[side](self.db).totals(self._trade_params(start, end, party_id, orders, kind), tx)[0]
+
+    def trade_documents(self, tx, side, kind, start, end, party_id, orders):
+        return TRADE[side](self.db).documents(self._trade_params(start, end, party_id, orders, kind), tx)
+
+    def trade_rows(self, ex, side, documents):
+        return TRADE[side](self.db).document_rows(documents, ex)
+
+    def _voucher_source(self, kind, start, end, party_id, orders):
+        """(مستودع التقرير، شروطه) للسندات والمصروفات."""
+        params = {"f": start, "t": end, "st": ["posted"], "kind": None, "tre": None, "bnk": None, "cur": None,
+                  "prj": None, "q": "", "orders": orders}
+        if kind == "expenses":
+            return _Expenses(self.db), params | {"typ": None, "vat": False}
+        repository, party = VOUCHERS[kind]
+        return repository(self.db), params | {party: party_id, "adv": False}
 
     def vouchers(self, tx, kind, start, end, party_id, orders):
-        repository, party = VOUCHERS[kind]
-        return repository(self.db).summary(
-            {"f": start, "t": end, "st": ["posted"], party: party_id, "kind": None, "tre": None, "bnk": None,
-             "cur": None, "prj": None, "adv": False, "q": "", "orders": orders}, tx)
+        """إجماليات سندات القبض أو الصرف أو المصروفات (``kind`` = مفتاح الكارت) لكل خزنة / بنك."""
+        repository, params = self._voucher_source(kind, start, end, party_id, orders)
+        return repository.summary(params, tx)
 
-    def expenses(self, tx, start, end, orders):
-        return _Expenses(self.db).summary(
-            {"f": start, "t": end, "st": ["posted"], "typ": None, "kind": None, "tre": None, "bnk": None, "cur": None,
-             "prj": None, "vat": False, "q": "", "orders": orders}, tx)
+    def voucher_ids(self, tx, kind, start, end, party_id, orders):
+        repository, params = self._voucher_source(kind, start, end, party_id, orders)
+        return repository.ids(params, tx)
+
+    def voucher_rows(self, ex, kind, ids):
+        """الأحدث الأول (التقرير نفسه من الأقدم)."""
+        repository = _Expenses if kind == "expenses" else VOUCHERS[kind][0]
+        return repository(self.db).rows(ids, ex)[::-1]
 
     def balance(self, tx, party, day: date, party_id, orders):
         """رصيد دفتر الأستاذ آخر يوم ``day`` بالجنيه (مدين − دائن) = «الرصيد الختامي» في كشف الحساب."""
         scope = {"holder_id": party_id, "currency": None, "project_id": None}
         return PARTIES[party](self.db, orders).previous_balance(scope, day + timedelta(days=1), ["posted"], tx)
+
+    def balances(self, tx, party, start, end, party_id, orders):
+        """سطر لكل طرف: رصيده قبل ``start`` (مدين − دائن) ومدين ودائن الفترة."""
+        scope = {"holder_id": party_id, "currency": None, "project_id": None}
+        return PARTIES[party](self.db, orders).balances(scope, start, end, ["posted"], tx)
 
     def stock(self, tx, day):
         """سطور تقييم المخزون من غير مقارنته بالقيود (المقارنة في تقريرها)."""
@@ -152,3 +180,7 @@ class KpiDashboardRepository:
 
     def profits(self, tx, start, end, customer_id, orders):
         return profitability.ProjectProfitabilityRepository(tx).lines(start, end, None, customer_id, orders=orders)
+
+    def order_engineers(self, tx, ids):
+        return {r["id"]: r["sales_engineer"] for r in tx.fetch_all(
+            "SELECT id, sales_engineer FROM acc.projects WHERE id = ANY(%s::int[])", [list(ids)])}

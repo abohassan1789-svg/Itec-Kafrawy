@@ -156,7 +156,8 @@ class CashStatementScreen(ColumnChooserMixin, BaseScreen):
         self.table.setToolTip("دبل كليك على السطر = يفتح المستند")
         self._ready = True
         self._load_choices()
-        self.refresh_list()
+        if not self.SKIP_FIRST_LOAD:
+            self.refresh_list()
 
     # ---- البناء ------------------------------------------------------------
     def build_form(self, box: QGroupBox) -> None:

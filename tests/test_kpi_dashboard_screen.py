@@ -270,6 +270,19 @@ def test_options_rows(env):
 SIZES = {(1920, 1010): 6, (1366, 700): 4, (1280, 650): 4, (1024, 700): 3, (640, 480): 2}
 
 
+def laid_out(screen):
+    """يستنى التخطيط يثبت بعد تغيير المقاس (وقت ثابت مابيكفّيش لو الجهاز مضغوط)."""
+    last, same = None, 0
+    for _ in range(200):
+        QTest.qWait(10)
+        now = [w.geometry().getRect() for w in screen.findChildren(QWidget)]
+        same = same + 1 if now == last else 0
+        last = now
+        if same == 2:
+            return
+    raise AssertionError("التخطيط ماثبتش")
+
+
 def check_sizes():
     """بيشتغل في عملية لوحده بخطوط ويندوز الحقيقية (offscreen مافيهوش خطوط ← المقاسات فيه مالهاش معنى)."""
     from types import SimpleNamespace
@@ -290,7 +303,7 @@ def check_sizes():
                                    margin=Decimal("-12.345"), note="لا ينطبق «العميل» و«المورد» و«مهندس المبيعات» على هذا المؤشر"))
         for size, columns in SIZES.items():
             screen.resize(*size)
-            QTest.qWait(20)
+            laid_out(screen)
             where = (size, str(value))
             view = screen.scroll.viewport()
             assert (screen.width(), screen.height()) == size, where
@@ -312,7 +325,35 @@ def check_sizes():
                 if view.isAncestorOf(widget):
                     left = widget.mapTo(view, widget.rect().topLeft()).x()
                     assert left >= 0 and left + widget.width() <= view.width(), note
+    check_filter_rows(screen)
     screen.close()
+
+
+def check_filter_rows(screen):
+    """الفلاتر صفّين من 1024 وفوق، ومفيش خانة فوق خانة، والاسم الطويل بينتهي بـ «…» ومكتوب كامل تحت."""
+    long = "C-0012 — شركة الاختبار الوهمية للتوريدات العمومية والمقاولات الكهربائية"
+    for filled in (False, True):
+        for name, edit in screen.edits.items():
+            edit.set_party(7, dict(id=7, code="C-0012", name=long if name == "engineer" else long.partition(" — ")[2])
+                           ) if filled else edit.set_party(None)
+        for size in SIZES:
+            screen.resize(*size)
+            laid_out(screen)
+            boxes = [screen.from_edit, screen.to_edit, *screen.chips.values(), screen.clear_button, *screen.edits.values(),
+                     *(b for b in screen.scroll.widget().findChildren(QPushButton) if b.text() == "🔍")]
+            rects = [w.rect().translated(w.mapTo(screen, w.rect().topLeft())) for w in boxes]
+            for i, one in enumerate(rects):
+                assert not any(one.intersects(other) for other in rects[i + 1:]), (size, filled, i)
+            dates, searches = rects[:8], rects[8:12]
+            if size[0] >= 1024:
+                assert max(r.top() for r in dates) < min(r.bottom() for r in dates), size       # صف واحد
+                assert len({r.top() for r in searches}) == 1 and searches[0].top() > dates[0].bottom(), size
+                assert max(r.width() for r in searches) - min(r.width() for r in searches) <= 2, size
+            for name, edit in screen.edits.items():
+                if filled and edit.is_cut():
+                    assert edit._shown_text().endswith("…") and edit.text() in screen.scope.text(), (size, name)
+            assert screen.scope.height() >= screen.scope.heightForWidth(screen.scope.width()), size
+            assert filled or "العميل:" not in screen.scope.text()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="خطوط ويندوز")
