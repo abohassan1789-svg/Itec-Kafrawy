@@ -350,6 +350,13 @@ def check_sizes():
             check_map(screen, where, got[0])
             if value:
                 check_chart(screen.panels["cash"].chart, where)
+    months = chart_months(END, dt.date(2024, 1, 1))                          # 3 سلاسل و36 شهر = أزحم رسم
+    screen._show_card(dict(key="cash", months=months, blocked={}, series=[
+        dict(key=key, title=CARDS[key].title, values=[value * (i - n) for n in range(36)]) for i, key in enumerate(VOUCHERS)]))
+    for size in SIZES:
+        screen.resize(*size)
+        laid_out(screen)
+        check_chart(screen.panels["cash"].chart, (size, "36"))
     check_filter_rows(screen)
     screen.close()
 

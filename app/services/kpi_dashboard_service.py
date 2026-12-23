@@ -42,10 +42,13 @@ FILTERS = {"customer_id": "العميل", "supplier_id": "المورد", "engine
 ORDER = frozenset({"engineer", "project_id"})
 
 
-def chart_months(day: date) -> tuple[date, ...]:
-    """أول يوم في كل شهر من شهور الرسم: 12 شهر آخرهم شهر ``day``، الأقدم الأول."""
+def chart_months(day: date, start: date | None = None) -> tuple[date, ...]:
+    """أول يوم في كل شهر من شهور الرسم، الأقدم الأول: من شهر ``start`` لشهر ``day``، و12 شهر على الأقل."""
     last = day.year * 12 + day.month - 1
-    return tuple(date(n // 12, n % 12 + 1, 1) for n in range(last - CHART_MONTHS + 1, last + 1))
+    first = last - CHART_MONTHS + 1
+    if start is not None:
+        first = min(first, start.year * 12 + start.month - 1)
+    return tuple(date(n // 12, n % 12 + 1, 1) for n in range(first, last + 1))
 
 
 def month_end(month: date) -> date:
@@ -94,6 +97,7 @@ TRADE_CHART = ("sales", "purchases")
 VOUCHERS = ("receipts", "payments", "expenses")
 MONTHLY = frozenset({*TRADE, *VOUCHERS, "customers", "suppliers", "profits"})   # المخزون لـ 12 شهر: 20 ث على قاعدة الاختبار
 CHART_MONTHS, TOP = 12, 5
+LONGEST = 36                                   # شهور أكتر من كده في الرسم ← عمود لكل سنة
 BALANCES = {"customers": 1, "suppliers": -1}   # طبيعة الرصيد: المورد دائن ← موجب = مستحق له
 
 _SALES = {"supplier_id": "مستندات البيع تخص العملاء، ولا يُسجَّل عليها مورد."}
@@ -277,14 +281,35 @@ class KpiDashboardService:
             return self._chart(tx, key, [key], f, self.repository.orders(tx, f.project_id, f.engineer), {key: known})
 
     def _chart(self, tx, name, keys, f, orders, known) -> dict[str, Any]:
-        """``months`` (أول كل شهر) · ``series`` لكل كارت ينطبق عليه الفلتر ``key`` و``title`` و``values`` بترتيب الشهور ·
-        ``blocked`` = الكروت اللي ماينطبقش عليها والفلاتر السبب. آخر شهر لحد تاريخ «إلى» بس."""
-        months = chart_months(f.date_to)
+        """``months`` (أول كل شهر، و``yearly`` = أول كل سنة) · ``series`` لكل كارت ينطبق عليه الفلتر ``key`` و``title`` و``values`` بترتيب الشهور ·
+        ``blocked`` = الكروت اللي ماينطبقش عليها والفلاتر السبب. آخر شهر لحد تاريخ «إلى» بس.
+
+        الرسم بيغطّي الفترة كلها (طلب المستخدم 2026-12-23)، والفترة الأقصر من سنة بتتعرض جوه آخر 12 شهر."""
+        months = chart_months(f.date_to, f.date_from)
         blocked = {key: names for key in keys if (names := self.blocked(key, f))}
         series = [dict(key=key, title=CARDS[key].title,
                        values=self._month_values(tx, key, f, orders, months, known.get(key)))
                   for key in keys if key not in blocked]
-        return dict(key=name, months=months, series=series, blocked=blocked)
+        return dict(key=name, series=series, blocked=blocked, **self._shorten(months, series))
+
+    @staticmethod
+    def _shorten(months, series) -> dict[str, Any]:
+        """أكتر من ``LONGEST``: الشهور الفاضية اللي في الأول بتتشال، ولو لسه أكتر يبقى عمود لكل سنة (``months`` = أولها):
+        مجموع شهورها، أو رصيد آخرها. ``since`` = أول شهر محسوب (أول سنة ممكن ماتكونش كاملة)."""
+        if len(months) <= LONGEST:
+            return dict(months=months, yearly=False, since=months[0])
+        empty = next((i for i in range(len(months)) if any(one["values"][i] for one in series)), len(months))
+        cut = min(empty, len(months) - CHART_MONTHS)
+        months = months[cut:]
+        for one in series:
+            one["values"] = one["values"][cut:]
+        if len(months) <= LONGEST:
+            return dict(months=months, yearly=False, since=months[0])
+        years = range(months[0].year, months[-1].year + 1)
+        for one in series:
+            groups = [[v for month, v in zip(months, one["values"]) if month.year == year] for year in years]
+            one["values"] = [group[-1] if one["key"] in BALANCES else sum(group, ZERO) for group in groups]
+        return dict(months=tuple(date(year, 1, 1) for year in years), yearly=True, since=months[0])
 
     def _month_values(self, tx, key, f, orders, months, known) -> list[Decimal]:
         """الحركات = إجمالي الشهر · الأرصدة = الرصيد آخر الشهر · الأرباح = ربح الشهر."""

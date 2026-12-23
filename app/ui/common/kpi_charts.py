@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.company_service import MONTHS_AR
-from app.services.kpi_dashboard_service import CARDS, FILTERS, WHY_BLOCKED, KpiFilters, month_end
+from app.services.kpi_dashboard_service import CARDS, CHART_MONTHS, FILTERS, WHY_BLOCKED, KpiFilters, month_end
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import ltr
 from app.ui.screens.daily_summary_screen import BLUE, label, money
@@ -81,14 +81,17 @@ def _fill(painter: QPainter, shape: QPainterPath, color: str, series: int = 0) -
 
 def _bar(rect: QRectF, end: str) -> QPainterPath:
     """مستطيل نهايته (``top`` · ``bottom`` · ``left``) مدوّرة وناحية الصفر مربّعة."""
-    path = QPainterPath()
-    path.setFillRule(Qt.WindingFill)
     radius = min(4.0, rect.width() / 2, rect.height() / 2)
-    path.addRoundedRect(rect, radius, radius)
-    half_width, half_height = rect.width() / 2, rect.height() / 2
-    path.addRect({"top": rect.adjusted(0, half_height, 0, 0), "bottom": rect.adjusted(0, 0, 0, -half_height),
-                  "left": rect.adjusted(half_width, 0, 0, 0)}[end])
-    return path.simplified()                     # شكل واحد ← من غير خط باهت مكان التقاء الجزئين
+    size, left, top = 2 * radius, rect.left(), rect.top()
+    right, bottom = rect.right() - size, rect.bottom() - size                # مكان الركن اللي على الناحية التانية
+    corners = {"top": ((left, top, 180), (right, top, 90)), "bottom": ((right, bottom, 0), (left, bottom, 270)),
+               "left": ((left, top, 90), (left, bottom, 180))}[end]
+    path = QPainterPath({"top": rect.bottomLeft(), "bottom": rect.topRight(), "left": rect.topRight()}[end])
+    for x, y, angle in corners:                  # خط واحد مقفول من غير دمج أشكال: الدمج كان بيفضّي العمود الرفيع
+        path.arcTo(QRectF(x, y, size, size), angle, 90 if end == "left" else -90)
+    path.lineTo({"top": rect.bottomRight(), "bottom": rect.topLeft(), "left": rect.bottomRight()}[end])
+    path.closeSubpath()
+    return path
 
 
 class Swatch(QWidget):
@@ -172,22 +175,26 @@ class MonthColumns(Chart):
         self.months: tuple[date, ...] = ()
         self.series: list[tuple[str, str, list]] = []
         self.marked: list[bool] = []
+        self.yearly = False
         self.lines: list[float] = [0.0, 1.0]
         self.setFixedHeight(height)
         self.setMinimumWidth(260)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
-    def set_data(self, months, series, date_from: date, date_to: date) -> None:  # noqa: ANN001
-        self.months, self.series = tuple(months), list(series)
-        self.marked = [m <= date_to and month_end(m) >= date_from for m in self.months]
+    def set_data(self, months, series, date_from: date, date_to: date, yearly: bool = False) -> None:  # noqa: ANN001
+        """``yearly`` = كل عمود سنة (``months`` أول يوم فيها). التظليل لحد 12 شهر بس: الأطول هو الفترة نفسها."""
+        self.months, self.series, self.yearly = tuple(months), list(series), yearly
+        whole = yearly or len(self.months) > CHART_MONTHS
+        self.marked = [not whole and m <= date_to and month_end(m) >= date_from for m in self.months]
         self.lines = ticks([float(v) for _t, _c, values in self.series for v in values])
         tips, texts = [], []
         for i, month in enumerate(self.months):
             amounts = [(title, money(values[i])) for title, _color, values in self.series]
-            tips.append(f"<b>{month_name(month)}</b>" + "".join(
+            name = f"سنة {month.year}" if yearly else month_name(month)
+            tips.append(f"<b>{name}</b>" + "".join(
                 f"<br>{escape(title)}: <b>{amount}</b>" for title, amount in amounts))
-            texts.append(f"{month_name(month)}: " + "، ".join(f"{title} {amount}" for title, amount in amounts))
-        self.setAccessibleName(" و".join(title for title, _color, _values in self.series) + " بالشهر")
+            texts.append(f"{name}: " + "، ".join(f"{title} {amount}" for title, amount in amounts))
+        self.setAccessibleName(" و".join(title for title, _color, _values in self.series) + (" بالسنة" if yearly else " بالشهر"))
         self._set(tips, "\n".join(texts))
 
     # ---- الأماكن ----------------------------------------------------------------
@@ -220,17 +227,27 @@ class MonthColumns(Chart):
         return QRectF(left, zero - size if value >= 0 else zero, width, size)
 
     def month_labels(self) -> list[str]:
-        """أسماء الشهور لو العرض يكفّيها، وإلا ‎«07/26»، وإلا شهر آه وشهر لأ — من غير قصّ أي كلمة."""
+        """أسماء الشهور لو العرض يكفّيها، وإلا ‎«07/26»، وإلا شهر آه وشهر لأ — من غير قصّ أي كلمة.
+
+        أكتر من 12 شهر: «07/26» على طول، لأن اسم الشهر بيتكرر. السنين بأرقامها."""
         if not self.months:
             return []
         room, bold = self.slot(0).width() - 4, QFontMetrics(_font(self, weight=QFont.ExtraBold))
-        for texts in ([MONTHS_AR[m.month - 1] for m in self.months], [ltr(f"{m:%m/%y}") for m in self.months]):
+        names, short_names = [MONTHS_AR[m.month - 1] for m in self.months], [ltr(f"{m:%m/%y}") for m in self.months]
+        for texts in ([[str(m.year) for m in self.months]] if self.yearly else
+                      [short_names] if len(self.months) > CHART_MONTHS else [names, short_names]):
             widest = max(bold.horizontalAdvance(text) for text in texts)
             if widest <= room:
                 return texts
         every = ceil(widest / max(1.0, room))
         last = len(texts) - 1
         return [text if (last - i) % every == 0 else "" for i, text in enumerate(texts)]
+
+    def label_box(self, index: int, text: int) -> QRectF:
+        """مكان اسم الشهر تحت عموده، ولو أعرض منه عند الطرف بيدخل لجوه بدل ما يتقص."""
+        wide = text + 2.0
+        left = max(0.0, min(self.slot(index).center().x() - wide / 2, self.width() - wide))
+        return QRectF(left, self.height() - self.BOTTOM + 3, wide, self.BOTTOM - 3)
 
     def hit(self, pos: QPointF) -> int | None:
         return next((i for i in range(len(self.months)) if self.slot(i).contains(pos)), None)
@@ -266,8 +283,8 @@ class MonthColumns(Chart):
             slot = self.slot(i)
             painter.setFont(_font(self, weight=QFont.ExtraBold if self.marked[i] else QFont.DemiBold))
             painter.setPen(QColor(NAVY if self.marked[i] else INK))
-            wide = slot.adjusted(-slot.width() / 2, self.height() - self.BOTTOM + 3, slot.width() / 2, 0)
-            painter.drawText(wide, Qt.AlignHCenter | Qt.AlignTop, text)
+            painter.drawText(self.label_box(i, painter.fontMetrics().horizontalAdvance(text)),
+                             Qt.AlignHCenter | Qt.AlignTop, text)
         self._focus_frame(painter)
 
 
@@ -481,7 +498,7 @@ class ChartPanel(QFrame):
 
 
 class MonthsPanel(ChartPanel):
-    """أعمدة آخر 12 شهر لكارت أو أكتر (``KpiDashboardService._chart``). ``colors`` = لون كل كارت ·
+    """أعمدة شهور الفترة (12 على الأقل، والطويلة بالسنة) لكارت أو أكتر (``KpiDashboardService._chart``). ``colors`` = لون كل كارت ·
     ``note`` = توضيح من الشاشة بعد سطر الشهور."""
 
     def __init__(self, title: str, colors: dict[str, str], height: int = 215, framed: bool = True) -> None:
@@ -493,21 +510,28 @@ class MonthsPanel(ChartPanel):
         return self.chart
 
     def show_result(self, result: dict, f: KpiFilters) -> None:
-        series, months = result["series"], result["months"]
-        span = f"من {month_name(months[0])} إلى {month_name(months[-1])}"
+        series, months, yearly = result["series"], result["months"], result.get("yearly", False)
+        month, year = (("بالشهر", "كل شهر"), ("بالسنة", "كل سنة"))
+        title = self.heading.text()
+        for old, new in zip(*((month, year) if yearly else (year, month))):
+            title = title.replace(old, new)
+        self.heading.setText(title)
+        span = f"من {month_name(result.get('since', months[0]))} إلى {month_name(f.date_to)}"
         if f.date_to != month_end(f.date_to):
             span += f" (حتى {f.date_to:%d/%m/%Y})"
         note = "".join(f"\nلا تظهر «{CARDS[key].title}»: {' '.join(WHY_BLOCKED[key][name] for name in names)}"
                        for key, names in result["blocked"].items()) if series else ""
-        self.set_hint(f"{span}، وشهور الفترة المختارة مظللة.{self.note}{note}")
+        columns = ("وكل عمود سنة" if yearly else "وكل عمود شهر" if len(months) > CHART_MONTHS else
+                   "وشهور الفترة المختارة مظللة")
+        self.set_hint(f"{span}، {columns}.{self.note}{note}")
         if not series:
             self.set_hint("")
             self.say("\n".join(dict.fromkeys(blocked_text(key, names) for key, names in result["blocked"].items())))
         elif not any(value for one in series for value in one["values"]):
-            self.say("لا توجد حركة في هذه الشهور بالفلاتر المختارة.")
+            self.say("لا توجد حركة في هذه الفترة بالفلاتر المختارة.")
         else:
             self.chart.set_data(months, [(one["title"], self.colors[one["key"]], one["values"]) for one in series],
-                                f.date_from, f.date_to)
+                                f.date_from, f.date_to, yearly)
             self.show_content()
             self.set_legend([(one["title"], self.colors[one["key"]]) for one in series] if len(series) > 1 else [])
 

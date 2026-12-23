@@ -55,7 +55,7 @@ def month_cards(db, f):
     """كل شهر في الرسم محسوب لوحده بكروت الشهر نفسه (والكروت متطابقة مع التقارير في اختبارها)."""
     service = KpiDashboardService(db)
     return [{c["key"]: c for c in service.cards(service_mod.replace(f, date_from=month, date_to=min(month_end(month), f.date_to)))}
-            for month in chart_months(f.date_to)]
+            for month in chart_months(f.date_to, f.date_from)]
 
 
 def test_chart_months():
@@ -63,6 +63,9 @@ def test_chart_months():
     assert len(months) == 12 and months[0] == dt.date(2025, 3, 1) and months[-1] == dt.date(2026, 2, 1)
     assert [month_end(m).day for m in months] == [31, 30, 31, 30, 31, 31, 30, 31, 30, 31, 31, 28]
     assert chart_months(dt.date(2026, 12, 31))[0] == dt.date(2026, 1, 1)
+    assert chart_months(dt.date(2026, 12, 31), dt.date(2026, 11, 1)) == chart_months(dt.date(2026, 12, 31))
+    longer = chart_months(dt.date(2026, 12, 31), dt.date(2024, 11, 20))
+    assert len(longer) == 26 and longer[0] == dt.date(2024, 11, 1) and longer[-12:] == chart_months(dt.date(2026, 12, 31))
 
 
 def test_every_month_equals_its_card_with_every_filter(env):
@@ -113,11 +116,48 @@ def test_period_that_starts_or_ends_inside_a_month(env):
     whole = overview(db, KpiFilters(START, END))["trade"]["series"][0]["values"]
     for start, end in ((D2, END), (D3, D3), (D1, D2), (D2, D2), (dt.date(2024, 1, 5), D2)):
         f = KpiFilters(start, end)
-        months, values = chart_months(end), overview(db, f)["trade"]["series"][0]["values"]
+        months, values = chart_months(end, start), overview(db, f)["trade"]["series"][0]["values"]
         assert values == [m["sales"]["value"] for m in month_cards(db, f)], (start, end)
         if D2 == end:
             assert values[-1] == cards(db, start=D2.replace(day=1), end=D2)["sales"]["value"]
-        assert len(months) == len(values) == len(whole)
+        assert len(months) == len(values) >= len(whole)
+
+
+def test_chart_covers_the_whole_period(env):
+    """بلاغ المستخدم 2026-12-23: الحركة كلها أقدم من آخر 12 شهر ← الكارت فيه رقم والرسم كان فاضي."""
+    db, service, late = env["db"], KpiDashboardService(env["db"]), dt.date(2028, 2, 29)
+    f = KpiFilters(START, late)                                                             # 26 شهر
+    got = overview(db, f)
+    assert len(got["trade"]["months"]) == 26 and not got["trade"]["yearly"]
+    for one in got["trade"]["series"]:
+        assert any(one["values"][:12]) and not any(one["values"][12:])
+        assert sum(one["values"]) == got[one["key"]]["value"]
+    for key in MONTHLY - set(BALANCES):
+        chart = service.monthly(key, f, service.detail(key, f)["months"])
+        assert sum(chart["series"][0]["values"]) == got[key]["value"] != 0, key
+    for key in BALANCES:
+        assert service.monthly(key, f)["series"][0]["values"][-1] == got[key]["value"] != 0, key
+
+
+def test_very_long_period_is_yearly_or_without_its_empty_start(env):
+    db, service = env["db"], KpiDashboardService(env["db"])
+    f = KpiFilters(dt.date(2001, 5, 7), END)                                                # سنين فاضية ← بتتشال
+    got = overview(db, f)
+    chart = got["trade"]
+    assert not chart["yearly"] and 12 <= len(chart["months"]) <= service_mod.LONGEST and chart["months"][-1] == END.replace(day=1)
+    assert [sum(s["values"]) for s in chart["series"]] == [got[k]["value"] for k in TRADE_CHART]
+    f = KpiFilters(dt.date(2025, 7, 10), dt.date(2031, 6, 30))                              # حركة من 2026 لـ 2031 ← بالسنة
+    got = overview(db, f)
+    chart = got["trade"]
+    assert chart["yearly"] and chart["months"] == tuple(dt.date(y, 1, 1) for y in range(2026, 2032))
+    assert chart["since"].year == 2026 and chart["since"].month > 1
+    for one in chart["series"]:
+        assert one["values"] == [got[one["key"]]["value"]] + [0] * 5
+    for key in MONTHLY:
+        values = service.monthly(key, f, service.detail(key, f)["months"])["series"][0]["values"]
+        assert values == [got[key]["value"]] + [got[key]["value"] if key in BALANCES else 0] * 5, key
+    empty = overview(db, KpiFilters(dt.date(1990, 1, 1), dt.date(2005, 12, 31)))["trade"]
+    assert len(empty["months"]) == 12 and not any(v for s in empty["series"] for v in s["values"])
 
 
 def test_nothing_is_counted_twice(env, monkeypatch):
@@ -249,6 +289,27 @@ def test_columns_places_marks_and_values(qapp):
     assert chart.current == 0
     chart.leaveEvent(None)
     assert chart.current is None
+
+
+def test_long_charts_are_named_right(qapp):
+    """26 شهر: من غير اسم شهر بيتكرر · بالسنة: السنين من غير تظليل والعنوان والسطر بيقولوا كده، وبيرجعوا مع فترة قصيرة."""
+    panel = MonthsPanel("المبيعات بالشهر", {"sales": "#137a38"})
+    long = KpiFilters(dt.date(2024, 11, 1), END)
+    months = chart_months(END, long.date_from)
+    one = lambda months, **extra: dict(result(("sales", range(1, len(months) + 1))), months=months, **extra)    # noqa: E731
+    panel.show_result(one(months), long)
+    panel.chart.resize(1200, 215)
+    labels = [t for t in panel.chart.month_labels() if t]
+    assert len(set(labels)) == len(labels) and "26" in labels[-1] and not any(panel.chart.marked)
+    assert "من نوفمبر 2024 إلى ديسمبر 2026، وكل عمود شهر." in panel.hint.text() and "نوفمبر 2024" in panel.chart.tips[0]
+    years = tuple(dt.date(y, 1, 1) for y in range(2022, 2027))
+    panel.show_result(one(years, yearly=True, since=dt.date(2022, 11, 1)), KpiFilters(dt.date(2022, 11, 1), END))
+    assert panel.chart.month_labels() == ["2022", "2023", "2024", "2025", "2026"] and not any(panel.chart.marked)
+    assert panel.heading.text() == "المبيعات بالسنة" and "سنة 2024" in panel.chart.tips[2]
+    assert "من نوفمبر 2022 إلى ديسمبر 2026، وكل عمود سنة" in panel.hint.text() and "مظللة" not in panel.hint.text()
+    panel.show_result(result(("sales", [1] * 12)), F)
+    assert panel.heading.text() == "المبيعات بالشهر" and panel.chart.marked == [False] * 10 + [True] * 2
+    assert len(panel.chart.month_labels()) == 12
 
 
 def test_ring_parts(qapp):
@@ -444,14 +505,23 @@ def check_chart(chart, where):
     labels = chart.month_labels()
     assert any(labels), where
     places = [i for i, text in enumerate(labels) if text]
-    step = min((b - a for a, b in zip(places, places[1:])), default=12)
+    step = min((b - a for a, b in zip(places, places[1:])), default=len(labels))
     assert all(bold.horizontalAdvance(text) <= step * slot for text in labels), where
     room = chart.width() - chart._plot().right() - chart.AXIS_GAP
     assert all(chart._metrics().horizontalAdvance(short(v)) <= room for v in chart.lines), where
+    boxes = [chart.label_box(i, bold.horizontalAdvance(text)) for i, text in enumerate(labels) if text]
+    assert all(b.left() >= 0 and b.right() <= chart.width() for b in boxes), where
+    assert not any(a.intersects(b) for a, b in zip(boxes, boxes[1:])), where
+    picture = chart.grab().toImage()                                         # كل عمود مرسوم فعلًا (الرفيع كان بيطلع فاضي)
+    ratio, tone = picture.devicePixelRatio(), chart.series[0][1].lower()
+    for i, value in enumerate(chart.series[0][2]):
+        middle = chart.bar(0, i).center()
+        if chart.bar(0, i).height() >= 4 and (value > 0 or len(chart.series) > 1):
+            assert picture.pixelColor(int(middle.x() * ratio), int(middle.y() * ratio)).name() == tone, (where, i)
     ys = [chart._y(v) for v in chart.lines]
     assert all(a - b >= 13 for a, b in zip(ys, ys[1:])), (where, ys)
     for s in range(len(chart.series)):
-        for i in range(12):
+        for i in range(len(chart.months)):
             bar = chart.bar(s, i)
             if chart.series[s][2][i]:
                 assert chart.slot(i).contains(bar) and 0 <= bar.top() and bar.bottom() <= chart.height(), (where, s, i)
@@ -501,6 +571,14 @@ def check_sizes():
             assert split_panel.ring.isVisible(), where
             ring = split_panel.ring.rect().translated(split_panel.ring.mapTo(split_panel, split_panel.ring.rect().topLeft()))
             assert split_panel.rect().contains(ring), where
+            for months, yearly in ((chart_months(END, dt.date(2024, 1, 1)), False),
+                                   (tuple(dt.date(y, 1, 1) for y in range(1995, 2027)), True)):
+                values = [scale * (i + 1) for i in range(len(months))]
+                long = result(("sales", values), ("purchases", values[::-1])) | dict(months=months, yearly=yearly)
+                screen.panels["trade"].show_result(long, f)
+                laid_out(screen)
+                check_chart(screen.panels["trade"].chart, (*where, len(months)))
+            screen._show_card(result(("sales", values[:12]), ("purchases", values[:12])))
             for amount in split_panel.amounts.values():
                 spot = amount.rect().translated(amount.mapTo(split_panel, amount.rect().topLeft()))
                 assert not ring.intersects(spot), where
