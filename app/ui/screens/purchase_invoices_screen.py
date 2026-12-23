@@ -72,6 +72,7 @@ from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_for
 from app.ui.common.data_table import DataTable
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 
 GREEN, GREEN_DARK = "#137A38", "#0F6B30"      # أخضر البرنامج (اقتراح سؤال الألوان — مش #00843D)
 FONT = "'Segoe UI', 'Tahoma', 'Arial'"
@@ -92,6 +93,7 @@ HEADERS = ["رقم الصنف", "اسم الصنف", "المخزن", "الوحد
            "إجمالي قبل الضريبة", "نسبة الضريبة", "قيمة الضريبة", "إجمالي شامل الضريبة"]
 MARK_COLORS = {"no": "#B91C1C", "warn": "#B45309"}
 
+SUPPLIER_COLUMNS = (("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة"))
 QSS = f"""
 QWidget#purchaseInvoiceScreen {{ background:#F5F7FA; }}
 QFrame#card {{ background:#FFFFFF; border:1px solid #E5E7EB; border-radius:12px; }}
@@ -227,7 +229,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         try:
             self._choices = self.service.choices()
         except Exception as exc:  # noqa: BLE001
-            self._choices = {"suppliers": [], "warehouses": [], "items": [], "units": {}, "tax_codes": [],
+            self._choices = {"warehouses": [], "items": [], "units": {}, "tax_codes": [],
                              "currencies": [], "treasuries": [], "banks": [], "projects": [], "base_currency": "EGP"}
             messages.show_error(self, "تعذّر تحميل البيانات", exc)
         self._items = {int(i["id"]): i for i in self._choices["items"]}
@@ -420,9 +422,10 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.number_edit.setToolTip("الرقم الرسمي (PUR-2026-00001) بيتاخد مع أول ترحيل — والمسودة ليها رقم مؤقت")
         self.date_edit = _date_edit()
         self.date_edit.dateChanged.connect(self._on_date)
-        self.supplier_edit = LookupEdit("اكتب كود أو اسم المورد…")
+        self.supplier_edit = PartyEdit("اكتب كود أو اسم المورد… ثم Enter", self.service.suppliers, "الموردين",
+                                       columns=SUPPLIER_COLUMNS)
         self.supplier_edit.value_changed.connect(self._on_supplier)
-        self.supplier_button = self._lookup_button(self._find_supplier)
+        self.supplier_button = self._lookup_button(self.supplier_edit.open_search)
         self.tax_no_edit = QLineEdit()
         self.tax_no_edit.setReadOnly(True)
         self.sinv_edit = QLineEdit()
@@ -675,8 +678,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
 
     # ---- الاختيارات ---------------------------------------------------------
     def _fill_header_choices(self) -> None:
-        self.supplier_edit.set_items([(int(s["id"]), s["code"], f"{s['code']} — {s['name_ar']}")
-                                      for s in self._choices["suppliers"] if s["is_active"]])
+        self.supplier_edit.set_party(None)
         self.wh_combo.blockSignals(True)
         self.wh_combo.clear()
         for w in self._choices["warehouses"]:
@@ -752,7 +754,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         return self._base if data in (None, MULTI) else str(data)
 
     def _on_supplier(self, supplier_id: Any) -> None:
-        sup = next((s for s in self._choices["suppliers"] if s["id"] == supplier_id), None)
+        sup = self.supplier_edit.row() if supplier_id else None
         self.tax_no_edit.setText((sup or {}).get("tax_reg_no") or ("—" if sup else ""))
         self._terms = int((sup or {}).get("payment_terms_days") or 0)
         self._supplier_tax = None
@@ -1248,16 +1250,6 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         if dialog.exec() and dialog.selected_id is not None:
             self.load(dialog.selected_id)
 
-    def _find_supplier(self) -> None:
-        from app.ui.dialogs.lookup_dialog import LookupDialog
-
-        rows = [{"id": s["id"], "code": s["code"], "name_ar": s["name_ar"], "currency_code": s["currency_code"]}
-                for s in self._choices["suppliers"] if s["is_active"]]
-        dialog = LookupDialog("الموردين", [("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة")],
-                              rows, parent=self)
-        if dialog.exec() and dialog.selected_id is not None:
-            self.supplier_edit.set_value(dialog.selected_id)
-
     def _find_item(self) -> None:
         from app.ui.dialogs.lookup_dialog import LookupDialog
 
@@ -1297,9 +1289,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
 
     def _fill_header(self, rec: dict[str, Any]) -> None:
         self.date_edit.setDate(_qdate(rec["invoice_date"]))
-        self.supplier_edit.set_items([(int(s["id"]), s["code"], f"{s['code']} — {s['name_ar']}")
-                                      for s in self._choices["suppliers"] if s["is_active"]],
-                                     rec["supplier_id"], f"{rec.get('supplier_code')} — {rec.get('supplier_name')}")
+        self.supplier_edit.set_party(rec["supplier_id"])
         self._on_supplier(rec["supplier_id"])
         self.sinv_edit.setText(rec.get("supplier_invoice_no") or "")
         self._set_combo(self.kind_combo, rec.get("stock_kind") or "invoice")

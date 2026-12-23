@@ -207,18 +207,22 @@ class PurchaseInvoiceService:
         return row
 
     def choices(self) -> dict[str, Any]:
-        """كل اللي الشاشة محتاجاه: الموردين · المخازن · الأصناف بوحداتها (``units[item_id]`` = [(unit_id، الاسم،
+        """كل اللي الشاشة محتاجاه: المخازن · الأصناف بوحداتها (``units[item_id]`` = [(unit_id، الاسم،
         المعامل)] — الأساسية الأول) · أكواد الضريبة · العملات · الخزائن والبنوك · أوامر التوريد."""
         items = self.repository.item_choices()
         units: dict[int, list[tuple[int, str, Decimal]]] = {
             int(i["id"]): [(int(i["unit_id"]), i["unit_name"], ONE)] for i in items}
         for u in self.repository.item_units():
             units.setdefault(int(u["item_id"]), []).append((int(u["unit_id"]), u["unit_name"], Decimal(u["factor"])))
-        return {"suppliers": self.repository.supplier_choices(), "warehouses": self.repository.warehouse_choices(),
+        return {"warehouses": self.repository.warehouse_choices(),
                 "items": items, "units": units, "tax_codes": self.repository.tax_codes(),
                 "currencies": self.repository.currencies(), "treasuries": self.repository.treasury_choices(),
                 "banks": self.repository.bank_account_choices(), "projects": self.repository.project_choices(),
                 "base_currency": self.repository.base_currency()}
+
+    def suppliers(self, supplier_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة المورد: كل الموردين (وقت البحث بس) أو مورد واحد."""
+        return self.repository.supplier_choices(supplier_id=supplier_id)
 
     def rate_on(self, currency_code: str, day: dt.date) -> Decimal | None:
         """سعر الصرف بتاريخ الفاتورة (آخر سعر في اليوم ده أو قبله — الأساسية = 1)."""

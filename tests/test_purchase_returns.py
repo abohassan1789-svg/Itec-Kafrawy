@@ -452,8 +452,7 @@ def test_returnable_invoices_and_picker_dialog(env, monkeypatch):
     assert [r["id"] for r in s.returnable_invoices(env["sup"], "invoice", keyword="لمبة")] == [a]
     assert s.returnable_invoices(stock_kind="statement") == []
     # الواجهة المنبثقة: الفواتير فوق ← الضغط على فاتورة بيعرض تفاصيلها تحت
-    suppliers = s.choices()["suppliers"]
-    dialog = InvoicePickerDialog(s, None, suppliers=suppliers, supplier_id=None, lock_supplier=False,
+    dialog = InvoicePickerDialog(s, None, supplier_id=None, lock_supplier=False,
                                  stock_kind="invoice", currency_code=None, exclude_return_id=None, used={})
     assert dialog.invoices.rowCount() == 2 and dialog.lines.rowCount() == 1           # أحدث فاتورة (B)
     dialog.invoices.setCurrentCell(1, 0)                                                # الفاتورة A
@@ -490,5 +489,61 @@ def test_returnable_invoices_and_picker_dialog(env, monkeypatch):
     assert len(screen._lines) == 2
     screen.save()
     assert screen.current_record["total_base"] == D_("1368.00")
+    screen.close()
+    screen.deleteLater()
+
+
+def _enter(edit, text):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    edit.setText(text)
+    QTest.keyClick(edit, Qt.Key_Return)
+
+
+def test_supplier_searched_on_demand(env, monkeypatch):
+    """خانة المورد: Enter على الكود · مورد موقوف على مرتجع قديم · مورد جديد من جهاز تاني · فلتر نافذة الفواتير."""
+    import app.ui.dialogs.lookup_dialog as lookup
+    from app.ui.screens.purchase_returns_screen import InvoicePickerDialog
+
+    s, db = env["service"], env["db"]
+    a, la = buy(env, [(env["item"], "10", "100")])
+    b, _lb = buy(env, [(env["item2"], "5", "20")], sup=env["sup2"])
+    rid = s.save_draft(None, ret(env, [rline(la[0], "1")]))
+    code = {r["id"]: r["code"] for r in db.fetch_all("SELECT id, code FROM party.suppliers")}
+    windows = []
+    monkeypatch.setattr(lookup.LookupDialog, "exec", lambda self: windows.append([r["id"] for r in self.table.rows]))
+    screen = _screen(env)
+    screen.new_record()
+    _enter(screen.supplier_edit, code[env["sup"]])
+    assert screen.supplier_edit.currentData() == env["sup"] and screen.inv_combo.currentData() == a
+    screen.cancel()
+
+    db.execute("UPDATE party.suppliers SET is_active = false WHERE id = %s", [env["sup"]])
+    screen.load(rid)
+    assert screen.supplier_edit.currentData() == env["sup"] and screen.supplier_edit.text().endswith("(موقوف)")
+    screen.new_record()
+    _enter(screen.supplier_edit, code[env["sup"]])
+    assert screen.supplier_edit.currentData() is None and windows and env["sup"] not in windows[-1]
+    fresh = db.fetch_value("INSERT INTO party.suppliers (seq, name_ar, group_id, currency_code) SELECT 9, "
+                           "'مورد من جهاز تاني', group_id, 'EGP' FROM party.suppliers WHERE seq = 0 RETURNING id")
+    _enter(screen.supplier_edit, "جهاز تاني")
+    assert screen.supplier_edit.currentData() == fresh
+    screen.cancel()
+
+    dialog = InvoicePickerDialog(s, None, supplier_id=env["sup"], lock_supplier=True, stock_kind="invoice",
+                                 currency_code=None, exclude_return_id=None, used={})
+    assert "(موقوف)" in dialog.supplier.text() and not dialog.supplier.isEnabled()
+    assert [r["id"] for r in dialog._rows] == [a]
+    dialog.deleteLater()
+    dialog = InvoicePickerDialog(s, None, supplier_id=None, lock_supplier=False, stock_kind="invoice",
+                                 currency_code=None, exclude_return_id=None, used={})
+    assert {r["id"] for r in dialog._rows} == {a, b}
+    _enter(dialog.supplier, code[env["sup2"]])
+    assert [r["id"] for r in dialog._rows] == [b]
+    dialog.supplier.clear()                                    # فاضية = كل الموردين
+    dialog.supplier.editingFinished.emit()
+    assert {r["id"] for r in dialog._rows} == {a, b}
+    dialog.deleteLater()
     screen.close()
     screen.deleteLater()

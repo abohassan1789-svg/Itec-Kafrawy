@@ -67,11 +67,13 @@ class PurchaseInvoiceRepository:
         return ex if ex is not None else self.db
 
     # ---- الاختيارات (الموقوف بيرجع عشان الفاتورة القديمة تتعرض) ------------------------------
-    def supplier_choices(self, ex: Executor | None = None) -> list[dict]:
+    def supplier_choices(self, ex: Executor | None = None, supplier_id: int | None = None) -> list[dict]:
+        """كل الموردين (وقت البحث) أو مورد واحد بـ ``supplier_id``."""
         return self._x(ex).fetch_all(
             "SELECT s.id, s.code, s.name_ar, s.tax_reg_no, s.payment_terms_days, s.currency_code, s.is_active, "
             "s.vat_tax_code_id, tc.rate AS vat_rate FROM party.suppliers s "
-            "LEFT JOIN acc.tax_codes tc ON tc.id = s.vat_tax_code_id ORDER BY s.seq")
+            "LEFT JOIN acc.tax_codes tc ON tc.id = s.vat_tax_code_id "
+            "WHERE %(id)s::int IS NULL OR s.id = %(id)s ORDER BY s.seq", {"id": supplier_id})
 
     def warehouse_choices(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all(

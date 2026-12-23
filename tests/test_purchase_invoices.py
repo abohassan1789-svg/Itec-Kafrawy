@@ -526,3 +526,53 @@ def test_screen_cash_source_roundtrip(env):
     assert screen.current_record["status"] == "posted" and entry(env["db"], "purchase_payment", iid)
     screen.close()
     screen.deleteLater()
+
+
+def test_supplier_searched_on_demand(env, monkeypatch):
+    """خانة المورد: بياناته (العملة · الاستحقاق · الإعفاء) بتيجي مع اختياره بالكود، والموقوف بيظهر على فاتورته بس،
+    والمورد الجديد من جهاز تاني بيظهر في البحث، وخطأ القاعدة رسالة."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    import app.ui.dialogs.lookup_dialog as lookup
+
+    def enter(text):
+        screen.supplier_edit.setText(text)
+        QTest.keyClick(screen.supplier_edit, Qt.Key_Return)
+
+    s, db = env["service"], env["db"]
+    code = {r["id"]: r["code"] for r in db.fetch_all("SELECT id, code FROM party.suppliers")}
+    iid = s.save_draft(None, data(env, [line(env)]))
+    windows = []
+    monkeypatch.setattr(lookup.LookupDialog, "exec", lambda self: windows.append([r["id"] for r in self.table.rows]))
+    screen = _screen(env)
+    screen.new_record()
+    enter(code[env["usd_sup"]])
+    assert screen.supplier_edit.currentData() == env["usd_sup"] and screen.currency_combo.currentData() == "USD"
+    assert screen._supplier_tax == env["exempt"]
+    enter(code[env["sup"]])
+    assert screen.currency_combo.currentData() == "EGP" and screen._supplier_tax is None
+    assert screen.due_edit.date() == screen.date_edit.date().addDays(45) and not windows
+    screen.cancel()
+
+    db.execute("UPDATE party.suppliers SET is_active = false WHERE id = %s", [env["sup"]])
+    screen.load(iid)
+    assert screen.supplier_edit.currentData() == env["sup"] and screen.supplier_edit.text().endswith("(موقوف)")
+    screen.new_record()
+    enter(code[env["sup"]])                                    # موقوف ← النافذة بتفتح من غيره
+    assert screen.supplier_edit.currentData() is None and windows and env["sup"] not in windows[-1]
+    fresh = db.fetch_value("INSERT INTO party.suppliers (seq, name_ar, group_id, currency_code) SELECT 9, "
+                           "'مورد من جهاز تاني', group_id, 'EGP' FROM party.suppliers WHERE seq = 0 RETURNING id")
+    enter("جهاز تاني")
+    assert screen.supplier_edit.currentData() == fresh
+
+    def down(*_a, **_k):
+        raise psycopg.OperationalError("connection lost")
+
+    monkeypatch.setattr(s.repository, "supplier_choices", down)
+    env["shown"].clear()
+    screen.supplier_button.click()                             # القاعدة وقعت وقت البحث ← رسالة والمختار مكانه
+    assert env["shown"] and screen.supplier_edit.currentData() == fresh
+    screen.cancel()
+    screen.close()
+    screen.deleteLater()
