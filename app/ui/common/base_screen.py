@@ -90,6 +90,7 @@ class BaseScreen(QWidget):
     SEARCH_PLACEHOLDER = "🔍 بحث…"
     NEW_TEXT = "جديد"
     COLUMNS: list[Column] = []
+    LOOKUP_COLUMNS: list[Column] = []   # أعمدة نافذة البحث F1 (الفاضي = نفس أعمدة القائمة)
     FORM_STRETCH, LIST_STRETCH = 11, 10
     EXIT_LAST = False              # True = «خروج» آخر زرار (بعد الأزرار الإضافية و«تصدير إكسل»)
     SKIP_FIRST_LOAD = False        # True لحظة فتح تقرير بفلاتر جاهزة (لوحة المؤشرات) ← مايتحسبش بالافتراضي الأول
@@ -444,7 +445,7 @@ class BaseScreen(QWidget):
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر البحث", exc)
             return
-        dialog = LookupDialog(self.TITLE, self.COLUMNS, rows, self.format_cell, self)
+        dialog = LookupDialog(self.TITLE, self.LOOKUP_COLUMNS or self.COLUMNS, rows, self.format_cell, self)
         if dialog.exec() and dialog.selected_id is not None:
             self.load(dialog.selected_id)
             if not self.table.select_id(dialog.selected_id):

@@ -217,6 +217,12 @@ def _year_closing() -> QWidget:
     return YearClosingScreen()
 
 
+def _sales_engineers() -> QWidget:
+    from app.ui.screens.sales_engineers_screen import SalesEngineersScreen
+
+    return SalesEngineersScreen()
+
+
 def _sales_invoices() -> QWidget:
     from app.ui.screens.sales_invoices_screen import SalesInvoicesScreen
 
@@ -582,6 +588,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "customer_groups": _customer_groups,
     "customers": _customers,
     "projects": _projects,
+    "sales_engineers": _sales_engineers,
     "sales_invoices": _sales_invoices,
     "sales_returns": _sales_returns,
     "fake_dispatches": _fake_dispatches,

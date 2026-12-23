@@ -207,6 +207,12 @@ SECTIONS: tuple[Section, ...] = (
             Target("projects", "أوامر التوريد", "Supply Orders", icon="📋",
                    actions=("view", "create", "edit", "save", "delete", "export")),
         ), icon="📋"),
+        # مهندسين المبيعات (المرحلة 12ب — النموذج 1 من غير القايمة، اختيار المستخدم 2026-12-23): البحث بنافذة F1 ·
+        # رصيد أول المدة بيترحّل مع «حفظ» · شاشات صرف النسب والسداد هتتضاف هنا.
+        Group("مهندسين المبيعات", (
+            Target("sales_engineers", "مهندسين المبيعات", "Sales Engineers", icon="👷",
+                   actions=("view", "create", "edit", "save", "delete", "export")),
+        ), icon="👷"),
     )),
     Section("purch", "المشتريات", "Purchases", "📦", groups=(
         Group("الموردين", (
