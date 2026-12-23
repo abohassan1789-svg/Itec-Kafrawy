@@ -332,6 +332,9 @@ SECTIONS: tuple[Section, ...] = (
                    actions=("view", "export")),
             Target("supplier_statement_detail", "كشف حساب مورد تفصيلي", "Supplier Statement (Detailed)",
                    kind="report", icon="🏭", actions=("view", "export")),
+            # كشف حساب المهندسين (2026-12-23 — النموذج 1 «مثل كشف العميل والمورد»، وكلام الشاشة بالفصحى بطلب المستخدم).
+            Target("engineer_statement", "كشف حساب مهندسي المبيعات", "Sales Engineer Statement", kind="report", icon="📒",
+                   actions=("view", "export")),
             Target("debt_aging", "أعمار الديون", "Debt Aging", kind="report", icon="⏱",
                    actions=("view", "export")),
             Target("control_reconciliation", "مطابقة حسابات الرقابة", "Control Account Reconciliation",

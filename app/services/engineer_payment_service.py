@@ -18,7 +18,7 @@ from typing import Any
 import psycopg
 
 from app.database.db import Database, Executor, get_db
-from app.repositories.engineer_payment_repository import EngineerPaymentRepository
+from app.repositories.engineer_payment_repository import PAYMENT_DOC, EngineerPaymentRepository
 from app.repositories.expense_repository import ExpenseRepository
 from app.repositories.sales_engineer_repository import OPENING_DOC, SalesEngineerRepository
 from app.repositories.voucher_repository import VoucherRepository
@@ -30,7 +30,7 @@ from app.services.journal_service import parse_money
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService, fmt
 
-DOC = "engineer_payment"
+DOC = PAYMENT_DOC
 ENTITY, ENTITY_LABEL = "cash.engineer_payments", "سداد مهندس مبيعات"
 ZERO = Decimal("0.00")
 PAGE_SIZE = 50

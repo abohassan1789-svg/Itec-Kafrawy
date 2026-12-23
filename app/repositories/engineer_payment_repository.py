@@ -19,6 +19,7 @@ from app.repositories.versioning import version_clause
 FIELDS = ("payment_date", "engineer_id", "source_kind", "treasury_id", "bank_account_id", "amount", "reference_no",
           "description")
 STATUSES = ("draft", "posted", "cancelled")
+PAYMENT_DOC = "engineer_payment"
 
 _FROM = """
       FROM cash.engineer_payments p

@@ -307,6 +307,12 @@ def _supplier_statement_detail() -> QWidget:
     return SupplierDetailStatementScreen()
 
 
+def _engineer_statement() -> QWidget:
+    from app.ui.screens.engineer_statement_screen import EngineerStatementScreen
+
+    return EngineerStatementScreen()
+
+
 def _purchases_report() -> QWidget:
     from app.ui.screens.purchases_report_screen import PurchasesReportScreen
 
@@ -574,6 +580,7 @@ SCREEN_FACTORIES: dict[str, ScreenFactory] = {
     "customer_statement_detail": _customer_statement_detail,
     "supplier_statement": _supplier_statement,
     "supplier_statement_detail": _supplier_statement_detail,
+    "engineer_statement": _engineer_statement,
     "debt_aging": _debt_aging,
     "daily_summary": _daily_summary,
     "kpi_dashboard": _kpi_dashboard,
