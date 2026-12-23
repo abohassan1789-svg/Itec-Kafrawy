@@ -85,6 +85,7 @@ CARDS = (("revenue", "💰", "الإيراد", "قبل الضريبة وبعد �
          ("profit", "📈", "ربح الفترة", "", "#0E7490"),
          ("percent", "％", "النسبة", "", "#7C3AED"),
          ("total", "✅", "القيمة", "", GREEN))
+MIN_TABS, DIFFERENCE_ROWS = 230, 4                      # أقل طول للتبويبات · أقصى فروق باينة من غير سكرول
 PERIODS = (("next", "من بعد آخر فترة"), ("month", "الشهر اللي فات"), ("quarter", "الربع اللي فات"), ("year", "السنة كلها"))
 NOTE = "color:{fg}; background:{bg}; border:1px {line} {bd}; border-radius:7px; padding:7px 12px; font-weight:700;"
 PLAIN = NOTE.format(fg="#475569", bg="#F8FAFC", bd="#E2E8F0", line="solid")
@@ -116,6 +117,7 @@ def table(headers: list[str], stretch: int = 0) -> QTableWidget:
     t.verticalHeader().setDefaultSectionSize(28)
     t.setEditTriggers(QAbstractItemView.NoEditTriggers)
     t.setSelectionMode(QAbstractItemView.NoSelection)
+    t.setFocusPolicy(Qt.NoFocus)
     t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
     t.horizontalHeader().setSectionResizeMode(stretch, QHeaderView.Stretch)
     t.horizontalHeader().setMinimumSectionSize(90)
@@ -230,9 +232,9 @@ class EngineerCommissionsScreen(BaseScreen):
         self.order_find = self._lookup_button(self._find_order, "اختار أمر من أوامر المهندس")
         self.date_from, self.date_to, self.date_edit = QDateEdit(), QDateEdit(), QDateEdit()
         for edit in (self.date_from, self.date_to, self.date_edit):
+            edit.setLayoutDirection(Qt.LeftToRight)              # قبل الشكل: من غيرها Qt بيعكسه لسنة/شهر/يوم
             edit.setCalendarPopup(True)
             edit.setDisplayFormat("dd/MM/yyyy")
-            edit.setLayoutDirection(Qt.LeftToRight)
             edit.dateChanged.connect(self._changed)
         self.date_edit.setToolTip("تاريخ القيد (غير الفترة)")
         self.note_edit = QLineEdit()
@@ -311,15 +313,26 @@ class EngineerCommissionsScreen(BaseScreen):
         self.history = DataTable(self.HISTORY_COLUMNS, formatter=self.format_cell)
         self.history.setToolTip("كل الحركات على أمر التوريد ده — دبل كليك يفتح الحركة")
         self.history.doubleClicked.connect(lambda _i: self._open_from_history())
-        filler = QWidget()
+        self.history.horizontalHeader().setSectionResizeMode([k for k, _t in self.HISTORY_COLUMNS].index("engineer_name"),
+                                                             QHeaderView.Stretch)
         self.tabs = QTabWidget()
-        self.tabs.addTab(page((self.why_label, 0), (self.difference_table, 3), (self.balance_label, 0), (self.order_note, 0),
-                              (filler, 1)), "💡 التوضيح والفروق")
+        self.tabs.addTab(page((self.why_label, 0), (self.difference_table, 0), (self.balance_label, 0), (self.order_note, 0),
+                              (QWidget(), 1)), "💡 التوضيح والفروق")
         self.tabs.addTab(page((self.entry_table, 1), (self.entry_label, 0)), "📒 القيد")
         self.tabs.addTab(page((self.history, 1)), "🗓 حركات الأمر")
         self.tabs.currentChanged.connect(lambda _i: self._refresh_history())
-        self.tabs.setMinimumHeight(230)
+        self.tabs.setMinimumHeight(MIN_TABS)
         return self.tabs
+
+    def _fit_tabs(self) -> None:
+        """التوضيح الطويل مايتقصش على الشاشة الصغيرة: التبويبات بتطول والشاشة بتعمل سكرول."""
+        page = self.tabs.widget(0)
+        needed = page.layout().totalHeightForWidth(max(page.width(), 300)) + self.tabs.tabBar().sizeHint().height() + 6
+        self.tabs.setMinimumHeight(max(MIN_TABS, needed))
+
+    def resizeEvent(self, event) -> None:  # noqa: ANN001, N802 - Qt
+        super().resizeEvent(event)
+        QTimer.singleShot(0, self, self._fit_tabs)               # بعد ما العرض الجديد يتوزّع
 
     def arrange_content(self, content: QHBoxLayout, form_box: QGroupBox, list_box: QGroupBox) -> None:
         """الحركة بعرض الشاشة ← الكروت ← التبويبات. القايمة مستخبية (البحث بزرار)."""
@@ -377,10 +390,18 @@ class EngineerCommissionsScreen(BaseScreen):
             "اكتب رقم الأمر أو المشروع… *" if self._orders else "مفيش أوامر توريد على المهندس ده"
         self.order.set_items(self._order_rows(), value, placeholder=hint)
 
+    def _read(self, action, *args: Any) -> Any:
+        """قراية من اختيار المستخدم: الغلط (قطع اتصال…) بيطلع رسالة ← ``None``."""
+        try:
+            return action(*args)
+        except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر التحميل", exc)
+            return None
+
     def _on_engineer(self, engineer_id: Any) -> None:
         if self._filling:
             return
-        self._set_orders(engineer_id)
+        self._read(self._set_orders, engineer_id)
         self._sync_order()
         self._changed()
 
@@ -388,7 +409,7 @@ class EngineerCommissionsScreen(BaseScreen):
         if self._filling:
             return
         if project_id is not None:
-            self.set_period(*self.service.next_period(project_id, self.today()))
+            self._quick_period("next")
         self._changed()
 
     def _sync_order(self) -> None:
@@ -430,7 +451,9 @@ class EngineerCommissionsScreen(BaseScreen):
         today = self.today()
         month = today.replace(day=1)
         if key == "next":
-            period = self.service.next_period(self.order.currentData(), today)
+            period = self._read(self.service.next_period, self.order.currentData(), today)
+            if period is None:
+                return
         elif key == "year":
             period = (dt.date(today.year, 1, 1), dt.date(today.year, 12, 31))
         else:
@@ -466,16 +489,21 @@ class EngineerCommissionsScreen(BaseScreen):
     def _refresh_side(self) -> None:
         """الكروت والتوضيح والقيد والرصيد من نفس النتيجة."""
         self._timer.stop()
+        balances, entry = {}, ([], "")
         try:
             result, self._error = self._calculate()
-        except Exception as exc:  # noqa: BLE001 - قطع الاتصال مثلاً
-            result, self._error = None, messages.error_text(exc)
+            if result is not None and result.get("status") != "cancelled":
+                balances = self.service.balances([s["engineer_id"] for s in result["shares"]])
+                entry = self._entry(result)
+        except Exception as exc:  # noqa: BLE001 - قطع الاتصال مثلاً: يتقال بدل ما الأرقام القديمة تفضل
+            result, self._error = None, f"⚠️ {messages.error_text(exc)}"
         self._result = result
         self._show_rate(result)
         self._show_cards(result)
-        self._show_why(result)
-        self._show_entry(result)
+        self._show_why(result, balances)
+        self._show_entry(result, *entry)
         self._refresh_history()
+        self._fit_tabs()
 
     def _show_rate(self, r: dict[str, Any] | None) -> None:
         source = r or next((o for o in self._orders if o["id"] == self.order.currentData()), None)
@@ -508,10 +536,12 @@ class EngineerCommissionsScreen(BaseScreen):
             return f"نسبة الفترة {signed(r['period_amount'])} والفروق {signed(r['adjustment_amount'])}"
         return "على حساب المهندس" if r["total_amount"] else "من غير قيد"
 
-    def _show_why(self, r: dict[str, Any] | None) -> None:
+    def _show_why(self, r: dict[str, Any] | None, now: dict[int, Decimal]) -> None:
         differences = r["adjustments"] if r else []
         self.difference_table.setVisible(bool(differences))
         self.difference_table.setRowCount(len(differences))
+        self.difference_table.setFixedHeight(self.difference_table.horizontalHeader().sizeHint().height() + 6
+                                             + 28 * min(len(differences), DIFFERENCE_ROWS))
         for n, a in enumerate(differences):
             for c, text in enumerate((ltr(a["source_no"]), day(a["date_from"]), day(a["date_to"]), a["engineer_name"])):
                 self.difference_table.setItem(n, c, _text_item(text))
@@ -529,21 +559,22 @@ class EngineerCommissionsScreen(BaseScreen):
         self.order_note.setText(f"للعلم بس: ربح الأمر من أوله لحد {day(r['date_to'])} = {signed(r['order_profit'])} "
                                 f"(إيراد {signed(r['order_revenue'])} · تكلفة {signed(r['order_cost'])})")
         self.order_note.show()
-        self.balance_label.setVisible(r.get("status") != "cancelled")
-        if r.get("status") != "cancelled":
-            now = self.service.balances([s["engineer_id"] for s in r["shares"]])
-            posted = r.get("status") == "posted"
-            self.balance_label.setText("\n".join(
-                f"رصيد «{s['name']}» دلوقتي {balance_text(now[s['engineer_id']])}"
-                + ("" if posted else f" ← بعد الترحيل {balance_text(now[s['engineer_id']] + s['amount'])}") for s in r["shares"]))
+        posted = r.get("status") == "posted"
+        self.balance_label.setVisible(bool(now))                 # الملغية مالهاش أثر
+        self.balance_label.setText("\n".join(
+            f"رصيد «{s['name']}» دلوقتي {balance_text(now[s['engineer_id']])}"
+            + ("" if posted else f" ← بعد الترحيل {balance_text(now[s['engineer_id']] + s['amount'])}")
+            for s in r["shares"] if s["engineer_id"] in now))
 
-    def _show_entry(self, r: dict[str, Any] | None) -> None:
-        lines, status, error = [], (r or {}).get("status"), ""
+    def _entry(self, r: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:
+        """(سطور القيد، السبب لو مش هيتعمل — حساب افتراضي ناقص مثلاً)."""
         try:
-            if r is not None and status != "cancelled":
-                lines = self.service.entry_lines(r["id"]) if status == "posted" else self.service.preview(r)
-        except BusinessError as exc:                             # حساب افتراضي ناقص مثلاً
-            error = f"⚠️ {exc}"
+            return (self.service.entry_lines(r["id"]) if r.get("status") == "posted" else self.service.preview(r)), ""
+        except BusinessError as exc:
+            return [], f"⚠️ {exc}"
+
+    def _show_entry(self, r: dict[str, Any] | None, lines: list[dict[str, Any]], error: str) -> None:
+        status = (r or {}).get("status")
         self.entry_table.setRowCount(len(lines))
         for n, line in enumerate(lines):
             self.entry_table.setItem(n, 0, _text_item(f"{ltr(line['account_code'])} {line['account_name']}"))
@@ -566,7 +597,11 @@ class EngineerCommissionsScreen(BaseScreen):
         if self.tabs.currentIndex() != 2:                        # بتتحمّل لما التبويب يتفتح
             return
         project_id = self.order.currentData()
-        rows = self.service.list_commissions(None, None, project_id=project_id) if project_id is not None else []
+        try:
+            rows = self.service.list_commissions(None, None, project_id=project_id) if project_id is not None else []
+        except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر تحميل حركات الأمر", exc)
+            rows = []
         self.history.set_rows(rows)
         self._tint(self.history, rows)
 

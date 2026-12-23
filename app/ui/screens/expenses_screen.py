@@ -1358,9 +1358,9 @@ class ExpenseSearchDialog(QDialog):
         today = dt.date.today()
         self.date_from, self.date_to = QDateEdit(), QDateEdit()
         for edit, value in ((self.date_from, today.replace(month=1, day=1)), (self.date_to, today)):
+            edit.setLayoutDirection(Qt.LeftToRight)                 # قبل الشكل: من غيرها Qt بيعكسه لسنة/شهر/يوم
             edit.setCalendarPopup(True)
             edit.setDisplayFormat("dd/MM/yyyy")
-            edit.setLayoutDirection(Qt.LeftToRight)
             edit.setDate(_qdate(value))
             edit.setEnabled(False)
         self.status = QComboBox()

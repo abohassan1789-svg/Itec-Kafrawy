@@ -26,6 +26,7 @@ _LIST_FROM = """
 """
 # الاسم بيتقارن من غير فرق بين «أ / إ / آ / ا» (زي شاشة المهندسين).
 _FOLD = "translate(lower({}), 'أإآ', 'ااا')"
+_HAMZA = str.maketrans("أإآ", "ااا")
 _SEARCHED = ("c.commission_no", "'مسودة ' || c.draft_no", "e.code", "e.name_ar", "p.code", "p.name")
 
 
@@ -97,8 +98,8 @@ class EngineerCommissionRepository:
                 conds.append(cond)
                 params.append(value)
         if keyword:
-            conds.append("(" + " OR ".join(f"strpos({_FOLD.format(col)}, {_FOLD.format('%s::text')}) > 0" for col in _SEARCHED) + ")")
-            params += [keyword] * len(_SEARCHED)
+            conds.append("(" + " OR ".join(f"strpos({_FOLD.format(col)}, %s) > 0" for col in _SEARCHED) + ")")
+            params += [keyword.lower().translate(_HAMZA)] * len(_SEARCHED)
         return (" WHERE " + " AND ".join(conds)) if conds else "", params
 
     def list_commissions(self, date_from: date | None, date_to: date | None, status: str, keyword: str, limit: int | None,

@@ -278,6 +278,16 @@ def test_source_of_a_posted_difference_is_not_unposted(job):
     assert left(db) == {job["eng"]: 0}
 
 
+def test_stopped_engineer_can_still_be_unposted(job):
+    db, pid = job["db"], job["pid"]
+    cid, later = paid(db, pid, JAN), draft(db, pid, FEB)
+    db.execute("UPDATE party.sales_engineers SET is_active = false WHERE id = %s", [job["eng"]])
+    with pytest.raises(BusinessError, match="موقوف"):
+        service(db).post(later)
+    service(db).unpost(cid)
+    assert left(db) == {job["eng"]: 0}
+
+
 def test_closed_year_is_refused(job):
     db, pid = job["db"], job["pid"]
     cid = paid(db, pid, JAN, commission_date=D(2025, 12, 31))

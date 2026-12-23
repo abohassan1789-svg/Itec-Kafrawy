@@ -278,3 +278,26 @@ def test_view_only_user(job, shown):
         assert screen.find_button.isEnabled()
     finally:
         screen.close()
+
+
+def test_lost_connection_is_told_not_swallowed(job, screen, shown, monkeypatch):
+    fill(screen, job["eng"], job["pid"])
+
+    def lost(*_a, **_k):
+        raise RuntimeError("الاتصال اتقطع")
+
+    for name in ("balances", "preview", "calculate"):
+        with monkeypatch.context() as patch:
+            patch.setattr(screen.service, name, lost)
+            screen._refresh_side()
+            assert "الاتصال اتقطع" in screen.why_label.text() and cards(screen)["total"] == "—", name
+    screen._refresh_side()
+    assert cards(screen)["total"] == "15,000.00"
+    for name, action in (("orders", lambda: screen.engineer.set_value(engineer(job["db"], "محمد سعيد")) or screen._on_engineer(job["eng"])),
+                         ("next_period", lambda: screen._on_order(job["pid"])),
+                         ("next_period", lambda: screen._quick_period("next"))):
+        with monkeypatch.context() as patch:
+            patch.setattr(screen.service, name, lost)
+            shown.clear()
+            action()
+            assert "الاتصال اتقطع" in shown[-1], name
