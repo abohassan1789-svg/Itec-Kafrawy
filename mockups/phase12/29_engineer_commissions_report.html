@@ -23,7 +23,7 @@ bdi{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;fo
 .mk nav button{width:34px;height:27px;border-radius:6px;background:#ffffff24;font-weight:800}
 .mk button:hover{background:#ffffff45}
 .mk [aria-pressed=true]{background:#fff!important;color:var(--gd)}
-.mk .sc{margin-top:6px;font-size:13px}
+.mk .sc{margin-top:6px;font-size:13px}.mk .sc[hidden]{display:none}
 .mk .sc span{display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap}
 .mk .sc span+span{margin-inline-start:14px}
 .mk .sc button{padding:2px 11px;border-radius:11px;background:#ffffff24}
@@ -185,10 +185,12 @@ const M=[
  ["المهندسين جنب الحركات","المهندسين يمين واتسدد من كل واحد كام، ودوس على واحد تطلع حركاته بس."],
  ["مجمّع بأمر التوريد","سطر لكل أمر: إيراده وربحه واتصرف عليه نسب كام ولمين، وتحته حركاته."],
  ["المهندسين بالشهور","كل مهندس وقصاده نسبته في كل شهر. دوس على أي رقم تطلع حركاته تحت."],
+ ["النموذج 1 بعد تعديلك","3 كروت بس · عمود التكلفة زاد · من غير الباقي · الفترة بتاريخ الصرف."],
 ];
 const DEF={from:"2026-11-01",to:"2026-12-31",eng:null,ord:null};
 const PR=[["two","آخر شهرين","2026-11-01","2026-12-31"],["mon","الشهر الحالي","2026-12-01","2026-12-31"],["qtr","الربع الحالي","2026-10-01","2026-12-31"],["yr","من أول السنة","2026-01-01","2026-12-31"]];
-const S={m:2,set:"row",by:"date",...DEF,shut:new Set(),open4:new Set(),cell:null,dlg:null,q:"",toast:""};
+const FINAL=6;
+const S={m:FINAL,set:"row",by:"date",...DEF,shut:new Set(),open4:new Set(),cell:null,dlg:null,q:"",toast:""};
 const hit=r=>S.by==="date"?r.date>=S.from&&r.date<=S.to:r.from<=S.to&&r.to>=S.from;
 const rows=()=>ALL.filter(r=>hit(r)&&(!S.eng||r.eng===S.eng)&&(!S.ord||r.ord===S.ord));
 const fifo=()=>S.set==="row";
@@ -216,18 +218,19 @@ const engTable=l=>fifo()||!l.length?"":`<div class="scroll" style="flex:none;max
 const btn=(c,t,a)=>`<button class="bt ${c}" data-act="${a}">${t}</button>`;
 const card=(c,t,v,s="")=>`<div class="k" style="--c:${c}">${t}<strong>${v}</strong><small>${s}</small></div>`;
 function cards(l){
+  if(S.m===FINAL)return `<div class="kp" style="grid-template-columns:repeat(3,minmax(0,1fr))">${card("#132747","إجمالي الإيرادات",m(sum(l,r=>r.rev)))}${card("#19569A","إجمالي التكاليف",m(sum(l,r=>r.cost)))}${card("#137A38","إجمالي قيمة النسب",m(sum(l,r=>r.val)),cutOf(l)?`بعد خصم ${m(cutOf(l))}`:"")}</div>`;
   const es=engs(l);
   return `<div class="kp">${card("#132747","إيراد الفترات",m(sum(l,r=>r.rev)))}${card("#19569A","ربح الفترات",m(sum(l,r=>r.profit)))}${card("#137A38","قيمة النسب",m(sum(l,r=>r.val)),cutOf(l)?`بعد خصم ${m(cutOf(l))}`:"")}`+
    (fifo()?card("#0E7490","المسدد منها",m(paidOf(l)),cutOf(l)?"بالدفعات والخصومات":"")+card("#B45309","الباقي منها",m(sum(l,r=>r.rest))):card("#0E7490","المسدد لهم كله",m(sum(es,e=>e.paid)))+card("#B45309","المتبقي لهم كله",m(sum(es,e=>e.left))))+`</div>`;
 }
 const look=(k,v,ph)=>`<div class="lk"><input readonly data-dlg="${k}" aria-label="${ph}" value="${esc(v||ph)}"><button data-dlg="${k}" title="بحث" aria-label="اختيار ${ph}">🔍</button></div>`;
 const top_=()=>`<div class="tb">${btn("go","عرض ◂","go")+btn("go","طباعة / PDF","print")+btn("exp","تصدير إكسل","exp")+btn("wh","⚙ الأعمدة","cols")+btn("wh","تحديث","ref")+btn("exit","خروج","exit")}<span class="mode">عرض</span></div>`;
-const filters=()=>`<div class="fl"><label>من</label><input class="d" data-k="from" aria-label="من تاريخ" value="${dm(S.from)}"><label>لحد</label><input class="d" data-k="to" aria-label="لحد تاريخ" value="${dm(S.to)}">${PR.map(p=>`<button class="chip" data-pr="${p[0]}" aria-pressed="${S.from===p[2]&&S.to===p[3]}">${p[1]}</button>`).join("")}${look("eng",S.eng&&eng(S.eng).name,"كل المهندسين")}${look("ord",S.ord&&`${oc(S.ord)} — ${O[S.ord][0]}`,"كل أوامر التوريد")}<button class="chip" data-act="reset">إعادة ضبط</button></div>`;
+const filters=()=>`<div class="fl"><label>${S.m===FINAL?"تاريخ الصرف من":"من"}</label><input class="d" data-k="from" aria-label="من تاريخ" value="${dm(S.from)}"><label>لحد</label><input class="d" data-k="to" aria-label="لحد تاريخ" value="${dm(S.to)}">${PR.map(p=>`<button class="chip" data-pr="${p[0]}" aria-pressed="${S.from===p[2]&&S.to===p[3]}">${p[1]}</button>`).join("")}${look("eng",S.eng&&eng(S.eng).name,"كل المهندسين")}${look("ord",S.ord&&`${oc(S.ord)} — ${O[S.ord][0]}`,"كل أوامر التوريد")}<button class="chip" data-act="reset">إعادة ضبط</button></div>`;
 function verify(l){
   if(!l.length)return"";
   const v=m(sum(l,r=>r.val));
   if(S.by==="per")return `<div class="ver warn"><span>⚠️ الفلتر على فترة النسبة: القيمة ${v} مش هتطابق تقرير الربحية، لأن الربحية بتاريخ القيد.</span></div>`;
-  return `<div class="ver"><span>قيمة النسب ${v} = بند «نسبة مهندس المبيعات» في تقرير الربحية لنفس الفترة ✔</span>${fifo()?`<span>المسدد ${m(paidOf(l))} + الباقي ${m(sum(l,r=>r.rest))}${cutOf(l)?` − الخصم ${m(cutOf(l))}`:""} = ${v}</span>`:""}</div>`;
+  return `<div class="ver"><span>قيمة النسب ${v} = بند «نسبة مهندس المبيعات» في تقرير الربحية لنفس الفترة ✔</span>${fifo()&&S.m!==FINAL?`<span>المسدد ${m(paidOf(l))} + الباقي ${m(sum(l,r=>r.rest))}${cutOf(l)?` − الخصم ${m(cutOf(l))}`:""} = ${v}</span>`:""}</div>`;
 }
 const foot=l=>`<div class="cnt">${new Set(l.map(r=>r.no)).size} حركة • ${engs(l).length} مهندس • ${new Set(l.map(r=>r.ord)).size} أمر توريد • الحركات المترحّلة بس • دوس على السطر تشوف حسابه</div>`;
 
@@ -258,7 +261,10 @@ function V5(l){
   const cell=(e,mo,k)=>{const on=c&&c[0]===e&&c[1]===mo;return `<td class="${on?"on":""}">${k.length?`<button data-cell="${e}|${mo}">${m(sum(k,r=>r.val))}</button>`:'<span class="z">—</span>'}</td>`;};
   return `<div class="v5"><div class="scroll"><table>${th(["المهندس",...ms.map(x=>`${MN[+x.slice(5)-1]} ${x.slice(0,4)}`),"القيمة",...(fifo()?HS:["المسدد له كله","المتبقي له"])])}<tbody>${engs(l).map(e=>{const k=l.filter(r=>r.eng===e.id);return `<tr><td>${e.name}</td>${ms.map(x=>cell(e.id,x,k.filter(r=>mk(r)===x))).join("")}<td class="val ${c&&c[0]===e.id&&!c[1]?"on":""}"><button data-cell="${e.id}|">${m(sum(k,r=>r.val),"p")}</button></td><td>${m(fifo()?paidOf(k):e.paid)}</td><td>${m(fifo()?sum(k,r=>r.rest):e.left,"r")}</td></tr>`;}).join("")}</tbody><tfoot><tr><td>الإجمالي</td>${ms.map(x=>`<td>${m(sum(l.filter(r=>mk(r)===x),r=>r.val))}</td>`).join("")}<td>${m(sum(l,r=>r.val))}</td><td>${m(fifo()?paidOf(l):sum(engs(l),e=>e.paid))}</td><td>${m(fifo()?sum(l,r=>r.rest):sum(engs(l),e=>e.left))}</td></tr></tfoot></table></div>${flat(pick)}</div>`;
 }
-const VIEWS=[V1,V2,V3,V4,V5];
+// النموذج 1 بعد تعديل المستخدم (2026-12-23).
+const paidCell=r=>r.val<0?'<span class="tag">اتخصم</span>':r.set?`${m(r.set)}${r.rest?"":'<small class="p">بالكامل</small>'}`:'<span class="z">—</span>';
+const V6=l=>!l.length?`<div class="scroll">${NONE}</div>`:`<div class="scroll"><table>${th(["الحركة","المهندس","أمر التوريد","عن فترة","إيراد المبيعات","التكلفة","ربح الفترة","النسبة","القيمة","المسدد"])}<tbody>${l.map(r=>`<tr data-row="${r.id}" tabindex="0"><td>${no(r)}</td><td>${eng(r.eng).name}</td><td class="w">${ord(r.ord)}</td><td>${per(r)}</td><td>${m(r.rev)}</td><td>${m(r.cost)}</td><td>${m(r.profit)}</td><td>${pct(r)}</td><td class="val">${val(r)}</td><td>${paidCell(r)}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="4">الإجمالي (${l.length} سطر)</td><td>${m(sum(l,r=>r.rev))}</td><td>${m(sum(l,r=>r.cost))}</td><td>${m(sum(l,r=>r.profit))}</td><td></td><td>${m(sum(l,r=>r.val))}</td><td>${m(paidOf(l))}</td></tr></tfoot></table></div>`;
+const VIEWS=[V1,V2,V3,V4,V5,V6];
 
 /* ===== النوافذ ===== */
 function dialog(){
@@ -277,20 +283,23 @@ function dialog(){
   const p=[];
   if(!r.diff)p.push(`<div class="ex">الإيراد ${m(r.rev)} − التكلفة ${m(r.cost)} = الربح ${m(r.profit)}<br>${r.basis==="p"&&r.profit<0?"الأمر خسران في الفترة، فالنسبة صفر.":`نسبة الفترة: ${m(r.basis==="r"?r.rev:r.profit)} × <bdi>${r.pct}%</bdi> = ${m(r.per)}`}</div>`);
   for(const a of r.adjs)p.push(`<div class="ex neg">فرق الحركة <bdi>${ec(a[0])}</bdi>: نسبتها كانت ${m(a[2])} وبقت ${m(a[3])} بعد مرتجع اتسجل بتاريخها، فاتخصم ${m(a[2]-a[3])}${r.diff?` من «${e.name}» لأنه صاحب الفترة القديمة، مع إن الأمر بقى على مهندس تاني.`:"."}</div>`);
-  if(r.val>0&&fifo())p.push(`<div class="ex">اتسدد من الـ ${m(r.val)} دي: ${m(r.set)} • الباقي: ${m(r.rest)} <span class="sm">التوزيع على الأقدم للعرض بس. الدفعة بتنزل على حساب المهندس كله.</span></div>`);
-  p.push(`<div class="ex">حساب «${e.name}» كله دلوقتي: المستحق ${m(e.due)} − المسدد ${m(e.paid)} = المتبقي ${m(e.left)}</div>`);
+  if(r.val>0&&S.m===FINAL)p.push(`<div class="ex">اتسدد منها ${m(r.set)} <span class="sm">الدفعة بتنزل على حساب المهندس كله، والتوزيع على الأقدم للعرض بس. الباقي في كشف الحساب.</span></div>`);
+  else if(r.val>0&&fifo())p.push(`<div class="ex">اتسدد من الـ ${m(r.val)} دي: ${m(r.set)} • الباقي: ${m(r.rest)} <span class="sm">التوزيع على الأقدم للعرض بس. الدفعة بتنزل على حساب المهندس كله.</span></div>`);
+  if(S.m!==FINAL)p.push(`<div class="ex">حساب «${e.name}» كله دلوقتي: المستحق ${m(e.due)} − المسدد ${m(e.paid)} = المتبقي ${m(e.left)}</div>`);
   return bx(`<bdi>${ec(r.no)}</bdi> — ${e.name} — <bdi>${oc(r.ord)}</bdi>`,p.join(""),btn("go","افتح الحركة","open")+close);
 }
 
 /* ===== الرسم والأفعال ===== */
 function render(focus){
   const keep=[...document.querySelectorAll(".scroll,.pk")].map(e=>e.scrollTop),l=rows();
-  $("#nav").innerHTML=M.map((x,i)=>`<button data-m="${i+1}" aria-pressed="${S.m===i+1}" title="${x[0]}">${i+1}</button>`).join("");
-  $("#desc").innerHTML=`<b>${S.m}. ${M[S.m-1][0]}</b> — ${M[S.m-1][1]}`;
+  $("#nav").innerHTML=M.map((x,i)=>`<button data-m="${i+1}" aria-pressed="${S.m===i+1}" title="${x[0]}"${i+1===FINAL?' style="width:auto;padding:0 12px"':""}>${i+1===FINAL?"1 المعدّل":i+1}</button>`).join("");
+  $("#desc").innerHTML=`<b>${S.m===FINAL?"":S.m+". "}${M[S.m-1][0]}</b> — ${M[S.m-1][1]}`;
   const sw=(k,a)=>a.map(x=>`<button data-sw="${k}|${x[0]}" aria-pressed="${S[k]===x[0]}">${x[1]}</button>`).join("");
+  if(S.m===FINAL){S.set="row";S.by="date";}
+  $("#sc").hidden=S.m===FINAL;
   $("#sc").innerHTML=`<span>سؤال ١ — «المسدد»: ${sw("set",[["row","لكل حركة (الأقدم الأول)"],["eng","لكل مهندس بس"]])}</span><span>سؤال ٢ — الفترة على: ${sw("by",[["date","تاريخ الحركة"],["per","فترة النسبة"]])}</span>`;
   const all=ALL.filter(r=>hit(r)&&(!S.ord||r.ord===S.ord));
-  $("#stage").innerHTML=`<div class="win"><div class="wt"><span>📑 تقرير صرف نسب مهندسين المبيعات</span><span aria-hidden="true">_ ▢ ✕</span></div><div class="body">${top_()}<section class="gb"><h3>نسب المهندسين بالجنيه • ${S.by==="date"?"حسب تاريخ الحركة":"حسب فترة النسبة"}</h3>${filters()}${cards(l)}${VIEWS[S.m-1](l,all)}${verify(l)}${foot(l)}</section></div>${dialog()}${S.toast?`<div class="toast" role="status">${S.toast}</div>`:""}</div>`;
+  $("#stage").innerHTML=`<div class="win"><div class="wt"><span>📑 تقرير صرف نسب مهندسين المبيعات</span><span aria-hidden="true">_ ▢ ✕</span></div><div class="body">${top_()}<section class="gb"><h3>نسب المهندسين بالجنيه • ${S.m===FINAL?"حسب تاريخ الصرف":S.by==="date"?"حسب تاريخ الحركة":"حسب فترة النسبة"}</h3>${filters()}${cards(l)}${VIEWS[S.m-1](l,all)}${verify(l)}${foot(l)}</section></div>${dialog()}${S.toast?`<div class="toast" role="status">${S.toast}</div>`:""}</div>`;
   document.querySelectorAll(".scroll,.pk").forEach((e,i)=>e.scrollTop=keep[i]||0);
   if(focus!=null){const el=$('[data-k="q"]');if(el){el.focus();try{el.setSelectionRange(focus,focus);}catch{}}}
 }
@@ -329,9 +338,9 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&S.dlg)return act("close");
   if(e.key==="Enter"&&e.target.tagName==="TR")return e.target.click();
   if(e.target.tagName==="INPUT"||S.dlg)return;
-  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){S.m=(S.m-1+(e.key==="ArrowLeft"?1:4))%5+1;S.cell=null;hash();render();}
+  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){S.m=(S.m-1+(e.key==="ArrowLeft"?1:5))%6+1;S.cell=null;hash();render();}
 });
-function boot(){S.m=Math.min(5,Math.max(1,+location.hash.slice(1)||1));render();}
+function boot(){S.m=Math.min(6,Math.max(1,+location.hash.slice(1)||FINAL));render();}
 addEventListener("hashchange",boot);boot();
 </script>
 </body>
