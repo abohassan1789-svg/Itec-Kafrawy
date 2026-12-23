@@ -13,15 +13,20 @@ from app.database.db import Database, Executor, get_db
 from app.repositories.versioning import version_clause
 
 # الأعمدة اللي البرنامج بيكتبها في «حفظ».
-PROJECT_FIELDS = ("code", "name", "customer_id", "sales_engineer", "cost_center_id", "amount", "currency_code",
-                  "tax_inclusive", "doc_kind", "order_date", "start_date", "end_date", "status", "notes")
+# (``sales_engineer`` النص = نسخة من اسم المهندس، والقاعدة هي اللي بتكتبها — 0076).
+PROJECT_FIELDS = ("code", "name", "customer_id", "engineer_id", "commission_percent", "commission_basis",
+                  "cost_center_id", "amount", "currency_code", "tax_inclusive", "doc_kind", "order_date", "start_date",
+                  "end_date", "status", "notes")
 
 STATUSES = ("open", "closed", "cancelled")
-FILTERS = ("all", *STATUSES)
+NO_RATE = "no_rate"                                              # عليه مهندس ولسه من غير نسبة (والملغي برّه)
+FILTERS = ("all", *STATUSES, NO_RATE)
 
 _SELECT = """
     SELECT p.id, p.code, p.name, p.customer_id, cu.code AS customer_code, cu.name_ar AS customer_name,
-           cu.is_active AS customer_active, p.sales_engineer,
+           cu.is_active AS customer_active,
+           p.engineer_id, en.code AS engineer_code, en.name_ar AS engineer_name, en.is_active AS engineer_active,
+           p.commission_percent, p.commission_basis,
            p.cost_center_id, cc.code AS center_code, cc.name_ar AS center_name, cc.is_active AS center_active,
            cc.is_leaf AS center_leaf,
            p.amount, p.currency_code, p.tax_inclusive, p.doc_kind, p.order_date, p.start_date, p.end_date,
@@ -29,6 +34,7 @@ _SELECT = """
     FROM acc.projects p
     JOIN acc.cost_centers cc ON cc.id = p.cost_center_id
     LEFT JOIN party.customers cu ON cu.id = p.customer_id
+    LEFT JOIN party.sales_engineers en ON en.id = p.engineer_id
 """
 
 
@@ -51,6 +57,8 @@ class ProjectRepository:
         if status in STATUSES:
             conds.append("p.status = %s")
             params.append(status)
+        elif status == NO_RATE:
+            conds.append("p.engineer_id IS NOT NULL AND p.commission_percent = 0 AND p.status <> 'cancelled'")
         if center_id is not None:                               # فلتر الأب بيجيب الأبناء
             conds.append("p.cost_center_id IN (SELECT id FROM acc.cost_center_subtree(%s))")
             params.append(center_id)
@@ -130,6 +138,16 @@ class ProjectRepository:
         return self._x(ex).fetch_all(
             "SELECT id, code, name_ar, currency_code, is_active FROM party.customers "
             "WHERE %(id)s::int IS NULL OR id = %(id)s ORDER BY code::bigint", {"id": customer_id})
+
+    def engineer_choices(self, ex: Executor | None = None, engineer_id: int | None = None) -> list[dict]:
+        """مهندسين المبيعات — كلهم (وقت البحث) أو واحد بـ ``engineer_id``."""
+        return self._x(ex).fetch_all(
+            "SELECT id, code, name_ar, phone, is_active FROM party.sales_engineers "
+            "WHERE %(id)s::int IS NULL OR id = %(id)s ORDER BY seq", {"id": engineer_id})
+
+    def lock_engineer(self, engineer_id: int, ex: Executor) -> None:
+        """قبل قفل الأمر: تغيير اسم المهندس بيقفله وبعدين أوامره ← نفس الترتيب هنا (من غير deadlock)."""
+        ex.fetch_one("SELECT id FROM party.sales_engineers WHERE id = %s FOR SHARE", [engineer_id])
 
     def center_choices(self, ex: Executor | None = None) -> list[dict]:
         """كل المراكز (الرئيسية للفلتر، والفرعية النشطة للأمر)."""

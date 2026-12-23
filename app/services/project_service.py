@@ -8,7 +8,8 @@
   لو المستخدم كتب رقم بإيده بيتحفظ زي ما هو (بعد التأكد إنه مش متكرر).
 * **شامل / غير شامل · فاتورة / بيان · العملة** على الأمر = **افتراضي** بيتنقل للفاتورة ويتغيّر فيها.
 * **تاريخ بداية ونهاية** اختياريين (النهاية مش قبل البداية).
-* **مهندس المبيعات** (2026-12-23): نص حر اختياري لحد 255 حرف.
+* **مهندس المبيعات** (12ب، 2026-12-23): اختياري من «مهندسين المبيعات»، والموقوف مايتختارش (القاعدة بتتأكد).
+  **النسبة وأساسها على الأمر بس**: إجمالي الإيرادات (الافتراضي) أو صافي الربح · صفر = لسه ماتحددتش.
 
 * مركز التكلفة **فرعي نشط** ومطلوب · القيمة ≥ 0 (الصفر مسموح لحد ما تتحدد).
 * كل حفظ / مسح في ``sec.audit_log`` في نفس الـ transaction + ``row_version`` (جهازين على نفس الأمر).
@@ -36,6 +37,7 @@ LOOKUP_LIMIT = 5000
 MAX_AMOUNT = Decimal("9999999999999999.99")
 STATUS_NAMES = {"open": "جاري", "closed": "مقفول", "cancelled": "ملغي"}
 DOC_KINDS = {"invoice": "فاتورة", "statement": "بيان"}
+COMMISSION_BASES = {"revenue": "إجمالي الإيرادات", "profit": "صافي الربح"}
 
 
 def _to_date(value: Any, label: str, required: bool = False) -> date | None:
@@ -91,6 +93,9 @@ class ProjectService:
     def customer_choices(self, customer_id: int | None = None) -> list[dict[str, Any]]:
         return self.repository.customer_choices(customer_id=customer_id)
 
+    def engineer_choices(self, engineer_id: int | None = None) -> list[dict[str, Any]]:
+        return self.repository.engineer_choices(engineer_id=engineer_id)
+
     def center_choices(self) -> list[dict[str, Any]]:
         return self.repository.center_choices()
 
@@ -106,12 +111,31 @@ class ProjectService:
         currencies = self.repository.currency_choices()
         base = next((c["code"] for c in currencies if c["is_base"]), currencies[0]["code"] if currencies else "EGP")
         return {"code": self.repository.suggested_code(today), "order_date": today, "status": "open",
-                "currency_code": base, "tax_inclusive": True, "doc_kind": "invoice", "amount": Decimal("0")}
+                "currency_code": base, "tax_inclusive": True, "doc_kind": "invoice", "amount": Decimal("0"),
+                "engineer_id": None, "commission_percent": Decimal("0"), "commission_basis": "revenue"}
 
     # ---- حفظ / مسح ---------------------------------------------------------
     @staticmethod
     def _int_or_none(value: Any) -> int | None:
         return int(value) if value not in (None, "") else None
+
+    @staticmethod
+    def _commission(engineer_id: int | None, data: dict[str, Any]) -> tuple[Decimal, str]:
+        """(النسبة، أساسها) — من غير مهندس بيرجعوا للافتراضي."""
+        try:
+            percent = Decimal(str(data.get("commission_percent") or 0))
+            if not 0 <= percent <= 100:
+                raise BusinessError("نسبة مهندس المبيعات لازم تبقى من 0 لـ 100.")
+        except InvalidOperation as exc:
+            raise BusinessError("نسبة مهندس المبيعات لازم تبقى رقم.") from exc
+        basis = data.get("commission_basis") or "revenue"
+        if basis not in COMMISSION_BASES:
+            raise BusinessError("نسبة المهندس لازم تتحسب على إجمالي الإيرادات أو صافي الربح.")
+        if engineer_id is None:
+            if percent:
+                raise BusinessError("اختار مهندس المبيعات الأول عشان تكتب نسبته.")
+            basis = "revenue"
+        return percent.quantize(Decimal("0.01")), basis
 
     def _clean(self, data: dict[str, Any], new: bool) -> dict[str, Any]:
         name = " ".join((data.get("name") or "").split())
@@ -126,9 +150,8 @@ class ProjectService:
                 raise BusinessError("رقم الأمر مطلوب.")
             if len(code) > 30:
                 raise BusinessError("«رقم الأمر» أطول من المسموح (30 حرف).")
-        engineer = " ".join((data.get("sales_engineer") or "").split()) or None
-        if engineer and len(engineer) > 255:
-            raise BusinessError("«مهندس المبيعات» أطول من المسموح (255 حرف).")
+        engineer = self._int_or_none(data.get("engineer_id"))
+        percent, basis = self._commission(engineer, data)
         center = self._int_or_none(data.get("cost_center_id"))
         if center is None:
             raise BusinessError("لازم تختار «مركز التكلفة» (مركز فرعي).")
@@ -157,8 +180,8 @@ class ProjectService:
         if notes and len(notes) > 500:
             raise BusinessError("«الملاحظات» أطول من المسموح (500 حرف).")
         return {"code": None if auto else code, "name": name,
-                "customer_id": self._int_or_none(data.get("customer_id")), "sales_engineer": engineer,
-                "cost_center_id": center,
+                "customer_id": self._int_or_none(data.get("customer_id")), "engineer_id": engineer,
+                "commission_percent": percent, "commission_basis": basis, "cost_center_id": center,
                 "amount": amount, "currency_code": currency, "tax_inclusive": bool(data.get("tax_inclusive", True)),
                 "doc_kind": doc_kind, "order_date": order_date, "start_date": start, "end_date": end,
                 "status": status, "notes": notes}
@@ -172,6 +195,8 @@ class ProjectService:
         try:
             with self.db.atomic() as tx:
                 before = None
+                if clean["engineer_id"] is not None:
+                    self.repository.lock_engineer(clean["engineer_id"], tx)
                 if project_id is not None:
                     before = self.repository.get_project(int(project_id), ex=tx, for_update=True)
                     self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=project_id)

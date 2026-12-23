@@ -92,6 +92,9 @@ class SalesEngineerRepository:
             "WHERE l.engineer_id = %s AND (j.source_type, j.source_id) IS DISTINCT FROM (%s, %s)",
             [engineer_id, OPENING_DOC, engineer_id]))
 
+    def orders_count(self, engineer_id: int, ex: Executor) -> int:
+        return int(ex.fetch_value("SELECT count(*) FROM acc.projects WHERE engineer_id = %s", [engineer_id]))
+
     def delete_engineer(self, engineer_id: int, ex: Executor, expected_version: int | None = None) -> int:
         cond, extra = version_clause(expected_version)
         return ex.execute("DELETE FROM party.sales_engineers WHERE id = %s" + cond, [engineer_id, *extra])

@@ -6,7 +6,8 @@
 │ ┌ بيانات الأمر ┐                      │ ┌ البحث والتسجيل ┐                         │
 │   رقم الأمر (Itec-001 مقترح ويتعدّل)  │   🔍 رقم الأمر أو المشروع أو العميل (F1)     │
 │   اسم المشروع* · العميل (اختياري)      │   [الكل][جاري][مقفول][ملغي]                 │
-│   مهندس المبيعات (نص اختياري)          │                                            │
+│   مهندس المبيعات 🔍 (اختياري)          │   [من غير نسبة]                             │
+│   النسبة % من [الإيرادات / صافي الربح] │                                            │
 │   مركز التكلفة* (فرعي) · الحالة        │   المركز ▾ (الأب بيجيب الأبناء) · السنة ▾     │
 │ ┌ القيمة والفاتورة ┐                   │   الرقم│المشروع│العميل│الحالة│القيمة│المركز   │
 │   القيمة + العملة · شامل · فاتورة/بيان │   › السابق · صفحة 1 من 3 · التالي ‹          │
@@ -17,6 +18,8 @@
 ```
 * «أمر جديد» بيملى الرقم المقترح (بيتصرف وقت الحفظ جوه قفل — لو جهاز تاني أخده الأمر بياخد اللي بعده)،
   ولو المستخدم غيّره بيتحفظ زي ما كتبه (ومايتكررش).
+* مهندس المبيعات (12ب): من «مهندسين المبيعات» والموقوف مايتختارش · النسبة وأساسها بيتفتحوا بعد اختياره ·
+  تغيير مهندس أمر محفوظ بتنبيه · «من غير نسبة» = الأوامر اللي عليها مهندس ونسبتها لسه صفر.
 * اختيار العميل في «جديد» بيحط عملته · شامل/غير شامل · فاتورة/بيان · العملة = افتراضي للفاتورة ويتغيّر فيها.
 """
 
@@ -47,7 +50,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.errors import BusinessError
-from app.services.project_service import DOC_KINDS, PAGE_SIZE, STATUS_NAMES, ProjectService
+from app.services.project_service import COMMISSION_BASES, DOC_KINDS, PAGE_SIZE, STATUS_NAMES, ProjectService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, align_form_right
 from app.ui.common.data_table import default_format
@@ -57,9 +60,11 @@ from app.ui.common.theme import GREEN
 STATUS_COLORS = {"open": "#087443", "closed": "#64748B", "cancelled": "#B91C1C"}
 MUTED = "#64748B"
 NO_CUSTOMER = "— من غير عميل —"
+NO_ENGINEER = "— من غير مهندس —"
 ALL_CENTERS = "كل المراكز"
 ALL_YEARS = "كل السنين"
-STATUS_CHIPS = (("all", "الكل"), ("open", "جاري"), ("closed", "مقفول"), ("cancelled", "ملغي"))
+STATUS_CHIPS = (("all", "الكل"), ("open", "جاري"), ("closed", "مقفول"), ("cancelled", "ملغي"),
+                ("no_rate", "من غير نسبة"))
 DEFAULTS_HINT = "شامل / غير شامل · فاتورة / بيان · العملة: افتراضي للفاتورة، وتقدر تغيّرهم فيها."
 CODE_HINT = "بيطلع لوحده — وتقدر تكتب رقم تاني (مايتكررش)"
 LINKED_TEXT = ("🧾 فواتير البيع على الأمر: مع المبيعات (المرحلة 8)\n"
@@ -128,6 +133,14 @@ class ProjectsScreen(BaseScreen):
         return label
 
     @staticmethod
+    def _with_button(edit: PartyEdit, button: QPushButton) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        row.addWidget(edit, 1)
+        row.addWidget(button)
+        return row
+
+    @staticmethod
     def _date_edit() -> QDateEdit:
         edit = QDateEdit(QDate.currentDate())
         edit.setCalendarPopup(True)
@@ -157,9 +170,22 @@ class ProjectsScreen(BaseScreen):
         self.customer.setToolTip("اختياري — اكتب جزء من الاسم أو الكود ثم Enter")
         self.customer.value_changed.connect(lambda _v: self._on_customer_changed())
         self.customer_find = self.customer.search_button()
-        self.sales_engineer = QLineEdit()
-        self.sales_engineer.setMaxLength(255)
-        self.sales_engineer.setPlaceholderText("اختياري")
+        self.engineer = PartyEdit(NO_ENGINEER, self.projects.engineer_choices, "مهندسين المبيعات",
+                                  columns=[("code", "الكود"), ("name", "الاسم"), ("phone", "رقم الهاتف")])
+        self.engineer.setToolTip("اختياري — اكتب جزء من الاسم أو الكود ثم Enter")
+        self.engineer.value_changed.connect(lambda _v: self._on_engineer_changed())
+        self.engineer_find = self.engineer.search_button()
+        self.percent = QDoubleSpinBox()
+        self.percent.setRange(0, 100)
+        self.percent.setDecimals(2)
+        self.percent.setSuffix(" %")
+        self.percent.setButtonSymbols(QDoubleSpinBox.NoButtons)
+        self.percent.setLayoutDirection(Qt.LeftToRight)
+        self.percent.setToolTip("نسبة المهندس على الأمر ده — الصفر مسموح لحد ما تتحدد")
+        self.basis = QComboBox()
+        for key, text in COMMISSION_BASES.items():
+            self.basis.addItem(text, key)
+        self.basis.setToolTip("النسبة بتتحسب من إيه")
         self.center = QComboBox()
         self.center.addItem("— اختار المركز —", None)
         for c in self._centers:
@@ -173,12 +199,14 @@ class ProjectsScreen(BaseScreen):
         form.addRow("رقم الأمر", self.code_edit)
         form.addRow("", self._hint(CODE_HINT))
         form.addRow("اسم المشروع *", self.name_edit)
-        customer_row = QHBoxLayout()
-        customer_row.setSpacing(4)
-        customer_row.addWidget(self.customer, 1)
-        customer_row.addWidget(self.customer_find)
-        form.addRow("العميل", customer_row)
-        form.addRow("مهندس المبيعات", self.sales_engineer)
+        rate_row = QHBoxLayout()
+        rate_row.setSpacing(6)
+        rate_row.addWidget(self.percent, 2)
+        rate_row.addWidget(QLabel("من"))
+        rate_row.addWidget(self.basis, 3)
+        form.addRow("العميل", self._with_button(self.customer, self.customer_find))
+        form.addRow("مهندس المبيعات", self._with_button(self.engineer, self.engineer_find))
+        form.addRow("النسبة", rate_row)
         form.addRow("مركز التكلفة *", self.center)
         form.addRow("الحالة", self.status_combo)
 
@@ -330,8 +358,8 @@ class ProjectsScreen(BaseScreen):
         self.year_filter.blockSignals(False)
 
     def editable_widgets(self) -> list[QWidget]:
-        return [self.code_edit, self.name_edit, self.customer, self.customer_find, self.sales_engineer, self.center,
-                self.status_combo, self.amount, self.currency, self.tax_combo, self.kind_combo, self.order_date,
+        return [self.code_edit, self.name_edit, self.customer, self.customer_find, self.engineer,
+                self.engineer_find, self.center, self.status_combo, self.amount, self.currency, self.tax_combo, self.kind_combo, self.order_date,
                 self.has_start, self.has_end, self.notes]
 
     def set_mode(self, mode: str) -> None:
@@ -339,6 +367,7 @@ class ProjectsScreen(BaseScreen):
         editing = mode in ("new", "edit")
         self.start_date.setEnabled(editing and self.has_start.isChecked())
         self.end_date.setEnabled(editing and self.has_end.isChecked())
+        self._enable_rate(editing)
         for chip in self.status_buttons.buttons():
             chip.setEnabled(not editing)
         self.center_filter.setEnabled(not editing)
@@ -368,6 +397,36 @@ class ProjectsScreen(BaseScreen):
         customer = self.customer.row()
         if self.mode == "new" and customer is not None and customer.get("currency_code"):
             self._set_combo(self.currency, customer["currency_code"])
+
+    # ---- المهندس ← نسبته -------------------------------------------------------
+    def _on_engineer_changed(self) -> None:
+        if self.engineer.currentData() is None:
+            self.percent.setValue(0)
+            self.basis.setCurrentIndex(0)
+        self._enable_rate(self.mode in ("new", "edit"))
+
+    def _enable_rate(self, editing: bool) -> None:
+        for widget in (self.percent, self.basis):
+            widget.setEnabled(editing and self.engineer.currentData() is not None)
+
+    def _confirm_engineer(self) -> bool:
+        """تغيير مهندس أمر محفوظ مسموح بتنبيه (قرار المستخدم 2026-12-23)."""
+        old = self.current_record if self.mode == "edit" else None
+        if not old or old["engineer_id"] is None:
+            return True
+        self.engineer.resolve()
+        new = self.engineer.currentData()
+        if new == old["engineer_id"] or (new is None and self.engineer.text().strip()):    # الغلط رسالته مع الحفظ
+            return True
+        change = f"من «{old['engineer_name']}» لـ «{self.engineer.row()['name_ar']}»" if new else \
+            f"من «{old['engineer_name']}» لـ «من غير مهندس»"
+        return messages.ask_yes_no(self, "تغيير مهندس المبيعات",
+                                   f"مهندس الأمر هيتغيّر {change}.\nاللي اتصرف قبل كده بيفضل باسم المهندس القديم. "
+                                   "نكمّل؟")
+
+    def save(self) -> None:
+        if self._confirm_engineer():
+            super().save()
 
     # ---- القائمة والصفحات ----------------------------------------------------
     def _query(self, keyword: str) -> tuple:
@@ -455,7 +514,11 @@ class ProjectsScreen(BaseScreen):
         self.code_edit.setText(record.get("code") or "")
         self.name_edit.setText(record.get("name") or "")
         self.customer.set_party(record.get("customer_id"))
-        self.sales_engineer.setText(record.get("sales_engineer") or "")
+        self.engineer.set_party(record.get("engineer_id"), {
+            "code": record.get("engineer_code"), "name_ar": record.get("engineer_name"),
+            "is_active": record.get("engineer_active")})
+        self.percent.setValue(float(record.get("commission_percent") or 0))
+        self._set_combo(self.basis, record.get("commission_basis"))
         label = f"{record.get('center_code')} — {record.get('center_name')}"
         if not record.get("center_active"):
             label += " (موقوف)"
@@ -478,9 +541,12 @@ class ProjectsScreen(BaseScreen):
 
     def clear_form(self) -> None:
         self._suggested = ""
-        for edit in (self.code_edit, self.name_edit, self.sales_engineer, self.notes):
+        for edit in (self.code_edit, self.name_edit, self.notes):
             edit.clear()
         self.customer.set_party(None)
+        self.engineer.set_party(None)
+        self.percent.setValue(0)
+        self.basis.setCurrentIndex(0)
         self.center.setCurrentIndex(0)
         self.status_combo.setCurrentIndex(0)
         self.amount.setValue(0)
@@ -492,19 +558,22 @@ class ProjectsScreen(BaseScreen):
             check.setChecked(False)
             edit.setDate(QDate.currentDate())
 
-    def _customer_id(self) -> int | None:
-        """العميل من الخانة (اللي بتتكتب فيها): لازم يبقى من القايمة أو فاضي."""
-        self.customer.resolve()
-        text = self.customer.text().strip()
-        if text and self.customer.currentData() is None:
-            raise BusinessError(f"العميل «{text}» مش في القايمة — اختاره من القايمة أو سيب الخانة فاضية.")
-        return self.customer.currentData()
+    @staticmethod
+    def _picked(edit: PartyEdit, label: str) -> int | None:
+        """القيمة من خانة بيتكتب فيها: لازم تبقى من القايمة أو فاضية."""
+        edit.resolve()
+        text = edit.text().strip()
+        if text and edit.currentData() is None:
+            raise BusinessError(f"{label} «{text}» مش في القايمة — اختاره من القايمة أو سيب الخانة فاضية.")
+        return edit.currentData()
 
     def collect(self) -> dict:
         code = self.code_edit.text().strip()
         return {"code": code, "auto_code": self.mode == "new" and (not code or code == self._suggested),
-                "name": self.name_edit.text(), "customer_id": self._customer_id(),
-                "sales_engineer": self.sales_engineer.text(), "cost_center_id": self.center.currentData(),
+                "name": self.name_edit.text(), "customer_id": self._picked(self.customer, "العميل"),
+                "engineer_id": self._picked(self.engineer, "المهندس"),
+                "commission_percent": Decimal(str(round(self.percent.value(), 2))),
+                "commission_basis": self.basis.currentData(), "cost_center_id": self.center.currentData(),
                 "status": self.status_combo.currentData(),
                 "amount": Decimal(str(round(self.amount.value(), 2))),
                 "currency_code": self.currency.currentData(), "tax_inclusive": self.tax_combo.currentData(),

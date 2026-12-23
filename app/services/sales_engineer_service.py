@@ -169,11 +169,15 @@ class SalesEngineerService:
                               after=self.repository.get_engineer(engineer_id, ex=tx))
 
     def delete_engineer(self, engineer_id: int, expected_version: int | None = None) -> None:
-        """قيد رصيد أول المدة بيتلغي معاه · عليه أي حركة تانية ← مايتمسحش."""
+        """قيد رصيد أول المدة بيتلغي معاه · عليه أمر توريد أو أي حركة تانية ← مايتمسحش."""
         PermissionService.require(f"{PERM}.delete")
         engineer_id = int(engineer_id)
         with self.db.atomic() as tx:
             before = self._locked(tx, engineer_id, expected_version)
+            orders = self.repository.orders_count(engineer_id, ex=tx)
+            if orders:
+                raise BusinessError(f"المهندس «{before['name_ar']}» عليه أوامر توريد (عددها: {orders}) — "
+                                    "وقّفه بدل ما تمسحه.")
             used = self.repository.entries_count(engineer_id, ex=tx)
             if used:
                 raise BusinessError(f"المهندس «{before['name_ar']}» عليه حركات (عدد القيود: {used}) — "
