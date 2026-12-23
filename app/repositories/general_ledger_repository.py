@@ -28,11 +28,8 @@ from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
-
-PARTY_COLUMNS = {"customer": "customer_id", "supplier": "supplier_id", "employee": "employee_id",
-                 "partner": "partner_id"}
-PARTY_TABLES = {"customer": "party.customers", "supplier": "party.suppliers", "employee": "party.employees",
-                "partner": "party.partners"}
+from app.repositories.journal_repository import PARTY_COLUMNS
+from app.repositories.statement_repository import PARTY_TABLES
 
 # «كل الدليل»: لحد كام قيد من «من» وطالع طرحهم من صافي كل السطور أسرع من قراية التاريخ لكل السطور (متقاس على
 # مليون قيد: 98 ألف ← 0.6 ثانية بدل 0.8 · 157 ألف ← 1.1 بدل 0.8).
@@ -54,13 +51,16 @@ def _where(party_kind: str | None) -> str:
 
 def _party(entry: str, line: str) -> str:
     """طرف السطر: بتاعه هو، ولو مالوش ← أول طرف في نفس القيد (``p``) واسمه."""
-    return ("(SELECT y.customer_id, y.supplier_id, y.employee_id, y.partner_id FROM acc.journal_lines y "
+    return ("(SELECT y.customer_id, y.supplier_id, y.employee_id, y.partner_id, y.engineer_id FROM acc.journal_lines y "
             f"WHERE y.entry_id = {entry} "
-            "AND num_nonnulls(y.customer_id, y.supplier_id, y.employee_id, y.partner_id) > 0 "
+            "AND num_nonnulls(y.customer_id, y.supplier_id, y.employee_id, y.partner_id, y.engineer_id) > 0 "
             f"ORDER BY (y.id = {line}) DESC, y.line_no LIMIT 1) p "
             "LEFT JOIN party.customers cu ON cu.id = p.customer_id LEFT JOIN party.suppliers s ON s.id = p.supplier_id "
-            "LEFT JOIN party.employees em ON em.id = p.employee_id LEFT JOIN party.partners pa ON pa.id = p.partner_id")
+            "LEFT JOIN party.employees em ON em.id = p.employee_id LEFT JOIN party.partners pa ON pa.id = p.partner_id "
+            "LEFT JOIN party.sales_engineers en ON en.id = p.engineer_id")
 
+
+_PARTY_NAME = "coalesce(cu.name_ar, s.name_ar, em.name_ar, pa.name_ar, en.name_ar)"
 
 # تفاصيل سطور الصفحة (``k`` = السطور بعد التقطيع) — البيان والحساب والمركز والطرف ليها هي بس.
 _DETAILS = (
@@ -76,8 +76,8 @@ _DETAILS = (
     "LEFT JOIN acc.posting_doc_types dt ON dt.code = e.source_type "
     "LEFT JOIN LATERAL (SELECT CASE WHEN p.customer_id IS NOT NULL THEN 'customer' WHEN p.supplier_id IS NOT NULL "
     "       THEN 'supplier' WHEN p.employee_id IS NOT NULL THEN 'employee' "
-    "       WHEN p.partner_id IS NOT NULL THEN 'partner' END AS party_kind, "
-    f"       coalesce(cu.name_ar, s.name_ar, em.name_ar, pa.name_ar) AS party_name FROM {_party('k.entry_id', 'k.line_id')}"
+    "       WHEN p.partner_id IS NOT NULL THEN 'partner' WHEN p.engineer_id IS NOT NULL THEN 'engineer' END AS party_kind, "
+    f"       {_PARTY_NAME} AS party_name FROM {_party('k.entry_id', 'k.line_id')}"
     ") w ON true ORDER BY k.ord, k.entry_date, k.entry_id, k.line_id")
 
 
@@ -261,8 +261,8 @@ class GeneralLedgerRepository:
             "          OR e.source_no ILIKE %(q)s) AS by_text " + self._period(scope) +
             "  AND l.entry_id IN (SELECT entry_id FROM found)"
             "), b AS ("                                          # اسم الطرف للمرشّح اللي مااتطابقش بالكلام بس
-            "  SELECT ord, grp, line_id, entry_id, entry_date FROM c WHERE by_text OR (SELECT coalesce(cu.name_ar, "
-            f"         s.name_ar, em.name_ar, pa.name_ar) FROM {_party('c.entry_id', 'c.line_id')}) ILIKE %(q)s"
+            "  SELECT ord, grp, line_id, entry_id, entry_date FROM c WHERE by_text OR (SELECT "
+            f"         {_PARTY_NAME} FROM {_party('c.entry_id', 'c.line_id')}) ILIKE %(q)s"
             "), k AS ("
             "  SELECT b.*, row_number() OVER g AS srn, count(*) OVER (PARTITION BY b.ord) AS cnt, "
             "         lead(b.entry_date) OVER g AS next_date, count(*) OVER () AS total_rows "

@@ -2,7 +2,7 @@
 
 * مفيش جداول للكشف: كله من ``acc.journal_lines`` + ``acc.journal_entries`` (``status = 'posted'`` بس).
 * **النطاق** (``scope``) = عمود في السطر + أرقام: ``account_id`` (حساب / خزنة / بنك / كل اللي تحت حساب رئيسي) أو
-  عمود الطرف (``customer_id`` / ``supplier_id`` / ``employee_id`` / ``partner_id``).
+  عمود الطرف (``customer_id`` / ``supplier_id`` / ``employee_id`` / ``partner_id`` / ``engineer_id``).
 * ``summary``: **SUM واحد** بيطلّع الرصيد السابق (كل اللي قبل «من») وحركة الفترة — من غير جلب الحركات
   (index-only على ``0034``). ``by_account`` = لكل حساب فرعي لوحده (تجميع «بالحسابات الفرعية»).
 * ``lines``: حركات الفترة **بصفحات** (``LIMIT/OFFSET``) والرصيد الجاري جوه كل مجموعة بـ window في القاعدة
@@ -20,8 +20,8 @@ from typing import Any
 from app.database.db import Database, Executor, get_db
 
 PARTY_TABLES = {"customer": "party.customers", "supplier": "party.suppliers", "employee": "party.employees",
-                "partner": "party.partners"}
-SCOPE_COLUMNS = ("account_id", "customer_id", "supplier_id", "employee_id", "partner_id")
+                "partner": "party.partners", "engineer": "party.sales_engineers"}
+SCOPE_COLUMNS = ("account_id", "customer_id", "supplier_id", "employee_id", "partner_id", "engineer_id")
 
 _POSTED = "FROM acc.journal_lines l JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted'"
 

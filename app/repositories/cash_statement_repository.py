@@ -11,7 +11,7 @@
 * الرصيد الجاري بيتحسب على **كل** حركات الفترة (window في القاعدة) وبعدين فلتر «نوع المستند» و«البحث»
   بيتطبّق على العرض بس — فالرصيد اللي جنب كل سطر يفضل صح.
 * ``lines`` بصفحات (``LIMIT/OFFSET``) ومعاها ``total_rows`` = عدد السطور بعد الفلتر (عشان عدد الصفحات).
-* الطرف = أول طرف (عميل / مورد / موظف / شريك) في سطور نفس القيد (سطر الخزنة / البنك نفسه مالوش طرف).
+* الطرف = أول طرف (عميل / مورد / موظف / شريك / مهندس مبيعات) في سطور نفس القيد (سطر الخزنة / البنك نفسه مالوش طرف).
 كل دالة بتاخد ``ex`` اختياري (``Tx`` من ``db.atomic()``).
 """
 
@@ -22,7 +22,8 @@ from typing import Any
 
 from app.database.db import Database, Executor, get_db
 
-PARTY_KINDS = ("customer", "supplier", "employee", "partner")
+PARTY_KINDS = ("customer", "supplier", "employee", "partner", "engineer")
+_PARTY_NAME = "coalesce(c.name_ar, s.name_ar, em.name_ar, pa.name_ar, en.name_ar)"
 
 # القايمة لكل نوع: id · code · name · currency_code · account_id · is_active · account_code (+ البنك للبنوك)
 HOLDERS = {
@@ -138,25 +139,27 @@ class CashStatementRepository:
               "  SELECT mv.*, dt.name_ar AS doc_type_name, h.code AS holder_code, h.name AS holder_name, "
               "         CASE WHEN p.customer_id IS NOT NULL THEN 'customer' WHEN p.supplier_id IS NOT NULL "
               "              THEN 'supplier' WHEN p.employee_id IS NOT NULL THEN 'employee' "
-              "              WHEN p.partner_id IS NOT NULL THEN 'partner' END AS party_kind, "
-              "         coalesce(c.name_ar, s.name_ar, em.name_ar, pa.name_ar) AS party_name, "
+              "              WHEN p.partner_id IS NOT NULL THEN 'partner' "
+              "              WHEN p.engineer_id IS NOT NULL THEN 'engineer' END AS party_kind, "
+              f"        {_PARTY_NAME} AS party_name, "
               "         count(*) OVER () AS total_rows "
               "  FROM mv "
               "  LEFT JOIN acc.posting_doc_types dt ON dt.code = mv.source_type "
               f" LEFT JOIN ({HOLDERS[self.kind]}) h ON h.account_id = mv.account_id "
-              "  LEFT JOIN LATERAL (SELECT x.customer_id, x.supplier_id, x.employee_id, x.partner_id "
+              "  LEFT JOIN LATERAL (SELECT x.customer_id, x.supplier_id, x.employee_id, x.partner_id, x.engineer_id "
               "                     FROM acc.journal_lines x WHERE x.entry_id = mv.entry_id "
               "                       AND num_nonnulls(x.customer_id, x.supplier_id, x.employee_id, "
-              "                                        x.partner_id) > 0 "
+              "                                        x.partner_id, x.engineer_id) > 0 "
               "                     ORDER BY x.line_no LIMIT 1) p ON true "
               "  LEFT JOIN party.customers c ON c.id = p.customer_id "
               "  LEFT JOIN party.suppliers s ON s.id = p.supplier_id "
               "  LEFT JOIN party.employees em ON em.id = p.employee_id "
               "  LEFT JOIN party.partners pa ON pa.id = p.partner_id "
+              "  LEFT JOIN party.sales_engineers en ON en.id = p.engineer_id "
               "  WHERE (%(type)s::text IS NULL OR mv.source_type = %(type)s) "
               "    AND (%(q)s::text IS NULL OR mv.description ILIKE %(q)s OR mv.entry_no ILIKE %(q)s "
-              "         OR mv.source_no ILIKE %(q)s OR coalesce(c.name_ar, s.name_ar, em.name_ar, pa.name_ar) "
-              "            ILIKE %(q)s)"
+              "         OR mv.source_no ILIKE %(q)s "
+              f"        OR {_PARTY_NAME} ILIKE %(q)s)"
               ") q ORDER BY q.rn LIMIT %(lim)s OFFSET %(off)s",
             self._params(accounts) | {"st": list(statuses), "f": date_from, "t": date_to, "type": source_type,
                                       "q": pattern, "lim": limit, "off": max(0, int(offset))})

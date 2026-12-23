@@ -25,6 +25,7 @@ from typing import Any
 
 from app.database.db import Database, get_db
 from app.repositories.general_ledger_repository import PARTY_COLUMNS, GeneralLedgerRepository
+from app.services.account_service import PARTY_KINDS as PARTY_NAMES
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
 from app.services.statement_service import doc_label, fc_note
@@ -33,7 +34,6 @@ PERM = "rep.general_ledger"
 PAGE_SIZE = 200                 # رسم الصفحة سريع — الإجماليات والطباعة والتصدير على كل السطور (2026-12-22)
 ZERO = Decimal("0")
 LEVELS = (1, 2, 3, 4)
-PARTY_NAMES = {"customer": "عميل", "supplier": "مورد", "employee": "موظف", "partner": "شريك"}
 MONTHS = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر",
           "ديسمبر")
 NOT_FOUND = "الحساب ده مش موجود (ممكن يكون اتمسح) — دوس «تحديث»."
