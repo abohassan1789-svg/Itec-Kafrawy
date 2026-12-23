@@ -160,14 +160,17 @@ class PurchaseInvoiceRepository:
 
     def last_costs(self, item_ids: list[int], exclude_id: int | None = None,
                    ex: Executor | None = None) -> dict[int, Decimal]:
-        """آخر تكلفة شراء للوحدة الأساسية (بالجنيه) لكل صنف من الفواتير المرحّلة — لتنبيه السعر."""
+        """آخر تكلفة شراء للوحدة الأساسية (بالجنيه) لكل صنف من الفواتير المرحّلة — لتنبيه السعر.
+
+        صنف صنف (LATERAL): الاستعلام الواحد للكل كان بيخلّي القاعدة تشغّل عمليات مساعدة، وتشغيلها أبطأ من الشغل نفسه."""
         if not item_ids:
             return {}
         rows = self._x(ex).fetch_all(
-            f"SELECT DISTINCT ON (l.item_id) l.item_id, l.unit_cost FROM {LINES} l "
+            "SELECT q.item_id, q.unit_cost FROM unnest(%s::int[]) AS i(id) CROSS JOIN LATERAL ("
+            f"SELECT l.item_id, l.unit_cost FROM {LINES} l "
             f"JOIN {TABLE} v ON v.id = l.invoice_id AND v.status = 'posted' "
-            "WHERE l.item_id = ANY(%s) AND v.id IS DISTINCT FROM %s AND l.unit_cost > 0 "
-            "ORDER BY l.item_id, v.invoice_date DESC, v.id DESC, l.line_no DESC",
+            "WHERE l.item_id = i.id AND v.id IS DISTINCT FROM %s AND l.unit_cost > 0 "
+            "ORDER BY v.invoice_date DESC, v.id DESC, l.line_no DESC LIMIT 1) q",
             [sorted(set(item_ids)), exclude_id])
         return {int(r["item_id"]): Decimal(r["unit_cost"]) for r in rows}
 

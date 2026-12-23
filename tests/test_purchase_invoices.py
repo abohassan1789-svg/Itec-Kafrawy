@@ -528,6 +528,23 @@ def test_screen_cash_source_roundtrip(env):
     screen.deleteLater()
 
 
+def test_last_cost_is_the_newest_posted_purchase(env):
+    """آخر سعر شراء: التاريخ الأحدث، وبعده الفاتورة الأحدث، وبعدها آخر سطر — من غير المسودة ولا الفاتورة المستثناة
+    ولا السعر الصفر، وكل صنف لوحده."""
+    s, last = env["service"], env["service"].repository.last_costs
+    it, other = env["item"], env["item2"]
+    assert last([]) == {} and last([it, other]) == {}
+    s.save_draft(None, data(env, [line(env, price="70")], d=D3), post=True)
+    s.save_draft(None, data(env, [line(env, price="50"), line(env, other, price="9")], d=D1), post=True)
+    assert last([it, other, it]) == {it: 70, other: 9}                   # التاريخ قبل رقم الفاتورة
+    newest = s.save_draft(None, data(env, [line(env, price="80"), line(env, price="85")], d=D3), post=True)
+    assert last([it]) == {it: 85}                                        # نفس اليوم ← الأحدث ثم آخر سطر
+    assert last([it], exclude_id=newest) == {it: 70}
+    s.save_draft(None, data(env, [line(env, price="99")], d=D3))         # مسودة
+    s.save_draft(None, data(env, [line(env, price="0")], d=D3), post=True)
+    assert last([it, other]) == {it: 85, other: 9}
+
+
 def test_supplier_searched_on_demand(env, monkeypatch):
     """خانة المورد: بياناته (العملة · الاستحقاق · الإعفاء) بتيجي مع اختياره بالكود، والموقوف بيظهر على فاتورته بس،
     والمورد الجديد من جهاز تاني بيظهر في البحث، وخطأ القاعدة رسالة."""

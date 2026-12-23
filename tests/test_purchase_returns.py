@@ -493,6 +493,34 @@ def test_returnable_invoices_and_picker_dialog(env, monkeypatch):
     screen.deleteLater()
 
 
+def test_returnable_count_equals_the_list(env):
+    """عدّاد نافذة الفواتير = عدد القايمة: مرتجع جزء · كله · مسودة · المرتجع المفتوح مستثنى · وكل الفلاتر."""
+    s = env["service"]
+    whole, lw = buy(env, [(env["item"], "10", "100"), (env["item2"], "4", "50")])
+    part, lp = buy(env, [(env["item"], "5", "200"), (env["item2"], "2", "60")], d=D2)
+    draft, ld = buy(env, [(env["item"], "3", "90")], sup=env["sup2"], d=D2)
+    buy(env, [(env["item2"], "7", "20")], sup=env["sup2"], d=D3)
+    s.save_draft(None, ret(env, [rline(lw[0], "10")], d=D3), post=True)
+    closing = s.save_draft(None, ret(env, [rline(lw[1], "4")], d=D3), post=True)      # كده الفاتورة رجعت كلها
+    s.save_draft(None, ret(env, [rline(lp[0], "5")], d=D3), post=True)
+    s.save_draft(None, ret(env, [rline(ld[0], "3")], sup=env["sup2"], d=D3))          # مسودة مابتتحسبش
+
+    def ids(**kw):
+        rows = s.returnable_invoices(**kw)
+        assert s.count_returnable_invoices(**kw) == len(rows), kw
+        return {r["id"] for r in rows}
+
+    assert whole not in ids() and {part, draft} <= ids() and len(ids()) == 3
+    assert whole in ids(exclude_return_id=closing) and len(ids(exclude_return_id=closing)) == 4
+    for kw in ({"supplier_id": env["sup"]}, {"supplier_id": env["sup2"], "stock_kind": "invoice"},
+               {"stock_kind": "statement"}, {"currency_code": "EGP"}, {"currency_code": "USD"},
+               {"date_from": D2}, {"date_to": D2}, {"date_from": D2, "date_to": D2}, {"keyword": "لمبة"},
+               {"keyword": "المصرية"}, {"keyword": "مفيش كده"},
+               {"supplier_id": env["sup"], "keyword": "كابل", "exclude_return_id": closing}):
+        ids(**kw)
+    assert ids(supplier_id=env["sup"]) == {part} and ids(keyword="مفيش كده") == set()
+
+
 def _enter(edit, text):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest

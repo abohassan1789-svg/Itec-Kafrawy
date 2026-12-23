@@ -221,7 +221,7 @@ def test_default_period_and_choices(env):
     assert service.default_period(D(2026, 12, 11)) == (D(2026, 11, 1), D(2026, 12, 31))
     assert service.report()["date_from"] == service.default_period()[0]
     kinds = {s["kind"] for s in service.sources()}
-    assert kinds == {"treasury", "bank"} and set(service.currencies()) == {"EGP", "USD"}
+    assert kinds == {"treasury", "bank"} and service.currencies() == ["EGP", "EUR", "USD"]
 
 
 def test_permission(env):
