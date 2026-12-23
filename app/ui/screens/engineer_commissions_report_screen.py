@@ -15,7 +15,10 @@ from PySide6.QtWidgets import (
     QBoxLayout, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
-from app.services.engineer_commission_report_service import EngineerCommissionReportService
+from app.printing.engineer_commissions_report import commissions_pdf
+from app.printing.statement_job import StatementRequest
+from app.services.engineer_commission_report_service import MONEY, EngineerCommissionReportService, cell_text, value_note
+from app.services.errors import BusinessError
 from app.services.general_ledger_service import last_two_months
 from app.services.project_service import COMMISSION_BASES
 from app.services.warehouse_report_service import PAGE_SIZE
@@ -24,31 +27,18 @@ from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
 from app.ui.screens.stock_report_base import NAVY, RED, StockReportBase
+from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.ui.screens.valuation_report_base import fill_sheet
 
 ALL = -1
-MONEY = ("revenue", "cost", "profit", "value", "settled")
 UNDER = {"commission_date": "تحت رقم الحركة", "customer": "تحت أمر التوريد"}       # بيبانوا سطر تاني في خانة اللي قبلهم
 PERIODS = (("two", "آخر شهرين"), ("month", "الشهر الحالي"), ("quarter", "الربع الحالي"), ("year", "من أول السنة"))
-SHORT_BASIS = {"revenue": "من الإيراد", "profit": "من الربح"}
 # عمودين الشاشة المركّبين ← أعمدة إكسل منفصلة (تواريخ وأرقام)
 EXCEL_COLUMNS = {"period": [("date_from", "من"), ("date_to", "لـ")], "rate": [("percent", "النسبة %"), ("basis_name", "أساس النسبة")]}
 
 
-def day(value: dt.date) -> str:
-    return ltr(f"{value:%d/%m/%Y}")
-
-
 def money(value: Decimal) -> str:
     return ltr(f"{value:,.2f}")
-
-
-def value_note(row: dict[str, Any]) -> str:
-    if row["old"]:
-        return f"فرق {ltr(row['sources'])}"
-    if row["sources"]:
-        return f"منها فرق {money(row['adjustment'])}"
-    return "الأمر خسران" if not row["value"] and row["profit"] < 0 else ""
 
 
 def write_excel(path: str, result: dict[str, Any], columns: list[tuple[str, str]]) -> None:
@@ -59,7 +49,7 @@ def write_excel(path: str, result: dict[str, Any], columns: list[tuple[str, str]
     sheet.title = "صرف نسب المهندسين"
     titles = [new for key, title in columns for new in EXCEL_COLUMNS.get(key, [(key, title)])] + [("note", "ملاحظات")]
     rows = [{**r, "order": f"{r['order_code']} — {r['order_name']}", "basis_name": COMMISSION_BASES.get(r["basis"]),
-             "note": value_note(r).replace("⁦", "").replace("⁩", "") or None} for r in result["rows"]]
+             "note": value_note(r) or None} for r in result["rows"]]
     fill_sheet(sheet, titles, [*rows, {"number": "الإجمالي", "total": True, **{k: result[k] for k in MONEY}}])
     sheet.append([])
     for label, value in (("تاريخ الصرف من", result["date_from"]), ("لحد", result["date_to"]),
@@ -105,7 +95,7 @@ class DetailDialog(QDialog):
         layout.addLayout(buttons)
 
 
-class EngineerCommissionsReportScreen(StockReportBase):
+class EngineerCommissionsReportScreen(ReportPrintMixin, StockReportBase):
     TARGET = "engineer_commissions_report"
     TITLE = "تقرير صرف نسب مهندسين المبيعات"
     ICON = "💼"
@@ -271,25 +261,7 @@ class EngineerCommissionsReportScreen(StockReportBase):
         return self.result is not None
 
     def format_cell(self, key: str, value: Any, row: dict) -> str:
-        if key == "number":
-            return ltr(value) + (f"\n{day(row['commission_date'])}" if "commission_date" in self.visible_keys else "")
-        if key == "commission_date":
-            return day(value)
-        if key == "order":
-            text = f"{ltr(row['order_code'])} — {row['order_name']}"
-            return text + (f"\n{row['customer']}" if "customer" in self.visible_keys else "")
-        if key == "period":
-            return f"{day(row['date_from'])}\nلـ {day(row['date_to'])}"
-        if key == "rate":
-            return "—" if row["old"] else f"{ltr(format(row['percent'].normalize(), 'f') + '%')}\n{SHORT_BASIS[row['basis']]}"
-        if key == "value":
-            return "\n".join(filter(None, (money(value), value_note(row))))
-        if key == "settled" and row["value"] < 0:
-            return "اتخصم"
-        if key in MONEY:
-            return "—" if value is None or (key == "settled" and not value) else money(value) + (
-                "\nبالكامل" if key == "settled" and row["full"] else "")
-        return "" if value is None else str(value)
+        return cell_text(key, row, self.visible_keys, ltr)
 
     def refresh_list(self) -> None:
         if not self._ready or not self._allowed():
@@ -412,6 +384,16 @@ class EngineerCommissionsReportScreen(StockReportBase):
             return
         if window is not None:
             window.load(row["commission_id"])
+
+    # ---- الطباعة ----------------------------------------------------------------------------------
+    def _make_print_request(self) -> StatementRequest:
+        for edit in (self.engineer_edit, self.order_edit):
+            edit.resolve()                                       # كلام مكتوب والخانة لسه ماتسابتش
+            if edit.currentData() is None:
+                raise BusinessError(f"راجع اختيار {edit.accessibleName()} قبل الطباعة. اختار من البحث أو اختار الكل.")
+        service = type(self.service)
+        return StatementRequest(settings=self.service.db.settings, service_type=service, load=service.report, filters=self.filters(),
+                                columns=tuple(self.shown_columns()), render=commissions_pdf, options=dict(cards=self.CARDS))
 
     # ---- الإكسل -----------------------------------------------------------------------------------
     def export_excel(self) -> None:

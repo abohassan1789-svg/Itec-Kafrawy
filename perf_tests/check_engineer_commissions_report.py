@@ -9,6 +9,7 @@ import sys
 import time
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -67,6 +68,51 @@ def seed(cur) -> list[int]:                    # noqa: ANN001
     return ids
 
 
+class Shared:
+    """اتصال الطباعة المستقل مش شايف بيانات الـ transaction المفتوحة ← نفس الاتصال من غير ما يتقفل."""
+
+    def __init__(self, db) -> None:            # noqa: ANN001
+        self._db = db
+
+    def __getattr__(self, name):               # noqa: ANN001, ANN204
+        return getattr(self._db, name)
+
+    def close(self) -> None:
+        pass
+
+
+def print_click(app, screen, db) -> tuple[float, float, int, str]:                    # noqa: ANN001
+    """ضغطة «طباعة / PDF» الحقيقية ← (أول صفحة مرسومة، الملف كله) بالمللي، وعدد الصفحات ونص آخر صفحة."""
+    import pymupdf
+    from PySide6.QtCore import QSize, QTimer
+
+    from app.printing import statement_job
+    from app.ui.common import messages
+    from app.ui.common.statement_preview import StatementPreview
+
+    accept, got, errors = StatementPreview.accept_pdf, {}, []
+
+    def receive(dialog, data, complete):       # noqa: ANN001
+        accept(dialog, data, complete)
+        if "first" not in got:
+            assert not dialog.document.render(0, QSize(1122, 794)).isNull()
+            got["first"] = (time.perf_counter() - start) * 1000
+        if complete:
+            got["all"] = (time.perf_counter() - start) * 1000
+            assert dialog.output_allowed() and dialog.done_rows == len(screen.result["rows"])
+            with pymupdf.open(dialog.store.parts[-1][0]) as doc:
+                got["pages"], got["last"] = dialog.pages, doc[-1].get_text()
+            QTimer.singleShot(0, dialog.accept)
+
+    with (patch.object(statement_job, "Database", lambda _settings: Shared(db)), patch.object(StatementPreview, "accept_pdf", receive),
+          patch.object(messages, "show_error", lambda _p, _t, exc: errors.append(exc))):
+        start = time.perf_counter()
+        screen.print_button.click()
+    assert not errors and "all" in got, errors
+    app.processEvents()
+    return got["first"], got["all"], got["pages"], got["last"]
+
+
 def main() -> None:
     began = time.perf_counter()
     common.banner()
@@ -74,6 +120,7 @@ def main() -> None:
 
     from app.database.db import Tx
     from app.security.session import SESSION
+    from app.services.company_service import CompanyService
     from app.services.engineer_commission_report_service import EngineerCommissionReportService
     from app.services.engineer_payment_service import EngineerPaymentService
     from app.services.project_profitability_service import ProjectProfitabilityService
@@ -116,6 +163,17 @@ def main() -> None:
             screen = EngineerCommissionsReportScreen(service, today=TODAY)
             show("من أول السنة (6,000 سطر)", [timed(lambda: screen._set_period("year"))[1] for _ in range(ROUNDS)])
             show("الصفحة الجاية", [timed(lambda: screen._page(1))[1] for _ in range(ROUNDS)])
+
+            print("\nزرار «طباعة / PDF»:")
+            CompanyService(db).seed_logo()
+            for label, key, rounds in (("آخر شهرين", "two", 4), ("السنة", "year", 2)):
+                screen._set_period(key)
+                clicks = [print_click(app, screen, db) for _ in range(rounds)]
+                name = f"{label} ({len(screen.result['rows']):,} سطر · {clicks[0][2]:,} صفحة)"
+                show(f"{name} أول صفحة", [c[0] for c in clicks])
+                show(f"{name} الملف كله", [c[1] for c in clicks])
+                if any(f"{screen.result[k]:,.2f}" not in c[3] for c in clicks for k in ("revenue", "value", "settled")):
+                    wrong.append(f"إجمالي الورقة ({label})")
             screen.close()
 
             print("\nService:")

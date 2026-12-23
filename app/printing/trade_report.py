@@ -86,6 +86,7 @@ class DetailReport:
     main_amount = "total"
     grand_style = (LIGHT, GREEN)
     weights = WEIGHTS
+    compact = False      # الفلاتر والبطاقات في أول صفحة بس، وسطر «ينقل» في آخر كل صفحة
 
     def __init__(self, pdf, result, logo, columns, layout, cards, draft_bg, dimensions, demo, cancelled):
         self.layout = layout
@@ -131,7 +132,8 @@ class DetailReport:
             pdf.showPage()
         self.page += 1
         y = H - 72 - 14 * (len(self.name) - 1)
-        top = y - 26 - LEADING * (len(self.scope) - 1) - 56 - 24
+        summary = self.page == 1 or not self.compact
+        top = y - 26 - LEADING * (len(self.scope) - 1) - 56 - 24 if summary else y - 34
         if top - 19 - self.finish_height - self.row_pad - self.line_height < BOTTOM:
             raise BusinessError("نص فلاتر التقرير أطول من مساحة رأس الصفحة. اختصر البحث وأعد المحاولة.")
         self.logo.draw(pdf, RIGHT - 84, H - 10, 84, 59)
@@ -142,16 +144,8 @@ class DetailReport:
         dates = f"من {r['date_from']:%d/%m/%Y} إلى {r['date_to']:%d/%m/%Y}"
         text(pdf, LEFT, H - 54, dates, 10, MUTED, True, "left")
         box(pdf, LEFT, y, WIDTH, 1.6, GREEN)
-        for i, line in enumerate(self.scope):
-            text(pdf, RIGHT, y - 17 - LEADING * i, line, 10, "#92400E" if r["include_drafts"] else MUTED,
-                 True, prepared=True)
-        text(pdf, LEFT, y - 17, self.count, 10, MUTED, True, "left", max_width=224)
-        width = (WIDTH - 7 * (len(self.cards) - 1)) / len(self.cards)
-        for i, (key, label, bar, fg, bg) in enumerate(self.cards):
-            right, card_top = RIGHT - i * (width + 7), top + 80
-            card_background(pdf, right, card_top, width, bar, bg)
-            text(pdf, right - 10, card_top - 17, label, 10, MUTED, True, max_width=width - 20)
-            text(pdf, right - 10, card_top - 37, self.values[key], 16, fg, True, max_width=width - 20)
+        if summary:
+            self._summary(y, top + 80)
         box(pdf, LEFT, top + 24, WIDTH, 24, GREEN)
         x = RIGHT
         for key, label in self.columns:
@@ -170,6 +164,24 @@ class DetailReport:
                 label += "    تابع " + self._reference(continued)
             top = self._total(top, label, self.carry, "carry")
         return top
+
+    def _summary(self, y, card_top):
+        pdf = self.pdf
+        for i, line in enumerate(self.scope):
+            text(pdf, RIGHT, y - 17 - LEADING * i, line, 10, "#92400E" if self.r["include_drafts"] else MUTED,
+                 True, prepared=True)
+        text(pdf, LEFT, y - 17, self.count, 10, MUTED, True, "left", max_width=224)
+        width = (WIDTH - 7 * (len(self.cards) - 1)) / len(self.cards)
+        for i, (key, label, bar, fg, bg) in enumerate(self.cards):
+            right = RIGHT - i * (width + 7)
+            card_background(pdf, right, card_top, width, bar, bg)
+            text(pdf, right - 10, card_top - 17, label, 10, MUTED, True, max_width=width - 20)
+            text(pdf, right - 10, card_top - 37, self.values[key], 16, fg, True, max_width=width - 20)
+
+    def _next_page(self, y, continued=None):
+        if self.compact:
+            self._total(y, "ينقل للصفحة التالية", self.carry, "carry")
+        return self._header(continued)
 
     def _total_amount(self, key, values):
         return "–" if values[key] is None else f"{values[key]:,.2f}"
@@ -260,11 +272,11 @@ class DetailReport:
                 background = EXCLUDED_BG
             detail_color = RED if row.get("is_return") else (DARK if counted else EXCLUDED_INK)
             # احتفظ بالإجماليات مع آخر سطر وكرّر هوية المستند لو بدأ سطر جديد منه في صفحة جديدة.
-            bottom = BOTTOM + (self.finish_height if index == self.line_count - 1 else 0)
+            bottom = BOTTOM + (self.finish_height if index == self.line_count - 1 else 19 if self.compact else 0)
             cells = self._cells(row, first or y == top)
             length = max(len(c[0]) + len(c[4]) for c in cells)
             if y != top and y - self.row_pad - self.line_height * length < bottom:
-                top = y = self._header()
+                top = y = self._next_page(y)
                 if not first:
                     cells = self._cells(row, True)
                     length = max(len(c[0]) + len(c[4]) for c in cells)
@@ -277,7 +289,7 @@ class DetailReport:
                     self._add_to_carry(row)
                 offset += count
                 if offset < length:
-                    top = y = self._header(row)
+                    top = y = self._next_page(y, row)
         self._finish(y)
 
 

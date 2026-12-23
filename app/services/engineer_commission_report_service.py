@@ -26,6 +26,41 @@ from app.services.permission_service import PermissionService
 from app.services.posting_service import fmt
 
 ZERO = Decimal("0.00")
+MONEY = ("revenue", "cost", "profit", "value", "settled")
+SHORT_BASIS = {"revenue": "من الإيراد", "profit": "من الربح"}
+
+
+def value_note(row: dict[str, Any], ltr=str) -> str:
+    """الكلام اللي تحت القيمة: فرق فترة قديمة أو أمر خسران."""
+    if row["old"]:
+        return f"فرق {ltr(row['sources'])}"
+    if row["sources"]:
+        return f"منها فرق {ltr(fmt(row['adjustment']))}"
+    return "الأمر خسران" if not row["value"] and row["profit"] < 0 else ""
+
+
+def cell_text(key: str, row: dict[str, Any], shown, ltr=str) -> str:
+    """نص الخانة في الشاشة والطباعة، وتاريخ الصرف والعميل سطر تاني لو ظاهرين. ``ltr`` = حماية اتجاه الأرقام وسط العربي."""
+    day = lambda value: ltr(f"{value:%d/%m/%Y}")  # noqa: E731
+    value = row.get(key)
+    if key == "number":
+        return ltr(value) + (f"\n{day(row['commission_date'])}" if "commission_date" in shown else "")
+    if key == "commission_date":
+        return day(value)
+    if key == "order":
+        return f"{ltr(row['order_code'])} — {row['order_name']}" + (f"\n{row['customer']}" if "customer" in shown else "")
+    if key == "period":
+        return f"{day(row['date_from'])}\nلـ {day(row['date_to'])}"
+    if key == "rate":
+        return "—" if row["old"] else f"{ltr(format(row['percent'].normalize(), 'f') + '%')}\n{SHORT_BASIS[row['basis']]}"
+    if key == "value":
+        return "\n".join(filter(None, (ltr(fmt(value)), value_note(row, ltr))))
+    if key == "settled" and row["value"] < 0:
+        return "اتخصم"
+    if key in MONEY:
+        return "—" if value is None or (key == "settled" and not value) else ltr(fmt(value)) + (
+            "\nبالكامل" if key == "settled" and row["full"] else "")
+    return "" if value is None else str(value)
 
 
 class EngineerCommissionReportService:
