@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مهندسين المبيعات — A-H CODE</title>
+<style>
+:root{--g:#137A38;--gd:#0F6B30;--tx:#111827;--mut:#5B6B80;--line:#D9E2EC;--card:#E2E8F0;--inp:#CBD5E1;--bg:#F1F5F9;--alt:#F8FAFC;--sel:#DDF3E6;--first:#ECFDF3;--red:#B91C1C;--blue:#1D4ED8}
+*{box-sizing:border-box}
+body{margin:0;background:#E3E9F0;color:var(--tx);font:600 14px/1.45 Cairo,"Segoe UI",Tahoma,Arial,sans-serif;height:100vh;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible,tr:focus-visible{outline:2px solid #4286dd;outline-offset:1px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+
+/* إطار النماذج (مش من الشاشة) */
+.mk{background:var(--gd);color:#fff;padding:8px 18px 10px;flex-shrink:0}
+.mk .l1{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.mk h1{font-size:16px;font-weight:800}
+.mk nav{display:flex;gap:5px;margin-inline-start:auto}
+.mk nav button{width:34px;height:30px;border-radius:7px;background:#ffffff24;font-weight:800;color:#fff}
+.mk nav button:hover{background:#ffffff45}
+.mk nav button[aria-pressed=true]{background:#fff;color:var(--gd)}
+.mk .l2{margin-top:5px;font-size:14px}
+.mk .l2 b{font-weight:800;margin-inline-end:8px}
+.mk .l2 span{color:#D5F0DE}
+.stage{flex:1;min-height:0;padding:12px 18px}
+
+/* نافذة البرنامج */
+.win{height:100%;min-height:520px;background:var(--bg);border:1px solid #94A3B8;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.wt{height:34px;background:#fff;border-bottom:1px solid var(--card);font-weight:800;display:flex;align-items:center;justify-content:space-between;padding:0 14px;flex-shrink:0}
+.wt span:last-child{color:var(--mut);letter-spacing:6px}
+.body{flex:1;min-height:0;padding:10px;display:flex;flex-direction:column;gap:10px}
+.tb{background:#fff;border:1px solid var(--card);border-radius:7px;padding:6px 8px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;flex-shrink:0}
+.bt{color:#fff;border-radius:6px;height:36px;padding:0 15px;font-weight:800;white-space:nowrap}
+.bt:hover:not(:disabled){filter:brightness(.9)}
+.bt:disabled{background:#CBD5E1!important;color:#fff!important;border-color:#CBD5E1!important}
+.new{background:#1A7A3C}.edit{background:#64748B}.save{background:#2563EB}.del{background:#DC2626}.can{background:#6B7280}
+.ref{background:#fff;color:#111827;border:1px solid var(--inp)}.exp{background:#0E7490}.exit{background:#374151}
+.mode{margin-inline-start:auto;min-width:96px;text-align:center;background:#ECFDF3;color:#087443;border:1px solid #B7E4C7;border-radius:7px;padding:7px 12px;font-weight:900}
+.split{flex:1;min-height:0;display:grid;gap:10px;grid-template-columns:minmax(380px,5fr) minmax(0,8fr)}
+.gb{background:#fff;border:1px solid var(--card);border-radius:8px;padding:20px 16px 14px;position:relative;margin-top:9px;min-width:0}
+.gb>h3{position:absolute;top:-11px;right:14px;background:#fff;color:var(--g);font-size:14px;font-weight:900;padding:0 8px;border-radius:4px}
+.colf{display:flex;flex-direction:column;gap:12px;overflow:auto;min-height:0;padding-inline-start:2px}
+.listbox{display:flex;flex-direction:column;gap:8px;min-height:0}
+
+/* الخانات */
+.f{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 10px;align-items:center;margin-bottom:11px}
+.f:last-child{margin-bottom:0}
+.f>label{font-weight:700;color:#334155}
+.f .err{grid-column:2}
+.up .f{grid-template-columns:1fr;margin:0;align-content:start}.up .f .err{grid-column:1}
+.err{color:var(--red);font-size:13px;font-weight:700}
+.err:empty{display:none}
+input[type=text],input[type=date],input[type=search]{width:100%;height:36px;border:1px solid var(--inp);border-radius:7px;background:#fff;padding:0 10px;min-width:0;text-align:right}
+input:disabled{background:#F1F5F9;color:#334155;opacity:1}
+input.bad{border-color:#DC2626;background:#FEF2F2}
+input.num,input.ph{direction:ltr;font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.bal{display:flex;gap:6px}
+.side{display:inline-flex;border:1px solid var(--inp);border-radius:7px;overflow:hidden;flex-shrink:0;height:36px}
+.side button{padding:0 15px;font-weight:800;background:#fff;color:#475569}
+.side button+button{border-inline-start:1px solid var(--inp)}
+.side button[aria-pressed=true]{background:var(--g);color:#fff}
+.side button.o[aria-pressed=true]{background:var(--red)}
+.side button:disabled:not([aria-pressed=true]){color:#94A3B8;background:#F8FAFC}
+.entry{background:#F8FAFC;border:1px solid var(--card);border-radius:7px;padding:9px 12px;color:var(--mut);font-size:13.5px}
+.entry b{color:var(--tx)}
+
+/* الجدول */
+.scroll{overflow:auto;flex:1;min-height:0;border:1px solid var(--card);border-radius:7px;background:#fff}
+table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+th{background:var(--g);color:#fff;font-weight:800;padding:9px 12px;text-align:right;position:sticky;top:0;z-index:2;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #EAEFF4;text-align:right;white-space:nowrap}
+td.w{white-space:normal;min-width:130px}
+tbody tr{cursor:pointer}
+tbody tr:nth-child(even) td{background:var(--alt)}
+tbody td:first-child{background:var(--first)!important}
+tbody tr:hover td{background:#EFF8F2}
+tbody tr.sel td{background:var(--sel)!important}
+tfoot td{position:sticky;bottom:0;background:#E8EEF4;font-weight:800;border-top:2px solid #C7D3DF;border-bottom:0}
+bdi{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.c{color:#087443}.o{color:var(--red)}.z{color:#7A8898;font-weight:600}
+.tag{display:inline-block;font-size:12px;font-weight:800;border-radius:9px;padding:0 8px;border:1px solid;margin-inline-start:7px}
+.tag.c{background:#ECFDF3;border-color:#B7E4C7}.tag.o{background:#FEF2F2;border-color:#FECACA}
+.cnt{color:var(--mut);font-weight:700;font-size:13.5px;display:flex;gap:16px;flex-wrap:wrap;flex-shrink:0}
+.none{padding:36px;text-align:center;color:var(--mut)}
+.srch{display:flex;gap:8px;align-items:center;flex-shrink:0}
+
+/* 2 */
+.top{display:grid;grid-template-columns:120px 1.5fr 1fr 1.7fr;gap:12px 14px}
+.top .b2{grid-column:span 2}
+.top2{grid-column:1/-1;display:grid;grid-template-columns:minmax(260px,1.2fr) 190px minmax(0,2fr);gap:14px;align-items:end}
+/* 3 */
+.veil{position:absolute;inset:0;background:#0F172A73;display:grid;place-items:center;z-index:5;padding:16px}
+.dlg{background:#fff;border-radius:10px;width:min(620px,100%);max-height:100%;overflow:auto;box-shadow:0 18px 50px #0004}
+.dlg header{background:var(--g);color:#fff;padding:11px 18px;font-size:16px;font-weight:800;display:flex;justify-content:space-between}
+.dlg .in{padding:18px}
+.dlg footer{padding:12px 18px;border-top:1px solid var(--card);display:flex;gap:8px;background:#F8FAFC}
+.dlg.sm{width:min(430px,100%)}
+/* 4 */
+td.ed{background:#F5F9FF!important;padding:6px;vertical-align:top}
+td.ed input{height:34px}
+td.ed .side{height:34px}
+td.ed .side button{padding:0 9px}
+/* 5 */
+.cards{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;align-content:start;align-items:start;padding:2px}
+.card{background:#fff;border:1px solid var(--card);border-radius:9px;padding:13px 15px;text-align:right;cursor:pointer;display:grid;gap:3px;align-content:start}
+.card:hover{border-color:#93BAA2}
+.card.sel{border-color:var(--g);box-shadow:0 0 0 1px var(--g);background:#F6FCF8}
+.card h3{font-size:16px;font-weight:800}
+.card small{color:var(--mut);font-size:13.5px}
+.card .bl{margin-top:7px;padding-top:7px;border-top:1px solid var(--card);display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
+.card.form{grid-column:span 2;cursor:default;gap:0}
+.card.add{border-style:dashed;border-color:#8FB59D;place-content:center;color:var(--g);font-weight:800;font-size:16px;min-height:148px;text-align:center}
+/* 6 */
+.names{overflow:auto;flex:1;min-height:0;border:1px solid var(--card);border-radius:7px;background:#fff}
+.names button{display:grid;grid-template-columns:1fr auto;width:100%;text-align:right;padding:9px 12px;border-bottom:1px solid #EAEFF4;gap:0 8px}
+.names button:hover{background:#EFF8F2}
+.names button[aria-pressed=true]{background:var(--sel)}
+.names small{color:var(--mut);font-size:13px}
+.sheet{display:flex;flex-direction:column;gap:12px;overflow:auto;min-height:0}
+.who{background:#fff;border:1px solid var(--card);border-radius:8px;padding:14px 18px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.who h2{font-size:20px;font-weight:800}
+.who strong{font-size:21px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.je th{background:#E8EEF4;color:#334155;position:static;padding:7px 12px}
+.je td{background:#fff!important;cursor:default}
+.je tr{cursor:default}
+.split.nm{grid-template-columns:300px minmax(0,1fr)}
+/* 7 */
+.sums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;flex-shrink:0}
+.sum{background:#fff;border:1px solid var(--card);border-radius:8px;padding:9px 15px;text-align:right}
+.sum:hover:not(:disabled){background:#F6FCF8}
+.sum[aria-pressed=true]{border-color:var(--g);box-shadow:0 0 0 1px var(--g)}
+.sum span{color:var(--mut);display:flex;justify-content:space-between;font-size:13.5px;font-weight:700}
+.sum strong{font-size:20px;display:block}
+/* 8 */
+.one{flex:1;min-height:0;overflow:auto;display:grid;align-content:start;justify-items:center;gap:14px;padding-top:8px}
+.one .gb{width:min(860px,100%);padding:26px 26px 22px}
+.one .f{grid-template-columns:150px minmax(0,1fr);font-size:16px;margin-bottom:14px}
+.one input,.one .side{height:42px;font-size:16px}
+.nav{background:#fff;border:1px solid var(--card);border-radius:8px;padding:7px 10px;display:flex;gap:7px;align-items:center;width:min(860px,100%)}
+.nav b{flex:1;text-align:center}
+.mini{border:1px solid var(--inp);border-radius:7px;background:#fff;padding:5px 14px;font-weight:800}
+.mini:hover:not(:disabled){background:#EFF8F2}
+.mini:disabled{color:#A5B1BF}
+.find{position:relative;width:min(860px,100%)}
+.hits{position:absolute;inset-inline:0;top:40px;background:#fff;border:1px solid var(--inp);border-radius:7px;z-index:4;box-shadow:0 8px 24px #0002;max-height:240px;overflow:auto}
+.hits button{display:flex;gap:12px;width:100%;padding:8px 12px;text-align:right}
+.hits button:hover{background:#EFF8F2}
+/* 9 */
+tr.open td{background:#F6FCF8!important;white-space:normal;padding:14px 16px 16px;border-bottom:2px solid var(--g);cursor:default}
+.acc{display:grid;grid-template-columns:1.4fr 1fr 1.7fr;gap:12px 14px}
+.acc .r2{grid-column:1/-1;display:grid;grid-template-columns:minmax(260px,1.2fr) 190px minmax(0,1.6fr) auto;gap:14px;align-items:end}
+.acc .go{display:flex;gap:6px}
+/* 10 */
+.draw{flex:1;min-height:0;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.draw.on{grid-template-columns:minmax(0,1fr) 400px}
+.panel{background:#fff;border:1px solid var(--card);border-top:4px solid var(--g);border-radius:8px;display:flex;flex-direction:column;min-height:0}
+.panel header{padding:8px 16px;font-size:16px;font-weight:800;color:var(--g);border-bottom:1px solid var(--card)}
+.panel .in{padding:11px 16px;overflow:auto;flex:1;display:grid;gap:7px;align-content:start}
+.panel footer{padding:8px 16px;border-top:1px solid var(--card);display:flex;gap:8px}
+
+.toast{position:absolute;bottom:18px;right:50%;transform:translateX(50%);background:#1F2937;color:#fff;padding:9px 20px;border-radius:8px;z-index:9;box-shadow:0 6px 20px #0004;text-align:center;max-width:90%}
+@media(max-width:1200px){.split{grid-template-columns:330px minmax(0,1fr)}.split.nm{grid-template-columns:230px minmax(0,1fr)}.draw.on{grid-template-columns:minmax(0,1fr) 320px}.split .gb,.draw .gb{padding-inline:10px}.split .f{grid-template-columns:104px minmax(0,1fr)}.split th,.split td,.draw th,.draw td{padding:9px 6px;font-size:13px}.split td.w,.draw td.w{min-width:85px}.split .tag{padding:0 5px;margin-inline-start:4px}.side button{padding:0 10px}}
+@media(max-width:1000px){.split,.split.nm,.pair,.draw.on{grid-template-columns:minmax(0,1fr);overflow:auto;grid-auto-rows:max-content}.colf,.sheet{overflow:visible}.top,.acc,.top2,.acc .r2{grid-template-columns:1fr 1fr}.sums{grid-template-columns:1fr 1fr}.top .b2{grid-column:auto}.card.form{grid-column:auto}.listbox{min-height:320px}.stage{padding:8px}.mk nav{flex-wrap:wrap;margin:0}}
+</style>
+</head>
+<body>
+<div class="mk">
+  <div class="l1"><h1>نماذج شاشة «مهندسين المبيعات»</h1><nav id="nav" aria-label="النماذج"></nav></div>
+  <p class="l2" id="desc"></p>
+</div>
+<div class="stage" id="stage"></div>
+
+<script>
+// كل الأسماء والأرقام وهمية. الموجب = له، والسالب = عليه.
+const Y=2026, D0=Y+"-01-01";
+let R=[
+ {id:1,name:"م/ طارق منصور",phone:"01000003001",addr:"15 شارع النصر، مدينة نصر",bal:18500,date:D0,moved:true},
+ {id:2,name:"م/ هشام رأفت",phone:"01000003002",addr:"المعادي الجديدة",bal:0,date:D0},
+ {id:3,name:"م/ دينا شوقي",phone:"01000003003",addr:"8 شارع الهرم، الجيزة",bal:-4200,date:D0},
+ {id:4,name:"م/ شريف حلمي",phone:"01000003004",addr:"الحي الثامن، 6 أكتوبر",bal:32750.5,date:"2026-02-15"},
+ {id:5,name:"م/ مازن فاروق",phone:"01000003005",addr:"",bal:0,date:D0},
+ {id:6,name:"م/ ريهام عزت",phone:"01000003006",addr:"التجمع الخامس، القاهرة الجديدة",bal:7600,date:D0},
+ {id:7,name:"م/ وائل زكي",phone:"01000003007",addr:"سموحة، الإسكندرية",bal:-1350,date:"2026-03-01"},
+ {id:8,name:"م/ نادر بهجت",phone:"",addr:"العاشر من رمضان",bal:12000,date:D0},
+];
+const M=[
+ ["فورم يمين وقايمة شمال","نفس شكل «الموظفين» و«العملاء». الخانات يمين، وكل المهندسين شمال."],
+ ["الخانات فوق والقايمة تحت","الخانات في سطرين بعرض الشاشة، فالقايمة بتاخد العرض كله."],
+ ["قايمة كاملة ونافذة للتعديل","الشاشة قايمة بس. «جديد» أو دبل كليك بيفتح نافذة بالخانات."],
+ ["الكتابة جوه الجدول","زي الإكسل: السطر نفسه بيتفتح للكتابة. دبل كليك على أي مهندس."],
+ ["كروت","كل مهندس كارت برصيده، والكارت نفسه بيتفتح للتعديل."],
+ ["صفحة المهندس وقيد رصيده","الأسماء يمين، وشمال صفحة المهندس وتحتها قيد رصيد أول المدة بمدينه ودائنه."],
+ ["إجماليات فوق بتفلتر القايمة","له وعليه ومن غير رصيد: دوس على أي إجمالي تشوف مهندسينه بس."],
+ ["مهندس واحد في الشاشة","زي شاشات الأكسس: خانات كبيرة، والتنقّل بالسابق والتالي أو بالبحث."],
+ ["السطر بيتفتح تحته","دوس على المهندس بياناته تتفتح تحت سطره على طول."],
+ ["عمودين «له» و«عليه» ولوحة جانبية","الأرصدة في عمودين بإجمالي تحت، والخانات في لوحة بتظهر جنب القايمة وقت الكتابة."],
+];
+const S={m:1,id:1,mode:"view",d:null,q:"",flt:"all",err:{},ask:false,toast:""};
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const code=n=>"ENG-"+String(n).padStart(3,"0");
+const nf=n=>Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const dm=d=>d?d.split("-").reverse().join("/"):"";
+const norm=s=>s.trim().toLowerCase().replace(/[أإآ]/g,"ا");
+const cur=()=>R.find(r=>r.id===S.id)||null;
+const editing=()=>S.mode!=="view";
+const nextId=()=>Math.max(0,...R.map(r=>r.id))+1;
+const asDraft=r=>({name:r.name,phone:r.phone,addr:r.addr,amt:r.bal?nf(r.bal):"0.00",side:r.bal<0?"o":"c",date:r.date||D0});
+const amtOf=d=>{const t=String(d.amt).replace(/,/g,"").trim();return t===""?0:Number(t);};
+const signed=d=>{const a=amtOf(d);return d.side==="o"?-a:a;};
+const balHtml=b=>b?`<bdi class="${b>0?'c':'o'}">${nf(b)}</bdi><span class="tag ${b>0?'c':'o'}">${b>0?'له':'عليه'}</span>`:'<span class="z">مفيش</span>';
+
+function rows(){
+  const q=norm(S.q);
+  return R.filter(r=>(!q||norm([code(r.id),r.name,r.phone,r.addr].join(" ")).includes(q))
+    &&(S.m!==7||S.flt==="all"||(S.flt==="c"?r.bal>0:S.flt==="o"?r.bal<0:!r.bal)));
+}
+function check(){
+  const d=S.d,e={},a=amtOf(d);
+  if(!d.name.trim()) e.name="اكتب اسم المهندس.";
+  else {const x=R.find(r=>norm(r.name)===norm(d.name)&&(S.mode==="new"||r.id!==S.id)); if(x) e.name=`الاسم ده متسجل قبل كده (${code(x.id)}).`;}
+  if(Number.isNaN(a)) e.amt="اكتب المبلغ أرقام بس.";
+  else if(a<0) e.amt="اكتب المبلغ من غير سالب، واختار «عليه».";
+  if(!d.date||d.date.slice(0,4)!==String(Y)) e.date=`التاريخ لازم يكون جوه السنة المفتوحة (${Y}).`;
+  return e;
+}
+
+/* ===== الخانات المشتركة ===== */
+const V=()=>editing()?S.d:cur()?asDraft(cur()):{name:"",phone:"",addr:"",amt:"",side:"c",date:""};
+const dis=()=>editing()?"":"disabled";
+const er=k=>`<div class="err" data-err="${k}">${S.err[k]||""}</div>`;
+const bad=k=>S.err[k]?"bad":"";
+const theCode=()=>S.mode==="new"?code(nextId()):cur()?code(cur().id):"";
+const I={
+ code:()=>`<input type="text" class="num" aria-label="كود المهندس" value="${theCode()}" disabled>`,
+ name:()=>`<input type="text" data-k="name" aria-label="الاسم" class="${bad("name")}" value="${esc(V().name)}" ${dis()} maxlength="200">`,
+ phone:()=>`<input type="text" data-k="phone" aria-label="رقم الهاتف" class="ph" value="${esc(V().phone)}" ${dis()} maxlength="30">`,
+ addr:()=>`<input type="text" data-k="addr" aria-label="العنوان" value="${esc(V().addr)}" ${dis()} maxlength="300">`,
+ bal:()=>`<div class="bal"><input type="text" inputmode="decimal" data-k="amt" aria-label="رصيد أول المدة" class="num ${bad("amt")}" value="${esc(V().amt)}" ${dis()}><span class="side"><button data-side="c" aria-pressed="${V().side==="c"}" ${dis()}>له</button><button data-side="o" class="o" aria-pressed="${V().side==="o"}" ${dis()}>عليه</button></span></div>`,
+ date:()=>`<input type="date" data-k="date" aria-label="تاريخ رصيد أول المدة" class="${bad("date")}" value="${V().date}" min="${Y}-01-01" max="${Y}-12-31" ${dis()}>`,
+};
+const fld=(l,k,e)=>`<div class="f"><label>${l}</label>${I[k]()}${e?er(e):""}</div>`;
+const F={code:()=>fld("كود المهندس","code"),name:()=>fld("الاسم *","name","name"),phone:()=>fld("رقم الهاتف","phone"),addr:()=>fld("العنوان","addr"),
+ bal:()=>fld("رصيد أول المدة","bal","amt"),date:()=>fld("تاريخ الرصيد","date","date")};
+function entryText(){
+  const b=signed(V());
+  if(Number.isNaN(b)||!b) return "الرصيد صفر: مفيش قيد هيتسجل.";
+  const a=`<b>أرصدة افتتاحية</b>`,p=`<b>مستحقات مهندسين المبيعات</b>`;
+  return `${editing()?"مع الحفظ هيتسجل قيد لوحده":"القيد المسجل"}: مدين ${b>0?a:p}، ودائن ${b>0?p:a}.`;
+}
+const entry=()=>`<div class="entry" data-live="entry">${entryText()}</div>`;
+const base=()=>F.code()+F.name()+F.phone()+F.addr();
+const open=()=>F.bal()+F.date();
+const gb=(t,c,x="")=>`<section class="gb ${x}"><h3>${t}</h3>${c}</section>`;
+
+/* ===== الأجزاء المشتركة ===== */
+const btn=(cls,t,act,off)=>`<button class="bt ${cls}" data-act="${act}" ${off?"disabled":""}>${t}</button>`;
+function toolbar(inline=true){
+  const e=editing(),n=!cur();
+  return `<div class="tb">${btn("new","مهندس جديد","new",e)}${btn("edit","تعديل","edit",e||n)}${inline?btn("save","حفظ","save",!e):""}${btn("del","حذف","ask",e||n)}${inline?btn("can","إلغاء","cancel",!e):""}${btn("ref","تحديث","ref",e)}${btn("exp","تصدير إكسل","exp",e)}${btn("exit","خروج","exit")}<span class="mode">${{view:"عرض",new:"جديد",edit:"تعديل"}[S.mode]}</span></div>`;
+}
+const search=()=>`<div class="srch"><input type="search" data-k="q" aria-label="بحث" placeholder="🔍 الاسم أو الكود أو الهاتف أو العنوان… (F1)" value="${esc(S.q)}" ${editing()&&S.m!==3?"disabled":""}></div>`;
+const count=()=>{const l=rows();return `<div class="cnt"><span>عدد المهندسين: ${l.length}</span></div>`;};
+const tr=(r,c)=>`<tr data-id="${r.id}" tabindex="0" class="${r.id===S.id&&S.mode!=="new"?"sel":""}">${c}</tr>`;
+const cells=r=>`<td><bdi>${code(r.id)}</bdi></td><td><b>${esc(r.name)}</b></td><td><bdi>${esc(r.phone)}</bdi></td><td class="w">${esc(r.addr)}</td><td>${balHtml(r.bal)}</td><td>${r.bal?`<bdi>${dm(r.date)}</bdi>`:""}</td>`;
+const HEAD="<thead><tr><th>الكود</th><th>الاسم</th><th>رقم الهاتف</th><th>العنوان</th><th>رصيد أول المدة</th><th>تاريخ الرصيد</th></tr></thead>";
+const none=n=>`<tr><td colspan="${n}" class="none">مفيش مهندسين بالبحث ده.</td></tr>`;
+const table=(f=r=>tr(r,cells(r)))=>`<div class="scroll"><table>${HEAD}<tbody>${rows().map(f).join("")||none(6)}</tbody></table></div>`;
+const listBox=()=>`<section class="gb listbox"><h3>البحث والتسجيل</h3>${search()}${table()}${count()}</section>`;
+
+/* ===== النماذج ===== */
+const V1=()=>toolbar()+`<div class="split"><div class="colf">${gb("بيانات المهندس",base())}${gb("رصيد أول المدة",open()+entry())}</div>${listBox()}</div>`;
+
+const V2=()=>toolbar()+gb("بيانات المهندس",`<div class="top up">${F.code()+F.name()+F.phone()+F.addr()}<div class="top2">${F.bal()+F.date()+entry()}</div></div>`)+`<section class="gb listbox" style="flex:1">${"<h3>البحث والتسجيل</h3>"+search()+table()+count()}</section>`;
+
+const V3=()=>toolbar(false)+`<section class="gb listbox" style="flex:1"><h3>مهندسين المبيعات</h3>${search()+table()+count()}</section>`
+ +(editing()?`<div class="veil"><div class="dlg" role="dialog" aria-label="بيانات المهندس"><header><span>${S.mode==="new"?"مهندس جديد":"تعديل مهندس"}</span><bdi>${theCode()}</bdi></header><div class="in">${F.name()+F.phone()+F.addr()+open()+entry()}</div><footer>${btn("save","حفظ","save")}${btn("can","إلغاء","cancel")}</footer></div></div>`:"");
+
+function V4(){
+  const row=()=>`<tr class="sel"><td><bdi>${theCode()}</bdi></td><td class="ed" style="min-width:170px">${I.name()+er("name")}</td><td class="ed" style="min-width:130px">${I.phone()}</td><td class="ed" style="min-width:190px">${I.addr()}</td><td class="ed" style="min-width:215px">${I.bal()+er("amt")}</td><td class="ed" style="min-width:145px">${I.date()+er("date")}</td></tr>`;
+  const body=(S.mode==="new"?row():"")+rows().map(r=>S.mode==="edit"&&r.id===S.id?row():tr(r,cells(r))).join("");
+  return toolbar()+`<section class="gb listbox" style="flex:1"><h3>مهندسين المبيعات</h3>${search()}<div class="scroll"><table>${HEAD}<tbody>${body||none(6)}</tbody></table></div>${editing()?entry():""}${count()}</section>`;
+}
+
+function V5(){
+  const form=()=>`<div class="card form"><h3 style="margin-bottom:11px">${S.mode==="new"?"مهندس جديد":esc(cur().name)} <bdi class="z">${theCode()}</bdi></h3>${F.name()+F.phone()+F.addr()+open()+entry()}</div>`;
+  const card=r=>S.mode==="edit"&&r.id===S.id?form():`<div class="card ${r.id===S.id&&S.mode!=="new"?"sel":""}" data-id="${r.id}" tabindex="0"><h3>${esc(r.name)}</h3><small><bdi>${code(r.id)}</bdi></small><small>${r.phone?`<bdi>${esc(r.phone)}</bdi>`:"من غير هاتف"}</small><small>${esc(r.addr)||"من غير عنوان"}</small><div class="bl"><span>${balHtml(r.bal)}</span><small>${r.bal?`<bdi>${dm(r.date)}</bdi>`:""}</small></div></div>`;
+  return toolbar()+search()+`<div class="cards">${S.mode==="new"?form():editing()?"":'<button class="card add" data-act="new">+ مهندس جديد</button>'}${rows().map(card).join("")}</div>`+count();
+}
+
+function V6(){
+  const b=signed(V()),z=Number.isNaN(b)||!b;
+  const je=z?'<div class="entry" data-live="entry">الرصيد صفر: مفيش قيد هيتسجل.</div>':jeTable(b);
+  return toolbar()+`<div class="split nm"><section class="gb listbox"><h3>المهندسين</h3>${search()}<div class="names">${rows().map(r=>`<button data-id="${r.id}" aria-pressed="${r.id===S.id&&S.mode!=="new"}"><b>${esc(r.name)}</b><small><bdi>${code(r.id)}</bdi></small></button>`).join("")||'<div class="none">مفيش مهندسين.</div>'}</div>${count()}</section>
+  <div class="sheet"><div class="who" style="margin-top:9px"><div><h2>${S.mode==="new"?"مهندس جديد":esc(cur()?.name)}</h2><bdi class="z">${theCode()}</bdi></div>${editing()?"":`<strong>${balHtml(cur()?.bal||0)}</strong>`}</div>
+  <div class="pair">${gb("البيانات",base())}${gb("رصيد أول المدة",open())}</div>${gb("قيد رصيد أول المدة",`<div data-live="je">${je}</div>`)}</div></div>`;
+}
+function jeTable(b){
+  const l=[["أرصدة افتتاحية",b>0],["مستحقات مهندسين المبيعات · "+(esc(V().name)||"المهندس"),b<0]].sort((x,y)=>y[1]-x[1]);
+  return `<table class="je"><thead><tr><th>الحساب</th><th>مدين</th><th>دائن</th><th>التاريخ</th></tr></thead><tbody>${l.map(x=>`<tr><td>${x[0]}</td><td><bdi>${x[1]?nf(b):""}</bdi></td><td><bdi>${x[1]?"":nf(b)}</bdi></td><td><bdi>${dm(V().date)}</bdi></td></tr>`).join("")}</tbody></table>`;
+}
+
+function V7(){
+  const s=(f)=>R.filter(f), t=l=>l.reduce((a,r)=>a+r.bal,0);
+  const c=s(r=>r.bal>0),o=s(r=>r.bal<0),z=s(r=>!r.bal);
+  const k=(v,l,n,x,cl)=>`<button class="sum" data-flt="${v}" aria-pressed="${S.flt===v}" ${dis()?"":"disabled"}><span>${l}<em style="font-style:normal">${n}</em></span><strong class="${cl}">${x}</strong></button>`;
+  return toolbar()+`<div class="sums">${k("all","كل المهندسين",R.length,`<bdi>${nf(t(R))}</bdi> ${t(R)>=0?"له":"عليه"}`,"")}${k("c","ليهم رصيد",c.length,`<bdi>${nf(t(c))}</bdi>`,"c")}${k("o","عليهم رصيد",o.length,`<bdi>${nf(t(o))}</bdi>`,"o")}${k("z","من غير رصيد",z.length,`<bdi>0.00</bdi>`,"z")}</div><div class="split"><div class="colf">${gb("بيانات المهندس",base()+open()+entry())}</div>${listBox()}</div>`;
+}
+
+function V8(){
+  const i=R.findIndex(r=>r.id===S.id),e=editing();
+  const b=(t,a,off)=>`<button class="mini" data-go="${a}" ${off||e?"disabled":""}>${t}</button>`;
+  const hits=S.q&&!e?`<div class="hits">${rows().map(r=>`<button data-hit="${r.id}"><bdi>${code(r.id)}</bdi><b>${esc(r.name)}</b></button>`).join("")||'<div class="none">مفيش مهندسين بالبحث ده.</div>'}</div>`:"";
+  return toolbar()+`<div class="one"><div class="find">${search()}${hits}</div><div class="nav">${b("الأول","0",i<=0)}${b("السابق","-",i<=0)}<b>${S.mode==="new"?"مهندس جديد":`${i+1} من ${R.length}`}</b>${b("التالي","+",i>=R.length-1)}${b("الأخير","9",i>=R.length-1)}</div>${gb("بيانات المهندس",base()+open()+entry())}</div>`;
+}
+
+function V9(){
+  const form=()=>`<tr class="open"><td colspan="6"><div class="acc up">${F.name()+F.phone()+F.addr()}<div class="r2">${F.bal()+F.date()+entry()}<div class="go">${editing()?btn("save","حفظ","save")+btn("can","إلغاء","cancel"):btn("edit","تعديل","edit")+btn("del","حذف","ask")}</div></div></div></td></tr>`;
+  const newHead=S.mode==="new"?`<tr class="sel"><td><bdi>${theCode()}</bdi></td><td colspan="5"><b>مهندس جديد</b></td></tr>`+form():"";
+  return toolbar(false)+`<section class="gb listbox" style="flex:1"><h3>مهندسين المبيعات</h3>${search()}<div class="scroll"><table>${HEAD}<tbody>${newHead}${rows().map(r=>tr(r,cells(r))+(r.id===S.id&&S.mode!=="new"?form():"")).join("")||none(6)}</tbody></table></div>${count()}</section>`;
+}
+
+function V10(){
+  const l=rows(),c=l.reduce((a,r)=>a+Math.max(r.bal,0),0),o=l.reduce((a,r)=>a+Math.min(r.bal,0),0);
+  const row=r=>tr(r,`<td><bdi>${code(r.id)}</bdi></td><td><b>${esc(r.name)}</b></td><td><bdi>${esc(r.phone)}</bdi></td><td class="w">${esc(r.addr)}</td><td>${r.bal>0?`<bdi class="c">${nf(r.bal)}</bdi>`:""}</td><td>${r.bal<0?`<bdi class="o">${nf(r.bal)}</bdi>`:""}</td><td>${r.bal?`<bdi>${dm(r.date)}</bdi>`:""}</td>`);
+  return toolbar(false)+`<div class="draw ${editing()?"on":""}"><section class="gb listbox"><h3>مهندسين المبيعات</h3>${search()}<div class="scroll"><table><thead><tr><th>الكود</th><th>الاسم</th><th>رقم الهاتف</th><th>العنوان</th><th>رصيد له</th><th>رصيد عليه</th><th>تاريخ الرصيد</th></tr></thead><tbody>${l.map(row).join("")||none(7)}</tbody><tfoot><tr><td colspan="4">الإجمالي</td><td><bdi class="c">${nf(c)}</bdi></td><td><bdi class="o">${nf(o)}</bdi></td><td></td></tr></tfoot></table></div>${count()}</section>
+  ${editing()?`<section class="panel" style="margin-top:9px"><header>${S.mode==="new"?"مهندس جديد":"تعديل"} <bdi>${theCode()}</bdi></header><div class="in up">${F.name()+F.phone()+F.addr()+open()+entry()}</div><footer>${btn("save","حفظ","save")}${btn("can","إلغاء","cancel")}</footer></section>`:""}</div>`;
+}
+const VIEWS=[V1,V2,V3,V4,V5,V6,V7,V8,V9,V10];
+
+/* ===== الرسم ===== */
+function askBox(){
+  const r=cur(); if(!S.ask||!r) return "";
+  return `<div class="veil"><div class="dlg sm" role="dialog" aria-label="حذف مهندس"><header><span>حذف مهندس</span></header><div class="in">تمسح «${esc(r.name)}»؟${r.bal?" قيد رصيد أول المدة هيتلغي معاه.":""}</div><footer>${btn("del","حذف","del")}${btn("can","إلغاء","noask")}</footer></div></div>`;
+}
+function render(focus){
+  const sc=$(".scroll")?.scrollTop||0;
+  $("#nav").innerHTML=M.map((m,i)=>`<button data-m="${i+1}" aria-pressed="${S.m===i+1}" title="${m[0]}">${i+1}</button>`).join("");
+  $("#desc").innerHTML=`<b>${S.m}. ${M[S.m-1][0]}</b> <span>${M[S.m-1][1]}</span>`;
+  $("#stage").innerHTML=`<div class="win"><div class="wt"><span>👷 مهندسين المبيعات</span><span aria-hidden="true">_ ▢ ✕</span></div><div class="body">${VIEWS[S.m-1]()}</div>${askBox()}${S.toast?`<div class="toast" role="status">${S.toast}</div>`:""}</div>`;
+  if($(".scroll")) $(".scroll").scrollTop=sc;
+  if(focus){const el=$(`[data-k="${focus.k}"]`);if(el&&!el.disabled){el.focus();if(focus.p!=null&&el.type!=="date")el.setSelectionRange(focus.p,focus.p);else if(el.select&&el.type!=="date")el.select();}}
+}
+let tm; function toast(t){S.toast=t;render();clearTimeout(tm);tm=setTimeout(()=>{S.toast="";$(".toast")?.remove();},2600);}
+function live(){
+  document.querySelectorAll('[data-live="entry"]').forEach(e=>e.innerHTML=entryText());
+  const j=$('[data-live="je"]');
+  if(j){const b=signed(S.d);j.innerHTML=Number.isNaN(b)||!b?'<div class="entry">الرصيد صفر: مفيش قيد هيتسجل.</div>':jeTable(b);}
+}
+function go(n){S.m=n;S.mode="view";S.err={};S.q="";S.flt="all";S.ask=false;S.toast="";if(!cur())S.id=R[0]?.id;history.replaceState(null,"","#"+n);render();}
+function act(a){
+  if(a==="new"){S.mode="new";S.err={};S.q="";S.d={name:"",phone:"",addr:"",amt:"0.00",side:"c",date:D0};render({k:"name"});const s=$(".scroll,.cards");if(s)s.scrollTop=0;}
+  if(a==="edit"&&cur()){S.mode="edit";S.err={};S.d=asDraft(cur());render({k:"name"});}
+  if(a==="cancel"){S.mode="view";S.err={};render();}
+  if(a==="save"){
+    S.err=check();const k=Object.keys(S.err)[0];
+    if(k){render({k});return;}
+    const d=S.d,o={name:d.name.trim(),phone:d.phone.trim(),addr:d.addr.trim(),bal:Math.round(signed(d)*100)/100||0,date:d.date};
+    if(S.mode==="new"){const id=nextId();R.push({id,...o});S.id=id;}else Object.assign(cur(),o);
+    S.mode="view";S.flt="all";toast(o.bal?"اتحفظ المهندس، واتسجل قيد رصيده.":"اتحفظ المهندس.");
+  }
+  if(a==="ask"){if(cur()?.moved)toast("مينفعش يتمسح: المهندس ده عليه حركات.");else{S.ask=true;render();}}
+  if(a==="noask"){S.ask=false;render();}
+  if(a==="del"){R=R.filter(r=>r.id!==S.id);S.id=R[0]?.id;S.ask=false;toast("اتمسح المهندس.");}
+  if(a==="ref")toast("اتحدّثت القايمة.");
+  if(a==="exp")toast("هنا بينزل ملف إكسل بالقايمة.");
+  if(a==="exit")toast("هنا الشاشة بتتقفل.");
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-m],[data-act],[data-side],[data-flt],[data-go],[data-hit],[data-id]");
+  if(!t||t.disabled)return;const x=t.dataset;
+  if(x.m)return go(+x.m);
+  if(x.act)return act(x.act);
+  if(x.side){S.d.side=x.side;document.querySelectorAll("[data-side]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.side===x.side));return live();}
+  if(x.flt){S.flt=x.flt;return render();}
+  if(x.go){const i=R.findIndex(r=>r.id===S.id);S.id=R[{0:0,"-":i-1,"+":i+1,9:R.length-1}[x.go]].id;return render();}
+  if(x.hit){S.id=+x.hit;S.q="";return render();}
+  if(x.id){if(editing())return toast("احفظ أو الغي التعديل الأول.");if(S.id!==+x.id){S.id=+x.id;render();}}
+});
+document.addEventListener("dblclick",e=>{const t=e.target.closest("[data-id]");if(t&&!editing())act("edit");});
+document.addEventListener("input",e=>{
+  const k=e.target.dataset?.k;if(!k)return;
+  if(k==="q"){S.q=e.target.value;return render({k,p:e.target.selectionStart});}
+  S.d[k]=e.target.value;
+  const er=k;if(S.err[er]){delete S.err[er];e.target.classList.remove("bad");const b=$(`[data-err="${er}"]`);if(b)b.textContent="";}
+  live();
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="F1"){e.preventDefault();$('[data-k="q"]')?.focus();return;}
+  if(e.key==="Escape"){if(S.ask)return act("noask");if(editing())return act("cancel");}
+  if(e.target.tagName==="INPUT"){if(e.key==="Enter"&&editing())act("save");return;}
+  if(e.key==="Enter"&&e.target.dataset?.id&&e.target.tagName!=="BUTTON")e.target.click();
+  if(editing()||S.ask)return;
+  if(e.key==="ArrowLeft")go(S.m<10?S.m+1:1);
+  if(e.key==="ArrowRight")go(S.m>1?S.m-1:10);
+});
+addEventListener("hashchange",()=>{const n=+location.hash.slice(1);if(n>=1&&n<=10&&n!==S.m)go(n);});
+go(Math.min(10,Math.max(1,+location.hash.slice(1)||1)));
+</script>
+</body>
+</html>
