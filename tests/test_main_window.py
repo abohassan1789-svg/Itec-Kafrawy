@@ -7,6 +7,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QWidget
 
 from app.security.session import SESSION
@@ -136,19 +137,91 @@ def test_back_to_the_main_window_highlights_home(qapp, monkeypatch):
     w = make_window(qapp, monkeypatch, factories={"users": lambda: Screen()})
     w.show()
     qapp.processEvents()
-    for leave in ("close", "showMinimized", "lower"):                   # اتقفلت · اتصغّرت · لسه مفتوحة وراها
+    for leave in ("showMinimized", "lower"):                            # اتصغّرت · لسه مفتوحة وراها
         screen = w.open_screen("users")
         qapp.processEvents()
         assert w.active_rail() == "sys", leave
         getattr(screen, leave)()
         w.activateWindow()
         qapp.processEvents()
-        assert w.active_rail() == "home", leave
+        assert w.active_rail() == "home" and not w.popup_open(), leave
         w.show_popup("sys")
         assert not w._popup_buttons["users"].property("active"), leave
         w.close_popup()
     w._quitting = True
     w.close()
+
+
+def close_screen(qapp, w, key):
+    """يقفل الشاشة زي المستخدم: بتتمسح والواجهة الرئيسية بترجع قدام."""
+    qapp.processEvents()                                                # الشاشة اتفتحت وبقت قدام الأول
+    w.open_windows[key].close()
+    w.activateWindow()
+    for _ in range(3):
+        qapp.sendPostedEvents(None, QEvent.DeferredDelete)
+        qapp.processEvents()
+
+
+@pytest.fixture()
+def opened(qapp, monkeypatch):
+    SESSION.start(ADMIN, set())
+    w = make_window(qapp, monkeypatch, factories={k: lambda: Screen() for k in ("purchase_returns", "suppliers", "sales_invoices")})
+    w.show()
+    qapp.processEvents()
+    yield w
+    w.quit_after_logout()
+
+
+def test_closing_a_screen_opens_its_section_again(opened, qapp):
+    """طلب المستخدم 2026-12-23: يختار حاجة تانية من نفس القسم على طول."""
+    w = opened
+    w.open_screen("purchase_returns")
+    qapp.processEvents()
+    close_screen(qapp, w, "purchase_returns")
+    assert w.active_rail() == "purch"
+    assert w.popup_open() and w._popup_section == "purch"
+    assert not any(b.property("active") for b in w._popup_buttons.values())   # المقفولة ماتبانش كأنها مفتوحة
+    w._popup_buttons["suppliers"].click()
+    qapp.processEvents()
+    assert w.open_windows["suppliers"].isVisible() and w.active_rail() == "purch" and not w.popup_open()
+
+
+def test_the_reopened_section_gives_way_to_another_one(opened, qapp):
+    w = opened
+    w.open_screen("purchase_returns")
+    close_screen(qapp, w, "purchase_returns")
+    w._rail_hover("sales", True)                                        # الماوس راح لقسم تاني
+    assert w._popup_section == "sales" and w.active_rail() == "home"
+    w.open_screen("purchase_returns")
+    close_screen(qapp, w, "purchase_returns")
+    w.close_popup()                                                     # ✕ / Esc / كليك برّه
+    assert not w.popup_open() and w.active_rail() == "home"
+
+
+def test_closing_one_of_two_screens_waits_for_the_last(opened, qapp):
+    """لسه فيه شاشة قدام المستخدم ← القايمة ماتفتحش من وراها."""
+    w = opened
+    w.open_screen("purchase_returns")
+    sales = w.open_screen("sales_invoices")
+    qapp.processEvents()
+    w.open_windows["purchase_returns"].close()
+    sales.activateWindow()
+    for _ in range(3):
+        qapp.sendPostedEvents(None, QEvent.DeferredDelete)
+        qapp.processEvents()
+    assert not w.popup_open()
+    close_screen(qapp, w, "sales_invoices")
+    assert w._popup_section == "sales" and w.active_rail() == "sales"
+
+
+def test_logout_does_not_open_a_section(opened, qapp):
+    w = opened
+    w.open_screen("purchase_returns")
+    w.quit_after_logout()
+    for _ in range(3):
+        qapp.sendPostedEvents(None, QEvent.DeferredDelete)
+        qapp.processEvents()
+    assert not w.popup_open()
 
 
 def columns(w):

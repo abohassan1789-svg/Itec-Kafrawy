@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from shiboken6 import isValid
 
 from app import APP_NAME, APP_TITLE
 from app.security.session import SESSION
@@ -373,7 +374,7 @@ class MainWindow(QMainWindow):
                 return None
             window = factory()
             window.setAttribute(Qt.WA_DeleteOnClose, True)
-            window.destroyed.connect(lambda _o=None, k=key: self.open_windows.pop(k, None))
+            window.destroyed.connect(lambda _o=None, k=key: self._screen_closed(k))
             self.open_windows[key] = window
             window.showMaximized()
         else:
@@ -382,6 +383,25 @@ class MainWindow(QMainWindow):
             window.activateWindow()
         self._highlight(key)
         return window
+
+    def _screen_closed(self, key: str) -> None:
+        self.open_windows.pop(key, None)
+        if not self._quitting and isValid(self):
+            QTimer.singleShot(0, self, lambda: self._reopen_section(key))
+
+    def _reopen_section(self, key: str) -> None:
+        """الشاشة اتقفلت ← قسمها متحدد وقايمته مفتوحة عشان يختار منه حاجة تانية (طلب المستخدم 2026-12-23)."""
+        if self._quitting or key in self.open_windows or QApplication.activeWindow() not in (None, self):
+            return                                                    # لسه قدامه شاشة تانية
+        section = self.module_of(key)
+        if section in self._by_id:
+            self._highlight(section)
+            self.show_popup(section)
+
+    def _release_section(self, showing: str | None = None) -> None:
+        """القسم بيفضل متحدد بعد القفل طول ما قايمته مفتوحة بس."""
+        if self._active_key in self._by_id and self._active_key != showing:
+            self._highlight(HOME)
 
     # ---- القائمة المنبثقة --------------------------------------------------
     def _ensure_popup(self) -> QFrame:
@@ -489,6 +509,7 @@ class MainWindow(QMainWindow):
             return
         self._open_timer.stop()
         self._close_timer.stop()
+        self._release_section(section_id)
         popup = self._ensure_popup()
         if self._popup_section != section_id or not popup.isVisible():
             self._popup_title.setText(f"{sec['icon']}  {sec['title']}")
@@ -512,6 +533,7 @@ class MainWindow(QMainWindow):
         if self._popup is not None:
             self._popup.hide()
         self._popup_section = None
+        self._release_section()
         for button in self._rail_buttons.values():
             _set_flag(button, "open", False)
         self._set_app_filter(False)
@@ -618,15 +640,15 @@ class MainWindow(QMainWindow):
         result = super().event(event)
         if event.type() == QEvent.WindowDeactivate and self._popup is not None:
             self.close_popup()
-        elif event.type() == QEvent.WindowActivate:                   # رجع للرئيسية ← القسم مايفضلش منوّر
-            self._highlight(HOME)
+        elif event.type() == QEvent.WindowActivate and not self.popup_open():
+            self._highlight(HOME)                                     # رجع للرئيسية ← القسم مايفضلش منوّر
         return result
 
     # ---- التلوين -----------------------------------------------------------
     def _highlight(self, key: str) -> None:
-        """زرار القسم اللي فيه الشاشة الحالية بيبقى أبيض (و🏠 للرئيسية)."""
+        """زرار القسم اللي فيه الشاشة الحالية بيبقى أبيض (و🏠 للرئيسية). ``key`` = شاشة أو قسم أو الرئيسية."""
         self._active_key = key
-        target = HOME if key == HOME else self.module_of(key)
+        target = key if key in self._rail_buttons else self.module_of(key)
         for rid, button in self._rail_buttons.items():
             _set_flag(button, "active", rid == target)
             _set_flag(self._rail_texts[rid], "active", rid == target)
