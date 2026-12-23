@@ -91,8 +91,8 @@ class PaymentReportRepository:
             "JOIN cash.banks bk ON bk.id = b.bank_id ORDER BY bk.seq, b.seq")
 
     def currencies(self, ex: Executor | None = None) -> list[dict]:
-        return self._x(ex).fetch_all(
-            "SELECT DISTINCT currency_code AS code FROM cash.supplier_payments ORDER BY 1")
+        """كل العملات المتسجّلة من غير مسح السندات (زي كشوف الأطراف) — الأساسية الأول."""
+        return self._x(ex).fetch_all("SELECT code FROM core.currencies ORDER BY is_base DESC, code")
 
     def projects(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all("SELECT id, code, name, status FROM acc.projects ORDER BY code")

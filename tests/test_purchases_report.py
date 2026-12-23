@@ -403,6 +403,22 @@ def test_screen(env, monkeypatch, tmp_path):
         screen.deleteLater()
 
 
+def test_screen_pages_and_export_have_everything(env, monkeypatch, tmp_path):
+    """200 في الصفحة (2026-12-23)، والإجماليات والتصدير من أي صفحة على التقرير كله."""
+    from app.services import purchase_report_service
+    from app.ui.screens import purchases_report_screen
+    from tests.helpers import check_screen_pages
+
+    assert purchases_report_screen.PAGE_SIZE == purchase_report_service.PAGE_SIZE == 200
+    screen = make_screen(env)
+    try:
+        set_year(screen)
+        check_screen_pages(screen, purchases_report_screen, monkeypatch, tmp_path, size=2)
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
 def test_screen_export_permission(env):
     db = env["db"]
     admin_id = one(db, "SELECT id FROM sec.app_users WHERE username = %s", DEFAULT_ADMIN_USERNAME)

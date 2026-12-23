@@ -26,7 +26,7 @@ from app.services.general_ledger_service import last_two_months
 from app.services.permission_service import PermissionService
 
 PERM = "rep.purchases_report"
-PAGE_SIZE = 1000
+PAGE_SIZE = 200                 # رسم الصفحة سريع — الإجماليات والطباعة والتصدير على كل السطور (2026-12-23)
 ZERO = Decimal("0")
 DOC_KINDS = {"purchase": "مشتريات", "return": "مرتجعات"}
 STOCK_KINDS = {"invoice": "فاتورة", "statement": "بيان"}

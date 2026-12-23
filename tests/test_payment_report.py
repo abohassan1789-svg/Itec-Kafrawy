@@ -213,7 +213,7 @@ def test_default_period_and_choices(env):
     assert service.default_period(D(2026, 12, 11)) == (D(2026, 11, 1), D(2026, 12, 31))
     assert service.report()["date_from"] == service.default_period()[0]
     kinds = {s["kind"] for s in service.sources()}
-    assert kinds == {"treasury", "bank"} and set(service.currencies()) == {"EGP", "USD"}
+    assert kinds == {"treasury", "bank"} and service.currencies() == ["EGP", "EUR", "USD"]
 
 
 def test_permission(env):
@@ -362,6 +362,38 @@ def test_screen(env, monkeypatch, tmp_path):
         assert ws.cell(ws.max_row, 1).value.startswith("إجمالي المصروف")
         screen.reset_columns()
         assert shown(screen) == list(mod.DEFAULT_COLUMNS)
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+def test_screen_pages_and_export_have_everything(env, monkeypatch, tmp_path):
+    """200 في الصفحة (2026-12-23)، والإجماليات والتصدير من أي صفحة على التقرير كله."""
+    from app.services import payment_report_service
+    from app.ui.screens import payment_report_screen
+    from tests.helpers import check_screen_pages
+
+    assert payment_report_screen.PAGE_SIZE == payment_report_service.PAGE_SIZE == 200
+    screen = make_screen(env)
+    try:
+        set_year(screen)
+        check_screen_pages(screen, payment_report_screen, monkeypatch, tmp_path, size=2)
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+def test_currency_filter_lists_registered_currencies(env):
+    """فلتر العملة = العملات المتسجّلة من غير مسح السندات (الأساسية الأول) — واللي مالهاش سندات رسالة فاضية."""
+    screen = make_screen(env)
+    try:
+        set_year(screen)
+        combo = screen.currency_combo
+        assert [combo.itemData(i) for i in range(combo.count())] == [None, "EGP", "EUR", "USD"]
+        combo.setCurrentIndex(combo.findData("EUR"))
+        assert screen.result["docs"] == 0 and "مفيش سندات" in screen.count_label.text()
+        screen.refresh_screen()
+        assert combo.currentData() == "EUR" and env["shown"] == []
     finally:
         screen.close()
         screen.deleteLater()
