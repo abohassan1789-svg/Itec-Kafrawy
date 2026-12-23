@@ -186,8 +186,9 @@ class KpiMapScreen(KpiScreen):
     def _place_cards(self, plan: tuple) -> None:
         side, pairs = plan
         flows, lanes = self.flows(), self.lanes()
-        for i in range(self.grid.count()):
-            self.grid.takeAt(0)
+        # ``removeWidget`` مش ``takeAt``: العنصر القديم بيفضل ماسك الكارت ← ارتفاعه مابيتحدّثش لما كلامه يطول
+        for widget in (*self.cards.values(), *self.heads.values(), *self.marks.values()):
+            self.grid.removeWidget(widget)
         for i in range(self.grid.columnCount()):
             self.grid.setColumnStretch(i, 0)
         for name, head in self.heads.items():

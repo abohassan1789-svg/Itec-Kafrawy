@@ -354,9 +354,39 @@ def check_sizes():
     screen.close()
 
 
+def check_arrival():
+    """الأرقام بتوصل والشاشة مفتوحة على مقاس ثابت (زي البرنامج) ← الكارت لازم يطول مع كلامه من غير تغيير مقاس."""
+    from PySide6.QtWidgets import QApplication
+    app = QApplication([])
+    apply_app_theme(app)
+    SESSION.start({"id": 1, "is_admin": True}, set())
+    value, units = Decimal("8424310.55"), [dict(unit=f"وحدة {i}", qty=Decimal("15230.5")) for i in range(5)]
+    for kind, service, chart, keys in ((KpiMapScreen, KpiMapService, "cash", VOUCHERS),
+                                       (KpiDashboardScreen, KpiDashboardService, "trade", ("sales", "purchases"))):
+        screen = kind(service(SimpleNamespace(settings=None)), today=TODAY)
+        screen.feed.start = lambda job: None
+        screen.setAttribute(Qt.WA_DontShowOnScreen)
+        screen.show()
+        for size in ((1707, 912), *SIZES):                   # 1707 = شاشة 2560 بتكبير 150%
+            screen.resize(*size)
+            screen._waiting()
+            laid_out(screen)
+            for via in (False, True):
+                for key in screen.cards:
+                    screen._show_card(dict(key=key, applies=True, value=value, net=value, via_order=via, count=1234,
+                                           margin=Decimal("0.363"), units=units, top=[("طرف اختبار", value)],
+                                           parts=dict(goods=value, expenses=value, profit=value), note=""))
+                screen._show_card(dict(key=chart, months=chart_months(END), blocked={}, series=[
+                    dict(key=key, title=CARDS[key].title, values=[value] * 12) for key in keys]))
+                laid_out(screen)
+                check_texts(screen, (kind.__name__, size, via))
+        screen.close()
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="خطوط ويندوز")
-def test_every_size_fits():
-    code = "from tests.test_kpi_map import check_sizes; check_sizes(); print('ok')"
+@pytest.mark.parametrize("check", ["check_sizes", "check_arrival"])
+def test_every_size_fits(check):
+    code = f"from tests.test_kpi_map import {check}; {check}(); print('ok')"
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", timeout=90,
                          cwd=Path(__file__).resolve().parents[1],
                          env={**os.environ, "QT_QPA_PLATFORM": "windows", "PYTHONUTF8": "1"})
