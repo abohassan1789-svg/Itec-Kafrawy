@@ -23,7 +23,7 @@ from app.ui.dialogs.kpi_detail_dialog import DetailTable
 from app.ui.screens.account_statement_screen import CHIP_STYLE
 from app.ui.screens.daily_summary_screen import button, label, money
 from app.ui.screens.kpi_dashboard_screen import columns_for
-from app.ui.screens.kpi_screen_base import LOOK, NO_ENGINEER, WITHOUT_ENGINEER, KpiScreen, rearrange
+from app.ui.screens.kpi_screen_base import LOOK, NO_ENGINEER, SPACE, WITHOUT_ENGINEER, KpiScreen, rearrange
 
 CARD_WIDTH = 195                                # أضيق من شاشة المؤشرات: الجدول يبان من غير سكرول كتير
 SIDE, PAIR = 1200, 760                          # الجدول جنب الباقي · المهندسين جنب الحلقة
@@ -31,7 +31,6 @@ ENGINEERS, ORDERS = 8, 12                       # سطور الصفحة
 WIDE = [("order", "أمر التوريد"), ("party", "العميل"), ("engineer", "المهندس"), ("revenue", "الإيراد"),
         ("cost", "التكلفة"), ("profit", "الربح"), ("bar", "مقارنة الربح"), ("margin", "الهامش")]
 NARROW = [column for column in WIDE if column[0] not in ("party", "engineer", "bar")]
-SPACE = 6                                       # هامش الكلام المكسور: مسافة آخر السطر بتزحزحه شمال
 MARK, CHOSEN = "✓ ", "#CDEBD6"
 NOTHING = "لا توجد حركة على أوامر التوريد في هذه الفترة."
 
@@ -377,11 +376,6 @@ class KpiOrdersScreen(KpiScreen):
         self.main.addLayout(self.side, 3)
         self.main.addWidget(self.panels["orders"], 7)
         self.body.addLayout(self.main)
-
-    def _build_cards(self, keys: tuple[str, ...]) -> None:
-        super()._build_cards(keys)
-        for card in self.cards.values():         # من غيره أول رقم في السطر ممكن يتقص
-            card.detail.setContentsMargins(SPACE, 0, 0, 0)
 
     def _sync_panels(self, keys: tuple[str, ...]) -> None:
         for panel in self.panels.values():

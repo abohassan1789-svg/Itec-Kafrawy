@@ -301,6 +301,13 @@ def check_texts(screen, where):
             assert left >= 0 and left + widget.width() <= view.width(), note
 
 
+def not_clipped(label, where):
+    """الكلام المكسور على سطور مابيلمسش حافته الشمال (Qt بيزحزحه بمسافة آخر السطر)."""
+    picture = label.grab().toImage()
+    back = picture.pixelColor(picture.width() - 1, 0).lightness()
+    assert all(abs(picture.pixelColor(0, y).lightness() - back) < 25 for y in range(picture.height())), (*where, label.text())
+
+
 def check_sizes():
     """بيشتغل في عملية لوحده بخطوط ويندوز الحقيقية (offscreen مافيهوش خطوط ← المقاسات فيه مالهاش معنى)."""
     from types import SimpleNamespace

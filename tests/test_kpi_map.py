@@ -32,7 +32,8 @@ from tests.test_customer_receipt_allocations import env as trade, qapp
 from tests.test_kpi_charts import check_chart, drawn, month_cards, overview as first_screen
 from tests.test_kpi_dashboard import END, START, cards, env
 from tests.test_kpi_dashboard_screen import (
-    SLANG, TODAY, VIEW as FIRST_VIEW, check_filter_rows, check_texts, laid_out, matches, settled, shown_number, texts, wait,
+    SLANG, TODAY, VIEW as FIRST_VIEW, check_filter_rows, check_texts, laid_out, matches, not_clipped, settled,
+    shown_number, texts, wait,
 )
 from tests.test_kpi_detail import filter_sets, make_filters, number, ready
 
@@ -390,8 +391,35 @@ def check_arrival():
         screen.close()
 
 
+def check_card_lines():
+    """سطر الكارت الصغير مابيتقصش أوله عند العروض اللي كلامه بيتكسر فيها على قد الكارت بالظبط."""
+    from PySide6.QtWidgets import QApplication
+    app = QApplication([])
+    apply_app_theme(app)
+    SESSION.start({"id": 1, "is_admin": True}, set())
+    value = Decimal("8424310.55")
+    units = [dict(unit=unit, qty=Decimal(qty)) for unit, qty in (("قطعة", "15230"), ("متر", "8420.5"), ("كيلو", "960"))]
+    for kind, service, widths in ((KpiDashboardScreen, KpiDashboardService, (709, 835, 853, 1380, 1707)),
+                                  (KpiMapScreen, KpiMapService, (905, 915, 948, 1383, 1658, 1707, 1737))):
+        screen = kind(service(SimpleNamespace(settings=None)), today=TODAY)
+        screen.feed.start = lambda job: None
+        screen.setAttribute(Qt.WA_DontShowOnScreen)
+        screen.show()
+        settled(screen)
+        for key in screen.cards:
+            screen._show_card(dict(key=key, applies=True, value=value, net=value, via_order=False, count=1234,
+                                   margin=Decimal("0.363"), units=units, top=[("طرف اختبار", value)],
+                                   parts=dict(goods=value, expenses=value, profit=value), note=""))
+        for width in widths:
+            screen.resize(width, 900)
+            laid_out(screen)
+            for card in screen.cards.values():
+                not_clipped(card.detail, (kind.__name__, width, card.key))
+        screen.close()
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="خطوط ويندوز")
-@pytest.mark.parametrize("check", ["check_sizes", "check_arrival"])
+@pytest.mark.parametrize("check", ["check_sizes", "check_arrival", "check_card_lines"])
 def test_every_size_fits(check):
     code = f"from tests.test_kpi_map import {check}; {check}(); print('ok')"
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", timeout=90,

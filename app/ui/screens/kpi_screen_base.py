@@ -40,6 +40,7 @@ LOOK = {"sales": ("🛒", GREEN), "sales_returns": ("↩️", GREEN), "purchases
         "customers": ("👥", GREEN), "suppliers": ("🚚", BLUE), "expenses": ("💸", ORANGE), "stock": ("🏬", NAVY),
         "profits": ("📋", GREEN)}
 GAP, MARGIN = 10, 16
+SPACE = 6                                       # هامش الكلام المكسور: مسافة آخر السطر بتزحزحه شمال
 NARROW = 760                                    # أضيق من كده: خانات البحث عمودين بدل 4
 DATES = ("من تاريخ", "إلى تاريخ")
 UNITS_SHOWN = 4
@@ -200,6 +201,7 @@ class KpiCard(QFrame):
         self.detail = label("", TEXT_MUTED, 13, False)
         self.detail.setWordWrap(True)
         self.detail.setAlignment(Qt.AlignLeading | Qt.AlignTop)
+        self.detail.setContentsMargins(SPACE, 0, 0, 0)       # من غيره أول رقم في السطر ممكن يتقص
         box.addWidget(self.detail, 1)
         self.show_empty("")
 

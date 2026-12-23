@@ -30,7 +30,8 @@ from tests.helpers import check_custom_plans
 from tests.test_customer_receipt_allocations import env as trade, qapp
 from tests.test_kpi_dashboard import END, START, cards, env
 from tests.test_kpi_dashboard_screen import (
-    LONG_NAME, SLANG, TODAY, check_filter_rows, check_texts, laid_out, matches, settled, shown_number, texts, wait,
+    LONG_NAME, SLANG, TODAY, check_filter_rows, check_texts, laid_out, matches, not_clipped, settled, shown_number,
+    texts, wait,
 )
 from tests.test_kpi_detail import ENGINEER, filter_sets, make_filters, number, ready
 from tests.test_kpi_map import SLEEPING, place
@@ -383,13 +384,6 @@ def test_every_card_opens_its_details(year):
 # المقاس: (أعمدة الكروت، الجدول جنب الباقي، المهندسين جنب الحلقة لو الجدول تحتهم)
 SIZES = {(1920, 1010): (6, True), (1707, 912): (6, True), (1366, 700): (6, True), (1280, 650): (6, True),
          (1024, 700): (4, False), (640, 480): (2, False)}
-
-
-def not_clipped(label, where):
-    """الكلام المكسور على سطور مابيلمسش حافته الشمال (Qt بيزحزحه بمسافة آخر السطر)."""
-    picture = label.grab().toImage()
-    back = picture.pixelColor(picture.width() - 1, 0).lightness()
-    assert all(abs(picture.pixelColor(0, y).lightness() - back) < 25 for y in range(picture.height())), (*where, label.text())
 
 
 def check_layout(screen, where, side):
