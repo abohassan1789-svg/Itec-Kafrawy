@@ -185,7 +185,7 @@ const M=[
  ["المهندسين جنب الحركات","المهندسين يمين واتسدد من كل واحد كام، ودوس على واحد تطلع حركاته بس."],
  ["مجمّع بأمر التوريد","سطر لكل أمر: إيراده وربحه واتصرف عليه نسب كام ولمين، وتحته حركاته."],
  ["المهندسين بالشهور","كل مهندس وقصاده نسبته في كل شهر. دوس على أي رقم تطلع حركاته تحت."],
- ["النموذج 1 بعد تعديلك","3 كروت بس · عمود التكلفة زاد · من غير الباقي · الفترة بتاريخ الصرف."],
+ ["النموذج 1 بعد تعديلك","4 كروت (الربح قبل قيمة النسب) · عمود التكلفة زاد · من غير الباقي · الفترة بتاريخ الصرف."],
 ];
 const DEF={from:"2026-11-01",to:"2026-12-31",eng:null,ord:null};
 const PR=[["two","آخر شهرين","2026-11-01","2026-12-31"],["mon","الشهر الحالي","2026-12-01","2026-12-31"],["qtr","الربع الحالي","2026-10-01","2026-12-31"],["yr","من أول السنة","2026-01-01","2026-12-31"]];
@@ -218,7 +218,7 @@ const engTable=l=>fifo()||!l.length?"":`<div class="scroll" style="flex:none;max
 const btn=(c,t,a)=>`<button class="bt ${c}" data-act="${a}">${t}</button>`;
 const card=(c,t,v,s="")=>`<div class="k" style="--c:${c}">${t}<strong>${v}</strong><small>${s}</small></div>`;
 function cards(l){
-  if(S.m===FINAL)return `<div class="kp" style="grid-template-columns:repeat(3,minmax(0,1fr))">${card("#132747","إجمالي الإيرادات",m(sum(l,r=>r.rev)))}${card("#19569A","إجمالي التكاليف",m(sum(l,r=>r.cost)))}${card("#137A38","إجمالي قيمة النسب",m(sum(l,r=>r.val)),cutOf(l)?`بعد خصم ${m(cutOf(l))}`:"")}</div>`;
+  if(S.m===FINAL)return `<div class="kp" style="grid-template-columns:repeat(4,minmax(0,1fr))">${card("#132747","إجمالي الإيرادات",m(sum(l,r=>r.rev)))}${card("#19569A","إجمالي التكاليف",m(sum(l,r=>r.cost)))}${card("#0E7490","إجمالي الربح",m(sum(l,r=>r.profit)),"قبل قيمة النسب")}${card("#137A38","إجمالي قيمة النسب",m(sum(l,r=>r.val)),cutOf(l)?`بعد خصم ${m(cutOf(l))}`:"")}</div>`;
   const es=engs(l);
   return `<div class="kp">${card("#132747","إيراد الفترات",m(sum(l,r=>r.rev)))}${card("#19569A","ربح الفترات",m(sum(l,r=>r.profit)))}${card("#137A38","قيمة النسب",m(sum(l,r=>r.val)),cutOf(l)?`بعد خصم ${m(cutOf(l))}`:"")}`+
    (fifo()?card("#0E7490","المسدد منها",m(paidOf(l)),cutOf(l)?"بالدفعات والخصومات":"")+card("#B45309","الباقي منها",m(sum(l,r=>r.rest))):card("#0E7490","المسدد لهم كله",m(sum(es,e=>e.paid)))+card("#B45309","المتبقي لهم كله",m(sum(es,e=>e.left))))+`</div>`;
