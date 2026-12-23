@@ -484,7 +484,8 @@ function render(focus){
   if(focus){const l=document.querySelectorAll(`[data-k="${focus.k}"]`),el=l[l.length-1];if(el&&!el.disabled){el.focus();if(focus.p!=null)el.setSelectionRange(focus.p,focus.p);}}
 }
 let tm;function toast(t){S.toast=t;render();clearTimeout(tm);tm=setTimeout(()=>{S.toast="";$(".toast")?.remove();},3200);}
-const hash=()=>history.replaceState(null,"",`#${S.m}/${S.sc}`);
+// عارض الملفات في التطبيق بيمنع تغيير العنوان ← مايوقفش التبديل بين النماذج.
+const hash=()=>{try{history.replaceState(null,"",`#${S.m}/${S.sc}`);}catch{}};
 function store(){const o={...R,date:S.d.date,note:S.d.note};if(S.mode==="new"){const id=Math.max(0,...C.map(c=>c.id))+1;C.push({id,dn:DN++,no:null,st:"draft",...o});S.id=id;}else Object.assign(com(S.id),o);S.mode="view";S.d=null;}
 function doPost(){const c=com(S.id);if(!c.no)c.no="EC-2026-"+String(NO++).padStart(5,"0");c.st="posted";toast(`اترحّلت ${c.no}${c.total||c.adj.length?" ونزلت على حساب المهندس":" من غير قيد (القيمة صفر)"}.`);}
 function act(a,quiet){
