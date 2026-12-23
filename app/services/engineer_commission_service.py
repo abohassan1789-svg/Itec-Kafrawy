@@ -10,7 +10,7 @@
 * **الترحيل** (استحقاق — لسه مفيش فلوس خرجت): مدين «عمولات بيع» على الأمر ومركز تكلفته / دائن «مستحقات مهندسين المبيعات»
   على كل مهندس بنصيبه (السالب بيقلب الجنبين)، وبيان القيد فيه التوضيح. الحركة الصفر من غير قيد.
 * الترحيل بيحسب من جديد جوه القفل: لو الأرقام مابقتش زي اللي المستخدم شافه ← ``FiguresChanged`` ومفيش حاجة بتترحّل.
-* إلغاء الترحيل بيمسح القيد ويرجّعها مسودة برقمها (والفترة محجوزة) · المسودة اللي ليها رقم بتتلغي (الفترة بتفضى والرقم
+* إلغاء الترحيل بيمسح القيد ويرجّعها مسودة برقمها (والفترة محجوزة)، ومابيعديش لو المهندس اتسدد له أكتر من اللي هيفضل له · المسودة اللي ليها رقم بتتلغي (الفترة بتفضى والرقم
   بيفضل)، واللي من غير رقم بتتمسح.
 """
 
@@ -24,6 +24,7 @@ import psycopg
 
 from app.database.db import Database, Executor, get_db
 from app.repositories.engineer_commission_repository import EngineerCommissionRepository
+from app.repositories.engineer_payment_repository import EngineerPaymentRepository
 from app.repositories.project_profitability_repository import COMMISSION_DOC, ProjectProfitabilityRepository
 from app.repositories.sales_engineer_repository import SalesEngineerRepository
 from app.security.session import SESSION
@@ -364,10 +365,10 @@ class EngineerCommissionService:
                                expected_version)
 
     # ---- الأقفال ------------------------------------------------------------------------
-    def _lock_order(self, tx: Executor, project_id: int) -> dict[str, Any]:
+    def _lock_order(self, tx: Executor, project_id: int, alone: bool = False) -> dict[str, Any]:
         """المهندسين كلهم (صاحب الأمر وأصحاب الفترات القديمة) ← الأمر. لو اتغيّروا واحنا مستنيين القفل ← رسالة."""
         locked = self.repository.involved_engineers(project_id, tx)
-        self.repository.lock_engineers(locked, tx)
+        self.repository.lock_engineers(locked, tx, alone)
         project = self.repository.project(project_id, ex=tx, lock=True)
         if project is None:
             raise BusinessError("أمر التوريد مش موجود (ممكن يكون اتمسح).")
@@ -394,7 +395,7 @@ class EngineerCommissionService:
         if seen is None:
             self.guard.check(tx, None, expected_version, entity=ENTITY, entity_id=commission_id)
             raise BusinessError(NOT_FOUND)
-        project = self._lock_order(tx, seen["project_id"])
+        project = self._lock_order(tx, seen["project_id"], alone=needed == "posted")
         row = self._lock(tx, commission_id, expected_version, needed)
         if row["project_id"] != seen["project_id"]:                  # اتنقلت لأمر تاني في نفس اللحظة
             raise BusinessError("الحركة اتعدّلت من جهاز تاني دلوقتي — دوس «تحديث».")
@@ -469,9 +470,24 @@ class EngineerCommissionService:
     def unpost(self, commission_id: int, expected_version: int | None = None) -> None:
         def work(tx: Executor) -> None:
             _project, row = self._open(tx, int(commission_id), expected_version, "posted")
+            self._check_paid(tx, row)
             self.posting.unpost_document(tx, doc_type=COMMISSION_DOC, source_id=row["id"])
             self._change(tx, row, "draft", "unpost", expected_version)
         self._run("unpost", work)
+
+    def _check_paid(self, tx: Executor, row: dict[str, Any]) -> None:
+        """اتسدد منها؟ ماتتلغيش لو الباقي للمهندس بعدها مابيغطيش اللي اتدفعله (الاتفاق في خطة المهندسين + مثال المرحلة 9)."""
+        payments = EngineerPaymentRepository(self.db)
+        balances = self.repository.balances([s["engineer_id"] for s in row["shares"]], ex=tx)
+        for share in row["shares"]:
+            after = balances[share["engineer_id"]] - share["amount"]
+            if share["amount"] <= 0 or after >= 0:
+                continue
+            paid = payments.paid_by_payments(share["engineer_id"], tx)
+            if paid["amount"]:
+                raise BusinessError(f"المهندس «{share['name']}» اتسدد له {fmt(paid['amount'])}، ولو الحركة «⁦{label(row)}⁩» اتلغى "
+                                    f"ترحيلها هيبقى عليه {fmt(-after)} — الغي ترحيل السداد «⁦{paid['last_no']}⁩» الأول من شاشة "
+                                    "«سداد مهندسين المبيعات».")
 
     def cancel_commission(self, commission_id: int, expected_version: int | None = None) -> None:
         """مسودة خدت رقم ومش محتاجينها: الفترة بتفضى والرقم بيفضل."""

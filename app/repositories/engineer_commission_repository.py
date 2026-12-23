@@ -25,8 +25,8 @@ _LIST_FROM = """
       JOIN party.sales_engineers e ON e.id = c.engineer_id
 """
 # الاسم بيتقارن من غير فرق بين «أ / إ / آ / ا» (زي شاشة المهندسين).
-_FOLD = "translate(lower({}), 'أإآ', 'ااا')"
-_HAMZA = str.maketrans("أإآ", "ااا")
+FOLD = "translate(lower({}), 'أإآ', 'ااا')"
+HAMZA = str.maketrans("أإآ", "ااا")
 _SEARCHED = ("c.commission_no", "'مسودة ' || c.draft_no", "e.code", "e.name_ar", "p.code", "p.name")
 
 
@@ -53,8 +53,10 @@ class EngineerCommissionRepository:
             "UNION SELECT engineer_id FROM sales.engineer_commissions WHERE project_id = %s AND status = 'posted' ORDER BY id",
             [project_id, project_id])]
 
-    def lock_engineers(self, ids: list[int], ex: Executor) -> None:
-        ex.fetch_all("SELECT id FROM party.sales_engineers WHERE id = ANY(%s) ORDER BY id FOR SHARE", [list(ids)])
+    def lock_engineers(self, ids: list[int], ex: Executor, alone: bool = False) -> None:
+        """``alone`` = مفيش حركة تانية على نفس المهندس في نفس اللحظة (إلغاء الترحيل بيراجع رصيده)."""
+        ex.fetch_all("SELECT id FROM party.sales_engineers WHERE id = ANY(%s) ORDER BY id FOR "
+                     + ("NO KEY UPDATE" if alone else "SHARE"), [list(ids)])
 
     # ---- الاختيارات ----------------------------------------------------------------------
     def engineers(self) -> list[dict]:
@@ -78,9 +80,9 @@ class EngineerCommissionRepository:
         return self.db.fetch_value("SELECT max(date_to) FROM sales.engineer_commissions WHERE project_id = %s "
                                    "AND status <> 'cancelled'", [project_id])
 
-    def balances(self, ids: list[int]) -> dict[int, Decimal]:
+    def balances(self, ids: list[int], ex: Executor | None = None) -> dict[int, Decimal]:
         """رصيد حساب كل مهندس من القيود المترحّلة (الموجب ليه)."""
-        rows = self.db.fetch_all(
+        rows = self._x(ex).fetch_all(
             "SELECT l.engineer_id AS id, sum(l.credit - l.debit) AS amount FROM acc.journal_lines l "
             "JOIN acc.journal_entries j ON j.id = l.entry_id AND j.status = 'posted' "
             "WHERE l.engineer_id = ANY(%s) GROUP BY l.engineer_id", [list(ids)])
@@ -98,8 +100,8 @@ class EngineerCommissionRepository:
                 conds.append(cond)
                 params.append(value)
         if keyword:
-            conds.append("(" + " OR ".join(f"strpos({_FOLD.format(col)}, %s) > 0" for col in _SEARCHED) + ")")
-            params += [keyword.lower().translate(_HAMZA)] * len(_SEARCHED)
+            conds.append("(" + " OR ".join(f"strpos({FOLD.format(col)}, %s) > 0" for col in _SEARCHED) + ")")
+            params += [keyword.lower().translate(HAMZA)] * len(_SEARCHED)
         return (" WHERE " + " AND ".join(conds)) if conds else "", params
 
     def list_commissions(self, date_from: date | None, date_to: date | None, status: str, keyword: str, limit: int | None,

@@ -16,6 +16,7 @@ from app.repositories.versioning import version_clause
 # الأعمدة اللي البرنامج بيكتبها في «حفظ» (المسلسل مع الإضافة بس · ``is_active`` من «إيقاف / تفعيل» بس).
 ENGINEER_FIELDS = ("name_ar", "phone", "address", "opening_balance", "opening_date")
 OPENING_DOC = "engineer_opening"
+EARNED_DOCS = (OPENING_DOC, COMMISSION_DOC)      # المدين فيهم خصم من «المستحق» مش «مدفوع»
 
 _SELECT = """
     SELECT e.id, e.seq, e.code, e.name_ar, e.phone, e.address, e.opening_balance, e.opening_date, e.is_active,
@@ -44,10 +45,12 @@ class SalesEngineerRepository:
     def list_engineers(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all(_SELECT + " ORDER BY e.seq")
 
-    def list_balances(self, ex: Executor | None = None) -> list[dict]:
-        """كل المهندسين بعدد أوامرهم وأرصدتهم من القيود المترحّلة: ``due`` المستحق (رصيد أول المدة + النسب، والنسبة
-        السالبة بتتخصم منه) · ``paid`` المدفوع (أي مدين تاني) · ``left`` المتبقي = رصيد حسابه في دفتر الأستاذ."""
-        return self._x(ex).fetch_all("""
+    def list_balances(self, ex: Executor | None = None, engineer_id: int | None = None) -> list[dict]:
+        """كل المهندسين (أو واحد) بعدد أوامرهم وأرصدتهم من القيود المترحّلة: ``due`` المستحق (رصيد أول المدة + النسب،
+        والنسبة السالبة بتتخصم منه) · ``paid`` المدفوع (أي مدين تاني) · ``left`` المتبقي = رصيد حسابه في دفتر الأستاذ."""
+        lines, engineers = ("l.engineer_id = %(id)s", "WHERE e.id = %(id)s") if engineer_id is not None else \
+            ("l.engineer_id IS NOT NULL", "")
+        return self._x(ex).fetch_all(f"""
             SELECT e.id, e.code, e.name_ar, e.phone, e.address, e.opening_balance, e.opening_date, e.is_active,
                    coalesce(o.orders, 0) AS orders, coalesce(b.due, 0) AS due, coalesce(b.paid, 0) AS paid,
                    coalesce(b.due, 0) - coalesce(b.paid, 0) AS left
@@ -57,12 +60,12 @@ class SalesEngineerRepository:
               LEFT JOIN (SELECT m.engineer_id, sum(m.credit) - coalesce(sum(m.debit) FILTER (WHERE m.earned), 0) AS due,
                                 sum(m.debit) FILTER (WHERE NOT m.earned) AS paid
                            FROM (SELECT l.engineer_id, l.debit, l.credit,
-                                        coalesce(j.source_type = ANY(%s), false) AS earned
+                                        coalesce(j.source_type = ANY(%(earned)s), false) AS earned
                                    FROM acc.journal_lines l JOIN acc.journal_entries j ON j.id = l.entry_id
-                                  WHERE l.engineer_id IS NOT NULL AND j.status = 'posted') m
+                                  WHERE {lines} AND j.status = 'posted') m
                           GROUP BY m.engineer_id) b ON b.engineer_id = e.id
-             ORDER BY e.seq
-        """, [[OPENING_DOC, COMMISSION_DOC]])
+             {engineers} ORDER BY e.seq
+        """, {"earned": list(EARNED_DOCS), "id": engineer_id})
 
     def engineer_orders(self, engineer_id: int, ex: Executor | None = None) -> list[dict]:
         """أوامر التوريد على المهندس بنسبتها — الأحدث الأول."""
@@ -125,6 +128,10 @@ class SalesEngineerRepository:
     def commissions_count(self, engineer_id: int, ex: Executor) -> int:
         """حركات صرف النسب عليه (المسودة كمان: ممكن أمرها يكون اتنقل لغيره)."""
         return int(ex.fetch_value("SELECT count(*) FROM sales.engineer_commissions WHERE engineer_id = %s", [engineer_id]))
+
+    def payments_count(self, engineer_id: int, ex: Executor) -> int:
+        """سداده (المسودة والملغي كمان)."""
+        return int(ex.fetch_value("SELECT count(*) FROM cash.engineer_payments WHERE engineer_id = %s", [engineer_id]))
 
     def delete_engineer(self, engineer_id: int, ex: Executor, expected_version: int | None = None) -> int:
         cond, extra = version_clause(expected_version)
