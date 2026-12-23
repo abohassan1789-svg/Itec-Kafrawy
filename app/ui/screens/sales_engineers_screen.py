@@ -23,7 +23,6 @@ from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QDateEdit,
     QFormLayout,
     QFrame,
     QGroupBox,
@@ -42,6 +41,7 @@ from app.services.sales_engineer_service import SIDES, SalesEngineerService
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, align_form_right
 from app.ui.common.data_table import DataTable
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import BORDER_CARD, BORDER_INPUT, GREEN, RED_DARK, ROW_ALT, TEXT, TEXT_MUTED
 from app.ui.screens.projects_screen import CHIP_STYLE, STATUS_COLORS
 
@@ -195,7 +195,7 @@ class SalesEngineersScreen(BaseScreen):
             self.side_group.addButton(button)
             row.addWidget(button)
         self.side_buttons["cr"].setChecked(True)
-        self.opening_date = QDateEdit()
+        self.opening_date = DateEdit()
         self.opening_date.setLayoutDirection(Qt.LeftToRight)     # قبل الشكل: من غيرها Qt بيعكسه لسنة/شهر/يوم
         self.opening_date.setCalendarPopup(True)
         self.opening_date.setDisplayFormat("dd/MM/yyyy")

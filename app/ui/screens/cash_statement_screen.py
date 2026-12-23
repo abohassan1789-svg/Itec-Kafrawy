@@ -35,7 +35,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QFileDialog,
     QFrame,
     QGroupBox,
@@ -56,6 +55,7 @@ from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.statement_preview import StatementPreview
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
@@ -204,7 +204,7 @@ class CashStatementScreen(ColumnChooserMixin, BaseScreen):
         self.holder_find.clicked.connect(self._find_holder)
         self.group_combo = QComboBox() if self.GROUP_KEY else None
         self.currency_combo = QComboBox()
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setLayoutDirection(Qt.LeftToRight)             # قبل الـ format (الـ RTL بيقلب الأجزاء)

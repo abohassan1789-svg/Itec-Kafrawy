@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QSpinBox, QVBoxLayout,
+    QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QSpinBox, QVBoxLayout,
 )
 
 from app.printing.stagnant_items import stagnant_items_pdf
@@ -11,6 +11,7 @@ from app.services.stagnant_items_service import STATES, StagnantItemsService
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.ranked_stock_report_base import RankedStockReportBase, write_ranking
@@ -40,7 +41,7 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
     def add_list_filters(self, layout):
         dates = QHBoxLayout()
         dates.addWidget(QLabel("الرصيد في"))
-        self.to_edit = QDateEdit(_qdate(self.today))
+        self.to_edit = DateEdit(_qdate(self.today))
         self.to_edit.setCalendarPopup(True)
         self.to_edit.setDisplayFormat("dd/MM/yyyy")
         self.to_edit.setLayoutDirection(Qt.LeftToRight)

@@ -35,7 +35,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QDoubleSpinBox,
     QFormLayout,
     QFrame,
@@ -54,6 +53,7 @@ from app.services.project_service import COMMISSION_BASES, DOC_KINDS, PAGE_SIZE,
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, align_form_right
 from app.ui.common.data_table import default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import GREEN
 
@@ -141,8 +141,8 @@ class ProjectsScreen(BaseScreen):
         return row
 
     @staticmethod
-    def _date_edit() -> QDateEdit:
-        edit = QDateEdit(QDate.currentDate())
+    def _date_edit() -> DateEdit:
+        edit = DateEdit(QDate.currentDate())
         edit.setCalendarPopup(True)
         edit.setDisplayFormat("dd/MM/yyyy")
         edit.setMinimumDate(QDate(2000, 1, 1))
@@ -236,7 +236,7 @@ class ProjectsScreen(BaseScreen):
         form.addRow("", self._hint(DEFAULTS_HINT))
         return box
 
-    def _optional_date(self) -> tuple[QCheckBox, QDateEdit, QWidget]:
+    def _optional_date(self) -> tuple[QCheckBox, DateEdit, QWidget]:
         check = QCheckBox("محدد")
         edit = self._date_edit()
         holder = QWidget()

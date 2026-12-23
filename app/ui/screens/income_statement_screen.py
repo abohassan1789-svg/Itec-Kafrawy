@@ -28,7 +28,6 @@ from PySide6.QtGui import QBrush, QColor, QFont
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
-    QDateEdit,
     QFileDialog,
     QFrame,
     QGroupBox,
@@ -49,6 +48,7 @@ from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
@@ -164,7 +164,7 @@ class IncomeStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
         # الصف الأول: من · إلى · فترات سريعة
         row = QHBoxLayout()
         row.setSpacing(8)
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setLayoutDirection(Qt.LeftToRight)

@@ -29,7 +29,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QFormLayout,
     QFrame,
     QGridLayout,
@@ -48,6 +47,7 @@ from app.services.employee_service import PAGE_SIZE, ROLE_LABELS, EmployeeServic
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, align_form_right
 from app.ui.common.data_table import default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN
 
 ACTIVE_COLOR, MUTED = "#087443", "#64748B"
@@ -153,7 +153,7 @@ class EmployeesScreen(BaseScreen):
         self.national_id = self._ltr(QLineEdit(), 17, "اختياري — 14 رقم")
         self.national_id.setToolTip("الرقم القومي: اختياري، 14 رقم، ومايتكررش لموظفين")
         self.has_hire = QCheckBox("محدد")
-        self.hire_date = QDateEdit(QDate.currentDate())
+        self.hire_date = DateEdit(QDate.currentDate())
         self.hire_date.setCalendarPopup(True)
         self.hire_date.setDisplayFormat("dd/MM/yyyy")
         self.hire_date.setMinimumDate(QDate(1950, 1, 1))

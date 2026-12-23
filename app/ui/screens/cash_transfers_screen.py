@@ -29,7 +29,6 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
     QComboBox,
-    QDateEdit,
     QFormLayout,
     QFrame,
     QGroupBox,
@@ -55,6 +54,7 @@ from app.services.errors import BusinessError, ConcurrentEditError
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen
 from app.ui.common.data_table import default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
 from app.ui.screens.vouchers_screen import (
@@ -145,7 +145,7 @@ class CashTransfersScreen(BaseScreen):
         self.number_edit = QLineEdit()
         self.number_edit.setReadOnly(True)
         self.number_edit.setToolTip("الرقم الرسمي (CT-2026-00001) بيتاخد مع أول ترحيل — والمسودة ليها رقم مؤقت")
-        self.date_edit = QDateEdit()
+        self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("dd/MM/yyyy")
         self.date_edit.setLayoutDirection(Qt.LeftToRight)
@@ -318,7 +318,7 @@ class CashTransfersScreen(BaseScreen):
 
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         period = QHBoxLayout()
-        self.period_from, self.period_to = QDateEdit(), QDateEdit()       # (from_edit / to_edit = «من» و«إلى»)
+        self.period_from, self.period_to = DateEdit(), DateEdit()       # (from_edit / to_edit = «من» و«إلى»)
         for edit, value in ((self.period_from, self._from), (self.period_to, self._to)):
             edit.setCalendarPopup(True)
             edit.setDisplayFormat("dd/MM/yyyy")

@@ -5,7 +5,7 @@ from decimal import Decimal
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QButtonGroup, QComboBox, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView,
+    QButtonGroup, QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView,
     QLabel, QLineEdit, QPushButton, QVBoxLayout,
 )
 
@@ -14,6 +14,7 @@ from app.services.debt_aging_service import BANDS, BASES, PARTIES, DebtAgingServ
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.printable_report import PrintableReport
@@ -94,7 +95,7 @@ class DebtAgingScreen(PrintableReport):
         for combo, items in ((self.party_combo, PARTIES), (self.basis_combo, BASES)):
             for key, title in items.items():
                 combo.addItem(title, key)
-        self.date_edit = QDateEdit(_qdate(self.today))
+        self.date_edit = DateEdit(_qdate(self.today))
         self.date_edit.setDisplayFormat("dd/MM/yyyy")
         self.date_edit.setLayoutDirection(Qt.LeftToRight)
         self.date_edit.setCalendarPopup(True)

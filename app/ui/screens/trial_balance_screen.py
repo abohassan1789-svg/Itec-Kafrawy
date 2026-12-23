@@ -29,7 +29,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QFileDialog,
     QGroupBox,
     QHBoxLayout,
@@ -44,6 +43,7 @@ from app.services.account_service import TYPES as ACCOUNT_TYPES
 from app.services.trial_balance_service import TYPES, TrialBalanceService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, PERIOD_CHIPS, _main_window_opener, _pydate, _qdate
 
@@ -135,7 +135,7 @@ class TrialBalanceScreen(BaseScreen):
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         row = QHBoxLayout()
         row.setSpacing(8)
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setLayoutDirection(Qt.LeftToRight)      # قبل الـ format (الـ RTL بيقلب الأجزاء)

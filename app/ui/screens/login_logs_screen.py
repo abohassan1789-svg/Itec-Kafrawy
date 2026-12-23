@@ -13,12 +13,13 @@ from typing import Any
 
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import QBrush, QColor, QFont
-from PySide6.QtWidgets import QComboBox, QDateEdit, QGroupBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QGroupBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from app.services.user_service import UserService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen
 from app.ui.common.data_table import default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN, RED
 
 LIMIT = 1000
@@ -84,8 +85,8 @@ class LoginLogsScreen(BaseScreen):
         self.date_to.dateChanged.connect(self.refresh_list)
 
     @staticmethod
-    def _date_edit(value: QDate) -> QDateEdit:
-        edit = QDateEdit(value)
+    def _date_edit(value: QDate) -> DateEdit:
+        edit = DateEdit(value)
         edit.setCalendarPopup(True)
         # الـ RTL بيقلب ترتيب أجزاء التاريخ (yyyy/MM/dd) ← الاتجاه لازم يتظبط **قبل** الـ format.
         edit.setLayoutDirection(Qt.LeftToRight)

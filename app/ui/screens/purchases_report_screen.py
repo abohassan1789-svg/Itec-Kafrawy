@@ -31,7 +31,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QFileDialog,
     QFrame,
     QGroupBox,
@@ -56,6 +55,7 @@ from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
@@ -190,7 +190,7 @@ class PurchasesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScree
         self.supplier_find = self._find_button("اختار المورد", self.supplier_edit.open_search)
         self.item_edit = LookupEdit("اكتب كود الصنف أو اسمه…")
         self.item_find = self._find_button("اختار الصنف", self._find_item)
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setLayoutDirection(Qt.LeftToRight)

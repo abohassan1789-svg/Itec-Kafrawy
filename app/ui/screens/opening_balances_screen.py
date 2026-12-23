@@ -28,7 +28,6 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QDateEdit,
     QFileDialog,
     QFormLayout,
     QFrame,
@@ -56,6 +55,7 @@ from app.services.opening_balance_service import (
 )
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, export_rows_to_excel
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit, account_party
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED, toolbar_button_style
@@ -129,7 +129,7 @@ class OpeningBalancesScreen(BaseScreen):
         self.number_edit.setReadOnly(True)
         self.number_edit.setMinimumWidth(180)
         self.number_edit.setLayoutDirection(Qt.LeftToRight)
-        self.date_edit = QDateEdit()
+        self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("dd/MM/yyyy")
         self.date_edit.setLayoutDirection(Qt.LeftToRight)

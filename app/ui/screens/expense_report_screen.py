@@ -31,7 +31,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QFileDialog,
     QFrame,
     QGroupBox,
@@ -50,6 +49,7 @@ from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
@@ -179,7 +179,7 @@ class ExpenseReportScreen(VoucherReportPrintMixin, ColumnChooserMixin, BaseScree
         row.setSpacing(10)
         self.type_edit = LookupEdit("اكتب كود النوع أو اسمه…")
         self.type_find = self._find_button("اختار نوع المصروف", self._find_type)
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setLayoutDirection(Qt.LeftToRight)

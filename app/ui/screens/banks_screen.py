@@ -32,7 +32,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QFormLayout,
     QFrame,
     QGroupBox,
@@ -53,6 +52,7 @@ from app.services.bank_service import ACCOUNT_TYPES, BALANCE_NOTE, BankService, 
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, align_form_right
 from app.ui.common.data_table import default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import BORDER_CARD, GREEN, ROW_SELECTED, TEXT, TEXT_MUTED, toolbar_button_style
 
 ACTIVE_COLOR, MUTED, WARN, OFF = "#087443", "#64748B", "#B45309", "#94A3B8"
@@ -163,7 +163,7 @@ class BanksScreen(BaseScreen):
         self.overdraft_edit.setPlaceholderText("مطلوب للجاري المدين")
         self.overdraft_edit.setToolTip("الرصيد يقدر ينزل تحت الصفر لحد المبلغ ده (مع السندات — المرحلة 5)")
         self.has_maturity = QCheckBox("محدد")
-        self.maturity_date = QDateEdit(QDate.currentDate())
+        self.maturity_date = DateEdit(QDate.currentDate())
         self.maturity_date.setCalendarPopup(True)
         self.maturity_date.setDisplayFormat("dd/MM/yyyy")
         self.maturity_date.setMinimumDate(QDate(2000, 1, 1))

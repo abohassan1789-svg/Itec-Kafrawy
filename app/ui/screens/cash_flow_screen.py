@@ -9,7 +9,7 @@ from typing import Any
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox, QDateEdit, QFileDialog, QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+    QComboBox, QFileDialog, QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QPushButton, QVBoxLayout, QWidget,
 )
 
@@ -21,6 +21,7 @@ from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
 from app.ui.screens.trade_report_print import ReportPrintMixin
@@ -111,7 +112,7 @@ class CashFlowScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
 
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         dates = QHBoxLayout()
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for label, edit, value in (("من", self.from_edit, self._from), ("إلى", self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setLayoutDirection(Qt.LeftToRight)

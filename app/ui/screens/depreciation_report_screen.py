@@ -5,12 +5,13 @@ import datetime as dt
 from PySide6.QtCore import QLocale, QSignalBlocker, QTimer, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox, QDateEdit, QDialog, QFileDialog, QFrame, QHBoxLayout, QHeaderView,
+    QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QHeaderView,
     QLabel, QPushButton, QVBoxLayout,
 )
 
 from app.printing.depreciation_report import depreciation_pdf
 from app.printing.statement_job import StatementRequest
+from app.ui.common.date_edit import DateEdit
 from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.services.depreciation_report_service import AMOUNTS, DepreciationReportService
 from app.services.depreciation_service import month_name, month_start
@@ -153,7 +154,7 @@ class DepreciationReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
         layout.removeWidget(self.search)
         filters = QHBoxLayout()
         layout.addLayout(filters)
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for title, edit in (("من", self.from_edit), ("لحد", self.to_edit)):
             edit.setLocale(QLocale("ar_EG"))
             edit.setDisplayFormat("MMMM yyyy")

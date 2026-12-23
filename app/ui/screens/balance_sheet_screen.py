@@ -29,7 +29,6 @@ from PySide6.QtGui import QBrush, QColor, QFont
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
-    QDateEdit,
     QFileDialog,
     QFrame,
     QGroupBox,
@@ -50,6 +49,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
 from app.ui.common.data_table import DataTable
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
 from app.ui.screens.trade_report_print import ReportPrintMixin
@@ -164,7 +164,7 @@ class BalanceSheetScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
         # الصف الأول: في تاريخ · تواريخ سريعة · مستوى التفصيل · ☑ % · ☑ بعد الإقفال
         row = QHBoxLayout()
         row.setSpacing(8)
-        self.date_edit = QDateEdit()
+        self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setLayoutDirection(Qt.LeftToRight)
         self.date_edit.setDisplayFormat("dd/MM/yyyy")

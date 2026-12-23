@@ -40,7 +40,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QCompleter,
-    QDateEdit,
     QDialog,
     QFileDialog,
     QFormLayout,
@@ -65,6 +64,7 @@ from app.services.expense_service import PAGE_SIZE, ExpenseService, expense_labe
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable, default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
 from app.ui.screens.vouchers_screen import (
@@ -154,7 +154,7 @@ class ExpensesScreen(BaseScreen):
         self.number_edit = QLineEdit()
         self.number_edit.setReadOnly(True)
         self.number_edit.setToolTip("الرقم الرسمي (EXP-2026-00001) بيتاخد مع أول ترحيل — والمسودة ليها رقم مؤقت")
-        self.date_edit = QDateEdit()
+        self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("dd/MM/yyyy")
         self.date_edit.setLayoutDirection(Qt.LeftToRight)
@@ -1356,7 +1356,7 @@ class ExpenseSearchDialog(QDialog):
         self.all_dates.setChecked(True)
         self.all_dates.setToolTip("شيل العلامة عشان تحدد فترة")
         today = dt.date.today()
-        self.date_from, self.date_to = QDateEdit(), QDateEdit()
+        self.date_from, self.date_to = DateEdit(), DateEdit()
         for edit, value in ((self.date_from, today.replace(month=1, day=1)), (self.date_to, today)):
             edit.setLayoutDirection(Qt.LeftToRight)                 # قبل الشكل: من غيرها Qt بيعكسه لسنة/شهر/يوم
             edit.setCalendarPopup(True)

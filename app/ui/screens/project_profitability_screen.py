@@ -5,7 +5,7 @@ from decimal import Decimal
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+    QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QPushButton, QVBoxLayout,
 )
 
@@ -19,6 +19,7 @@ from app.services.project_service import STATUS_NAMES
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
@@ -121,8 +122,8 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
 
     def add_list_filters(self, layout):
         dates = QHBoxLayout()
-        self.from_edit = QDateEdit(_qdate(self.today.replace(month=1, day=1)))
-        self.to_edit = QDateEdit(_qdate(self.today))
+        self.from_edit = DateEdit(_qdate(self.today.replace(month=1, day=1)))
+        self.to_edit = DateEdit(_qdate(self.today))
         for label, edit in (("من", self.from_edit), ("لحد", self.to_edit)):
             edit.setDisplayFormat("dd/MM/yyyy")
             edit.setCalendarPopup(True)

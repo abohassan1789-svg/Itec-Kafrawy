@@ -32,7 +32,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QDialog,
     QFormLayout,
     QFrame,
@@ -61,6 +60,7 @@ from app.services.journal_service import parse_money
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen
 from app.ui.common.data_table import default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
 from app.ui.screens.vouchers_screen import BAD, BLUE, DRAFT_COLOR, MUTED, OK_COLOR, WARN_STYLE, _pydate, _qdate
@@ -76,8 +76,8 @@ BUTTON_STYLE = ("QPushButton {{ background:{bg}; color:#FFFFFF; border:none; bor
 HEADER_STYLE = "background:{c}; color:#FFFFFF; font-size:14px; font-weight:900; border-radius:6px; padding:8px 12px;"
 
 
-def _date_edit(value: dt.date) -> QDateEdit:
-    edit = QDateEdit()
+def _date_edit(value: dt.date) -> DateEdit:
+    edit = DateEdit()
     edit.setCalendarPopup(True)
     edit.setDisplayFormat("dd/MM/yyyy")
     edit.setLayoutDirection(Qt.LeftToRight)

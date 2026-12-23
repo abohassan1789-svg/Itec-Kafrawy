@@ -12,7 +12,7 @@ from typing import Any
 from PySide6.QtCore import QSignalBlocker, QTimer, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QBoxLayout, QButtonGroup, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QBoxLayout, QButtonGroup, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
 from app.printing.engineer_commissions_report import commissions_pdf
@@ -23,6 +23,7 @@ from app.services.general_ledger_service import last_two_months
 from app.services.project_service import COMMISSION_BASES
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.party_edit import PartyEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, Opener, _main_window_opener, _pydate, _qdate, ltr
@@ -117,7 +118,7 @@ class EngineerCommissionsReportScreen(ReportPrintMixin, StockReportBase):
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         row, parties = QHBoxLayout(), QHBoxLayout()
         start, end = last_two_months(self.today)
-        self.from_edit, self.to_edit = QDateEdit(_qdate(start)), QDateEdit(_qdate(end))
+        self.from_edit, self.to_edit = DateEdit(_qdate(start)), DateEdit(_qdate(end))
         for label, edit in (("تاريخ الصرف من", self.from_edit), ("لحد", self.to_edit)):
             edit.setLayoutDirection(Qt.LeftToRight)              # قبل التنسيق، وإلا Qt بيعكس اليوم والسنة
             edit.setDisplayFormat("dd/MM/yyyy")

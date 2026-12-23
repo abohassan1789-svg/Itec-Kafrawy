@@ -17,7 +17,6 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QDateEdit,
     QFileDialog,
     QFormLayout,
     QFrame,
@@ -37,6 +36,7 @@ from PySide6.QtWidgets import (
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.screens.expenses_screen import ExpenseSearchDialog
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
@@ -244,8 +244,8 @@ class EngineerDocumentScreen(BaseScreen):
         self.engineer = LookupEdit("اكتب اسم المهندس أو كوده… *")
         self.engineer_find = self._lookup_button(self._find_engineer, "اختار المهندس من القايمة")
 
-    def _date_field(self) -> QDateEdit:
-        edit = QDateEdit()
+    def _date_field(self) -> DateEdit:
+        edit = DateEdit()
         edit.setLayoutDirection(Qt.LeftToRight)                  # قبل الشكل: من غيرها Qt بيعكسه لسنة/شهر/يوم
         edit.setCalendarPopup(True)
         edit.setDisplayFormat("dd/MM/yyyy")
@@ -529,11 +529,11 @@ class EngineerDocumentScreen(BaseScreen):
         self.state_label.setText(text)
         self.state_label.setVisible(bool(text))                  # الفاضي مايسيبش سطر فاضي على الشاشة الصغيرة
 
-    def _set_date(self, edit: QDateEdit, value: dt.date | None) -> None:
+    def _set_date(self, edit: DateEdit, value: dt.date | None) -> None:
         edit.setDate(_qdate(value or self.today()))
 
     @staticmethod
-    def _date_of(edit: QDateEdit) -> dt.date:
+    def _date_of(edit: DateEdit) -> dt.date:
         return _pydate(edit.date())
 
     def fill_form(self, record: dict) -> None:

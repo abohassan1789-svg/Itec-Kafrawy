@@ -29,7 +29,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QDoubleSpinBox,
     QFormLayout,
     QFrame,
@@ -47,6 +46,7 @@ from app.services.partner_service import PAGE_SIZE, TYPE_LABELS, PartnerService,
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, align_form_right
 from app.ui.common.data_table import default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN
 
 ACTIVE_COLOR, MUTED, WARN = "#087443", "#64748B", "#B45309"
@@ -151,7 +151,7 @@ class PartnersScreen(BaseScreen):
         for key, label in TYPE_LABELS.items():
             self.partner_type.addItem(label, key)
         self.has_join = QCheckBox("محدد")
-        self.join_date = QDateEdit(QDate.currentDate())
+        self.join_date = DateEdit(QDate.currentDate())
         self.join_date.setCalendarPopup(True)
         self.join_date.setDisplayFormat("dd/MM/yyyy")
         self.join_date.setMinimumDate(QDate(1950, 1, 1))

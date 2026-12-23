@@ -31,7 +31,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QComboBox,
-    QDateEdit,
     QFileDialog,
     QFrame,
     QGroupBox,
@@ -46,6 +45,7 @@ from PySide6.QtWidgets import (
 from app.services.statement_service import GROUPINGS, KINDS, PAGE_SIZE, StatementService, balance_text
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.party_edit import PARTY_TITLES, PartyEdit
 from app.ui.common.theme import BORDER_CARD, FIRST_COLUMN, GREEN, TEXT_MUTED
 
@@ -179,7 +179,7 @@ class AccountStatementScreen(BaseScreen):
         self.grouping_combo = QComboBox()
         for key, text in GROUPINGS.items():
             self.grouping_combo.addItem(text, key)
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setLayoutDirection(Qt.LeftToRight)      # قبل الـ format (الـ RTL بيقلب الأجزاء)

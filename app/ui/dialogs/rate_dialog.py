@@ -12,7 +12,6 @@ from decimal import Decimal
 
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
-    QDateEdit,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
@@ -26,6 +25,7 @@ from app.services.currency_service import BIG_CHANGE_PERCENT, CurrencyService, c
 from app.services.errors import ConcurrentEditError
 from app.ui.common import messages
 from app.ui.common.base_screen import RIGHT
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN_DARK
 
 HINT_STYLE = ("background:#EFF6FF; border:1px solid #BFDBFE; color:#1D4ED8; border-radius:6px; padding:6px 8px; "
@@ -57,7 +57,7 @@ class RateDialog(QDialog):
         form.setLabelAlignment(RIGHT)
         self.currency_label = QLabel(f"{currency['code']} — {currency['name_ar']}")
         self.currency_label.setStyleSheet("font-weight:900;")
-        self.rate_date = QDateEdit(QDate.currentDate())
+        self.rate_date = DateEdit(QDate.currentDate())
         self.rate_date.setCalendarPopup(True)
         self.rate_date.setLayoutDirection(Qt.LeftToRight)       # قبل الـ format عشان مايتقلبش
         self.rate_date.setDisplayFormat("dd/MM/yyyy")

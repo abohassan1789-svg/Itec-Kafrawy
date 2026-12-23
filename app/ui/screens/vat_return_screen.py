@@ -5,7 +5,7 @@ from decimal import Decimal
 from PySide6.QtCore import Qt, QSignalBlocker
 from PySide6.QtGui import QColor, QFontMetrics
 from PySide6.QtWidgets import (
-    QComboBox, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+    QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
     QPushButton, QTabWidget, QVBoxLayout,
 )
 
@@ -15,6 +15,7 @@ from app.services.errors import PermissionDenied
 from app.services.vat_return_service import SCOPES, SIDES, VatReturnService
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.control_reconciliation_screen import DetailPage, format_cell
@@ -92,7 +93,7 @@ class VatReturnScreen(ReportPrintMixin, StockReportBase):
 
     def add_list_filters(self, layout):
         bar = QHBoxLayout()
-        self.month_edit = QDateEdit(_qdate(self._from))
+        self.month_edit = DateEdit(_qdate(self._from))
         self.month_edit.setDisplayFormat("MM/yyyy")
         self.month_edit.setLayoutDirection(Qt.LeftToRight)
         self.month_edit.setKeyboardTracking(False)

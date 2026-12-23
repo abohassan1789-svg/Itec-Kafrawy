@@ -23,7 +23,6 @@ from PySide6.QtCore import QDate, QRegularExpression, Qt
 from PySide6.QtGui import QColor, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDateEdit,
     QDialog,
     QDoubleSpinBox,
     QFormLayout,
@@ -43,6 +42,7 @@ from app.services.currency_service import CurrencyService, fmt_amount, fmt_rate
 from app.ui.common import messages
 from app.ui.common.base_screen import RIGHT, BaseScreen
 from app.ui.common.data_table import DataTable, default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN, GREEN_DARK, RED, TEXT_MUTED
 
 STATUS_COLORS = {"base": "#92400E", "active": "#087443", "inactive": "#64748B"}
@@ -148,8 +148,8 @@ class CurrenciesScreen(BaseScreen):
         content.addLayout(right, self.FORM_STRETCH)               # RTL: أول عنصر = يمين
         content.addWidget(list_box, self.LIST_STRETCH)
 
-    def _date_edit(self) -> QDateEdit:
-        edit = QDateEdit(QDate.currentDate())
+    def _date_edit(self) -> DateEdit:
+        edit = DateEdit(QDate.currentDate())
         edit.setCalendarPopup(True)
         edit.setLayoutDirection(Qt.LeftToRight)                   # قبل الـ format عشان مايتقلبش
         edit.setDisplayFormat("dd/MM/yyyy")

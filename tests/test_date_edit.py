@@ -1,0 +1,172 @@
+"""خانات التاريخ في البرنامج كله: اليوم الأول (dd/MM/yyyy) والبرنامج RTL، واللي بيتكتب هو اللي بيتسجّل."""
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QDate, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QDateEdit, QLineEdit, QVBoxLayout, QWidget
+
+from app.database import db as db_module
+from app.database import migrator
+from app.security.session import SESSION
+from app.ui.common.date_edit import DateEdit
+from app.ui.screen_registry import SCREEN_FACTORIES
+
+APP = Path(__file__).resolve().parents[1] / "app"
+RAW = {"QDateEdit", "QDateTimeEdit"}
+FORMATS = {"dd/MM/yyyy", "MM/yyyy", "MMMM yyyy"}
+
+
+@pytest.fixture()
+def rtl():
+    """زي البرنامج الحقيقي (RTL) — وبيرجع زي ما كان بعد الاختبار."""
+    app = QApplication.instance() or QApplication([])
+    before = app.layoutDirection()
+    app.setLayoutDirection(Qt.RightToLeft)
+    yield app
+    app.setLayoutDirection(before)
+
+
+@pytest.fixture()
+def field(rtl):
+    """خانة تاريخ وبعدها خانة تانية (عشان Tab ينقل)."""
+    opened = []
+
+    def build(start=QDate(2026, 12, 23), fmt="dd/MM/yyyy", tracking=True, cls=DateEdit):
+        window = QWidget()
+        layout = QVBoxLayout(window)
+        edit = cls(start)
+        edit.setLayoutDirection(Qt.LeftToRight)
+        edit.setDisplayFormat(fmt)
+        edit.setCalendarPopup(True)
+        edit.setKeyboardTracking(tracking)
+        layout.addWidget(edit)
+        layout.addWidget(QLineEdit())
+        window.show()
+        window.activateWindow()
+        edit.setFocus(Qt.TabFocusReason)
+        rtl.processEvents()
+        opened.append(window)
+        return edit
+
+    yield build
+    for window in opened:
+        window.close()
+
+
+def typed(edit, keys, leave=True):
+    for key in keys:
+        QTest.keyClick(edit, key)
+    if leave:
+        QTest.keyClick(edit, Qt.Key_Tab)
+    return edit.date().toString("yyyy-MM-dd")
+
+
+def test_day_comes_first_whatever_the_order_of_the_calls(rtl):
+    edit = DateEdit(QDate(2026, 11, 5))
+    edit.setDisplayFormat("dd/MM/yyyy")
+    edit.setLayoutDirection(Qt.LeftToRight)
+    assert (edit.displayFormat(), edit.text()) == ("dd/MM/yyyy", "05/11/2026")
+
+
+@pytest.mark.parametrize("tracking", [True, False])
+@pytest.mark.parametrize("keys, expected", [
+    ("05112026", "2026-11-05"), ("05/11/2026", "2026-11-05"), ("5/11/2026", "2026-11-05"),
+    ("5/1/2026", "2026-01-05"), ("4/3/2026", "2026-03-04"), ("25/11/2026", "2026-11-25"),
+    ("05/11", "2026-11-05"), ("5/11", "2026-11-05"), ("05", "2026-12-05"),
+])
+def test_what_you_type_is_what_is_saved(field, keys, expected, tracking):
+    assert typed(field(tracking=tracking), keys) == expected
+
+
+@pytest.mark.parametrize("tracking", [True, False])
+@pytest.mark.parametrize("keys, expected", [
+    ("31012026", "2026-01-31"), ("31/01/2026", "2026-01-31"), ("31/1/2026", "2026-01-31"),
+    ("30/11/2025", "2025-11-30"), ("29/02/2024", "2024-02-29"),
+])
+def test_the_month_already_shown_does_not_limit_the_day(field, keys, expected, tracking):
+    """الخانة واقفة على فبراير: Qt كان بيرفض 31 من غير رسالة ويسجّل تاريخ تاني."""
+    assert typed(field(start=QDate(2026, 2, 15), tracking=tracking), keys) == expected
+
+
+def test_a_date_outside_the_allowed_range_is_not_forced(field):
+    edit = field()
+    edit.setMaximumDate(QDate(2026, 12, 31))
+    typed(edit, "05/11/2027")
+    assert edit.date() <= QDate(2026, 12, 31)
+
+
+def test_an_impossible_date_is_not_saved_as_another_month(field):
+    assert typed(field(start=QDate(2026, 1, 15)), "31/02/2026") == "2026-02-28"
+
+
+@pytest.mark.parametrize("keys", ["112025", "11/2025"])
+def test_month_and_year_field(field, keys):
+    edit = field(fmt="MM/yyyy")
+    typed(edit, keys)
+    assert edit.text() == "11/2025"
+
+
+@pytest.mark.parametrize("keys", [
+    (Qt.Key_Up,), (Qt.Key_Right, Qt.Key_Right, Qt.Key_Down), (Qt.Key_Right, Qt.Key_Right, Qt.Key_Left, Qt.Key_Up),
+    (Qt.Key_Slash, Qt.Key_Up), (Qt.Key_Slash, Qt.Key_Slash, Qt.Key_Down), (Qt.Key_End, Qt.Key_Down),
+    (Qt.Key_0, Qt.Key_5, Qt.Key_Up), (Qt.Key_0, Qt.Key_5, Qt.Key_Backspace), (Qt.Key_PageUp,),
+])
+def test_other_keys_behave_like_the_original_field(field, keys):
+    """الأسهم والتنقّل بين الأجزاء والمسح: نفس خانة Qt بالظبط."""
+    states = []
+    for cls in (QDateEdit, DateEdit):
+        edit = field(cls=cls)
+        for key in keys:
+            QTest.keyClick(edit, key)
+        states.append((edit.text(), edit.date(), edit.currentSection()))
+    assert states[0] == states[1]
+
+
+def test_retyping_after_a_full_date(field):
+    edit = field()
+    typed(edit, "05/11/2026", leave=False)
+    edit.setCurrentSection(QDateEdit.DaySection)
+    assert typed(edit, "07/08/2025") == "2025-08-07"
+
+
+def test_one_signal_with_the_final_date_when_tracking_is_off(field):
+    edit = field(tracking=False)
+    seen = []
+    edit.dateChanged.connect(lambda d: seen.append(d.toString("yyyy-MM-dd")))
+    typed(edit, "05/11/2026")
+    assert seen == ["2026-11-05"]
+
+
+def test_every_date_field_uses_the_shared_one():
+    """الشاشات والنوافذ المنبثقة: ``QDateEdit`` العادية بتتقلب في البرنامج الـ RTL — استعمل ``DateEdit``."""
+    wrong = [str(path.relative_to(APP)) for path in sorted(APP.rglob("*.py")) if path.name != "date_edit.py"
+             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+             if getattr(node, "attr", None) in RAW
+             or isinstance(node, ast.ImportFrom) and any(name.name in RAW for name in node.names)]
+    assert wrong == []
+
+
+def test_every_screen_shows_the_day_first(temp_db, rtl, monkeypatch):
+    """كل شاشات البرنامج مفتوحة RTL — أي شاشة جديدة بتدخل هنا لوحدها."""
+    migrator.migrate(temp_db)
+    monkeypatch.setattr(db_module, "_default", temp_db)
+    admin = temp_db.fetch_value("SELECT id FROM sec.app_users ORDER BY id LIMIT 1")
+    SESSION.start({"id": admin, "username": "admin", "is_admin": True, "full_access": True}, set())
+    wrong, fields = [], 0
+    try:
+        for key, factory in SCREEN_FACTORIES.items():
+            screen = factory()
+            for edit in screen.findChildren(QDateEdit):
+                fields += 1
+                if edit.displayFormat() not in FORMATS:
+                    wrong.append((key, edit.displayFormat()))
+            screen.close()
+            screen.deleteLater()
+    finally:
+        SESSION.clear()
+    assert wrong == []
+    assert fields > 80                                                    # الشاشات اتفتحت فعلاً بخاناتها

@@ -26,7 +26,6 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
-    QDateEdit,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -44,6 +43,7 @@ from app.services.journal_service import PAGE_SIZE, PARTY_LABELS, JournalService
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, align_form_right
 from app.ui.common.data_table import default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit, account_party
 from app.ui.common.theme import GREEN, toolbar_button_style
@@ -127,7 +127,7 @@ class JournalEntriesScreen(BaseScreen):
         self.number_edit = QLineEdit()
         self.number_edit.setReadOnly(True)
         self.number_edit.setToolTip("الرقم الرسمي (JV-2026-00001) بيتاخد مع أول ترحيل — والمسودة ليها رقم مؤقت")
-        self.date_edit = QDateEdit()
+        self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("dd/MM/yyyy")
         self.date_edit.setLayoutDirection(Qt.LeftToRight)
@@ -228,7 +228,7 @@ class JournalEntriesScreen(BaseScreen):
 
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         period = QHBoxLayout()
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setDisplayFormat("dd/MM/yyyy")

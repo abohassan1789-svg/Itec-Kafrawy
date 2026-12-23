@@ -25,7 +25,6 @@ from PySide6.QtCore import QDate, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QDateEdit,
     QHeaderView,
     QFormLayout,
     QGroupBox,
@@ -41,6 +40,7 @@ from app.services.fiscal_year_service import FiscalYearService, add_months, buil
 from app.ui.common import messages
 from app.ui.common.base_screen import RIGHT, BaseScreen
 from app.ui.common.data_table import DataTable, default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import TEXT_MUTED, WARNING_TEXT
 
 # ألوان الحالة (نفس النموذج): مفتوحة أخضر · الحالية أزرق · مقفولة أحمر.
@@ -133,8 +133,8 @@ class FiscalYearsScreen(BaseScreen):
         self._set_status(None)
 
     @staticmethod
-    def _date_edit() -> QDateEdit:
-        edit = QDateEdit(QDate.currentDate())
+    def _date_edit() -> DateEdit:
+        edit = DateEdit(QDate.currentDate())
         edit.setCalendarPopup(True)
         # الـ RTL بيقلب ترتيب أجزاء التاريخ (yyyy/MM/dd) ← الاتجاه لازم يتظبط **قبل** الـ format.
         edit.setLayoutDirection(Qt.LeftToRight)

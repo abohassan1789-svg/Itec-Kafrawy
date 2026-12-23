@@ -33,7 +33,6 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
     QCheckBox,
-    QDateEdit,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -66,6 +65,7 @@ from app.services.errors import BusinessError, ConcurrentEditError
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, RIGHT, BaseScreen
 from app.ui.common.data_table import default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, ltr, money
@@ -97,8 +97,8 @@ def _pydate(q: QDate) -> dt.date:
     return dt.date(q.year(), q.month(), q.day())
 
 
-def _date_edit(value: dt.date | None = None) -> QDateEdit:
-    edit = QDateEdit()
+def _date_edit(value: dt.date | None = None) -> DateEdit:
+    edit = DateEdit()
     edit.setCalendarPopup(True)
     edit.setLayoutDirection(Qt.LeftToRight)
     edit.setDisplayFormat("dd/MM/yyyy")

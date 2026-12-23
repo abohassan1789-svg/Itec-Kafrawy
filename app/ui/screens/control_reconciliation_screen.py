@@ -6,7 +6,7 @@ from decimal import Decimal
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDateEdit, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+    QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -17,6 +17,7 @@ from app.services.errors import PermissionDenied
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.printable_report import PrintableReport
@@ -179,7 +180,7 @@ class ControlReconciliationScreen(PrintableReport):
 
     def add_list_filters(self, layout):
         filters = QHBoxLayout()
-        self.date_edit = QDateEdit(_qdate(self.today))
+        self.date_edit = DateEdit(_qdate(self.today))
         self.date_edit.setDisplayFormat("dd/MM/yyyy")
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setKeyboardTracking(False)

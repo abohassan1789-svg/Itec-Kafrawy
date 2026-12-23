@@ -36,7 +36,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QDialog,
     QFileDialog,
     QFrame,
@@ -62,6 +61,7 @@ from app.services.errors import BusinessError, ConcurrentEditError
 from app.ui.common import messages
 from app.ui.common.base_screen import MODE_NAMES, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.purchase_invoices_screen import QSS as _PURCHASE_QSS
@@ -1113,7 +1113,7 @@ class AssetDisposalSearchDialog(QDialog):
         top = QHBoxLayout()
         top.setSpacing(8)
         today = dt.date.today()
-        self.date_from, self.date_to = QDateEdit(), QDateEdit()
+        self.date_from, self.date_to = DateEdit(), DateEdit()
         for edit, value in ((self.date_from, today.replace(month=1, day=1)), (self.date_to, today.replace(month=12, day=31))):
             edit.setCalendarPopup(True)
             edit.setDisplayFormat("dd/MM/yyyy")

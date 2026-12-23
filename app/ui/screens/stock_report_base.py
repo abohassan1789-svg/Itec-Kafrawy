@@ -5,7 +5,7 @@ import datetime as dt
 
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
-    QBoxLayout, QComboBox, QDateEdit, QFrame, QGroupBox, QHBoxLayout, QHeaderView,
+    QBoxLayout, QComboBox, QFrame, QGroupBox, QHBoxLayout, QHeaderView,
     QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 
@@ -14,6 +14,7 @@ from app.services.warehouse_report_service import KINDS
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen
 from app.ui.common.column_chooser import ColumnChooserMixin
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.theme import BORDER_CARD, GREEN
 from app.ui.dialogs.lookup_dialog import LookupDialog
@@ -79,7 +80,7 @@ class StockReportBase(ColumnChooserMixin, BaseScreen):
 
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         dates = QHBoxLayout()
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for label, edit, value in (("من", self.from_edit, self._from), ("إلى", self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setLayoutDirection(Qt.LeftToRight)
@@ -302,7 +303,7 @@ class StockBalanceBase(StockReportBase):
             filters.addLayout(location, 4)
         else:
             location = filters
-        self.to_edit = QDateEdit(_qdate(self.today))
+        self.to_edit = DateEdit(_qdate(self.today))
         self.to_edit.setCalendarPopup(True)
         self.to_edit.setLayoutDirection(Qt.LeftToRight)
         self.to_edit.setDisplayFormat("dd/MM/yyyy")

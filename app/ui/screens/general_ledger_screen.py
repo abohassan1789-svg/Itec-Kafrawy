@@ -33,7 +33,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QFileDialog,
     QFrame,
     QGroupBox,
@@ -55,6 +54,7 @@ from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.column_chooser import ColumnChooserMixin
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PARTY_TITLES, PartyEdit
 from app.ui.common.statement_preview import StatementPreview
@@ -234,7 +234,7 @@ class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
         for level in LEVELS:
             self.level_combo.addItem(f"المستوى {level} (كشف واحد بكل اللي تحته)", level)
         self.level_combo.setToolTip("المستوى 1–4 = كل حساب في المستوى ده كشف واحد بكل حركات اللي تحته")
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setLayoutDirection(Qt.LeftToRight)             # قبل الـ format (الـ RTL بيقلب الأجزاء)

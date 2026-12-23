@@ -37,7 +37,6 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
     QComboBox,
-    QDateEdit,
     QDialog,
     QFormLayout,
     QFrame,
@@ -61,6 +60,7 @@ from app.services.journal_service import parse_money
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen
 from app.ui.common.data_table import default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
@@ -450,7 +450,7 @@ class VoucherScreen(BaseScreen):
         self.number_edit.setReadOnly(True)
         self.number_edit.setToolTip(f"الرقم الرسمي ({self.kind.prefix}-2026-00001) بيتاخد مع أول ترحيل — "
                                     "والمسودة ليها رقم مؤقت")
-        self.date_edit = QDateEdit()
+        self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("dd/MM/yyyy")
         self.date_edit.setLayoutDirection(Qt.LeftToRight)
@@ -694,7 +694,7 @@ class VoucherScreen(BaseScreen):
 
     def add_list_filters(self, layout: QVBoxLayout) -> None:
         period = QHBoxLayout()
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         for edit, value in ((self.from_edit, self._from), (self.to_edit, self._to)):
             edit.setCalendarPopup(True)
             edit.setDisplayFormat("dd/MM/yyyy")

@@ -16,13 +16,14 @@ import datetime as dt
 from PySide6.QtCore import QEvent, QTimer, Qt, Signal
 from PySide6.QtGui import QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QDateEdit, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QStyle,
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QStyle,
     QStyleOptionFrame, QVBoxLayout, QWidget,
 )
 
 from app.security.session import SESSION
 from app.services.kpi_dashboard_service import CARDS, FILTERS, TRADE, KpiDashboardService, KpiFilters
 from app.services.project_profitability_service import NO_ENGINEER
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.kpi_charts import NOT_COUNTED, WAITING, ChartPanel
 from app.ui.common.kpi_feed import KpiFeed
 from app.ui.common.party_edit import PartyEdit
@@ -431,7 +432,7 @@ class KpiScreen(QWidget):
         outer = QVBoxLayout(frame)
         outer.setContentsMargins(14, 10, 14, 11)
         outer.setSpacing(10)
-        self.from_edit, self.to_edit = QDateEdit(), QDateEdit()
+        self.from_edit, self.to_edit = DateEdit(), DateEdit()
         self.fields: dict[str, QWidget] = {}
         for title, edit in zip(DATES, (self.from_edit, self.to_edit)):
             edit.setLayoutDirection(Qt.LeftToRight)      # قبل الصيغة: Qt بيعكس اليوم والسنة لو الخانة لسه من اليمين

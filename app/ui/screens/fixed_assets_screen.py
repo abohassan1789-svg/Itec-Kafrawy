@@ -35,7 +35,6 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QDialog,
     QFileDialog,
     QFormLayout,
@@ -71,6 +70,7 @@ from app.services.fixed_asset_service import (
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable, default_format
+from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.fixed_asset_attachments_panel import TAB_TEXT, AssetAttachmentsPanel
@@ -170,8 +170,8 @@ class FixedAssetsScreen(BaseScreen):
 
     # ---- البناء ------------------------------------------------------------
     @staticmethod
-    def _date_edit() -> QDateEdit:
-        edit = QDateEdit()
+    def _date_edit() -> DateEdit:
+        edit = DateEdit()
         edit.setCalendarPopup(True)
         edit.setDisplayFormat("dd/MM/yyyy")
         edit.setLayoutDirection(Qt.LeftToRight)
