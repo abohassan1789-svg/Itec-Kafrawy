@@ -74,6 +74,15 @@ def _covered(f: dict[str, Any], accepted: dict[str, Any] | None) -> bool:
     return (not f["over"] or f["after"] >= accepted["after"]) and f["short"] <= accepted["short"]
 
 
+def oldest_first(rows: list[dict[str, Any]], paid: Decimal) -> None:
+    """يوزّع المدفوع والخصومات (السالب) على اللي اتسجل للمهندس، الأقدم الأول ← ``settled`` في كل صف (**للعرض بس**: الدفعة
+    على الحساب كله). المكان الوحيد للتوزيع: شاشة السداد وتقرير صرف النسب."""
+    pool = paid - sum((r["amount"] for r in rows if r["amount"] < 0), ZERO)
+    for row in rows:
+        row["settled"] = min(pool, max(row["amount"], ZERO))
+        pool -= row["settled"]
+
+
 class EngineerPaymentService:
     PERM = "sales.engineer_payments"
 
@@ -158,13 +167,12 @@ class EngineerPaymentService:
         PermissionService.require(f"{self.PERM}.view")
         rows = self.repository.earned(int(engineer_id))
         paid = self._figures(self.db, engineer_id, None, amount, payment_id)["paid"] or ZERO
-        pool = paid - sum((r["amount"] for r in rows if r["amount"] < 0), ZERO)
+        oldest_first(rows, paid)
         for row in rows:
-            due = max(row["amount"], ZERO)
-            row["settled"] = min(pool, due)
-            row["now"] = min(amount, due - row["settled"])
-            row["rest"] = due - row["settled"] - row["now"]
-            pool, amount = pool - row["settled"], amount - row["now"]
+            left = max(row["amount"], ZERO) - row["settled"]
+            row["now"] = min(amount, left)
+            row["rest"] = left - row["now"]
+            amount -= row["now"]
             row["opening"] = row["source_type"] == OPENING_DOC
         return rows
 

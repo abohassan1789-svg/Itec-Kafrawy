@@ -355,6 +355,9 @@ SECTIONS: tuple[Section, ...] = (
                    kind="report", icon="🧾", actions=("view", "export")),
             Target("project_profitability", "تكلفة وربحية أمر التوريد", "Supply Order Profitability",
                    kind="report", icon="📈", actions=("view", "export")),
+            # تقرير صرف النسب (2026-12-23 — النموذج 1 بتعديل المستخدم): سطر لكل مهندس في الحركة · بتاريخ الصرف.
+            Target("engineer_commissions_report", "تقرير صرف نسب مهندسين المبيعات", "Engineer Commissions Report",
+                   kind="report", icon="💼", actions=("view", "export")),
         ), icon="🛒"),
         Group("الخزينة والسندات", (
             # تقرير سندات الصرف (2026-12-11 — النموذج 1 «سطر لكل سند»): السندات بس (مفيش شيكات ولا فواتير نقدي) ·

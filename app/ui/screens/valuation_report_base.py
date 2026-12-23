@@ -1,4 +1,6 @@
 """القالب المشترك لتقييم المخزون وإعادة تقييم العملات · الجدول والملخص والمطابقة والتصدير."""
+from datetime import date
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget, QHeaderView
@@ -26,7 +28,7 @@ def fill_sheet(sheet, titles, records):
             if isinstance(cell.value, str):
                 cell.data_type = "s"
             elif cell.value is not None:
-                if key in ("rate_date", "entry_date"):
+                if isinstance(cell.value, date):
                     cell.number_format = "dd/mm/yyyy"
                 elif key == "rate":
                     cell.number_format = "0.0000##"
