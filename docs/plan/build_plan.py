@@ -2,6 +2,7 @@
 
 بيقرا docs/plan/plan_data.json ← يطلّع docs/plan/execution_plan.html ← يطبعه PDF بـ Edge
 في docs/plan/خطة_التنفيذ.pdf
+ومعاه ملف «خطة تنفيذ المتبقي ومهندسين المبيعات» (remaining_plan.py) من نفس البنود.
 
 التشغيل:
     py -3.11 docs/plan/build_plan.py
@@ -19,6 +20,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import remaining_plan
 
 HERE = Path(__file__).resolve().parent
 DATA_FILE = HERE / "plan_data.json"
@@ -440,6 +443,8 @@ def main() -> None:
     done = sum(1 for it in items if it["status"] == "done")
     print(f"تمام: {HTML_FILE.name} + {PDF_FILE.name} — {done}/{len(items)} بند خلصوا "
           f"({100 * done / len(items):.0f}%)")
+    left = remaining_plan.build(data, rich, chip, print_pdf)
+    print(f"تمام: {remaining_plan.PDF_FILE.name} — {left} بند باقي")
 
 
 if __name__ == "__main__":
