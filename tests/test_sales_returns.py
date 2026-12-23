@@ -497,6 +497,37 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     screen.deleteLater()
 
 
+def test_returnable_count_equals_the_list(env):
+    """عدّاد نافذة الفواتير = عدد القايمة: مرتجع جزء · كله · مسودة · المرتجع المفتوح مستثنى · وكل الفلاتر."""
+    s = env["service"]
+    buy(env, qty="50", price="100")
+    buy(env, env["item2"], qty="50", price="20")
+    whole, lw = sell(env, [(env["item"], "10", "150"), (env["item2"], "4", "40")])
+    part, lp = sell(env, [(env["item"], "5", "160"), (env["item2"], "2", "45")], d=D2)
+    draft, ld = sell(env, [(env["item"], "3", "155")], cust=env["cust2"], d=D2)
+    usd, _lu = sell(env, [(env["item2"], "7", "5")], cust=env["usd_cust"], d=D3, currency_code="USD", fx_rate="48.5")
+    s.save_draft(None, ret(env, [rline(lw[0], "6")], d=D3), post=True)
+    s.save_draft(None, ret(env, [rline(lw[0], "4")], d=D3), post=True)                # السطر رجع على مرتين
+    closing = s.save_draft(None, ret(env, [rline(lw[1], "4")], d=D3), post=True)      # كده الفاتورة رجعت كلها
+    s.save_draft(None, ret(env, [rline(lp[0], "5"), rline(lp[1], "1")], d=D3), post=True)
+    s.save_draft(None, ret(env, [rline(ld[0], "3")], cust=env["cust2"], d=D3))        # مسودة مابتتحسبش
+
+    def ids(**kw):
+        rows = s.returnable_invoices(**kw)
+        assert s.count_returnable_invoices(**kw) == len(rows), kw
+        return {r["id"] for r in rows}
+
+    assert ids() == {part, draft, usd}
+    assert ids(exclude_return_id=closing) == {whole, part, draft, usd}
+    assert ids(customer_id=env["cust"]) == {part} and ids(currency_code="USD") == {usd}
+    assert ids(keyword="مفيش كده") == ids(stock_kind="statement") == set()
+    for kw in ({"customer_id": env["cust2"], "stock_kind": "invoice"}, {"currency_code": "EGP"},
+               {"date_from": D2}, {"date_to": D2}, {"date_from": D2, "date_to": D2}, {"keyword": "لمبة"},
+               {"keyword": "الأمل"}, {"keyword": "INV-2026"},
+               {"customer_id": env["cust"], "keyword": "كابل", "exclude_return_id": closing}):
+        assert ids(**kw), kw
+
+
 def test_screen_return_all_cash_and_picker_dialog(env, monkeypatch):
     from PySide6.QtCore import Qt
 

@@ -107,10 +107,9 @@ class SalesReturnRepository:
 
     # ---- فواتير البيع المرحّلة (الأصل) --------------------------------------------
     @staticmethod
-    def _returnable(customer_id: int | None, stock_kind: str | None, currency_code: str | None,
-                    date_from: date | None, date_to: date | None, keyword: str,
-                    exclude_return_id: int | None) -> tuple[str, list[Any]]:
-        """فواتير البيع المرحّلة ومعاها عدد السطور اللي لسه فيها حاجة ترجع (``remaining_lines``) — بفلاتر."""
+    def _posted_invoices(customer_id: int | None, stock_kind: str | None, currency_code: str | None,
+                         date_from: date | None, date_to: date | None, keyword: str) -> tuple[str, list[Any]]:
+        """فلاتر فواتير البيع المرحّلة (``v`` الفاتورة · ``c`` العميل) — للقايمة والعدّاد."""
         conds, params = ["v.status = 'posted'"], []
         if customer_id:
             conds.append("v.customer_id = %s")
@@ -136,6 +135,15 @@ class SalesReturnRepository:
                          "JOIN inv.items i ON i.id = l.item_id WHERE l.invoice_id = v.id "
                          "AND (i.code ILIKE %s OR i.name ILIKE %s)))")
             params += [like] * 7
+        return " AND ".join(conds), params
+
+    def returnable_invoices(self, customer_id: int | None = None, stock_kind: str | None = None,
+                            currency_code: str | None = None, date_from: date | None = None,
+                            date_to: date | None = None, keyword: str = "", exclude_return_id: int | None = None,
+                            limit: int | None = None, offset: int = 0, ex: Executor | None = None) -> list[dict]:
+        """فواتير البيع المرحّلة ومعاها عدد السطور اللي لسه فيها حاجة ترجع (``remaining_lines``) — الأحدث فوق،
+        للاختيار في المرتجع."""
+        where, params = self._posted_invoices(customer_id, stock_kind, currency_code, date_from, date_to, keyword)
         sql = f"""
             WITH inv AS (
                 SELECT v.id, v.invoice_no, v.invoice_date, v.customer_id, v.customer_ref, v.stock_kind,
@@ -145,18 +153,9 @@ class SalesReturnRepository:
                        (SELECT count(*) FROM sales.sales_invoice_lines sl WHERE sl.invoice_id = v.id
                            AND sl.base_qty > {_RETURNED}) AS remaining_lines
                 FROM sales.sales_invoices v JOIN party.customers c ON c.id = v.customer_id
-                WHERE {" AND ".join(conds)})
-            SELECT * FROM inv WHERE remaining_lines > 0"""
-        return sql, [exclude_return_id, *params]
-
-    def returnable_invoices(self, customer_id: int | None = None, stock_kind: str | None = None,
-                            currency_code: str | None = None, date_from: date | None = None,
-                            date_to: date | None = None, keyword: str = "", exclude_return_id: int | None = None,
-                            limit: int | None = None, offset: int = 0, ex: Executor | None = None) -> list[dict]:
-        """فواتير البيع المرحّلة اللي لسه فيها حاجة ترجع (الأحدث فوق) — للاختيار في المرتجع."""
-        sql, params = self._returnable(customer_id, stock_kind, currency_code, date_from, date_to, keyword,
-                                       exclude_return_id)
-        sql += " ORDER BY invoice_date DESC, id DESC"
+                WHERE {where})
+            SELECT * FROM inv WHERE remaining_lines > 0 ORDER BY invoice_date DESC, id DESC"""
+        params = [exclude_return_id, *params]
         if limit is not None:
             sql += " LIMIT %s OFFSET %s"
             params += [limit, offset]
@@ -166,9 +165,22 @@ class SalesReturnRepository:
                                   currency_code: str | None = None, date_from: date | None = None,
                                   date_to: date | None = None, keyword: str = "", exclude_return_id: int | None = None,
                                   ex: Executor | None = None) -> int:
-        sql, params = self._returnable(customer_id, stock_kind, currency_code, date_from, date_to, keyword,
-                                       exclude_return_id)
-        return int(self._x(ex).fetch_value(f"SELECT count(*) FROM ({sql}) q", params))
+        """عدد فواتير :meth:`returnable_invoices`. الفاتورة اللي مالهاش أي مرتجع فيها حاجة ترجع أكيد (المرحّلة ليها سطور
+        والكمية دايماً أكبر من صفر — 0051)، فسطورها مابتتحسبش — والباقي (``touched``) بنفس حسبة القايمة.
+        ``touched`` بتجيب فاتورة كل سطر مرتجع بالـ PK (استعلام فرعي) عشان القاعدة ماتقراش سطور الفواتير كلها."""
+        where, params = self._posted_invoices(customer_id, stock_kind, currency_code, date_from, date_to, keyword)
+        return int(self._x(ex).fetch_value(f"""
+            WITH touched AS MATERIALIZED (
+                SELECT DISTINCT (SELECT sl.invoice_id FROM sales.sales_invoice_lines sl WHERE sl.id = x.source_line_id)
+                       AS invoice_id
+                  FROM {LINES} x WHERE x.source_line_id IS NOT NULL)
+            SELECT count(*) FROM sales.sales_invoices v JOIN party.customers c ON c.id = v.customer_id
+              LEFT JOIN touched t ON t.invoice_id = v.id
+             WHERE {where}
+               AND (t.invoice_id IS NULL
+                    OR EXISTS (SELECT 1 FROM sales.sales_invoice_lines sl
+                                WHERE sl.invoice_id = v.id AND sl.base_qty > {_RETURNED}))""",
+            [*params, exclude_return_id]))
 
     def invoice_lines_for(self, *, invoice_id: int | None = None, line_ids: list[int] | None = None,
                           exclude_return_id: int | None = None, ex: Executor | None = None) -> list[dict]:
