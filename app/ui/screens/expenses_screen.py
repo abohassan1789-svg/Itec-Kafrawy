@@ -1314,17 +1314,40 @@ class ExpensesScreen(BaseScreen):
 
 class ExpenseSearchDialog(QDialog):
     """«🔍 بحث» في المصروفات: كل الإدخالات (من غير فلتر تاريخ في الأول) + فلتر حالة وكلمة + صفحات ←
-    تدوس على صف ← «اختيار» (أو دبل كليك / Enter) ← المصروف بينزل في الشاشة."""
+    تدوس على صف ← «اختيار» (أو دبل كليك / Enter) ← المصروف بينزل في الشاشة.
 
-    def __init__(self, service: ExpenseService, formatter, parent: QWidget | None = None) -> None:
+    (شاشة صرف نسب المهندسين بتورثها: الثوابت والدوال ``counts / rows / summary / colors`` بس بتتغيّر.)"""
+
+    TITLE = "المصروفات"
+    COLUMNS = ExpensesScreen.COLUMNS
+    STRETCH = "description"                                    # العمود اللي بياخد باقي العرض
+    STATUSES = (("الكل", "all"), ("مسودات", "draft"), ("مرحّلة", "posted"))
+    PLACEHOLDER = "🔍 رقم المصروف أو النوع أو البيان أو المستلم أو رقم الإيصال…"
+    CHOOSE_TIP = "ينزّل المصروف المحدد في الشاشة (تعدّله أو تحذفه)"
+    SIZE = (1080, 580)
+
+    def counts(self, *args: Any) -> dict[str, Any]:
+        return self.service.count_expenses(*args)
+
+    def rows(self, *args: Any) -> list[dict]:
+        return self.service.list_expenses(*args, page=self.page, page_size=PAGE_SIZE)
+
+    def summary(self, c: dict[str, Any]) -> str:
+        return (f"{c['total']:,} مصروف · مسودة {c['drafts']:,} · مرحّل {c['posted']:,} "
+                f"({money(c['posted_amount'])} جنيه)")
+
+    def colors(self, row: dict) -> dict[str, str]:
+        return {"status": OK_COLOR if row.get("status") == "posted" else DRAFT_COLOR, "total_amount": EXPENSE_COLOR}
+
+    def __init__(self, service: Any, formatter, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.service = service
         self.selected_id: Any = None
         self.page = 1
         self.pages = 1
-        self.setWindowTitle("🔍 بحث — المصروفات")
+        self.setWindowTitle(f"🔍 بحث — {self.TITLE}")
         self.setLayoutDirection(Qt.RightToLeft)
-        self.resize(1080, 580)
+        self.resize(*self.SIZE)
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
         top = QHBoxLayout()
@@ -1341,10 +1364,10 @@ class ExpenseSearchDialog(QDialog):
             edit.setDate(_qdate(value))
             edit.setEnabled(False)
         self.status = QComboBox()
-        for text, value in (("الكل", "all"), ("مسودات", "draft"), ("مرحّلة", "posted")):
+        for text, value in self.STATUSES:
             self.status.addItem(text, value)
         self.keyword = QLineEdit()
-        self.keyword.setPlaceholderText("🔍 رقم المصروف أو النوع أو البيان أو المستلم أو رقم الإيصال…")
+        self.keyword.setPlaceholderText(self.PLACEHOLDER)
         self.keyword.setClearButtonEnabled(True)
         top.addWidget(self.all_dates)
         for widget, label in ((self.date_from, "من"), (self.date_to, "إلى"), (self.status, "الحالة")):
@@ -1352,9 +1375,9 @@ class ExpenseSearchDialog(QDialog):
             top.addWidget(widget)
         top.addWidget(self.keyword, 1)
         layout.addLayout(top)
-        self.table = DataTable(ExpensesScreen.COLUMNS, formatter=formatter)
+        self.table = DataTable(self.COLUMNS, formatter=formatter)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode([k for k, _t in ExpensesScreen.COLUMNS].index("description"), QHeaderView.Stretch)
+        header.setSectionResizeMode([k for k, _t in self.COLUMNS].index(self.STRETCH), QHeaderView.Stretch)
         layout.addWidget(self.table, 1)
         bottom = QHBoxLayout()
         self.count = QLabel("")
@@ -1368,7 +1391,7 @@ class ExpenseSearchDialog(QDialog):
             bottom.addWidget(b)
         self.choose_button = QPushButton("✔ اختيار")
         self.choose_button.setStyleSheet(GREEN_BUTTON)
-        self.choose_button.setToolTip("ينزّل المصروف المحدد في الشاشة (تعدّله أو تحذفه)")
+        self.choose_button.setToolTip(self.CHOOSE_TIP)
         close = QPushButton("إغلاق")
         close.setStyleSheet(WHITE_BUTTON)
         for b in (self.choose_button, close):
@@ -1404,22 +1427,17 @@ class ExpenseSearchDialog(QDialog):
                 self.keyword.text().strip())
 
     def _go(self, page: int) -> None:
-        counts = self.service.count_expenses(*self._args())
+        counts = self.counts(*self._args())
         self.pages = max(1, -(-counts["total"] // PAGE_SIZE))
         self.page = min(max(1, page), self.pages)
-        rows = self.service.list_expenses(*self._args(), page=self.page, page_size=PAGE_SIZE)
+        rows = self.rows(*self._args())
         self.table.set_rows(rows)
-        cols = [k for k, _t in ExpensesScreen.COLUMNS]
+        cols = [k for k, _t in self.COLUMNS]
         for r, row in enumerate(rows):
-            item = self.table.item(r, cols.index("status"))
-            if item is not None:
-                item.setForeground(QColor(OK_COLOR if row.get("status") == "posted" else DRAFT_COLOR))
-            item = self.table.item(r, cols.index("total_amount"))
-            if item is not None:
-                item.setForeground(QColor(EXPENSE_COLOR))
+            for key, color in self.colors(row).items():
+                self.table.item(r, cols.index(key)).setForeground(QColor(color))
         self.table.clearSelection()                                 # «اختيار» بيستنى لحد ما تدوس على صف
-        self.count.setText(f"{counts['total']:,} مصروف · مسودة {counts['drafts']:,} · مرحّل {counts['posted']:,} "
-                           f"({money(counts['posted_amount'])} جنيه) · صفحة {self.page} من {self.pages}")
+        self.count.setText(f"{self.summary(counts)} · صفحة {self.page} من {self.pages}")
         self.prev_button.setEnabled(self.page > 1)
         self.next_button.setEnabled(self.page < self.pages)
         self._sync_choose()
