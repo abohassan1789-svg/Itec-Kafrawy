@@ -87,7 +87,7 @@ def env(qapp, temp_db, monkeypatch):
         return sales.save_draft(None, {"invoice_date": day, "customer_id": customer, "warehouse_id": main,
                                        "currency_code": "EGP", "due_date": day + dt.timedelta(days=30),
                                        "lines": [{"item_id": cable, "qty": qty, "unit_price": price,
-                                                  "tax_code_id": tax}]} | extra, post=True)
+                                                  "tax_code_id": tax, "layer_cost": "50"}]} | extra, post=True)
 
     inv = {"A": invoice(D(2026, 2, 1), cust, "10", "100"), "B": invoice(D(2026, 2, 3), cust, "1", "500"),
            "U": invoice(D(2026, 2, 4), usd_cust, "10", "10", tax=vat0, currency_code="USD", fx_rate="48"),

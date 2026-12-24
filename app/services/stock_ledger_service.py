@@ -509,6 +509,9 @@ class StockLedgerService:
             raise BusinessError("نوع المخزون لازم «فاتورة» أو «بيان».")
         return self.layer_repository.layers(int(item_id), int(warehouse_id), stock_kind, on_date, ex=ex)
 
+    def last_purchase_cost(self, item_id: int, ex: Executor | None = None) -> Decimal | None:
+        return self.layer_repository.last_purchase_cost(int(item_id), ex=ex)
+
     def average_cost(self, item_id: int, stock_kind: str = "invoice", *, on_date: dt.date | None = None,
                      ex: Executor | None = None) -> Decimal:
         """متوسط التكلفة للعرض = قيمة النوع ÷ كميته (دلوقتي أو آخر يوم معيّن) — صفر لو مفيش حركة."""

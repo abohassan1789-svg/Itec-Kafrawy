@@ -176,7 +176,7 @@ def test_real_sale_in_secondary_unit_and_unpost(env):
     other = db.fetch_value("SELECT id FROM inv.units WHERE NOT is_default ORDER BY id LIMIT 1")
     db.execute("INSERT INTO inv.item_units (item_id, unit_id, factor) VALUES (%s,%s,12)", [env["item"], other])
     buy(env, 9, 30, 5, D1)
-    sid = env["sales"].save_draft(None, sales_data(env, [line(env, qty=2, price=1800, unit_id=other)], d=D2))
+    sid = env["sales"].save_draft(None, sales_data(env, [line(env, qty=2, price=1800, layer_cost=5, unit_id=other)], d=D2))
     assert svc.report(D1, D3)["rows"] == []
     env["sales"].post(sid)
     r = svc.report(D1, D3)

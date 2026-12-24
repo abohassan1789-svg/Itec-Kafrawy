@@ -30,7 +30,7 @@ from app.services.sales_invoice_service import SalesInvoiceService
 from app.services.sales_return_service import SalesReturnService, calculate
 from app.services.stock_ledger_service import NegativeStockError, StockLedgerService
 from app.ui.common import messages
-from tests.helpers import raw_close_year
+from tests.helpers import raw_close_year, with_costs
 
 D0, D1, D2, D3 = dt.date(2026, 2, 1), dt.date(2026, 3, 1), dt.date(2026, 3, 2), dt.date(2026, 3, 3)
 D_ = Decimal
@@ -108,7 +108,7 @@ def sell(env, lines, cust=None, d=D1, **kw):
                "currency_code": kw.pop("currency_code", "EGP"), "due_date": d + dt.timedelta(days=30),
                "lines": [{"item_id": it, "qty": q, "unit_price": p, "tax_code_id": env["vat14"]} for it, q, p in lines],
                **kw}
-    iid = env["sales"].save_draft(None, payload, post=True)
+    iid = env["sales"].save_draft(None, with_costs(env["sales"], payload), post=True)
     return iid, env["sales"].get_invoice(iid)["lines"]
 
 
@@ -316,9 +316,9 @@ def test_foreign_currency_at_invoice_rate_and_multi_currency_invoice(env):
         "invoice_date": D1, "customer_id": env["usd_cust"], "warehouse_id": env["main"], "currency_mode": "multi",
         "currency_code": "EGP", "due_date": D1,
         "lines": [{"item_id": env["item"], "qty": "2", "unit_price": "100", "currency_code": "USD", "fx_rate": "50",
-                   "tax_code_id": env["vat0"]},
+                   "tax_code_id": env["vat0"], "layer_cost": "1000"},
                   {"item_id": env["item2"], "qty": "3", "unit_price": "40", "currency_code": "EGP",
-                   "tax_code_id": env["vat14"]}]}, post=True)
+                   "tax_code_id": env["vat14"], "layer_cost": "20"}]}, post=True)
     ml = env["sales"].get_invoice(multi)["lines"]
     assert [r["id"] for r in s.returnable_invoices(env["usd_cust"], "invoice", "EGP")] == [multi]
     with pytest.raises(BusinessError, match="نفس العملة"):

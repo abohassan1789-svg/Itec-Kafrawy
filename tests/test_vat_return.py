@@ -15,6 +15,7 @@ from app.services.sales_return_service import SalesReturnService
 from app.services.vat_return_service import VatReturnService
 from tests import test_asset_disposals as assets
 from tests import test_fake_dispatches as dispatch
+from tests.helpers import with_costs
 from tests.test_asset_disposals import env as asset_env
 from tests.test_cost_differences import D0, D1, D2, D3, env, qapp
 from tests.test_expenses import data as expense_data, fund
@@ -27,6 +28,8 @@ def invoice(env, kind, lines, day=D0, post=True, **kw):
     data = dict(invoice_date=day, due_date=day, currency_code="EGP", warehouse_id=env["main"],
                 lines=lines, **party)
     data.update(kw)
+    if kind == "sales":
+        data = with_costs(env["sales"], data)
     return env[kind].save_draft(None, data, post=post)
 
 

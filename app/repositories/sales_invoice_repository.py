@@ -1,4 +1,4 @@
-"""SQL «فاتورة البيع / إذن الصرف» (``sales.sales_invoices`` + ``sales.sales_invoice_lines`` — سكريبت 0051).
+"""SQL «فاتورة البيع / إذن الصرف» (``sales.sales_invoices`` + ``sales.sales_invoice_lines`` — سكريبت 0051 + 0080).
 
 * القائمة **بفلتر فترة وصفحات** (index على ``invoice_date``) · رقم الفاتورة الكامل من الـ unique index.
 * الترحيل وإلغاؤه = تغيير ``status`` بس، والقاعدة بتصرف رقم INV جوه قفل العدّاد وبتتأكد من السنة والعميل والخزنة ومن
@@ -30,9 +30,10 @@ FIELDS = ("invoice_date", "customer_id", "customer_ref", "e_invoice_no", "stock_
           "employee_id", "currency_mode", "currency_code", "fx_rate", "discount_amount", "gross_amount",
           "line_discount", "net_amount", "vat_amount", "total_amount", "net_base", "vat_base", "total_base",
           "discount_base", "description")
-LINE_FIELDS = ("item_id", "warehouse_id", "unit_id", "factor", "qty", "unit_price", "discount_pct", "tax_code_id",
-               "tax_rate", "currency_code", "fx_rate", "gross_amount", "line_discount", "header_discount",
-               "net_amount", "vat_amount", "total_amount", "net_base", "vat_base", "total_base", "discount_base")
+LINE_FIELDS = ("item_id", "warehouse_id", "stock_kind", "layer_cost", "unit_id", "factor", "qty", "unit_price",
+               "discount_pct", "tax_code_id", "tax_rate", "currency_code", "fx_rate", "gross_amount", "line_discount",
+               "header_discount", "net_amount", "vat_amount", "total_amount", "net_base", "vat_base", "total_base",
+               "discount_base")
 
 _SELECT = f"""
     SELECT v.*, y.year_code, y.status AS year_status,

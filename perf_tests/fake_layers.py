@@ -11,13 +11,21 @@ from decimal import ROUND_HALF_UP, Decimal
 CENT = Decimal("0.01")
 
 
-def apply_script(tx) -> bool:
-    """سكريبت 0079 لو لسه مش على قاعدة الاختبار."""
+def apply_scripts(tx, first: int, last: int) -> None:
+    """السكريبتات من ``first`` لـ ``last`` اللي لسه مش على قاعدة الاختبار (جوه transaction بترجع)."""
     from app.config.paths import resource_root
 
+    done = tx.fetch_value("SELECT max(version) FROM core.schema_migrations")
+    for path in sorted((resource_root() / "app/database/migrations").glob("*.sql")):
+        if max(first, done + 1) <= int(path.name[:4]) <= last:
+            tx.execute(path.read_text(encoding="utf-8"))
+
+
+def apply_script(tx) -> bool:
+    """سكريبتات التكلفة المختارة (0079 + 0080) لو لسه مش على قاعدة الاختبار."""
     if tx.fetch_value("SELECT to_regclass('inv.stock_layers') IS NOT NULL"):
         return False
-    tx.execute((resource_root() / "app/database/migrations/0079_stock_layers.sql").read_text(encoding="utf-8"))
+    apply_scripts(tx, 79, 80)
     return True
 
 

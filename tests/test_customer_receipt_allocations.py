@@ -31,6 +31,7 @@ from app.services.sales_return_service import SalesReturnService
 from app.services.trial_balance_service import TrialBalanceService
 from app.services.voucher_service import VoucherService
 from app.ui.common import messages
+from tests.helpers import with_costs
 
 D0, D1, D2, D3 = dt.date(2026, 2, 1), dt.date(2026, 3, 1), dt.date(2026, 3, 5), dt.date(2026, 3, 20)
 D_ = Decimal
@@ -113,7 +114,7 @@ def sell(env, lines, cust=None, d=D1, post=True, **kw):
                "lines": rows, **kw}
     if payload.get("pay_kind") == "cash":
         payload.pop("due_date")
-    iid = env["sales"].save_draft(None, payload, post=post)
+    iid = env["sales"].save_draft(None, with_costs(env["sales"], payload), post=post)
     return iid, env["sales"].get_invoice(iid)["lines"]
 
 

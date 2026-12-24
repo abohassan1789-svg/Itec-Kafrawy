@@ -93,11 +93,12 @@ def buy(env, qty, price, d, it=None):
         "due_date": d, "lines": [{"item_id": it or env["item"], "qty": qty, "unit_price": price}]}, post=True)
 
 
-def sell(env, qty, d, it=None):
+def sell(env, qty, d, it=None, cost="100"):
     return env["sales"].save_draft(None, {
         "invoice_date": d, "customer_id": env["cust"], "warehouse_id": env["main"], "currency_code": "EGP",
         "due_date": d + dt.timedelta(days=30),
-        "lines": [{"item_id": it or env["item"], "qty": qty, "unit_price": "200", "tax_code_id": env["vat14"]}]},
+        "lines": [{"item_id": it or env["item"], "qty": qty, "unit_price": "200", "tax_code_id": env["vat14"],
+                   "layer_cost": cost}]},
         post=True)
 
 
@@ -113,6 +114,19 @@ def drift(env, doc, doc_id, *booked):
     for line_no, value in enumerate(booked, start=1):
         env["db"].execute("UPDATE inv.stock_movements SET booked_value = %s WHERE source_type = %s AND source_id = %s "
                           "AND line_no = %s", [value, doc, doc_id, line_no])
+
+
+def average_gap(env) -> int:
+    """بيانات من أيام المتوسط: 5 اتباعوا واتقيّدوا بـ 500 (متوسط 100)، وبعدها شراء بتاريخ قديم خلّى المتوسط 130
+    والبيع 650 ← فرق 150 مستني. (بالتكلفة المختارة الشراء القديم مابيغيّرش البيع، فالقيم بتتكتب زي ما كانت بتبقى.)"""
+    buy(env, "10", "100", D0)
+    inv = sell(env, "5", D2)
+    buy(env, "10", "160", D1)
+    assert pending(env) == {}
+    env["db"].execute("UPDATE inv.stock_movements SET value = -650, unit_cost = 130, kind_value_after = 1950, "
+                      "avg_cost_after = 130 WHERE source_type = 'sales_invoice' AND source_id = %s", [inv])
+    env["db"].execute("UPDATE inv.item_costs SET value = 1950, avg_cost = 130 WHERE item_id = %s", [env["item"]])
+    return inv
 
 
 def pending(env, **kw):
@@ -141,10 +155,8 @@ def account(env, key):
 
 # ---- الحكاية كاملة بفواتير حقيقية -----------------------------------------------------------
 def test_backdated_purchase_book_and_reconcile(env):
-    buy(env, "10", "100", D0)
-    inv = sell(env, "5", D2)                                     # 500 بالمتوسط 100
+    inv = average_gap(env)
     no = env["db"].fetch_value("SELECT invoice_no FROM sales.sales_invoices WHERE id = %s", [inv])
-    buy(env, "10", "160", D1)                                    # بتاريخ قبل البيع ← المتوسط 130 ← 650
     rows = env["service"].pending()
     assert [(r["source_no"], r["booked"], r["current"], r["diff"], r["party"]) for r in rows] == [
         (no, D_("500.00"), D_("650.00"), D_("150.00"), "شركة الأمل")]
@@ -179,9 +191,7 @@ def test_backdated_purchase_book_and_reconcile(env):
 def test_sales_return_takes_corrected_cost_after_booking(env):
     from app.repositories.sales_return_repository import _SOURCE_COST
 
-    buy(env, "10", "100", D0)
-    inv = sell(env, "5", D2)
-    buy(env, "10", "160", D1)
+    inv = average_gap(env)
     cost_sql = f"SELECT {_SOURCE_COST} FROM sales.sales_invoice_lines sl WHERE sl.invoice_id = %s"
     assert env["db"].fetch_value(cost_sql, [inv]) == D_("100")          # قبل القيد: تكلفة قيد الفاتورة
     book_all(env, D3)

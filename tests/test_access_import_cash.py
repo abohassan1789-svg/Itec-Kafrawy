@@ -36,7 +36,8 @@ def db(temp_db):
         "purchase": [{"id": 1, "inv_date": dt.datetime(2026, 1, 5), "party_id": 5, "op_type1": "أجل",
                       "kind": "فاتورة", "lines": [{"id": 1, "item_id": 10, "qty": 10, "unit_price": 100}]}],
         "sales": [{"id": 1, "inv_date": dt.datetime(2026, 1, 10), "party_id": 1, "op_type1": "أجل",
-                   "kind": "فاتورة", "lines": [{"id": 1, "item_id": 10, "qty": 5, "unit_price": 300}]}]})
+                   "kind": "فاتورة", "lines": [{"id": 1, "item_id": 10, "qty": 5, "unit_price": 300,
+                                                  "cost": 100}]}]})
     yield temp_db
     SESSION.clear()
 
@@ -100,7 +101,7 @@ def test_cash_head_fix_like_access(db):
         "purchase": [{"id": 9, "inv_date": dt.datetime(2026, 2, 1), "party_id": 5, "op_type1": "نقدى",
                       "kind": "بيان", "lines": [{"id": 9, "item_id": 10, "qty": 10, "unit_price": 100}]}],
         "sales": [{"id": 9, "inv_date": dt.datetime(2026, 2, 2), "party_id": 1, "op_type1": "نقدى",
-                   "kind": "بيان", "lines": [{"id": 9, "item_id": 10, "qty": 1, "unit_price": 150}]}]})
+                   "kind": "بيان", "lines": [{"id": 9, "item_id": 10, "qty": 1, "unit_price": 150, "cost": 100}]}]})
     sup = db.fetch_value("SELECT id FROM party.suppliers WHERE access_id = 5")
     cust = db.fetch_value("SELECT id FROM party.customers WHERE access_id = 1")
     before_s = balance(db, "suppliers", "supplier_id", sup)

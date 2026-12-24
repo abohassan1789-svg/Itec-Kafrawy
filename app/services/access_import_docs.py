@@ -1,11 +1,13 @@
 """نقل مستندات الأكسس (المرحلة 11 — قرارات المستخدم 2026-12-10: «كل الحركات من 2024» · «زي الأكسس بالظبط من غير
 ضريبة» · التواريخ الغلط (2028–2031) ← نفس اليوم والشهر في 2026 · إقفال 2024 و2025 بعد النقل).
 
-المستندات بتتنقل **بالترتيب الزمني كلها مع بعض** (عشان المتوسط المرجّح يطلع صح): في نفس اليوم المشتريات ←
+المستندات بتتنقل **بالترتيب الزمني كلها مع بعض** (عشان الشراء يدخل قبل البيع منه): في نفس اليوم المشتريات ←
 مرتجع المبيعات ← المبيعات ← مرتجع المشتريات، وكل مستند **من خلال خدمته** (مسودة + ترحيل = نفس القيد وحركة المخزون
 اللي الشاشة بتعملها) في transaction لوحده بيتعلّم بـ ``access_id`` ← لو النقل وقف أو اتشغّل تاني بيكمّل من مكانه.
 
 * **من غير ضريبة**: السطور من غير كود ضريبة و«الأسعار شاملة» مقفولة ← الإجمالي = مجموع الأصناف زي الأكسس.
+* **تكلفة كل سطر بيع من الأكسس نفسه** (``price5``) — زي ما هي؛ مطابقتها مع أسعار الشراء والمرتجعات في المرحلة 6 من
+  خطة البيع بسعر التكلفة المختار.
 * **نوع المخزون على السطر في الأكسس** (فاتورة / بيان) ← مستند لكل نوع (``access_id`` + ``stock_kind``).
 * السطر بسعر سالب (خصم) ← «خصم الفاتورة» · السطر بكمية صفر أو سالبة ← بيتشال ويتكتب في التقرير ·
   مستند مجموعه صفر أو سالب ← مابيتنقلش ويتكتب في التقرير.
@@ -74,7 +76,8 @@ def read_access_docs(path: str) -> dict[str, list[dict[str, Any]]]:
             "sales": docs("SELECT id, inv_date, cus_id, op_type1, type124, YADNUMBER, NumberDak, Empid, notes "
                           "FROM sallesHead", {"cus_id": "party_id", "type124": "kind", "YADNUMBER": "project",
                                               "NumberDak": "e_invoice", "Empid": "employee"},
-                          "SELECT id, inv_id, item_id, quantity, price, type123 FROM Sallesdata", lines_cols),
+                          "SELECT id, inv_id, item_id, quantity, price, price5, type123 FROM Sallesdata",
+                          {**lines_cols, "price5": "cost"}),
             "sales_return": docs("SELECT id, inv_date, cus_id, op_type1, type123, YADNUMBER, notes "
                                  "FROM sallesHead1", {"cus_id": "party_id", "type123": "kind",
                                                       "YADNUMBER": "project"},
@@ -200,7 +203,10 @@ class AccessDocsImport:
             if price < 0:
                 discounts[line_kind] += money(-price * qty)
                 continue
-            groups[line_kind].append({"item_id": item, "qty": str(qty), "unit_price": str(price)})
+            row = {"item_id": item, "qty": str(qty), "unit_price": str(price)}
+            if kind == "sales" and ln.get("cost") is not None:
+                row["layer_cost"] = Decimal(str(ln["cost"])).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+            groups[line_kind].append(row)
         if not groups:
             report.not_imported.append(f"{ref} (مفيش أصناف)")
             return []

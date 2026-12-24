@@ -135,14 +135,17 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 - [x] **القياس** (`erp_perf_test` جوه ROLLBACK، نفس حالة الجدول للطريقتين، بالمللي: المتوسط ← المختارة بـ 100 سعر للصنف): بيع النهارده لصنف عادي 7 ← 20 · لأكتر صنف حركة (4,980) 309 ← 342 · فاتورة 50 صنف 527 ← 303 (الرقمين بيتذبذبوا: جولة تانية 270 ← 407) · بيع بتاريخ 2022 لأكتر صنف حركة 2,639 ← 2,260 · القايمة 0.8.
 - [x] **الاختبارات الواقعة** (متوقّعة لحد المرحلتين 3 و5): 310 من 1,945، [كشفهم بالاسم والسبب](2026-12-24-chosen-cost-stage2-failing-tests.md). مفيش غلط في المحرك: لما التكلفة اتملت لوحدها نجح 299، والـ 11 الباقيين بيختبروا حساب المتوسط نفسه ولازم يتكتبوا من جديد في مراحلهم.
 
-### المرحلة 3: فاتورة البيع (من غير شاشة)
+### المرحلة 3: فاتورة البيع (من غير شاشة) ✅ 2026-12-24 (على فرع الشغل)
 
 **Files:** Create `0080_sales_line_cost.sql` · Modify `sales_invoice_service.py`, `sales_invoice_repository.py`, `fake_dispatch_service.py` · Test `tests/test_sales_invoices.py`
 
 **Interfaces — Produces:** `sales.sales_invoice_lines.stock_kind varchar(10) NOT NULL` (القديم = نوع فاتورته) و`layer_cost numeric(18,6)` (القديم فاضي) · سطر `save_draft` بياخد `"stock_kind"` و`"layer_cost"` · `SalesInvoiceService.cost_layers(item_id, warehouse_id, stock_kind, invoice_date) -> list[dict]` بصلاحية التسجيل (ق3).
 
-- [ ] اختبارات: `test_post_books_chosen_cost` (قيد تكلفة المبيعات 1,000 والمخزون −1,000) · `test_draft_without_cost_saves_but_post_asks_for_it` · `test_two_lines_same_cost_are_summed` · `test_layer_sold_by_other_device_blocks_post_and_keeps_draft` · `test_box_unit_checks_base_quantity` (معامل 12) · `test_statement_goods_on_invoice_line` (ق1) · `test_fake_dispatch_converted_invoice_needs_cost` · `test_cost_list_visible_without_profit_permission` · `test_over_balance_needs_negative_permission` · `test_no_stock_item_offers_last_purchase_cost_with_permission`.
-- [ ] يفشلوا ← تنفيذ ← `pytest tests/test_sales_invoices.py` ينجح ← commit.
+- [x] اختبارات: `test_post_books_chosen_cost` (قيد تكلفة المبيعات 1,000 والمخزون −1,000) · `test_draft_without_cost_saves_but_post_asks_for_it` · `test_two_lines_same_cost_are_summed` · `test_layer_sold_by_other_device_blocks_post_and_keeps_draft` · `test_box_unit_checks_base_quantity` (معامل 12) · `test_statement_goods_on_invoice_line` (ق1) · `test_fake_dispatch_converted_invoice_needs_cost` · `test_cost_list_visible_without_profit_permission` · `test_over_balance_needs_negative_permission` · `test_no_stock_item_offers_last_purchase_cost_with_permission`.
+- [x] يفشلوا ← تنفيذ ← `pytest tests/test_sales_invoices.py` ينجح ← commit.
+- [x] اللي اتعمل زيادة عن البنود: `sales_invoices_stock_cost_trg` في القاعدة بيتأكد وقت الترحيل إن حركة كل سطر بنوعه وسعره · `StockLedgerService.last_purchase_cost(item_id)` · `price5` بيتقري من الأكسس ويتحط على سطر البيع (المطابقة لسه في المرحلة 6) · شاشة البيع بتحتفظ بـ `stock_kind` و`layer_cost` لما مسودة تتفتح وتتحفظ، من غير أي خانة جديدة.
+- [x] **القياس** (`perf_tests/check_sale_cost.py`، `erp_perf_test` جوه ROLLBACK، بالمللي: المتوسط ← المختارة بـ 100 سعر للصنف، جولتين): حفظ وترحيل سطر لصنف عادي 30 ← 65 و91 ← 100 · سطر لأكتر صنف حركة (4,980) 412 ← 365 و452 ← 421 · 50 سطر 321 ← 452 و539 ← 575 · مراجعة الشاشة لـ 50 سطر 44 ← 52 و116 ← 91 · قايمة «سعر التكلفة» لصنف عليه 100 سعر أقل من 1، وبتاريخ 2022 حوالي 28 لـ 41.
+- [x] **الاختبارات الواقعة:** 84 من 1,960، ومفيش فيهم حاجة مستنية فاتورة البيع. لما التكلفة اتملت لوحدها (إضافة مؤقتة برّه المشروع) نجح 82، والاتنين الباقيين بيتكتبوا من جديد في 5ب و9: [الكشف](2026-12-24-chosen-cost-stage2-failing-tests.md).
 
 ### المرحلة 4: نماذج شاشة البيع
 
@@ -157,6 +160,7 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 
 **5أ. مرتجع البيع** — `0081_sales_return_line_kind.sql` · `sales_return_service.py`, `sales_return_repository.py` · `tests/test_sales_returns.py`
 - [ ] المربوط بفاتورة بيرجع لنفس تكلفة سطرها ونوع بضاعته. من غير فاتورة: المستخدم يختار من تكاليف الصنف (ومنها اللي رصيدها صفر)، والسعر إجباري.
+- [ ] من مراجعة المرحلة 3: المرتجع لسه بيفترض إن كل سطور الفاتورة بنوع الفاتورة، فسطر «بيان» على فاتورة «فاتورة» بيرجع دلوقتي لرصيد «فاتورة» غلط. الأماكن: `StockLine(..., v["stock_kind"])` في `sales_return_service.py`، و`v.stock_kind` في `invoice_lines_for`. مقارنة نوع الفاتورة بنوع المرتجع في الـ trigger ‏(0053) تفضل لأنها للضريبة. و`_SOURCE_COST` (القيمة ÷ الكمية) ممكن يختلف عن الطبقة بقروش التقريب، فالمربوط ياخد `layer_cost` السطر.
 - [ ] اختبارات: `test_linked_return_goes_back_to_same_layer` (رصيد 100 يرجع من 0 لـ 2 ويظهر في القايمة تاني) · `test_free_return_requires_cost`.
 
 **5ب. مرتجع المشتريات** — `purchase_return_service.py` · `tests/test_purchase_returns.py`
@@ -178,7 +182,7 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 
 بيتجرّب بـ `Review1/ITEC6 (25.06.2026).accdb` (نسخة مؤقتة منه، قراية بس) على نسخة مؤقتة من DBITEC، وبتتمسح بعدها.
 
-- [ ] نقل `price5` لكل سطر بيع ومرتجع، ونوع كل سطر على السطر نفسه (الفاتورة المختلطة تبقى مستند واحد بدل اتنين).
+- [ ] (`price5` لسطر البيع بيتنقل زي ما هو من المرحلة 3، وسطر من غيره بيوقف النقل.) نقل `price5` لكل سطر بيع ومرتجع، ونوع كل سطر على السطر نفسه (الفاتورة المختلطة تبقى مستند واحد بدل اتنين).
 - [ ] مطابقة السعر: نفس تكلفة الشراء ← طبقتها · الفرق أقل من قرش ← أقرب تكلفة · سطر الشراء اللي عليه خصم ← السعر يتحوّل للتكلفة بعد الخصم · مفيش أي سعر ← يتكتب في الكشف. السالب مسموح للنقل بس.
 - [ ] `reset_movements --db <name> [--apply]`: من غير `--apply` بيعرض بس إيه اللي هيتمسح وإيه اللي هيفضل بالعدد. المسح transaction واحدة، وبعدها فحص كل الـ FK. بيرفض DBITEC من غير نسخة احتياطية من نفس اليوم.
 - [ ] الترتيب: مسح ← نقل المستندات والسندات والمصروفات والشيكات والجرد ← قيود التصحيح ← إقفال 2024 ثم 2025.
@@ -192,6 +196,7 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 **Interfaces — Produces:** `CostCombo(QComboBox)`: `load(layers: list[dict], unit_name: str)` · `cost() -> Decimal | None` · `available() -> Decimal`. النص «100.00 — الرصيد 5 قطعة»، ولو سعرين متساويين في رقمين عشريين بيظهروا بكل الكسور.
 
 - [ ] بالنموذج اللي المستخدم اختاره في المرحلة 4. ترتيب الخانات: الصنف ← نوع البضاعة ← سعر التكلفة ← سعر البيع ← الكمية. لو فيه سعر واحد بس بيتختار لوحده.
+- [ ] من مراجعة المرحلة 3: تغيير نوع الفاتورة دلوقتي بيرجّع كل السطور لنوعها ويفضّي تكلفتها (`_on_kind`) لحد خانة السطر · «تكرار الفاتورة» بينسخ التكلفة وممكن رصيدها يكون خلص · تعديل سطر من تحت بيفضّي تكلفته · نص «المتوسط» في «إضافة صنف» وعنوان الشاشة.
 - [ ] اختبارات: `test_combo_lists_only_stocked_costs` · `test_changing_kind_or_warehouse_reloads_costs` · `test_quantity_over_layer_shows_message` · `test_multi_pick_leaves_cost_empty_when_many` (اختيار أكتر من صنف: السطر اللي ليه كذا سعر يتعلّم لحد ما يتختار).
 - [ ] تنفيذ ← لقطة 1366×768 ← قياس فتح الشاشة وتحميل القايمة على `erp_perf_test` ← commit ← **وقوف**.
 
@@ -207,6 +212,7 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 
 - [ ] قيمة المخزن الواحد = مجموع طبقاته (مش الكمية × متوسط الشركة). تقييم المخزون يعرض سطور التكاليف تحت الصنف. كشف «التكاليف اللي رصيدها بالسالب».
 - [ ] شاشة «فروق التكلفة»: اللي بيفضل يظهر فيها قروش التقريب لو مستند اتسجّل بتاريخ قديم. تتراجع مع المستخدم تفضل ولا لأ.
+- [ ] من مراجعة المرحلة 3: فلتر وعمود «فاتورة / بيان» في تقرير المبيعات بنوع الفاتورة (الضريبة) مش نوع البضاعة. يتراجع مع المستخدم يتضاف عمود لنوع البضاعة ولا لأ. وسكريبتات `perf_tests/` اللي بتبيع بالخدمة (`gen_data` · `bench` · `concurrency_docs` · `check_sale_lock` · `check_backdated` · `check_stock_docs` · `fix_numbering`) لازم تبعت `layer_cost` لما قاعدة الاختبار تترقّى لـ 80.
 - [ ] اختبار `test_warehouse_values_add_up_to_company_value`: مجموع المخازن = قيمة الشركة = حساب المخزون في الأستاذ.
 - [ ] ربحية أمر التوريد وقائمة الدخل ولوحة المؤشرات بتقرا من القيود: `test_project_profit_uses_chosen_cost` من غير تعديل كود متوقّع.
 - [ ] قياس على `erp_perf_test` قبل وبعد ← كل الاختبارات ← commit ← وقوف.

@@ -28,7 +28,7 @@ from app.services.sales_return_service import SalesReturnService
 from app.services.stock_transfer_service import StockTransferService
 from app.services.user_prefs_service import UserPrefsService
 from app.ui.common import messages
-from tests.helpers import check_custom_plans, check_lines_report
+from tests.helpers import check_custom_plans, check_lines_report, with_costs
 
 Y0, Y1 = dt.date(2026, 1, 1), dt.date(2026, 12, 31)
 D_ = Decimal
@@ -96,9 +96,9 @@ def env(qapp, temp_db, monkeypatch):
         return {"item_id": it, "qty": qty, "unit_price": price, "tax_code_id": vat14} | kw
 
     def invoice(day, customer, lines, post=True, **extra):
-        return sales.save_draft(None, {"invoice_date": day, "customer_id": customer, "warehouse_id": main,
-                                       "currency_code": "EGP", "due_date": day + dt.timedelta(days=30),
-                                       "lines": lines} | extra, post=post)
+        return sales.save_draft(None, with_costs(sales, {
+            "invoice_date": day, "customer_id": customer, "warehouse_id": main, "currency_code": "EGP",
+            "due_date": day + dt.timedelta(days=30), "lines": lines} | extra), post=post)
 
     inv = {}
     inv["OLD"] = invoice(D(2025, 12, 20), cust, [line(lamp, "1", "10")])

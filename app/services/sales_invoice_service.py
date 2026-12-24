@@ -1,4 +1,4 @@
-"""«فاتورة البيع / إذن الصرف» — المرحلة 8، النموذج 1 (اختيار المستخدم 2026-11-28 — سكريبت 0051).
+"""«فاتورة البيع / إذن الصرف» — المرحلة 8، النموذج 1 (اختيار المستخدم 2026-11-28 — سكريبت 0051 + 0080).
 
 «زي فاتورة الشراء وعكسها» (``purchase_invoice_service``):
 
@@ -6,16 +6,19 @@
   الرأس · **المخزن الوهمي ممنوع** · الصنف الخدمي من غير مخزن ومن غير تكلفة.
 * **السعر الافتراضي** = «سعر البيع» من الصنف × معامل الوحدة ÷ سعر الصرف (لو الصنف مالوش سعر ← آخر سعر للعميل ده)
   ويتعدّل · البيع بأقل من التكلفة ⚠ تنبيه بس.
+* **سعر التكلفة المختار زي الأكسس** (0080 — طلب المستخدم 2026-12-24): كل سطر عليه «نوع البضاعة» (فاتورة / بيان —
+  الافتراضي نوع الفاتورة · ض.ق.م على نوع الفاتورة نفسها) و«سعر التكلفة» للوحدة الأساسية (``cost_layers`` = الأسعار
+  اللي عليها رصيد — لكل اللي بيسجّل، من غير صلاحية الربح). المسودة تتحفظ من غيره والترحيل بيطلبه.
 * **«ترحيل»** (أو حفظ + ترحيل في نفس الـ transaction) ← القاعدة بتصرف ``INV-2026-00001`` أول مرة بس، و**دفتر
-  المخزون** بيطلّع كل صنف مخزني **بالمتوسط المرجّح** (جوه قفل الصنف — البيع أكتر من المتاح ممنوع إلا بصلاحية «من
-  غير رصيد»)، و**محرك الترحيل** بيعمل **قيد واحد**: مدين العميل بالإجمالي · مدين «خصم مسموح به» بالخصم قبل الضريبة ·
+  المخزون** بيطلّع كل صنف مخزني **بسعر التكلفة اللي على سطره** (جوه قفل الصنف — أكتر من رصيد السعر ده ممنوع إلا
+  بصلاحية «من غير رصيد»)، و**محرك الترحيل** بيعمل **قيد واحد**: مدين العميل بالإجمالي · مدين «خصم مسموح به» بالخصم قبل الضريبة ·
   دائن المبيعات (من نوع الصنف — الخدمي من غير حساب مبيعات على نوعه ← «إيراد الخدمات») بالإجمالي قبل الخصم · دائن
   ض.ق.م مخرجات · مدين تكلفة المبيعات / دائن المخزون بتكلفة الحركات. «نقدي» = **قيد قبض لوحده** مع الفاتورة.
 * **حد الائتمان** (وقت الترحيل وجوه قفل صف العميل): (رصيد العميل بالجنيه + الفاتورة الآجلة) > الحد ← ممنوع إلا
   بصلاحية «تجاوز حد الائتمان» · الحد صفر = مفيش حد · النقدي مابيتحسبش · «عميل نقدي» نقدي بس.
 * **العملات:** «عملة واحدة» (عملة العميل بسعرها بتاريخ الفاتورة ويتعدّل) أو «متعدد العملات» (كل سطر بعملته) — دين
   العميل **سطر مدين لكل (عملة + سعر)** ومعاه العملة والسعر والمبلغ بالعملة.
-* ``review`` = المراجعة قبل الترحيل (✔ / ✖ / ⚠ / ℹ) + المتاح + حد الائتمان + القيد المتوقع (التكلفة بالمتوسط دلوقتي) +
+* ``review`` = المراجعة قبل الترحيل (✔ / ✖ / ⚠ / ℹ) + المتاح + حد الائتمان + القيد المتوقع (بالتكلفة المختارة) +
   **التكلفة والربح بصلاحية «إظهار التكلفة والربح»** (المرحّلة: التكلفة اللي اتجمّدت على الحركة).
 * «إلغاء الترحيل» بالصلاحية في السنة المفتوحة: الحركات والقيدين بيتمسحوا والفاتورة ترجع مسودة **برقمها** ·
   الرقم الإلكتروني يتكتب حتى بعد الترحيل.
@@ -51,7 +54,7 @@ from app.services.purchase_invoice_service import (
     fmt_rate,
     parse_number,
 )
-from app.services.stock_ledger_service import KINDS, StockLedgerService, StockLine, fmt_qty
+from app.services.stock_ledger_service import KINDS, MAX_COST, StockLedgerService, StockLine, fmt_qty
 
 PAGE_SIZE = 50
 ZERO = Decimal("0")
@@ -62,6 +65,7 @@ DOC_TYPE = "sales_invoice"               # القيد (acc.posting_doc_types) + 
 RECEIPT_DOC = "sales_receipt"            # قيد القبض النقدي
 ENTITY, ENTITY_LABEL = "sales.sales_invoices", "فاتورة بيع"
 PERM = "sales.sales_invoices"
+NO_COST = "اختر سعر التكلفة"
 
 
 def invoice_label(row: dict[str, Any]) -> str:
@@ -216,6 +220,19 @@ class SalesInvoiceService:
                 "sale_price": item.get("sale_price"),
                 "avg": self.ledger.average_cost(int(item_id), kind) if self.can_show_cost() else None}
 
+    def cost_layers(self, item_id: int, warehouse_id: int, stock_kind: str,
+                    invoice_date: dt.date) -> list[dict[str, Any]]:
+        """قايمة «سعر التكلفة» ``[{"cost", "qty"}]``: الأسعار اللي عليها رصيد بتاريخ الفاتورة، من الأرخص للأغلى — لأي حد
+        بيسجّل الفاتورة (قرار ق3، من غير صلاحية الربح). مفيش رصيد خالص ← اللي معاه «من غير رصيد» بيظهرله آخر سعر
+        شراء للصنف برصيد صفر."""
+        if not SESSION.can(f"{self.PERM}.edit"):
+            PermissionService.require(f"{self.PERM}.create")
+        rows = self.ledger.layers(int(item_id), int(warehouse_id), stock_kind, invoice_date)
+        if not rows and self.can_negative():
+            last = self.ledger.last_purchase_cost(int(item_id))
+            rows = [] if last is None else [{"cost": last, "qty": ZERO}]
+        return rows
+
     def customer_balance(self, customer_id: int) -> dict[str, Any]:
         cid = int(customer_id)
         return {"base": self.repository.customer_balance(cid),
@@ -332,6 +349,7 @@ class SalesInvoiceService:
                 item = items[item_id]
                 label = f"سطر {n} ({item['code']} {item['name']})"
                 warehouse_id = self._line_warehouse(label, item, r, header, whs)
+                stock_kind, layer_cost = self._line_stock(label, item, r, header)
                 unit_id = self._id(r.get("unit_id")) or int(item["unit_id"])
                 factor = ONE if unit_id == int(item["unit_id"]) else units.get(item_id, {}).get(unit_id)
                 if factor is None:
@@ -365,9 +383,10 @@ class SalesInvoiceService:
                 if errors is not None:
                     errors[n] = str(exc).split(": ", 1)[-1]
                 continue
-            out.append({"item_id": item_id, "warehouse_id": warehouse_id, "unit_id": unit_id, "factor": factor,
-                        "qty": qty, "unit_price": price, "discount_pct": pct, "tax_code_id": tax_id,
-                        "tax_rate": tax_rate, "currency_code": currency, "fx_rate": rate, "item": item,
+            out.append({"item_id": item_id, "warehouse_id": warehouse_id, "stock_kind": stock_kind,
+                        "layer_cost": layer_cost, "unit_id": unit_id, "factor": factor, "qty": qty,
+                        "unit_price": price, "discount_pct": pct, "tax_code_id": tax_id, "tax_rate": tax_rate,
+                        "currency_code": currency, "fx_rate": rate, "item": item,
                         "is_service": bool(item["is_service"]), "category_id": item["category_id"], "line": n})
         if strict and not out:
             raise BusinessError("ضيف صنف واحد على الأقل للفاتورة.")
@@ -385,6 +404,18 @@ class SalesInvoiceService:
             raise BusinessError(f"{label}: المخزن «{whs[warehouse_id]['name_ar']}» وهمي — البيع منه في "
                                 "«الصرف الوهمي» (اختار مخزن حقيقي).")
         return warehouse_id
+
+    def _line_stock(self, label: str, item: dict[str, Any], row: dict[str, Any],
+                    header: dict[str, Any]) -> tuple[str, Decimal | None]:
+        """(نوع البضاعة · سعر التكلفة للوحدة الأساسية): النوع الافتراضي نوع الفاتورة · التكلفة ``None`` لحد ما تتختار ·
+        الخدمي مالوش تكلفة."""
+        kind = row.get("stock_kind") or header["stock_kind"]
+        if kind not in KINDS:
+            raise BusinessError(f"{label}: نوع البضاعة لازم «فاتورة» أو «بيان».")
+        cost = row.get("layer_cost")
+        if item["is_service"] or cost in (None, ""):
+            return kind, None
+        return kind, parse_number(cost, f"{label} — سعر التكلفة", maximum=MAX_COST)
 
     def _compute(self, header: dict[str, Any], lines: list[dict[str, Any]]) -> dict[str, Any]:
         calc = calculate(lines, discount_amount=header["discount_amount"],
@@ -423,7 +454,7 @@ class SalesInvoiceService:
 
     def _posting_lines(self, header: dict[str, Any], lines: list[dict[str, Any]],
                        costs: list[tuple[int | None, Decimal]]) -> list[PostingLine]:
-        """``costs`` = [(نوع الصنف، التكلفة بالجنيه)] لكل حركة مخزون (من الدفتر وقت الترحيل أو بالمتوسط للمعاينة)."""
+        """``costs`` = [(نوع الصنف، التكلفة بالجنيه)] لكل حركة مخزون (من الدفتر وقت الترحيل أو من السعر المختار للمعاينة)."""
         base = self.repository.base_currency()
         party = ("customer", int(header["customer_id"]))
         cache: dict[Any, bool] = {}
@@ -475,8 +506,8 @@ class SalesInvoiceService:
     # ---- المراجعة قبل الترحيل -----------------------------------------------------
     def review(self, data: dict[str, Any], invoice_id: int | None = None) -> dict[str, Any]:
         """المراجعة (من غير كتابة): ``checks`` = [(ok / no / warn / info، النص)] · ``lines`` = غلط / تنبيه كل سطر ·
-        ``stock`` = المتاح قبل / بعد لكل (صنف + مخزن) · ``entry`` / ``receipt`` = القيدين · ``customer`` = رصيده
-        وحده · ``profit`` = التكلفة والربح لكل سطر (بالصلاحية بس) · ``calc`` · ``ready`` = مفيش ✖."""
+        ``stock`` = الرصيد قبل / بعد لكل (صنف + مخزن + نوع + سعر تكلفة) · ``entry`` / ``receipt`` = القيدين · ``customer`` = رصيده
+        وحده · ``profit`` = التكلفة والربح لكل سطر (بالصلاحية بس، ولما كل السطور يبقى عليها تكلفة) · ``calc`` · ``ready`` = مفيش ✖."""
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": {}, "stock": [], "entry": None, "receipt": None,
                                "customer": None, "profit": None, "calc": None, "ready": False}
@@ -516,9 +547,8 @@ class SalesInvoiceService:
         base = self.repository.base_currency()
         kind = header["stock_kind"]
 
-        # التكلفة (المرحّلة = اللي اتجمّد على الحركات · غير كده = المتوسط دلوقتي) + المتاح.
+        # التكلفة (المرحّلة = اللي اتجمّد على الحركات · غير كده = الكمية × السعر المختار) + رصيد السعر.
         moved = self.repository.movements(int(invoice_id)) if posted else []
-        avgs: dict[int, Decimal] = {}
         costs: list[tuple[int | None, Decimal]] = []
         line_cost: dict[int, Decimal] = {}
         stock_lines = [ln for ln in calc["lines"] if not ln["is_service"]]
@@ -527,26 +557,33 @@ class SalesInvoiceService:
                 mv = next((m for m in moved if int(m["line_no"]) == n), None)
                 cost = -Decimal(mv["booked_value"]) if mv else ZERO
             else:
-                if ln["item_id"] not in avgs:
-                    avgs[ln["item_id"]] = self.ledger.average_cost(ln["item_id"], kind)
-                cost = _r2(Decimal(ln["base_qty"]) * avgs[ln["item_id"]])
+                cost = _r2(Decimal(ln["base_qty"]) * (ln["layer_cost"] or ZERO))
             line_cost[ln["line"]] = cost
             costs.append((ln.get("category_id"), cost))
         if not posted:
-            need: dict[tuple[int, int], dict[str, Any]] = {}
+            need: dict[tuple[int, int, str, Decimal], dict[str, Any]] = {}
             for ln in stock_lines:
-                key = (ln["item_id"], ln["warehouse_id"])
+                if ln["layer_cost"] is None:
+                    out["lines"][ln["line"]] = ("no", NO_COST)
+                    continue
+                key = (ln["item_id"], ln["warehouse_id"], ln["stock_kind"], ln["layer_cost"])
                 m = need.setdefault(key, {"item_id": ln["item_id"], "warehouse_id": ln["warehouse_id"],
+                                          "stock_kind": ln["stock_kind"], "cost": ln["layer_cost"],
                                           "item_code": ln["item"]["code"], "item_name": ln["item"]["name"],
                                           "unit_name": ln["item"]["unit_name"], "qty": ZERO, "lines": []})
                 m["qty"] += Decimal(ln["base_qty"])
                 m["lines"].append(ln["line"])
             negative = self.can_negative()
-            for m in need.values():
-                have = self.ledger.available(m["item_id"], m["warehouse_id"], kind)
+            balances: dict[tuple[int, int, str], dict[Decimal, Decimal]] = {}
+            for (*place, cost), m in need.items():
+                if tuple(place) not in balances:
+                    balances[tuple(place)] = {r["cost"]: r["qty"] for r in
+                                              self.ledger.layers(*place, on_date=header["invoice_date"])}
+                have = balances[tuple(place)].get(cost, ZERO)
                 out["stock"].append({**m, "qty_before": have, "qty_after": have - m["qty"]})
                 if m["qty"] > have:
-                    short = f"المتاح {fmt_qty(have)} {m['unit_name']} بس (مطلوب {fmt_qty(m['qty'])})"
+                    short = (f"المتاح بسعر التكلفة {fmt_qty(cost)}: {fmt_qty(have)} {m['unit_name']} بس "
+                             f"(مطلوب {fmt_qty(m['qty'])})")
                     mark = ("warn", short + " — هيتباع من غير رصيد بالصلاحية") if negative else (
                         "no", short + " — البيع أكتر من المتاح محتاج صلاحية «من غير رصيد»")
                     for n in m["lines"]:
@@ -567,7 +604,7 @@ class SalesInvoiceService:
             code = ln["item"]["code"] if ln else ""
             checks.append((out["lines"][n][0], f"سطر {n}" + (f" ({code})" if code else "") +
                            f": {out['lines'][n][1]}"))
-        if show_cost:
+        if show_cost and (posted or all(ln["layer_cost"] is not None for ln in stock_lines)):
             total_cost = sum((r["cost"] for r in profit_rows), ZERO)
             out["profit"] = {"lines": {r["line"]: r for r in profit_rows}, "cost": total_cost,
                              "revenue": calc["net_base"], "profit": calc["net_base"] - total_cost,
@@ -581,9 +618,13 @@ class SalesInvoiceService:
             checks.append(("info", f"العملة {header['currency_code']} بسعر {fmt_rate(header['fx_rate'])} — "
                                    f"القيد بالجنيه ({fmt(calc['total_base'])})"))
         if kind == "statement":
-            checks.append(("info", "«بيان»: من غير ض.ق.م، والبضاعة بتطلع من رصيد «بيان»"))
+            checks.append(("info", "«بيان»: من غير ض.ق.م"))
         elif not header["e_invoice_no"]:
             checks.append(("info", "الرقم الإلكتروني فاضي — يتكتب بعدين حتى بعد الترحيل"))
+        for ln in stock_lines:
+            if ln["stock_kind"] != kind:
+                checks.append(("info", f"سطر {ln['line']} ({ln['item']['code']}): البضاعة من رصيد "
+                                       f"«{KINDS[ln['stock_kind']]}»، والضريبة على نوع الفاتورة «{KINDS[kind]}»"))
         if header["pay_kind"] == "credit":
             checks.append(("info", f"آجل — الاستحقاق {header['due_date']:%d/%m/%Y}"))
         else:
@@ -680,8 +721,11 @@ class SalesInvoiceService:
 
     def _post(self, tx: Executor, invoice_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """حد الائتمان ← الحالة ← مرحّلة (القاعدة بتصرف الرقم) ← حركات دفتر المخزون بالمتوسط ← القيد الواحد بالتكلفة
+        """حد الائتمان ← الحالة ← مرحّلة (القاعدة بتصرف الرقم) ← حركات دفتر المخزون بالتكلفة المختارة ← القيد الواحد بالتكلفة
         (+ قيد القبض) — في نفس الـ transaction."""
+        for ln in before["lines"]:
+            if not ln["is_service"] and ln["layer_cost"] is None:
+                raise BusinessError(f"سطر {ln['line_no']} ({ln['item_code']} {ln['item_name']}): {NO_COST}.")
         self._check_credit(tx, before)
         updated = self.repository.set_status(invoice_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
@@ -693,7 +737,8 @@ class SalesInvoiceService:
             moved = self.ledger.post(tx, doc_type=self.DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"],
                                      movement_date=v["invoice_date"],
                                      lines=[StockLine(ln["item_id"], ln["warehouse_id"], -Decimal(ln["base_qty"]),
-                                                      v["stock_kind"]) for ln in stock_lines],
+                                                      ln["stock_kind"], unit_cost=ln["layer_cost"])
+                                            for ln in stock_lines],
                                      allow_negative=self.can_negative())
             by_no = {int(m["line_no"]): -Decimal(m["booked_value"]) for m in moved}
             costs = [(ln["category_id"], by_no.get(n, ZERO)) for n, ln in enumerate(stock_lines, start=1)]
@@ -721,8 +766,8 @@ class SalesInvoiceService:
         if post:
             PermissionService.require(f"{self.PERM}.post")
         header, calc = self._clean(data)
-        lines = [{k: ln[k] for k in ("item_id", "warehouse_id", "unit_id", "factor", "qty", "unit_price",
-                                     "discount_pct", "tax_code_id", "tax_rate", "currency_code", "fx_rate",
+        lines = [{k: ln[k] for k in ("item_id", "warehouse_id", "stock_kind", "layer_cost", "unit_id", "factor", "qty",
+                                     "unit_price", "discount_pct", "tax_code_id", "tax_rate", "currency_code", "fx_rate",
                                      "gross_amount", "line_discount", "header_discount", "net_amount",
                                      "vat_amount", "total_amount", "net_base", "vat_base", "total_base",
                                      "discount_base")}

@@ -8,7 +8,7 @@ from PySide6.QtCore import QDate, Qt
 from app.security.session import SESSION
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.warehouse_balances_service import WarehouseBalancesService
-from tests.test_cost_differences import D0, D1, D2, D3, book_all, buy, env, qapp, sell
+from tests.test_cost_differences import D0, D1, D2, D3, average_gap, book_all, buy, env, qapp
 from tests.test_stock_transfers import buy as receive, data
 from app.services.stock_transfer_service import StockTransferService
 
@@ -28,9 +28,7 @@ def sample(e):
 
 def test_valuation_reconciles_as_of_requested_day(env):
     svc = service(env)
-    buy(env, 10, 100, D0)
-    sell(env, 5, D2)
-    buy(env, 10, 160, D1)
+    average_gap(env)
     book_all(env, D3)
     for day, expected in [(D0, (1000, 1000, 0)), (D1, (2600, 2600, 0)),
                           (D2, (1950, 2100, -150)), (D3, (1950, 1950, 0))]:

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
@@ -22,7 +23,9 @@ class StockLayerRepository:
         بتاريخ: ``qty`` = أقل رصيد للسعر من اليوم ده لقدّام (اللي ينفع يخرج من غير ما يوم بعده يبقى بالسالب).
         """
         x = ex if ex is not None else self.db
-        if on_date is None:
+        if on_date is None or not x.fetch_value(          # مفيش حركة بعد اليوم ده ← الرصيد الحالي هو نفسه (الشائع)
+                "SELECT EXISTS (SELECT 1 FROM inv.stock_movements WHERE item_id = %s AND warehouse_id = %s "
+                "AND stock_kind = %s AND movement_date > %s)", [item_id, warehouse_id, stock_kind, on_date]):
             return x.fetch_all(
                 "SELECT cost, qty FROM inv.stock_layers "
                 "WHERE item_id = %s AND warehouse_id = %s AND stock_kind = %s AND qty > 0 ORDER BY cost",
@@ -37,3 +40,10 @@ class StockLayerRepository:
             "  min(bal) FILTER (WHERE movement_date >= %s)) AS qty FROM run GROUP BY layer_cost) "
             "SELECT cost, qty FROM free WHERE qty > 0 ORDER BY cost",
             [item_id, warehouse_id, stock_kind, on_date, on_date])
+
+    def last_purchase_cost(self, item_id: int, ex: Executor | None = None) -> Decimal | None:
+        """تكلفة آخر شراء للصنف في الشركة كلها (بعد الخصم) — ولو مااتشراش: بضاعة أول المدة."""
+        return (ex if ex is not None else self.db).fetch_value(
+            "SELECT layer_cost FROM inv.stock_movements WHERE item_id = %s AND layer_cost IS NOT NULL "
+            "AND source_type IN ('purchase_invoice', 'opening_stock') "
+            "ORDER BY source_type = 'purchase_invoice' DESC, movement_date DESC, id DESC LIMIT 1", [item_id])

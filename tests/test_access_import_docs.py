@@ -59,10 +59,11 @@ def fake() -> dict:
         "sales": [
             {"id": 7, "inv_date": D(2024, 8, 1), "party_id": 1, "op_type1": "نقدى", "kind": "فاتورة",
              "project": "50", "employee": 3, "e_invoice": None, "notes": "ملاحظة", "lines": [
-                 {"id": 1, "item_id": 10, "qty": 2.0, "unit_price": 150.0, "kind": "فاتورة0"}]},
+                 {"id": 1, "item_id": 10, "qty": 2.0, "unit_price": 150.0, "kind": "فاتورة0",
+                  "cost": 100.023}]},
             {"id": 8, "inv_date": D(2030, 3, 15), "party_id": 2, "op_type1": "أجل", "kind": None,
              "project": 50, "employee": None, "lines": [
-                 {"id": 2, "item_id": 11, "qty": 1.0, "unit_price": 80.0, "kind": None},
+                 {"id": 2, "item_id": 11, "qty": 1.0, "unit_price": 80.0, "kind": None, "cost": 50.0},
                  {"id": 3, "item_id": 10, "qty": 0.0, "unit_price": 80.0, "kind": None}]},
         ],
         "sales_return": [{"id": 3, "inv_date": D(2025, 1, 5), "party_id": 2, "op_type1": "أجل", "kind": None,
@@ -101,7 +102,9 @@ def test_import_documents(db):
         ("cash", Decimal("300.00"), Decimal("0.00"), "IC-1", "مندوب")
     other = db.fetch_one("SELECT invoice_date, project_id, stock_kind FROM sales.sales_invoices WHERE access_id = 8")
     assert other == {"invoice_date": dt.date(2026, 3, 15), "project_id": None, "stock_kind": "invoice"}
-    # البيع في نفس يوم الشراء بعده (المتوسط من الشراء) · الصنف الموقوف رجع موقوف
+    # تكلفة كل سطر بيع من الأكسس (price5) · الصنف الموقوف رجع موقوف
+    assert [r["layer_cost"] for r in db.fetch_all("SELECT l.layer_cost FROM sales.sales_invoice_lines l JOIN "
+            "sales.sales_invoices s ON s.id = l.invoice_id ORDER BY s.access_id")] == [Decimal("100.023"), Decimal(50)]
     assert db.fetch_value("SELECT is_active FROM inv.items WHERE access_id = 11") is False
     unbalanced = db.fetch_value("SELECT count(*) FROM acc.journal_entries e WHERE status = 'posted' AND "
                                 "(SELECT sum(debit) - sum(credit) FROM acc.journal_lines WHERE entry_id = e.id) <> 0")

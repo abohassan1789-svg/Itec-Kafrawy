@@ -3,6 +3,20 @@
 from __future__ import annotations
 
 
+def with_costs(service, data: dict) -> dict:
+    """فاتورة بيع وسطورها عليها سعر تكلفة، زي المستخدم اللي بيختار من قايمة الشاشة: السعر اللي عليه أكبر رصيد.
+
+    للاختبارات اللي التكلفة مش موضوعها. ``service`` = ``SalesInvoiceService`` (القايمة نفسها ``cost_layers``)."""
+    lines = []
+    for ln in data["lines"]:
+        if "layer_cost" not in ln:
+            rows = service.cost_layers(ln["item_id"], ln.get("warehouse_id") or data["warehouse_id"],
+                                       ln.get("stock_kind") or data.get("stock_kind") or "invoice", data["invoice_date"])
+            ln = {**ln, "layer_cost": max(rows, key=lambda r: r["qty"])["cost"] if rows else None}
+        lines.append(ln)
+    return {**data, "lines": lines}
+
+
 def raw_close_year(db, year_code: str | None = None) -> None:
     """يقفل السنة (أو كل السنين) من غير قيد إقفال — **للاختبارات بس** (اختبارات «السنة المقفولة بتمنع الترحيل»).
 

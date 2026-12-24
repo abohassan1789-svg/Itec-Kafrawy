@@ -15,16 +15,14 @@ from app.services.stock_valuation_service import StockValuationService
 from app.services.supplier_statement_service import SupplierStatementService
 from app.services.treasury_statement_service import TreasuryStatementService
 from app.services.voucher_service import VoucherService
-from tests.test_cost_differences import D0, D1, D2, D3, book_all, buy, env, qapp, sell
+from tests.test_cost_differences import D0, D1, D2, D3, average_gap, book_all, buy, env, qapp
 from tests.helpers import check_custom_plans
 from tests.test_income_statement import entry
 from tests.test_stock_valuation import sample
 
 
 def prepare(env):
-    buy(env, 10, 100, D0)
-    sell(env, 5, D2)
-    buy(env, 10, 160, D1)
+    average_gap(env)
     db = env["db"]
     treasury = db.fetch_value("SELECT id FROM cash.treasuries WHERE code = 'TRS-001'")
     VoucherService("receipt", db).save_draft(None, dict(voucher_date=D2, party_id=env["cust"],

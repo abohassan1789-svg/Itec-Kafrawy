@@ -790,6 +790,10 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         statement = self.kind_combo.currentData() == "statement"
         self.add_tax.setEnabled(self.mode in EDITING and not statement)
         self.incl_combo.setEnabled(self.mode in EDITING and not statement)
+        if self._editing():
+            for ln in self._lines:                   # لحد خانة «نوع البضاعة» (المرحلة 7): السطور بنوع الفاتورة
+                if ln.get("stock_kind") not in (None, self.kind_combo.currentData()):
+                    ln["stock_kind"], ln["layer_cost"] = None, None
         self._update_info()
         self._changed()
 
@@ -993,7 +997,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         else:
             same = next((ln for ln in self._lines if all(ln.get(k) == line.get(k) for k in (
                 "item_id", "warehouse_id", "unit_id", "unit_price", "discount_pct", "tax_code_id", "currency_code",
-                "fx_rate"))), None)
+                "fx_rate", "stock_kind", "layer_cost"))), None)
             if same is not None:
                 same["qty"] = _dec(same["qty"]) + line["qty"]
             else:
@@ -1526,7 +1530,8 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
                             "unit_id": int(ln["unit_id"]), "qty": Decimal(ln["qty"]),
                             "unit_price": Decimal(ln["unit_price"]), "discount_pct": Decimal(ln["discount_pct"]),
                             "tax_code_id": ln["tax_code_id"], "currency_code": ln["currency_code"],
-                            "fx_rate": Decimal(ln["fx_rate"])} for ln in record.get("lines") or []]
+                            "fx_rate": Decimal(ln["fx_rate"]), "stock_kind": ln.get("stock_kind"),
+                            "layer_cost": ln.get("layer_cost")} for ln in record.get("lines") or []]
             self._sel = -1
             self.clear_entry()
         finally:

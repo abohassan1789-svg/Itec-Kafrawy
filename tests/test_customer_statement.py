@@ -90,8 +90,9 @@ def env(qapp, temp_db, monkeypatch):
     inv = sales.save_draft(None, {
         "invoice_date": D(2026, 2, 1), "customer_id": cus, "warehouse_id": main, "currency_code": "EGP",
         "due_date": D(2026, 3, 3), "project_id": prj,
-        "lines": [{"item_id": cable, "qty": "10", "unit_price": "100", "discount_pct": "10", "tax_code_id": vat14},
-                  {"item_id": lamp, "qty": "5", "unit_price": "40", "tax_code_id": vat14}]}, post=True)
+        "lines": [{"item_id": cable, "qty": "10", "unit_price": "100", "discount_pct": "10", "tax_code_id": vat14,
+                   "layer_cost": "60"},
+                  {"item_id": lamp, "qty": "5", "unit_price": "40", "tax_code_id": vat14, "layer_cost": "20"}]}, post=True)
     inv_lines = sales.get_invoice(inv)["lines"]
     rv = VoucherService("receipt", db)
     rv.save_draft(None, {"voucher_date": D(2026, 2, 10), "party_id": cus, "source_kind": "treasury",
