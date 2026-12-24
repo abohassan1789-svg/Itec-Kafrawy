@@ -96,8 +96,9 @@ def main() -> None:
             screen = made["s"]
             screen.new_record()
             timed("اختيار الطرف وفواتيره", side, lambda: getattr(screen, f"{party}_edit").set_value(party_id))
-            timed("اختيار فاتورة 50 سطر", side, lambda: (screen._set_combo(screen.inv_combo, FREE),
-                                                          screen._set_combo(screen.inv_combo, invoice)))
+            pick = (screen.inv_edit.set_value if hasattr(screen, "inv_edit")       # القديمة قايمة منسدلة
+                    else lambda value: screen._set_combo(screen.inv_combo, value))
+            timed("اختيار فاتورة 50 سطر", side, lambda: (pick(FREE), pick(invoice)))
             assert screen.src_combo.count() == 50
             timed("التنقّل لسطر تاني في الفاتورة", side, lambda: screen.src_combo.setCurrentIndex(20))
             timed("إرجاع كل الفاتورة · 50 سطر", side, screen.return_all)
@@ -106,7 +107,7 @@ def main() -> None:
             timed("الضغط على سطر مربوط", side, lambda: screen._on_row(3))
             screen.clear_entry()
             screen._lines = []
-            screen._set_combo(screen.inv_combo, FREE)
+            pick(FREE)
             timed(f"اختيار صنف حر عليه {costs} سعر", side, lambda: screen.item_edit.set_value(top))
             if hasattr(screen, "cost_panel"):
                 assert len(screen.cost_panel.rows()) > 1, "اللوحة فاضية"

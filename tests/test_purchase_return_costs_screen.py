@@ -10,7 +10,7 @@ from decimal import Decimal as D
 import pytest
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QHeaderView, QStyleOptionViewItem
+from PySide6.QtWidgets import QApplication, QHeaderView
 
 from app.services.errors import PermissionDenied
 from app.services.stock_ledger_service import NO_COST, StockLine
@@ -86,7 +86,7 @@ def test_linked_line_leaves_at_the_purchase_cost(env, make):
     stocked(env, ("10", "200"))
     iid, _l = buy(env, [(env["item"], "5", "100")])
     screen = make()
-    assert screen.inv_combo.currentData() == iid
+    assert screen.inv_edit.currentData() == iid
     assert prices(screen) == [(100, 5)] and screen.cost_panel.cost() == 100
     assert not screen.cost_panel.editable and not screen.cost_panel.cost_edit.isEnabled()
     assert "PUR-2026-00002" in screen.cost_panel.caption_label.full and "لا يتغيّر" in screen.cost_panel.caption_label.full
@@ -157,7 +157,7 @@ def test_open_line_can_move_between_invoice_and_free(env, make):
     screen = make()
     add(screen, env["item"], cost=200)
     screen._on_row(0)
-    screen._set_combo(screen.inv_combo, iid)
+    screen.inv_edit.set_value(iid)
     assert prices(screen) == [(100, 5)] and not screen.cost_panel.editable
     screen.add_line()
     assert screen._lines[0]["source_line_id"] and screen._lines[0]["unit_cost"] == 100
@@ -172,12 +172,12 @@ def test_opening_a_line_of_another_invoice(env, make):
     b, _l = buy(env, [(env["item"], "3", "200")], d=D2)
     screen = make()
     for iid in (a, b):
-        screen._set_combo(screen.inv_combo, iid)
+        screen.inv_edit.set_value(iid)
         screen.add_line()
     for _again in range(2):
         for row, iid, cost in ((0, a, 100), (1, b, 200)):
             screen._on_row(row)
-            assert (screen.inv_combo.currentData(), screen.cost_panel.cost()) == (iid, cost)
+            assert (screen.inv_edit.currentData(), screen.cost_panel.cost()) == (iid, cost)
             assert screen._entry_unchanged()
         screen.save()
         assert screen.mode == "view", env["shown"]
@@ -393,7 +393,7 @@ def test_open_line_never_points_at_another_one(env, make):
     screen.add_line()
     screen._on_row(0)
     screen._set_combo(screen.kind_combo, "statement")                                 # فاتورته مابقتش في القايمة
-    assert screen._sel == -1 and screen.inv_combo.currentData() == FREE
+    assert screen._sel == -1 and screen.inv_edit.currentData() == FREE
 
 
 def test_date_change_reloads_the_balances_and_keeps_the_chosen_cost(env, make, monkeypatch):
@@ -639,12 +639,12 @@ def test_typed_invoice_line_survives_a_refused_post(env, make):
     screen.load(rid)
     screen.edit_record()
     screen.clear_entry()
-    screen._set_combo(screen.inv_combo, iid)
+    screen.inv_edit.set_value(iid)
     screen.add_qty.setText("2")
     screen.add_price.setText("140")
     screen.post_return()
     assert NO_COST in env["shown"][-1]
-    assert (screen._sel, screen.inv_combo.currentData(), screen.add_qty.text(), screen.add_price.text()) == (
+    assert (screen._sel, screen.inv_edit.currentData(), screen.add_qty.text(), screen.add_price.text()) == (
         -1, iid, "2", "140")
 
 
@@ -658,7 +658,7 @@ def test_viewing_a_free_line_does_not_change_the_next_return(env, make):
     screen._on_row(0)
     screen.load(b)
     screen.edit_record()
-    assert screen.inv_combo.currentData() == iid
+    assert screen.inv_edit.currentData() == iid
 
 
 def test_edit_then_add_takes_the_invoice_values(env, make):
@@ -669,7 +669,7 @@ def test_edit_then_add_takes_the_invoice_values(env, make):
     screen = make(new=False)
     screen.load(rid)
     screen.edit_record()
-    assert screen.inv_combo.currentData() == iid
+    assert screen.inv_edit.currentData() == iid
     screen.add_line()
     ln = screen._lines[1]
     assert (ln["qty"], ln["unit_price"], ln["warehouse_id"], ln["unit_cost"]) == (4, 150, env["branch"], 150)
@@ -729,13 +729,9 @@ def test_outage_leaves_the_header_and_reopens_the_line(env, make, monkeypatch):
 
 # ---- من تجربة القاعدة المنقولة (2026-12-24) -----------------------------------------------------------------
 def test_invoice_number_is_never_cut_by_the_supplier_reference(env, make):
-    """«PUR-2026-00348 · التاريخ · مرجع المورد» كان أولها بيتقص ← المرجع في القايمة المفتوحة بس."""
+    """«PUR-2026-00348 · التاريخ · مرجع المورد» كان أولها بيتقص ← المرجع في نافذة البحث بس."""
     buy(env, [(env["item"], "5", "100")], supplier_invoice_no="SUP-778")
-    combo = make().inv_combo
-    assert combo.currentText() == "PUR-2026-00001 · 01-03-2026"
-    option = QStyleOptionViewItem()
-    combo.itemDelegate().initStyleOption(option, combo.model().index(0, 0))
-    assert option.text.endswith("SUP-778")
+    assert make().inv_edit.text() == "PUR-2026-00001 · 01-03-2026"
 
 
 def test_picker_keeps_the_invoice_open_after_picking(env):
@@ -855,3 +851,24 @@ def test_review_speaks_formal_arabic(env):
         texts += [text for _level, text in s.review(data)["checks"]]
     slang = ("اللي", "مش ", "مفيش", "اختار", "ضيف", "فاضي", "فاضل", "من غير ض", "من غير فا", "بت", "بيق", "أكتر", "قبل كده", "دي")
     assert len(texts) > 20 and not [t for t in texts if any(word in t for word in slang)]
+
+
+def test_purchase_invoice_search_window(env, make, monkeypatch):
+    """«من فاتورة» بأيقونة بحث زي مرتجع البيع، ومعاها رقم فاتورة المورد."""
+    import app.ui.dialogs.lookup_dialog as mod
+
+    a, _l = buy(env, [(env["item"], "5", "100")], supplier_invoice_no="SUP-778")
+    b, _l = buy(env, [(env["item"], "2", "90")], d=D2)
+    seen = []
+
+    def choose(self):
+        seen.append(([t for _k, t in self.table.columns], [r["id"] for r in self.table.rows], self.table.item(2, 2).text()))
+        self.selected_id = a
+        return 1
+
+    monkeypatch.setattr(mod.LookupDialog, "exec", choose)
+    screen = make()
+    assert screen.inv_edit.currentData() == b
+    screen.inv_button.click()
+    assert seen == [(["رقم الفاتورة", "التاريخ", "رقم فاتورة المورد", "الإجمالي"], ["__free__", b, a], "SUP-778")]
+    assert screen.inv_edit.currentData() == a and screen.add_qty.text() == "5"

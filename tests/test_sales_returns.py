@@ -585,7 +585,7 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     assert screen.current_id is None and screen.mode == "view"
     screen.new_record()
     screen.customer_edit.set_value(env["cust"])
-    assert screen.inv_combo.count() == 2 and screen.inv_combo.currentData() == a        # الفاتورة + «من غير»
+    assert len(screen._invoices) == 1 and screen.inv_edit.currentData() == a        # الفاتورة + «من غير»
     assert screen.src_combo.count() == 2 and screen.add_qty.text() == "10" and screen.add_price.text() == "150"
     screen.add_qty.setText("3")
     screen.add_line()
@@ -604,7 +604,7 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     screen.add_line()
     assert screen._lines[0]["qty"] == 4 and screen._lines[0]["unit_price"] == 140
     # سطر من غير فاتورة: السعر = آخر سعر للعميل
-    screen._set_combo(screen.inv_combo, FREE)
+    screen.inv_edit.set_value(FREE)
     assert screen.item_box.isVisibleTo(screen) and not screen.src_box.isVisibleTo(screen)
     screen.item_edit.set_value(env["item2"])
     assert screen.add_price.text() == "40"
@@ -705,7 +705,7 @@ def test_screen_return_all_cash_and_picker_dialog(env, monkeypatch):
     assert stock(env) == 15 and entry(env["db"], "sales_refund", rec["id"])
     screen.new_record()
     screen.customer_edit.set_value(env["cust"])
-    assert screen.inv_combo.count() == 1                                                  # مفيش حاجة فاضلة
+    assert screen._invoices == []                                                  # مفيش حاجة فاضلة
 
     def fake_exec(self):
         self.invoices.setCurrentCell(next(r for r, row in enumerate(self._rows) if row["id"] == b), 0)

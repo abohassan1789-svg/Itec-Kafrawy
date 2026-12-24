@@ -68,7 +68,7 @@ def free(screen, item_id=None):
     """«من غير فاتورة» + الصنف."""
     from app.ui.common.return_screen import FREE
 
-    screen._set_combo(screen.inv_combo, FREE)
+    screen.inv_edit.set_value(FREE)
     if item_id:
         screen.item_edit.set_value(item_id)
 
@@ -96,7 +96,7 @@ def test_linked_line_takes_the_invoice_cost_and_kind(env, make):
         "lines": [{"item_id": env["item"], "qty": "3", "unit_price": "150", "tax_code_id": env["vat14"],
                    "stock_kind": "statement", "layer_cost": "90"}]}, post=True)
     screen = make()
-    assert screen.inv_combo.currentData() == iid
+    assert screen.inv_edit.currentData() == iid
     assert prices(screen) == [(90, 1)] and screen.cost_panel.cost() == 90
     assert screen.add_kind.currentData() == "statement" and not screen.add_kind.isEnabled()
     assert not screen.cost_panel.editable and not screen.cost_panel.cost_edit.isEnabled()
@@ -195,7 +195,7 @@ def test_open_line_can_move_between_invoice_and_free(env, make):
     screen = make()
     add(screen, env["item"], cost=200)
     screen._on_row(0)
-    screen._set_combo(screen.inv_combo, iid)                                          # السطر الحر بقى من الفاتورة
+    screen.inv_edit.set_value(iid)                                          # السطر الحر بقى من الفاتورة
     assert prices(screen) == [(100, 3)] and not screen.cost_panel.editable
     screen.add_line()
     assert screen._lines[0]["source_line_id"] and screen._lines[0]["unit_cost"] == 100
@@ -212,12 +212,12 @@ def test_opening_a_line_of_another_invoice(env, make):
     b, _l = sell(env, [(env["item"], "3", "150")], lines_cost="200", d=D2)
     screen = make()
     for iid in (a, b):
-        screen._set_combo(screen.inv_combo, iid)
+        screen.inv_edit.set_value(iid)
         screen.add_line()
     for _again in range(2):
         for row, iid, cost in ((0, a, 100), (1, b, 200)):
             screen._on_row(row)
-            assert (screen.inv_combo.currentData(), screen.cost_panel.cost()) == (iid, cost)
+            assert (screen.inv_edit.currentData(), screen.cost_panel.cost()) == (iid, cost)
             assert screen._entry_unchanged()
         screen.save()
         assert screen.mode == "view", env["shown"]
@@ -438,7 +438,7 @@ def test_open_line_never_points_at_another_one(env, make):
     screen.add_line()
     screen._on_row(0)
     screen._set_combo(screen.kind_combo, "statement")                                 # فاتورته مابقتش في القايمة
-    assert screen._sel == -1 and screen.inv_combo.currentData() == FREE
+    assert screen._sel == -1 and screen.inv_edit.currentData() == FREE
 
 
 def test_table_is_read_only_so_the_entry_is_the_only_editor(env, make):
@@ -658,12 +658,12 @@ def test_typed_invoice_line_survives_a_refused_post(env, make):
     screen.load(rid)
     screen.edit_record()
     screen.clear_entry()
-    screen._set_combo(screen.inv_combo, _i)
+    screen.inv_edit.set_value(_i)
     screen.add_qty.setText("2")
     screen.add_price.setText("140")
     screen.post_return()
     assert NO_COST in env["shown"][-1]
-    assert (screen._sel, screen.inv_combo.currentData(), screen.add_qty.text(), screen.add_price.text()) == (-1, _i, "2", "140")
+    assert (screen._sel, screen.inv_edit.currentData(), screen.add_qty.text(), screen.add_price.text()) == (-1, _i, "2", "140")
 
 
 def test_viewing_a_free_line_does_not_change_the_next_return(env, make):
@@ -676,7 +676,7 @@ def test_viewing_a_free_line_does_not_change_the_next_return(env, make):
     screen._on_row(0)
     screen.load(b)
     screen.edit_record()
-    assert screen.inv_combo.currentData() == iid
+    assert screen.inv_edit.currentData() == iid
 
 
 def test_edit_then_add_takes_the_invoice_values(env, make):
@@ -691,7 +691,7 @@ def test_edit_then_add_takes_the_invoice_values(env, make):
     screen.refresh_screen()
     screen.load(rid)
     screen.edit_record()
-    assert screen.inv_combo.currentData() == iid
+    assert screen.inv_edit.currentData() == iid
     screen.add_line()
     ln = screen._lines[1]
     assert (ln["qty"], ln["unit_price"], ln["warehouse_id"], ln["unit_cost"]) == (4, 150, other, 100)

@@ -489,7 +489,7 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     assert screen.current_id is None and screen.mode == "view"
     screen.new_record()
     screen.supplier_edit.set_value(env["sup"])
-    assert screen.inv_combo.count() == 2 and screen.inv_combo.currentData() == _a       # الفاتورة + «من غير»
+    assert len(screen._invoices) == 1 and screen.inv_edit.currentData() == _a       # الفاتورة + «من غير»
     assert screen.src_combo.count() == 2 and screen.add_qty.text() == "10" and screen.add_price.text() == "100"
     screen.add_qty.setText("3")
     screen.add_line()
@@ -508,7 +508,7 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     screen.add_line()
     assert screen._lines[0]["qty"] == 4 and screen._lines[0]["unit_price"] == 90
     # سطر من غير فاتورة
-    screen._set_combo(screen.inv_combo, FREE)
+    screen.inv_edit.set_value(FREE)
     assert screen.item_box.isVisibleTo(screen) and not screen.src_box.isVisibleTo(screen)
     screen.item_edit.set_value(env["item2"])
     screen.add_qty.setText("1")
@@ -552,7 +552,7 @@ def test_screen_return_all_cash_and_reasons(env):
     assert entry(env["db"], "purchase_refund", rec["id"])
     screen.new_record()
     screen.supplier_edit.set_value(env["sup"])
-    assert screen.inv_combo.count() == 1                                                  # مفيش حاجة فاضلة
+    assert screen._invoices == []                                                  # مفيش حاجة فاضلة
     screen.cancel()
     from app.ui.dialogs.return_dialogs import ReasonsDialog
 
@@ -673,7 +673,7 @@ def test_supplier_searched_on_demand(env, monkeypatch):
     screen = _screen(env)
     screen.new_record()
     _enter(screen.supplier_edit, code[env["sup"]])
-    assert screen.supplier_edit.currentData() == env["sup"] and screen.inv_combo.currentData() == a
+    assert screen.supplier_edit.currentData() == env["sup"] and screen.inv_edit.currentData() == a
     screen.cancel()
 
     db.execute("UPDATE party.suppliers SET is_active = false WHERE id = %s", [env["sup"]])

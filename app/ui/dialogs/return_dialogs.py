@@ -85,6 +85,16 @@ class ReturnParty:
         """خانة الطرف (``service.customers`` / ``suppliers``)."""
         return PartyEdit(placeholder, getattr(service, f"{self.key}s"), self.plural, columns=SUPPLIER_COLUMNS)
 
+    def invoice_field(self, fetch: Callable[[int | None], list[dict]], none: tuple[Any, str]) -> PartyEdit:
+        """خانة «من فاتورة» — ``none`` = اختيار «بدون فاتورة» (أول صف في نافذة البحث)."""
+        def to_row(r: dict) -> dict:
+            return {"code": r["code"], "date": f"{r['invoice_date']:%d-%m-%Y}", "ref": r[self.invoice_ref_key] or "—",
+                    "total": money(r["total_amount"])}
+
+        return PartyEdit("رقم الفاتورة… ثم Enter", fetch, self.invoices, extras=[none], to_row=to_row, columns=(
+            ("code", "رقم الفاتورة"), ("date", "التاريخ"), ("ref", self.invoice_ref_label), ("total", "الإجمالي")),
+            label=lambda r: f"{r['code']} · {r['invoice_date']:%d-%m-%Y}" if r.get("invoice_date") else r["code"])
+
     def open_invoices(self, service: Any) -> Callable[..., list[dict]]:
         """فواتير الطرف اللي لسه فيها حاجة ترجع (``service.customer_invoices`` / ``supplier_invoices``)."""
         return getattr(service, f"{self.key}_invoices")
