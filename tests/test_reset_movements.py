@@ -1,0 +1,145 @@
+"""مسح الحركات قبل النقل الجديد من الأكسس (``app/tools/reset_movements.py``) — **ببيانات وهمية**: كل جدول مكتوب بيفضل ولا
+بيتمسح · العرض مابيكتبش · المسح بيسيب الأساسيات ويفتح السنين ويبدأ الترقيم من الأول · أي FK واقع بيرجّع كل حاجة · القاعدة
+الأساسية محتاجة نسخة احتياطية من نفس اليوم."""
+
+from __future__ import annotations
+
+import datetime as dt
+import subprocess
+
+import pytest
+
+from app.database import migrator
+from app.security.session import SESSION
+from app.services.access_import_docs import AccessDocsImport
+from app.services.access_import_service import AccessImportService
+from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
+from app.services.errors import BusinessError, PermissionDenied
+from app.services.movement_reset_service import KEEP, WIPE, MovementResetService
+from app.services.permissions_sync_service import PermissionsSyncService
+from app.services.year_closing_service import YearClosingService
+from app.tools import reset_movements
+
+
+def day(y, m, d):
+    return dt.datetime(y, m, d)
+
+
+DOCS = {"purchase": [{"id": 1, "inv_date": day(2025, 1, 5), "party_id": 5, "op_type1": "نقدى", "kind": "فاتورة",
+                      "lines": [{"id": 1, "item_id": 10, "qty": 10, "unit_price": 100}]}],
+        "sales": [{"id": 1, "inv_date": day(2025, 2, 5), "party_id": 1, "op_type1": "أجل", "kind": "فاتورة",
+                   "lines": [{"id": 1, "item_id": 10, "qty": 4, "unit_price": 150, "kind": "فاتورة", "cost": 100}]}]}
+
+
+@pytest.fixture()
+def db(temp_db):
+    migrator.migrate(temp_db)
+    temp_db.execute("INSERT INTO core.fiscal_years (year_code, start_date, end_date) VALUES "
+                    "('2025', '2025-01-01', '2025-12-31'), ('2026', '2026-01-01', '2026-12-31')")
+    AuthService(temp_db).seed_admin()
+    PermissionsSyncService(temp_db).sync()
+    SESSION.clear()
+    assert AuthService(temp_db).login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+    temp_db.execute("INSERT INTO inv.items (seq, name, unit_id, tax_code_id, access_id) VALUES (1, 'صنف', "
+                    "(SELECT id FROM inv.units WHERE is_default), (SELECT id FROM acc.tax_codes WHERE code = 'VAT14'), 10)")
+    AccessImportService(temp_db).import_master({
+        "customers": [{"id": 1, "name": "عميل"}], "suppliers": [{"id": 5, "name": "مورد"}], "employees": [], "banks": [],
+        "projects": []})
+    AccessDocsImport(temp_db).run(DOCS)
+    year = temp_db.fetch_value("SELECT id FROM core.fiscal_years WHERE year_code = '2025'")
+    YearClosingService(temp_db).close_year(year)
+    yield temp_db
+    SESSION.clear()
+
+
+def counts(db, tables) -> dict:
+    return {t: db.fetch_value(f"SELECT count(*) FROM {t}") for t in tables}
+
+
+def test_every_table_is_listed_once(db):
+    tables = {f"{r['schemaname']}.{r['tablename']}" for r in db.fetch_all(
+        "SELECT schemaname, tablename FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema', "
+        "'zz_test_seed')")}
+    assert not set(KEEP) & set(WIPE) and len(KEEP) + len(WIPE) == len({*KEEP, *WIPE})
+    assert tables == {*KEEP, *WIPE}
+
+
+def test_preview_changes_nothing(db):
+    before = counts(db, [*KEEP, *WIPE])
+    view = MovementResetService(db).preview()
+    assert counts(db, [*KEEP, *WIPE]) == before
+    assert view["wipe"]["sales.sales_invoices"] == 1 and view["keep"]["inv.items"] == 1
+    assert view["closed_years"] == ["2025"] and view["local"] == {}
+
+
+def test_reset_wipes_documents_and_keeps_master_data(db):
+    with db.atomic() as tx:                                      # فاتورة من البرنامج مش من الأكسس (سنتها مقفولة)
+        tx.execute("SET LOCAL session_replication_role = replica")
+        tx.execute("UPDATE sales.sales_invoices SET access_id = NULL")
+    before = counts(db, KEEP)
+    view = MovementResetService(db).reset()
+    assert view["local"] == {"فواتير بيع": 1}
+    assert set(counts(db, WIPE).values()) == {0}
+    after = counts(db, KEEP)
+    assert {t: n for t, n in after.items() if n != before[t]} == {"sec.audit_log": before["sec.audit_log"] + 1}
+    assert db.fetch_value("SELECT count(*) FROM core.fiscal_years WHERE status = 'open'") == 2
+    AccessDocsImport(db).run(DOCS)                                                       # النقل بعد المسح من رقم 1
+    assert db.fetch_value("SELECT invoice_no FROM sales.sales_invoices") == "INV-2025-00001"
+
+
+def test_broken_link_rolls_everything_back(db, monkeypatch):
+    before = counts(db, WIPE)
+    monkeypatch.setattr("app.services.movement_reset_service.WIPE", tuple(t for t in WIPE if t != "acc.journal_lines"))
+    monkeypatch.setattr("app.services.movement_reset_service.KEEP", (*KEEP, "acc.journal_lines"))
+    with pytest.raises(BusinessError, match="acc.journal_lines"):
+        MovementResetService(db).reset()
+    assert counts(db, WIPE) == before
+
+
+def test_unknown_table_stops_the_reset(db, monkeypatch):
+    monkeypatch.setattr("app.services.movement_reset_service.KEEP", tuple(t for t in KEEP if t != "sec.user_prefs"))
+    with pytest.raises(BusinessError, match="sec.user_prefs"):
+        MovementResetService(db).preview()
+
+
+def test_admin_only(db):
+    SESSION.clear()
+    for call in (MovementResetService(db).preview, MovementResetService(db).reset):
+        with pytest.raises(PermissionDenied):
+            call()
+
+
+def test_main_database_needs_backup_from_today(db, monkeypatch, tmp_path):
+    service = MovementResetService(db, protected=db.settings.db_name)
+    with pytest.raises(BusinessError, match="نسخة احتياطية"):
+        service.reset()
+    dump = tmp_path / "copy.dump"
+    dump.write_bytes(b"x")
+    head = "; Archive created at {day} 05:56:52\n;     dbname: {name}\n"
+    listing = {"text": ""}
+
+    def fake(cmd, **_kw):
+        return subprocess.CompletedProcess(cmd, 0, stdout=listing["text"], stderr="")
+
+    monkeypatch.setattr("app.services.movement_reset_service.subprocess.run", fake)
+    today = dt.date.today()
+    for bad in (head.format(day=today - dt.timedelta(days=1), name=db.settings.db_name),
+                head.format(day=today, name="other"), "مش نسخة"):
+        listing["text"] = bad
+        with pytest.raises(BusinessError, match="نسخة احتياطية"):
+            service.reset(dump)
+    assert db.fetch_value("SELECT count(*) FROM sales.sales_invoices") == 1
+    listing["text"] = head.format(day=today, name=db.settings.db_name)
+    service.reset(dump)
+    assert db.fetch_value("SELECT count(*) FROM sales.sales_invoices") == 0
+
+
+def test_tool_shows_only_without_apply(db, capsys):
+    db_name = db.settings.db_name
+    assert reset_movements.main([]) == 2                                    # اسم القاعدة إجباري
+    assert reset_movements.main(["--db", db_name]) == 0
+    text = capsys.readouterr().out
+    assert db_name in text and "عرض بس" in text and "sales.sales_invoices" in text
+    assert db.fetch_value("SELECT count(*) FROM sales.sales_invoices") == 1
+    assert reset_movements.main(["--db", db_name, "--apply"]) == 0
+    assert db.fetch_value("SELECT count(*) FROM sales.sales_invoices") == 0

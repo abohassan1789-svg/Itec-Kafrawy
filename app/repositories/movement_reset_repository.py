@@ -1,0 +1,88 @@
+"""SQL مسح الحركات قبل نقل الأكسس من جديد (``MovementResetService``)."""
+
+from __future__ import annotations
+
+from app.database.db import Executor
+
+SCHEMAS = ["sec", "core", "acc", "party", "inv", "sales", "purch", "cash", "exp"]
+
+# المستندات اللي مالهاش أصل في الأكسس (اتعملت من البرنامج نفسه) ← مش هترجع مع النقل.
+_LOCAL = {
+    "فواتير بيع": "sales.sales_invoices WHERE access_id IS NULL",
+    "مرتجعات بيع": "sales.sales_returns WHERE access_id IS NULL",
+    "صرف وهمي": "sales.fake_dispatches",
+    "نسب مهندسين المبيعات": "sales.engineer_commissions",
+    "فواتير شراء": "purch.purchase_invoices WHERE access_id IS NULL",
+    "مرتجعات شراء": "purch.purchase_returns WHERE access_id IS NULL",
+    "سندات قبض": "cash.customer_receipts WHERE access_ref IS NULL",
+    "سندات صرف": "cash.supplier_payments WHERE access_ref IS NULL",
+    "شيكات": "cash.cheques WHERE access_ref IS NULL",
+    "تحويلات خزائن وبنوك": "cash.cash_transfers",
+    "حركات الشركاء": "cash.partner_transactions",
+    "توزيعات أرباح": "acc.profit_distributions",
+    "صرف مهندسين المبيعات": "cash.engineer_payments",
+    "صرف عهدة": "cash.custody_disbursements WHERE access_ref IS NULL",
+    "تسويات عهدة": "cash.custody_settlements WHERE access_ref IS NULL",
+    "مصروفات": "exp.expenses WHERE access_ref IS NULL",
+    "بضاعة أول المدة (سطور)": "inv.opening_stock_lines",
+    "تحويلات مخازن": "inv.stock_transfers WHERE access_ref IS NULL",
+    "جرد": "inv.stock_counts WHERE access_ref IS NULL",
+    "قيود يدوي": "acc.journal_entries WHERE source_type = 'manual' AND access_ref IS NULL",
+    "أرصدة افتتاحية (سطور)": "acc.opening_balance_lines",
+    "أصول ثابتة": "acc.fixed_assets",
+    "إهلاك (شهور)": "acc.depreciation_runs",
+    "استبعاد أصول": "acc.asset_disposals",
+    "إعادة تقييم عملات": "acc.fx_revaluations",
+}
+
+
+class MovementResetRepository:
+    @staticmethod
+    def tables(ex: Executor) -> set[str]:
+        return {r["name"] for r in ex.fetch_all(
+            "SELECT schemaname || '.' || tablename AS name FROM pg_tables WHERE schemaname = ANY(%s)", [SCHEMAS])}
+
+    @staticmethod
+    def count(ex: Executor, table: str) -> int:
+        return int(ex.fetch_value(f"SELECT count(*) FROM {table}"))
+
+    @staticmethod
+    def local_documents(ex: Executor) -> dict[str, int]:
+        found = {name: int(ex.fetch_value(f"SELECT count(*) FROM {source}")) for name, source in _LOCAL.items()}
+        return {name: n for name, n in found.items() if n}
+
+    @staticmethod
+    def closed_years(ex: Executor) -> list[str]:
+        return [r["year_code"] for r in ex.fetch_all(
+            "SELECT year_code FROM core.fiscal_years WHERE status = 'closed' ORDER BY start_date")]
+
+    @staticmethod
+    def wipe(ex: Executor, tables: list[str]) -> None:
+        """يقفل الجداول ويفضّيها ويفتح السنين. الحماية (triggers والـ FK) متعطّلة جوه الـ transaction دي بس."""
+        ex.execute(f"LOCK TABLE {', '.join(tables)} IN ACCESS EXCLUSIVE MODE")
+        ex.execute("SET LOCAL session_replication_role = replica")
+        for table in tables:
+            ex.execute(f"DELETE FROM {table}")
+        ex.execute("UPDATE core.fiscal_years SET status = 'open', closed_at = NULL, closed_by = NULL "
+                   "WHERE status = 'closed'")
+        ex.execute("SET LOCAL session_replication_role = origin")
+
+    @staticmethod
+    def orphans(ex: Executor) -> list[str]:
+        """كل FK في القاعدة: سطور بتشاور على سجل مش موجود (الفحص اللي المسح عطّله)."""
+        found = []
+        for fk in ex.fetch_all(
+                "SELECT c.conname, c.conrelid::regclass::text AS child, c.confrelid::regclass::text AS parent, "
+                "(SELECT array_agg(a.attname::text ORDER BY k.n) FROM unnest(c.conkey) WITH ORDINALITY k(num, n) "
+                " JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.num) AS cols, "
+                "(SELECT array_agg(a.attname::text ORDER BY k.n) FROM unnest(c.confkey) WITH ORDINALITY k(num, n) "
+                " JOIN pg_attribute a ON a.attrelid = c.confrelid AND a.attnum = k.num) AS keys "
+                "FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace "
+                "WHERE c.contype = 'f' AND n.nspname = ANY(%s) ORDER BY 2, 1", [SCHEMAS]):
+            filled = " AND ".join(f'c."{col}" IS NOT NULL' for col in fk["cols"])
+            same = " AND ".join(f'p."{key}" = c."{col}"' for col, key in zip(fk["cols"], fk["keys"]))
+            n = ex.fetch_value(f"SELECT count(*) FROM {fk['child']} c WHERE {filled} "
+                               f"AND NOT EXISTS (SELECT 1 FROM {fk['parent']} p WHERE {same})")
+            if n:
+                found.append(f"{fk['child']} ← {fk['parent']} ({fk['conname']}): {n}")
+        return found
