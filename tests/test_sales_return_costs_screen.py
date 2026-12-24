@@ -567,3 +567,140 @@ def test_screen_fits_1366x768(env, make):
         step()
         size = screen.minimumSizeHint()
         assert size.width() <= 1366 and size.height() <= 700, size
+
+
+def test_nothing_is_cut_on_a_small_screen(env, make):
+    """الأرقام كاملة على 1366×700: رصيد العميل قبل وبعد · المتبقي في سطر المعلومات · ونص المراجعة."""
+    buy(env, qty="500", price="9000")
+    sell(env, [(env["item"], "400", "9999.55")])
+    screen = make()
+    screen.resize(1366, 700)
+    screen.show()
+    screen.add_line()
+    QApplication.processEvents()
+    value = screen.balance_value
+    assert "←" in value.text() and value.width() >= value.sizeHint().width()
+    assert "المتبقي" not in screen.src_combo.currentText() and "المتبقي 0" in screen.info_label.text()
+    label = screen.review_label
+    assert label.heightForWidth(label.width()) <= label.height()
+
+
+# ---- من مراجعة الكود (2026-12-24) ----------------------------------------------------------------------
+def test_filled_price_follows_the_currency(env, make):
+    """الصنف اتختار قبل العميل: سعر الجنيه مايتسجّلش دولار · واللي اتكتب باليد مايتغيّرش."""
+    buy(env, qty="5", price="100")
+    screen = make(new=False)
+    screen.new_record()
+    free(screen, env["item"])
+    assert screen.add_price.text() == "150"
+    screen.customer_edit.set_value(env["usd_cust"])                                   # 1 دولار = 48.5
+    assert screen._currency() == "USD" and screen.add_price.text() == "3.09"
+    screen.rate_edit.setText("50")
+    assert screen.add_price.text() == "3"
+    screen.add_price.setText("7")
+    screen._set_combo(screen.currency_combo, "EUR")
+    assert screen.add_price.text() == "7"
+    screen.rate_edit.clear()
+    screen.item_edit.set_value(None)
+    screen.item_edit.set_value(env["item"])
+    assert screen.add_price.text() == ""                                              # من غير سعر صرف مفيش سعر
+
+
+def test_typed_invoice_line_survives_a_refused_post(env, make):
+    rid = two_missing(env)
+    _i, _l = sell(env, [(env["item"], "4", "150")], lines_cost="100")
+    screen = make(new=False)
+    screen.load(rid)
+    screen.edit_record()
+    screen.clear_entry()
+    screen._set_combo(screen.inv_combo, _i)
+    screen.add_qty.setText("2")
+    screen.add_price.setText("140")
+    screen.post_return()
+    assert NO_COST in env["shown"][-1]
+    assert (screen._sel, screen.inv_combo.currentData(), screen.add_qty.text(), screen.add_price.text()) == (-1, _i, "2", "140")
+
+
+def test_viewing_a_free_line_does_not_change_the_next_return(env, make):
+    buy(env, qty="50", price="100")
+    iid, _l = sell(env, [(env["item"], "4", "150")], cust=env["cust2"])
+    a = env["service"].save_draft(None, ret(env, [free_line(env, unit_cost="100")]))
+    b = env["service"].save_draft(None, ret(env, [free_line(env, unit_cost="100")], cust=env["cust2"]))
+    screen = make(new=False)
+    screen.load(a)
+    screen._on_row(0)
+    screen.load(b)
+    screen.edit_record()
+    assert screen.inv_combo.currentData() == iid
+
+
+def test_edit_then_add_takes_the_invoice_values(env, make):
+    """«تعديل» ثم «إضافة» على طول: كمية وسعر ومخزن سطر الفاتورة، مش 1 بسعر صفر."""
+    other = branch(env)
+    buy(env, qty="5", price="100", wh=other)
+    iid = env["sales"].save_draft(None, {
+        "invoice_date": D1, "customer_id": env["cust"], "warehouse_id": other, "currency_code": "EGP", "due_date": D1,
+        "lines": [{"item_id": env["item"], "qty": "4", "unit_price": "150", "layer_cost": "100"}]}, post=True)
+    rid = env["service"].save_draft(None, ret(env, [free_line(env, unit_cost="100")]))
+    screen = make(new=False)
+    screen.refresh_screen()
+    screen.load(rid)
+    screen.edit_record()
+    assert screen.inv_combo.currentData() == iid
+    screen.add_line()
+    ln = screen._lines[1]
+    assert (ln["qty"], ln["unit_price"], ln["warehouse_id"], ln["unit_cost"]) == (4, 150, other, 100)
+
+
+def test_stopped_tax_stays_on_its_line(env, make):
+    buy(env, qty="5", price="100")
+    buy(env, qty="5", price="200")
+    rid = env["service"].save_draft(None, ret(env, [free_line(env)]))
+    env["db"].execute("ALTER TABLE acc.tax_codes DISABLE TRIGGER USER")       # القاعدة بتمنع وقف كود مستعمل على عميل أو صنف
+    env["db"].execute("UPDATE acc.tax_codes SET is_active = false WHERE id = %s", [env["vat14"]])
+    screen = make(new=False)
+    screen.load(rid)
+    screen.edit_record()
+    pick(screen, 100)
+    assert (screen._lines[0]["unit_cost"], screen._lines[0]["tax_code_id"]) == (100, env["vat14"])
+    screen._on_row(0)
+    screen.add_line()
+    assert screen._lines[0]["tax_code_id"] == env["vat14"]
+
+
+def test_export_after_revocation_has_no_cost(env, make, remote_reader, tmp_path, monkeypatch):
+    from openpyxl import load_workbook
+    from PySide6.QtWidgets import QFileDialog
+
+    buy(env, qty="5", price="100")
+    rid = env["service"].save_draft(None, ret(env, [free_line(env, unit_cost="137")]))
+    revoke = remote_reader(f"{PERM}.view", f"{PERM}.edit", f"{PERM}.export")
+    screen = make(new=False)
+    screen.load(rid)
+    revoke(f"{PERM}.edit")
+    path = tmp_path / "return.xlsx"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+    screen.export_excel()
+    cells = [str(c.value) for row in load_workbook(path).active.iter_rows() for c in row]
+    assert "كابل نحاس" in cells and not [c for c in cells if "137" in c]
+
+
+def test_outage_leaves_the_header_and_reopens_the_line(env, make, monkeypatch):
+    buy(env, qty="50", price="100")
+    iid, lines = sell(env, [(env["item"], "4", "150")])
+    rid = env["service"].save_draft(None, ret(env, [rline(lines[0], "1", unit_price="150")]))
+    screen = make(new=False)
+    screen.load(rid)
+    s = env["service"]
+    for name in ("choices", "invoice_lines", "rate_on"):
+        monkeypatch.setattr(s, name, broken)
+    screen.refresh_screen()                                                           # «تحديث» والسيرفر واقع
+    assert screen.customer_edit.currentData() == env["cust"] and screen.wh_combo.count() and screen._items
+    screen.edit_record()
+    screen._on_row(0)
+    screen._set_combo(screen.currency_combo, "USD")                                   # من غير استثناء
+    assert screen.rate_edit.text() == "" and any("انقطع" in t for t in env["shown"])
+    screen._set_combo(screen.currency_combo, "EGP")
+    monkeypatch.undo()
+    screen._on_row(0)
+    assert screen._src() and screen.cost_panel.cost() == 100

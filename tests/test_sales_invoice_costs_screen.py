@@ -723,3 +723,53 @@ def test_revoked_user_does_not_read_the_cost_in_messages(env, make, remote_reade
     revoke(f"{PERM}.edit")
     screen._refresh_review()
     assert "137" not in screen.lines_table.item(0, C_NAME).text() + screen.review_label.toolTip()
+
+
+def test_stopped_tax_stays_on_its_line(env, make):
+    buy(env, qty="5", price="100")
+    buy(env, qty="5", price="200")
+    iid = env["service"].save_draft(None, data(env, [line(env, cost=None)]))
+    tax = env["service"].get_invoice(iid)["lines"][0]["tax_code_id"]
+    assert tax
+    env["db"].execute("ALTER TABLE acc.tax_codes DISABLE TRIGGER USER")       # القاعدة بتمنع وقف كود مستعمل على عميل أو صنف
+    env["db"].execute("UPDATE acc.tax_codes SET is_active = false WHERE id = %s", [tax])
+    screen = make(new=False)
+    screen.load(iid)
+    screen.edit_record()
+    pick(screen, 100)
+    assert (screen._lines[0]["layer_cost"], screen._lines[0]["tax_code_id"]) == (100, tax)
+
+
+def test_outage_leaves_the_invoice_header(env, make, monkeypatch):
+    buy(env, qty="5", price="100")
+    iid = env["service"].save_draft(None, data(env, [line(env, qty="1")]))
+    screen = make(new=False)
+    screen.load(iid)
+
+    def broken(*_args):
+        raise RuntimeError("انقطع الاتصال")
+
+    monkeypatch.setattr(env["service"], "choices", broken)
+    monkeypatch.setattr(env["service"], "rate_on", broken)
+    screen.refresh_screen()
+    assert screen.customer_edit.currentData() == env["cust"] and screen.wh_combo.count() and screen._items
+    screen.edit_record()
+    screen._set_combo(screen.currency_combo, "USD")
+    assert screen.rate_edit.text() == "" and any("انقطع" in t for t in env["shown"])
+
+
+def test_export_after_revocation_has_no_cost(env, make, remote_reader, tmp_path, monkeypatch):
+    from openpyxl import load_workbook
+    from PySide6.QtWidgets import QFileDialog
+
+    buy(env, qty="5", price="137")
+    iid = env["service"].save_draft(None, data(env, [line(env, qty="9", cost="137")]))
+    revoke = remote_reader(f"{PERM}.view", f"{PERM}.edit", f"{PERM}.export")
+    screen = make(new=False)
+    screen.load(iid)
+    revoke(f"{PERM}.edit")
+    path = tmp_path / "sale.xlsx"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+    screen.export_excel()
+    cells = [str(c.value) for row in load_workbook(path).active.iter_rows() for c in row]
+    assert "كابل نحاس" in cells and not [c for c in cells if "137" in c]

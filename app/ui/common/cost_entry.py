@@ -39,6 +39,7 @@ def cost_qss(base: str) -> str:
     return base.replace("QTableWidget::item { padding:3px; color:#374151; }",
                         "QTableWidget { color:#374151; }\nQTableWidget::item { padding:3px; }") + """
 QWidget#keyField { background:#F0FDF4; border-radius:6px; }
+QLabel#sumCaption { font-size:12px; font-weight:700; }
 """
 
 
@@ -171,6 +172,15 @@ class CostEntryMixin:
                 PermissionService.require_any(self.code("view"), show_cost, self.code("create"), self.code("edit"))
 
         return check
+
+    def _export_rows(self, visible: list[int]) -> list[dict[str, str]]:
+        """صفوف الإكسل زي الجدول، واسم الصنف من غير التنبيه اللي تحته (ممكن يكون فيه سعر تكلفة)."""
+        def text(row: int, column: int) -> str:
+            cell = self.lines_table.item(row, column)
+            value = cell.text() if cell else ""
+            return value.split("\n")[0] if column == self.NAME_COLUMN else value
+
+        return [{str(c): text(r, c) for c in visible} for r in range(self.lines_table.rowCount())]
 
     # ---- السطر --------------------------------------------------------------------------
     def _units(self, item_id: Any) -> list[tuple[int, str, Decimal]]:

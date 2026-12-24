@@ -56,6 +56,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSplitter,
     QStackedWidget,
+    QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -99,6 +100,16 @@ HEADERS = ["رقم الصنف", "اسم الصنف", "المخزن", "نوع ا�
 FREE = "__free__"
 
 
+class _LeftDelegate(QStyledItemDelegate):
+    """المباع والمتبقي في القايمة المفتوحة بس: في الخانة المقفولة كانوا بيتقصّوا («63» تبان «3»)، وهما في سطر المعلومات."""
+
+    ROLE = Qt.UserRole + 1
+
+    def initStyleOption(self, option, index) -> None:  # noqa: ANN001, N802 - Qt
+        super().initStyleOption(option, index)
+        option.text += index.data(self.ROLE) or ""
+
+
 def _source_line(src: dict[str, Any], statement: bool) -> dict[str, Any]:
     """سطر مرتجع من سطر الفاتورة بوحدته ومخزنه وسعره — ونوع بضاعته وسعر تكلفته (من غير الكمية)."""
     return {"source_line_id": int(src["id"]), "item_id": int(src["item_id"]), "unit_id": int(src["unit_id"]),
@@ -139,6 +150,8 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self._src_lines: dict[int, dict] = {}            # سطور الفاتورة المختارة في «إضافة صنف» (id ← السطر)
         self._was_free: bool | None = None               # «بدون فاتورة» كانت مختارة قبل آخر تغيير
         self._price_info: tuple[Any, dict] = (None, {})  # آخر سعر وسعر البيع للصنف الحر
+        self._auto_price = ""                            # السعر اللي اتملى لوحده (المكتوب باليد مابيتغيّرش)
+        self._auto_source: tuple[str, str] | None = None  # كمية وسعر سطر الفاتورة زي ما اتملوا
         self._init_costs()
         self._timer = QTimer()
         self._timer.setSingleShot(True)
@@ -153,18 +166,22 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             self._refresh_review()
 
     # ---- البناء ------------------------------------------------------------
-    def _load_choices(self) -> None:
+    def _load_choices(self) -> bool:
+        """``False`` = فشل التحميل. وقت «تحديث» الاختيارات المحمّلة من قبل بتفضل، والمستند المفتوح زي ما هو."""
         try:
             self._choices = self.service.choices()
         except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر تحميل البيانات", exc)
+            if self._choices:
+                return False
             self._choices = {"warehouses": [], "items": [], "units": {}, "tax_codes": [],
                              "currencies": [], "treasuries": [], "banks": [], "base_currency": "EGP",
                              "reasons": []}
-            messages.show_error(self, "تعذّر تحميل البيانات", exc)
         self._items = {int(i["id"]): i for i in self._choices["items"]}
         self._whs = {int(w["id"]): w for w in self._choices["warehouses"]}
         self._taxes = {int(t["id"]): t for t in self._choices["tax_codes"]}
         self._base = self._choices.get("base_currency") or "EGP"
+        return True
 
     def _build_ui(self) -> None:
         self.setObjectName("salesReturnScreen")
@@ -385,6 +402,7 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.rate_edit.setPlaceholderText("سعر الصرف")
         self.rate_edit.setToolTip("للأصناف التي بدون فاتورة (قيمة وحدة العملة بالجنيه)")
         self.rate_edit.textChanged.connect(self._changed)
+        self.rate_edit.textChanged.connect(self._reprice)
         cur_row = QWidget()
         cur_lay = QHBoxLayout(cur_row)
         cur_lay.setContentsMargins(0, 0, 0, 0)
@@ -419,6 +437,8 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         row = QHBoxLayout()
         row.setSpacing(12)
         totals, tl, _h = self._card("◔ الإجماليات")
+        tl.setContentsMargins(12, 6, 12, 6)
+        tl.setSpacing(3)                             # الكارت كله يبان في شاشة 1366×768 بشريط المهام
         totals.setFixedWidth(320)
         totals.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
         self.pre_value = self._summary(tl, "إجمالي المرتجع قبل الضريبة")
@@ -445,12 +465,14 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.egp_label.setStyleSheet("color:#1D4ED8; font-weight:800;")
         el.addWidget(self.egp_label)
         tl.addWidget(self.egp_box)
-        self.balance_value = self._summary(tl, "رصيد العميل (عليه)")
+        self.balance_value = self._summary(tl, "رصيد العميل")
+        self.balance_value.setStyleSheet("font-size:12px;")                  # رقمين: قبل ← بعد
         self.review_label = QLabel("")
         self.review_label.setWordWrap(True)
-        self.review_label.setStyleSheet("font-weight:800; padding:2px 4px;")
-        tl.addWidget(self.review_label)
-        tl.addStretch(1)
+        self.review_label.setAlignment(Qt.AlignTop | Qt.AlignLeading)
+        self.review_label.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Ignored)     # بياخد الباقي، والكل في التلميح
+        self.review_label.setMinimumHeight(34)
+        tl.addWidget(self.review_label, 1)
         row.addWidget(totals)
         details, dl, dh = self._card("☰ تفاصيل المرتجع")
         self.lines_hint = QLabel("")
@@ -489,8 +511,10 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         frame = QFrame()
         frame.setObjectName("summaryRow")
         h = QHBoxLayout(frame)
-        h.setContentsMargins(10, 3, 10, 3)
-        h.addWidget(QLabel(label), 1)
+        h.setContentsMargins(10, 2, 10, 2)
+        caption = QLabel(label)
+        caption.setObjectName("sumCaption")
+        h.addWidget(caption, 1)
         value = QLabel("0.00")
         value.setObjectName("sumValue")
         value.setAlignment(Qt.AlignLeft | Qt.AlignAbsolute | Qt.AlignVCenter)
@@ -518,6 +542,8 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.inv_combo.currentIndexChanged.connect(self._on_invoice)
         self.src_combo = QComboBox()
         self.src_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.src_combo.setItemDelegate(_LeftDelegate(self.src_combo))
+        self.src_combo.view().setMinimumWidth(460)
         self.src_combo.currentIndexChanged.connect(self._on_source)
         self.item_edit = LookupEdit("اكتب كود الصنف أو اسمه…")
         self.item_edit.value_changed.connect(self._on_item)
@@ -556,7 +582,6 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.pick_button.setCursor(Qt.PointingHandCursor)
         self.pick_button.setToolTip("اختيار الأصناف المرتجعة من فواتير البيع المرحّلة")
         self.pick_button.clicked.connect(self.pick_from_invoices)
-        self.inv_lookup = self._small_button("📋", self.pick_from_invoices, "فواتير المبيعات")
         buttons = (self.add_button, self.clear_button, self.remove_button, self.pick_button, self.all_button)
         for b in buttons:
             font = QFont(b.font())
@@ -567,8 +592,8 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             b.setFixedHeight(34 if b in buttons[:3] else 26)
         head.addWidget(self.pick_button)                 # مع الفاتورة مش مع السطر، وسطر الأزرار مايتزحمش
         head.addWidget(self.all_button)
-        inv_box = self._field("من فاتورة", self.inv_combo, self.inv_lookup)
-        inv_box.setMinimumWidth(200)
+        inv_box = self._field("من فاتورة", self.inv_combo)
+        inv_box.setMinimumWidth(240)                     # رقم الفاتورة وتاريخها كاملين
         self.src_box = self._field("الصنف من الفاتورة", self.src_combo)
         self.item_box = self._field("الصنف", self.item_edit, self.item_button)
         for box in (self.src_box, self.item_box):
@@ -674,6 +699,7 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             if sup.get("is_system"):                         # «عميل نقدي» مرتجعه نقدي بس
                 self._set_combo(self.pay_combo, "cash")
         self._fill_invoices()
+        self._reprice()
         self._changed()
 
     def _on_project(self, *_args: Any) -> None:
@@ -687,7 +713,11 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self._changed()
 
     def _refresh_rate(self) -> None:
-        rate = self.service.rate_on(self._currency(), _pydate(self.date_edit.date()))
+        try:
+            rate = self.service.rate_on(self._currency(), _pydate(self.date_edit.date()))
+        except Exception as exc:  # noqa: BLE001 - الخانة تفضى، والمستند يقف لحد ما يتكتب سعر الصرف
+            rate = None
+            messages.show_error(self, "تعذّر تحميل سعر الصرف", exc)
         self.rate_edit.setText(num(rate) if rate else "")
 
     def _on_currency(self, *_args: Any) -> None:
@@ -699,6 +729,7 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             else:
                 self._refresh_rate()
         self._fill_invoices()
+        self._reprice()
         self._changed()
 
     def _on_kind(self, *_args: Any) -> None:
@@ -739,7 +770,7 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                                            + (f" · {r['customer_ref']}" if r["customer_ref"] else ""),
                                            int(r["id"]))
         self.inv_combo.addItem("— بدون فاتورة —", FREE)
-        typing = keep == FREE and (self._sel >= 0 or self.item_edit.currentData())   # صنف حر بيتكتب ← يفضل
+        typing = self._editing() and keep == FREE and (self._sel >= 0 or self.item_edit.currentData())   # صنف حر بيتكتب ← يفضل
         if sid != getattr(self, "_inv_customer", None) and not typing:      # عميل جديد ← أحدث فاتورة ليه
             keep = None
         self._inv_customer = sid
@@ -766,9 +797,10 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             for r in rows:
                 self._src_lines[int(r["id"])] = r
                 left = self._left(r)
-                self.src_combo.addItem(
-                    f"{r['item_code']} — {r['item_name']} · بيع {fmt_qty(Decimal(r['qty']))} {r['unit_name']} · "
-                    f"المتبقي {fmt_qty(left / Decimal(r['factor']))}", int(r["id"]))
+                self.src_combo.addItem(f"{r['item_code']} — {r['item_name']}", int(r["id"]))
+                self.src_combo.setItemData(self.src_combo.count() - 1,
+                                           f" · بيع {fmt_qty(Decimal(r['qty']))} {r['unit_name']} · "
+                                           f"المتبقي {fmt_qty(left / Decimal(r['factor']))}", _LeftDelegate.ROLE)
         self.src_combo.blockSignals(False)
         changed, self._was_free = free != self._was_free, free
         self._entry_buttons()
@@ -855,6 +887,7 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                         self._set_combo(self.add_wh, int(src["warehouse_id"]), src["warehouse_name"])
                     self.add_qty.setText(num(self._left(src) / Decimal(src["factor"])))
                     self.add_price.setText(num(Decimal(src["source_price"]).quantize(Decimal("0.01"))))
+                    self._auto_source = (self.add_qty.text(), self.add_price.text())
                     self._set_combo(self.add_tax, src["tax_code_id"])
             finally:
                 self._loading_entry = was
@@ -908,8 +941,24 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             return
         info, rate = self._prices(item_id), self._rate()
         base_price = info.get("last_price") or info.get("sale_price")
-        if base_price and rate > 0:
-            self.add_price.setText(num((Decimal(base_price) * self._factor() / rate).quantize(Decimal("0.01"))))
+        if base_price:                                   # من غير سعر صرف: فاضي أحسن من رقم بعملة تانية
+            self.add_price.setText(num((Decimal(base_price) * self._factor() / rate).quantize(Decimal("0.01")))
+                                   if rate > 0 else "")
+        self._auto_price = self.add_price.text()
+
+    def _reprice(self, *_args: Any) -> None:
+        """العميل أو العملة أو سعر الصرف اتغيّر وصنف حر جديد بيتكتب ← سعره يتحسب من جديد لو لسه اللي اتملى لوحده."""
+        if (self._editing() and self._sel < 0 and self._free() and self.item_edit.currentData()
+                and self.add_price.text() == self._auto_price):
+            self._prefill_price()
+
+    def _typing_new(self) -> bool:
+        """سطر جديد بيتكتب تحت ولسه مااتضافش."""
+        if self._sel >= 0:
+            return False
+        if self._free():
+            return bool(self.item_edit.currentData())
+        return self._src() is not None and self._auto_source != (self.add_qty.text(), self.add_price.text())
 
     def _info_text(self, item: dict[str, Any]) -> tuple[str, str]:
         """المتبقي من الفاتورة أو آخر سعر، ورصيد سعر التكلفة بعد الكمية المكتوبة ← (النص، درجته)."""
@@ -1113,13 +1162,16 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                     self.inv_combo.addItem(ln.get("invoice_no") or "فاتورة", ln["invoice_id"])
                     index = self.inv_combo.count() - 1
                 self.inv_combo.setCurrentIndex(index)
+                if ln["source_line_id"] not in self._src_lines:      # سطور الفاتورة مااتحملتش المرة اللي فاتت
+                    self._on_invoice()
                 self._set_combo(self.src_combo, ln["source_line_id"])
             else:
                 self._set_combo(self.inv_combo, FREE)
                 if item is not None:                     # الموقوف اللي على مستند قديم يفضل على سطره
                     self.item_edit.add_missing(int(ln["item_id"]), f"{item['code']} — {item['name']}")
                 self.item_edit.set_value(ln["item_id"])
-                self._set_combo(self.add_tax, ln.get("tax_code_id"))
+                self._set_combo(self.add_tax, ln.get("tax_code_id"),
+                                (self._taxes.get(ln.get("tax_code_id") or 0) or {}).get("name_ar"))
             self._fill_units(ln["item_id"], ln["unit_id"])
             self._set_combo(self.add_wh, wh or self.wh_combo.currentData(), (self._whs.get(wh or 0) or {}).get("name_ar"))
             self._set_combo(self.add_kind, ln.get("stock_kind") or self.kind_combo.currentData())
@@ -1143,7 +1195,6 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.remove_button.setEnabled(editing and updating)
         self.all_button.setEnabled(editing and not self._free())
         self.pick_button.setEnabled(editing)
-        self.inv_lookup.setEnabled(editing)
         self._entry_access()
         self.inv_combo.setEnabled(editing)
         self.src_combo.setEnabled(editing)
@@ -1231,7 +1282,7 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         else:
             text, color = ("✔ جاهز للترحيل" + (f" · ⚠ {len(warns)} تنبيه" if warns else "")), "#087443"
         self.review_label.setText(text)
-        self.review_label.setStyleSheet(f"font-weight:800; padding:2px 4px; color:{color};")
+        self.review_label.setStyleSheet(f"font-weight:800; font-size:12px; padding:1px 4px; color:{color};")
         self.review_label.setToolTip("\n".join(f"{ {'ok': '✔', 'no': '✖', 'warn': '⚠', 'info': 'ℹ'}[c[0]]} {c[1]}"
                                                for c in checks))
 
@@ -1253,7 +1304,7 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         if customer:
             same = customer["before"] == customer["after"]
             self.balance_value.setText(money(customer["after"]) if same else
-                                       f"{money(customer['before'])} ← {money(customer['after'])}")
+                                       f"\u200f{money(customer['before'])} \u200f← {money(customer['after'])}")
         else:
             self.balance_value.setText("—")
 
@@ -1307,6 +1358,8 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
 
     def edit_record(self) -> None:
         super().edit_record()
+        if self.mode == "edit":
+            self.clear_entry()                           # سطر الفاتورة المختار بكميته وسعره ومخزنه (العرض مابيملاش)
         self._fill_missing_costs()                       # مسودة قديمة من غير سعر تكلفة
 
     def save(self) -> None:
@@ -1327,7 +1380,7 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         problems = self._problems()
         if problems:
             messages.warn(self, "الترحيل", f"لا يمكن ترحيل المرتجع قبل إصلاح ما يلي:\n{problems}")
-            if self._sel >= 0 or not self.item_edit.currentData():       # صنف جديد بيتكتب تحت ← يفضل زي ما هو
+            if not self._typing_new():                   # صنف جديد بيتكتب تحت ← يفضل زي ما هو
                 self._go_missing()
             return
         total = ((self._review or {}).get("calc") or {}).get("total_base")
@@ -1370,13 +1423,13 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.load(self.current_id)
 
     def refresh_screen(self) -> None:
-        self._load_choices()
-        self._filling = True
-        try:
-            self._fill_header_choices()
-            self._fill_add_choices()
-        finally:
-            self._filling = False
+        if self._load_choices():
+            self._filling = True
+            try:
+                self._fill_header_choices()
+                self._fill_add_choices()
+            finally:
+                self._filling = False
         super().refresh_screen()
         if self.current_id is None:
             self._refresh_review()
@@ -1420,8 +1473,7 @@ class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             return
         self._sync_cost_visibility()
         visible = [c for c in range(len(HEADERS)) if c == C_CODE or not self.lines_table.isColumnHidden(c)]
-        rows = [{str(c): (self.lines_table.item(r, c).text() if self.lines_table.item(r, c) else "")
-                 for c in visible} for r in range(self.lines_table.rowCount())]
+        rows = self._export_rows(visible)
         columns = [(str(c), HEADERS[c]) for c in visible]
         try:
             export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,

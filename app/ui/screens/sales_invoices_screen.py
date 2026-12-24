@@ -91,7 +91,6 @@ MULTI = "__multi__"
 QSS = cost_qss(_PURCHASE_QSS.replace("QWidget#purchaseInvoiceScreen", "QWidget#salesInvoiceScreen")) + """
 QTableWidget QComboBox { min-height:22px; max-height:26px; border-radius:4px; padding:0 4px; }
 QLabel#profitValue { color:#7C3AED; font-size:13px; font-weight:800; }
-QLabel#sumCaption { font-size:12px; font-weight:700; }
 QFrame#summaryRow QLineEdit { min-height:18px; max-height:20px; padding:0 6px; }
 """
 (C_CODE, C_NAME, C_WH, C_KIND, C_COST, C_UNIT, C_QTY, C_PRICE, C_DISC, C_CUR, C_PRE, C_TAXR, C_VAT,
@@ -151,19 +150,23 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             self._refresh_review()
 
     # ---- البناء ------------------------------------------------------------
-    def _load_choices(self) -> None:
+    def _load_choices(self) -> bool:
+        """``False`` = فشل التحميل. وقت «تحديث» الاختيارات المحمّلة من قبل بتفضل، والمستند المفتوح زي ما هو."""
         try:
             self._choices = self.service.choices()
         except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر تحميل البيانات", exc)
+            if self._choices:
+                return False
             self._choices = {"warehouses": [], "items": [], "units": {}, "tax_codes": [],
                              "currencies": [], "treasuries": [], "banks": [], "employees": [],
                              "base_currency": "EGP"}
-            messages.show_error(self, "تعذّر تحميل البيانات", exc)
         self._items = {int(i["id"]): i for i in self._choices["items"]}
         self._by_code = {str(i["code"]).upper(): int(i["id"]) for i in self._choices["items"]}
         self._whs = {int(w["id"]): w for w in self._choices["warehouses"]}
         self._taxes = {int(t["id"]): t for t in self._choices["tax_codes"]}
         self._base = self._choices.get("base_currency") or "EGP"
+        return True
 
     def _build_ui(self) -> None:
         self.setObjectName("salesInvoiceScreen")
@@ -796,7 +799,11 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self._changed()
 
     def _refresh_rate(self) -> None:
-        rate = self.service.rate_on(self._currency(), _pydate(self.date_edit.date()))
+        try:
+            rate = self.service.rate_on(self._currency(), _pydate(self.date_edit.date()))
+        except Exception as exc:  # noqa: BLE001 - الخانة تفضى، والمستند يقف لحد ما يتكتب سعر الصرف
+            rate = None
+            messages.show_error(self, "تعذّر تحميل سعر الصرف", exc)
         self.rate_edit.setText(num(rate) if rate else "")
 
     def _on_currency(self, *_args: Any) -> None:
@@ -1143,7 +1150,8 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             self.add_qty.setText(num(ln["qty"]))
             self.add_price.setText(num(ln["unit_price"]))
             self.add_disc.setText(num(ln.get("discount_pct")) if _dec(ln.get("discount_pct")) else "")
-            self._set_combo(self.add_tax, ln.get("tax_code_id"))
+            self._set_combo(self.add_tax, ln.get("tax_code_id"),
+                            (self._taxes.get(ln.get("tax_code_id") or 0) or {}).get("name_ar"))
             if self._mode() == "multi":
                 self._set_combo(self.add_cur, ln.get("currency_code"))
                 self.add_rate.setText(num(ln.get("fx_rate")))
@@ -1579,13 +1587,13 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.load(self.current_id)
 
     def refresh_screen(self) -> None:
-        self._load_choices()
-        self._filling = True
-        try:
-            self._fill_header_choices()
-            self._fill_add_choices()
-        finally:
-            self._filling = False
+        if self._load_choices():
+            self._filling = True
+            try:
+                self._fill_header_choices()
+                self._fill_add_choices()
+            finally:
+                self._filling = False
         super().refresh_screen()
         if self.current_id is None:
             self._refresh_review()
@@ -1643,8 +1651,7 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self._sync_cost_visibility()
         visible = [c for c in range(len(HEADERS)) if c == C_CODE or not self.lines_table.isColumnHidden(c)]
         columns = [(str(c), HEADERS[c]) for c in visible]
-        rows = [{str(c): (self.lines_table.item(r, c).text() if self.lines_table.item(r, c) else "")
-                 for c in visible} for r in range(self.lines_table.rowCount())]
+        rows = self._export_rows(visible)
         try:
             export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
                                  before_save=self._cost_guard(owner, C_COST in visible, self.code("show_cost")))
