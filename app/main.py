@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 import sys
 
@@ -17,13 +18,15 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from app import APP_TITLE
-from app.config.paths import resource_root
+from app.config.paths import resource_root, user_data_dir
 from app.config.settings import get_settings
 from app.logging_setup import setup_logging
 from app.security.session import is_effective_admin
 
 logger = logging.getLogger(__name__)
 
+SUPERUSER_NOTICE = ("⚠ تنبيه للمدير: الاتصال بقاعدة البيانات بحساب مسؤول PostgreSQL — "
+                    "يلزم تجهيز حساب تشغيل محدود قبل التسليم.")
 APP_ICON = resource_root() / "app" / "assets" / "app_icon.ico"
 
 
@@ -38,18 +41,31 @@ def _set_windows_app_id() -> None:
             logger.debug("تعذّر ضبط AppUserModelID", exc_info=True)
 
 
-def _admin_notices(login, startup, settings) -> list[str]:
+def _admin_notices(login, settings) -> list[str]:
     if not is_effective_admin(login.user):
         return []
     notices = []
     if login.default_admin_password:
         notices.append("كلمة مرور المدير لسه الافتراضية. غيّرها لكلمة قوية وفريدة من شاشة المستخدمين "
                        "باختيار حسابك ثم تعديل وكتابة كلمة المرور الجديدة وحفظ.")
-    if startup.superuser:
-        notices.append("الاتصال الحالي بصلاحيات مسؤول PostgreSQL. اطلب من مسؤول القاعدة تجهيز حساب تشغيل محدود.")
     if settings.password_issue == "legacy":
         notices.append("ملف الاتصال يحتوي على كلمة مرور غير مشفّرة. أعد حفظ الإعدادات على ويندوز.")
     return notices
+
+
+def _login_notice(superuser: bool, today: dt.date) -> str | None:
+    """شريط شاشة الدخول: مرة في اليوم للجهاز (قبل الدخول مفيش مستخدم، فالتاريخ في ملف محلي مش في القاعدة)."""
+    if not superuser:
+        return None
+    seen = user_data_dir() / "superuser_notice.txt"
+    try:
+        if seen.is_file() and seen.read_text(encoding="utf-8").strip() == today.isoformat():
+            return None
+        seen.parent.mkdir(parents=True, exist_ok=True)
+        seen.write_text(today.isoformat(), encoding="utf-8")
+    except (OSError, UnicodeError):
+        logger.warning("تعذّر حفظ تاريخ تنبيه حساب القاعدة", exc_info=True)
+    return SUPERUSER_NOTICE
 
 
 def run_app() -> int:
@@ -104,7 +120,7 @@ def run_app() -> int:
     backups = BackupService(get_db())
     automatic_notice(backups, "startup")
     auth = AuthService(get_db())
-    login = LoginWindow(auth)
+    login = LoginWindow(auth, notice=_login_notice(result.superuser, dt.date.today()))
     if login.exec() != LoginWindow.Accepted:
         logger.info("المستخدم قفل شاشة الدخول")
         get_db().close()
@@ -115,7 +131,7 @@ def run_app() -> int:
     from app.security.session import SESSION
     from app.ui.screens.backup_screen import ask_backup_dir_first_time
 
-    notices = _admin_notices(login, result, get_db().settings)
+    notices = _admin_notices(login, get_db().settings)
     if notices:
         QMessageBox.warning(None, "تنبيه أمان للمدير", "\n\n".join(notices))
     operator = SESSION.username

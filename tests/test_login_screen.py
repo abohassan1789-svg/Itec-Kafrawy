@@ -7,6 +7,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QDialog, QFrame
 
 from app.database import migrator
@@ -73,3 +74,32 @@ def test_layout_is_split_with_brand_on_right(login):
     assert panel is not None and panel.width() == BRAND_PANEL_WIDTH
     assert panel.geometry().x() > login.username.mapTo(login, login.username.rect().topLeft()).x()
     login.hide()
+
+
+# ---- شريط «حساب مسؤول PostgreSQL» (طلب المستخدم 2026-12-24) ------------------------------------------------
+def test_notice_strip_above_the_form(qapp, temp_db):
+    from app.ui.screens.login_screen import LOGIN_SIZE, NOTICE_HEIGHT, LoginWindow
+
+    plain, window = LoginWindow(AuthService(temp_db)), LoginWindow(AuthService(temp_db), notice="⚠ تنبيه للمدير")
+    assert plain.notice_bar is None and (plain.width(), plain.height()) == LOGIN_SIZE
+    assert not window.notice_bar.isHidden() and window.notice_label.text() == "⚠ تنبيه للمدير"
+    assert window.height() == LOGIN_SIZE[1] + NOTICE_HEIGHT and window.width() == LOGIN_SIZE[0]
+    assert window.login_button.isDefault() and window.notice_close.focusPolicy() == Qt.NoFocus      # Enter لسه بيدخل
+    window.notice_close.click()
+    assert window.notice_bar.isHidden() and window.height() == LOGIN_SIZE[1]
+
+
+def test_superuser_notice_once_a_day_per_device(tmp_path, monkeypatch):
+    import datetime as dt
+
+    from app import main
+
+    monkeypatch.setattr(main, "user_data_dir", lambda: tmp_path / "ITEC")                # الفولدر لسه مش موجود
+    day = dt.date(2026, 12, 24)
+    assert main._login_notice(False, day) is None and not (tmp_path / "ITEC").exists()
+    assert main._login_notice(True, day) == main.SUPERUSER_NOTICE
+    assert main._login_notice(True, day) is None                                       # تاني فتح في نفس اليوم
+    assert main._login_notice(True, day + dt.timedelta(days=1)) == main.SUPERUSER_NOTICE
+    (tmp_path / "file").write_text("x")
+    monkeypatch.setattr(main, "user_data_dir", lambda: tmp_path / "file")                # الحفظ مش ممكن ← يظهر والبرنامج يفتح
+    assert main._login_notice(True, day) == main.SUPERUSER_NOTICE

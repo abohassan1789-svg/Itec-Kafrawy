@@ -4,6 +4,7 @@
 دخول / خروج). نفس ألوان وخطوط Hr GAD.
 
 * Enter من اسم المستخدم يروح لكلمة السر، وEnter من كلمة السر يدخل.
+* ``notice`` = شريط برتقالي فوق بعرض الشاشة وفيه ✕ (النموذج 1 من 3، اختيار المستخدم 2026-12-24).
 * الشاشة دي واجهة بس: التحقق والتسجيل والجلسة كلهم في ``AuthService.login``.
 """
 
@@ -30,6 +31,7 @@ from app.services.auth_service import AuthService
 from app.ui.common.theme import BORDER_INPUT, GREEN, GREEN_DARK, RED, TEXT, TEXT_MUTED
 
 LOGIN_SIZE = (760, 440)
+NOTICE_HEIGHT = 44
 BRAND_PANEL_WIDTH = 330
 
 
@@ -68,21 +70,28 @@ def brand_panel(subtitle: str = "برنامج الحسابات") -> QFrame:
 
 
 class LoginWindow(QDialog):
-    def __init__(self, auth_service: AuthService | None = None, parent: QWidget | None = None) -> None:
+    def __init__(self, auth_service: AuthService | None = None, parent: QWidget | None = None, *,
+                 notice: str | None = None) -> None:
         super().__init__(parent)
         self.auth_service = auth_service or AuthService()
         self.user: dict[str, Any] | None = None
         self.setWindowTitle(f"تسجيل الدخول - {APP_NAME}")
         self.setLayoutDirection(Qt.RightToLeft)
-        self.setFixedSize(*LOGIN_SIZE)
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
+        self.notice_bar = self._notice_bar(notice) if notice else None
+        self.setFixedSize(LOGIN_SIZE[0], LOGIN_SIZE[1] + (NOTICE_HEIGHT if notice else 0))
         self._build_ui()
 
     # ---- الواجهة -----------------------------------------------------------
     def _build_ui(self) -> None:
-        root = QHBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        if self.notice_bar is not None:
+            outer.addWidget(self.notice_bar)
+        root = QHBoxLayout()
         root.setSpacing(0)
+        outer.addLayout(root, 1)
         root.addWidget(brand_panel())          # RTL: أول عنصر = يمين
 
         form = QFrame()
@@ -158,6 +167,34 @@ class LoginWindow(QDialog):
         self.username.textEdited.connect(self._clear_error)
         self.password.textEdited.connect(self._clear_error)
         self.username.setFocus()
+
+    def _notice_bar(self, text: str) -> QFrame:
+        bar = QFrame()
+        bar.setObjectName("loginNotice")
+        bar.setFixedHeight(NOTICE_HEIGHT)
+        bar.setStyleSheet("QFrame#loginNotice { background:#FFEDD5; border:none; border-bottom:2px solid #F97316; }")
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(16, 0, 12, 0)
+        row.setSpacing(10)
+        self.notice_label = QLabel(text)
+        self.notice_label.setStyleSheet("color:#9A3412; font-size:13px; font-weight:800; background:transparent;")
+        self.notice_close = QPushButton("✕")
+        self.notice_close.setToolTip("إخفاء التنبيه")
+        self.notice_close.setFixedSize(26, 26)
+        self.notice_close.setCursor(Qt.PointingHandCursor)
+        self.notice_close.setFocusPolicy(Qt.NoFocus)
+        self.notice_close.setAutoDefault(False)
+        self.notice_close.setStyleSheet("QPushButton { background:transparent; border:none; color:#9A3412; "
+                                        "font-size:15px; font-weight:900; padding:0; }"
+                                        "QPushButton:hover { color:#F97316; }")
+        self.notice_close.clicked.connect(self._hide_notice)
+        row.addWidget(self.notice_label, 1)
+        row.addWidget(self.notice_close)
+        return bar
+
+    def _hide_notice(self) -> None:
+        self.notice_bar.hide()
+        self.setFixedSize(*LOGIN_SIZE)
 
     @staticmethod
     def _label(text: str) -> QLabel:
