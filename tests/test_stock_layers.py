@@ -75,6 +75,25 @@ def test_negative_layer_is_stored_but_not_offered(env):
     assert layers(env) == [(100, 7)]
 
 
+def test_layers_of_many_places_equal_each_place_alone(env):
+    """شاشة البيع بتجيب أسعار كل السطور باستعلام واحد — بنفس نتيجة كل سطر لوحده، ومنها اللي عليه حركة بعد التاريخ."""
+    from app.services.stock_ledger_service import StockLedgerService
+
+    buy(env, 1, 10, 100, D1)
+    buy(env, 2, 4, 115, D1)
+    issue(env, 1, 7, 100, D4)                                        # المكان ده ليه حركة بعد D2
+    buy(env, 3, 6, 90, kind="statement")
+    buy(env, 4, 8, 70, it=env["item2"])
+    places = [(env["item"], env["main"], "invoice"), (env["item"], env["main"], "statement"),
+              (env["item2"], env["main"], "invoice"), (env["item2"], env["branch"], "invoice")]
+    ledger = StockLedgerService(env["db"])
+    for day in (D2, D5):
+        many = ledger.layers_many([*places, places[0]], day)
+        assert many == {place: ledger.layers(*place, on_date=day) for place in places}
+        assert len(many[places[0]]) == 2 and many[places[3]] == []
+    assert ledger.layers_many([], D2) == {}
+
+
 def test_virtual_warehouse_has_no_layers(env):
     post(env, 1, [S(env["item"], env["virtual"], 5)])
     assert layers(env, wh=env["virtual"]) == []

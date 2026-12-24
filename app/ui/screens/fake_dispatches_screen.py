@@ -21,9 +21,10 @@ from app.printing.fake_dispatch import fake_dispatch_pdf
 from app.services.fake_dispatch_print_service import FakeDispatchPrintService
 from app.services.fake_dispatch_service import FakeDispatchService
 from app.services.sales_invoice_service import invoice_label
+from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING
-from app.ui.screens.sales_invoices_screen import SalesInvoicesScreen
+from app.ui.screens.sales_invoices_screen import SalesInvoicesScreen, money
 
 
 class FakeDispatchesScreen(SalesInvoicesScreen):
@@ -31,6 +32,7 @@ class FakeDispatchesScreen(SalesInvoicesScreen):
     PRINT_TARGET = TARGET
     PRINT_SERVICE = FakeDispatchPrintService
     PRINT_RENDER = staticmethod(fake_dispatch_pdf)
+    SHOW_COSTS = False                         # كميات بس: من غير نوع بضاعة ولا تكلفة ولا لوحة أسعار
     TITLE = "الصرف الوهمي"
     ICON = "📤"
     COLUMNS = [("invoice_no", "رقم الإذن"), ("invoice_date", "التاريخ"), ("customer_name", "العميل"),
@@ -96,6 +98,19 @@ class FakeDispatchesScreen(SalesInvoicesScreen):
                 self._set_combo(self.add_wh, self.wh_combo.currentData())
             finally:
                 self._filling = False
+
+    def _info_text(self, item: dict[str, Any]) -> tuple[str, str]:
+        parts = []
+        try:
+            info = self.service.item_info(int(item["id"]), self.add_wh.currentData(),
+                                          self.kind_combo.currentData() or "invoice")
+        except Exception:  # noqa: BLE001 - سطر المعلومات بس
+            info = {}
+        if info.get("available") is not None:
+            parts.append(f"المتاح في «{self.add_wh.currentText()}»: {fmt_qty(info['available'])} {item['unit_name']}")
+        if item.get("sale_price") is not None:
+            parts.append(f"سعر البيع: {money(item['sale_price'])} ج / {item['unit_name']}")
+        return " · ".join([*parts, *self._factor_text(item), "Enter = إضافة"]), ""
 
     # ---- البناء --------------------------------------------------------------------
     def _build_toolbar(self):  # noqa: ANN202 - QFrame

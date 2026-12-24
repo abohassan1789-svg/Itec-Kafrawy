@@ -502,7 +502,7 @@ def _screen(env):
 
 
 def test_screen_virtual_only_post_and_convert(env):
-    from app.ui.screens.sales_invoices_screen import C_QTY, C_TOTAL
+    from app.ui.screens.sales_invoices_screen import C_COST, C_QTY, C_TOTAL
 
     to_virtual(env, qty="10")
     screen = _screen(env)
@@ -511,7 +511,7 @@ def test_screen_virtual_only_post_and_convert(env):
     assert whs == [env["virtual"]] and screen.wh_combo.currentData() == env["virtual"]
     assert not screen.pay_combo.isVisibleTo(screen) and not screen.einv_edit.isVisibleTo(screen)
     assert not screen.einv_button.isVisibleTo(screen) and screen.convert_button.isVisibleTo(screen)
-    assert not screen.profit_row.isVisibleTo(screen) and screen.lines_table.isColumnHidden(12)
+    assert not screen.profit_row.isVisibleTo(screen) and screen.lines_table.isColumnHidden(C_COST)
     screen.customer_edit.set_value(env["cust"])
     assert screen.add_items([env["item"], env["svc"]]) == 1                   # الخدمي مالوش مكان هنا
     assert screen._lines[0]["warehouse_id"] == env["virtual"] and screen._lines[0]["unit_price"] == D_("150.00")

@@ -41,6 +41,29 @@ class StockLayerRepository:
             "SELECT cost, qty FROM free WHERE qty > 0 ORDER BY cost",
             [item_id, warehouse_id, stock_kind, on_date, on_date])
 
+    def layers_many(self, places: list[tuple[int, int, str]], on_date: date) -> dict[tuple, list[dict[str, Any]]]:
+        """``layers`` بتاريخ لكل (صنف، مخزن، نوع) في ``places`` — استعلام واحد، واللي عليه حركة بعد التاريخ (النادر)
+        بيتحسب لوحده."""
+        out: dict[tuple, list[dict[str, Any]]] = {place: [] for place in places}
+        later = set()
+        for r in self.db.fetch_all(
+                "WITH p AS MATERIALIZED (SELECT p.*, EXISTS (SELECT 1 FROM inv.stock_movements m "
+                "    WHERE m.item_id = p.item_id AND m.warehouse_id = p.warehouse_id AND m.stock_kind = p.stock_kind "
+                "      AND m.movement_date > %s) AS later "
+                "  FROM unnest(%s::bigint[], %s::bigint[], %s::text[]) AS p(item_id, warehouse_id, stock_kind)) "
+                "SELECT p.item_id, p.warehouse_id, p.stock_kind, p.later, l.cost, l.qty FROM p "
+                "LEFT JOIN inv.stock_layers l ON l.item_id = p.item_id AND l.warehouse_id = p.warehouse_id "
+                "  AND l.stock_kind = p.stock_kind AND l.qty > 0 AND NOT p.later ORDER BY l.cost",
+                [on_date, *(list(column) for column in zip(*places))]):
+            place = (int(r["item_id"]), int(r["warehouse_id"]), r["stock_kind"])
+            if r["later"]:
+                later.add(place)
+            elif r["cost"] is not None:
+                out[place].append({"cost": r["cost"], "qty": r["qty"]})
+        for place in later:
+            out[place] = self.layers(*place, on_date)
+        return out
+
     def all_costs(self, item_id: int, warehouse_id: int, stock_kind: str,
                   ex: Executor | None = None) -> list[dict[str, Any]]:
         """كل أسعار التكلفة اللي الصنف اتحرّك بيها في الشركة ``[{"cost", "qty"}]`` من الأرخص للأغلى، و``qty`` = رصيد السعر

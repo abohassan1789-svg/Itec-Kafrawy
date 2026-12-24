@@ -54,7 +54,15 @@ from app.services.purchase_invoice_service import (
     fmt_rate,
     parse_number,
 )
-from app.services.stock_ledger_service import KINDS, MAX_COST, NO_COST, StockLedgerService, StockLine, fmt_qty
+from app.services.stock_ledger_service import (
+    KINDS,
+    MAX_COST,
+    NO_COST,
+    StockLedgerService,
+    StockLine,
+    fmt_qty,
+    price_count,
+)
 
 PAGE_SIZE = 50
 ZERO = Decimal("0")
@@ -65,6 +73,7 @@ DOC_TYPE = "sales_invoice"               # القيد (acc.posting_doc_types) + 
 RECEIPT_DOC = "sales_receipt"            # قيد القبض النقدي
 ENTITY, ENTITY_LABEL = "sales.sales_invoices", "فاتورة بيع"
 PERM = "sales.sales_invoices"
+NO_STOCK = "لا يوجد رصيد في المخزن ونوع البضاعة المختارين"
 
 
 def invoice_label(row: dict[str, Any]) -> str:
@@ -123,10 +132,15 @@ class SalesInvoiceService:
         return SESSION.can(f"{cls.PERM}.show_cost")
 
     @classmethod
+    def can_pick_cost(cls) -> bool:
+        """بيسجّل أو بيعدّل الفاتورة ← قوايم أسعار التكلفة (قرار ق3)."""
+        return SESSION.can_any([f"{cls.PERM}.create", f"{cls.PERM}.edit"])
+
+    @classmethod
     def can_see_cost_price(cls) -> bool:
         """سعر التكلفة المختار على السطر: اللي بيسجّل الفاتورة بيشوفه (قرار ق3) · اللي بيعرض بس لازم «إظهار التكلفة
         والربح» — وإجمالي التكلفة والربح بالصلاحية دي للكل."""
-        return cls.can_show_cost() or SESSION.can_any([f"{cls.PERM}.create", f"{cls.PERM}.edit"])
+        return cls.can_show_cost() or cls.can_pick_cost()
 
     @classmethod
     def can_over_credit(cls) -> bool:
@@ -252,6 +266,12 @@ class SalesInvoiceService:
         شراء للصنف برصيد صفر."""
         PermissionService.require_any(f"{self.PERM}.view", f"{self.PERM}.create", f"{self.PERM}.edit")
         return self.ledger.issue_costs(item_id, warehouse_id, stock_kind, invoice_date, self.can_negative())
+
+    def cost_layers_many(self, places: list[tuple[int, int, str]],
+                         invoice_date: dt.date) -> dict[tuple, list[dict[str, Any]]]:
+        """``cost_layers`` لكل (صنف، مخزن، نوع) بتحقق واحد واستعلام واحد: الاختيار المتعدد وتكرار الفاتورة."""
+        PermissionService.require_any(f"{self.PERM}.view", f"{self.PERM}.create", f"{self.PERM}.edit")
+        return self.ledger.issue_costs_many(places, invoice_date, self.can_negative())
 
     def customer_balance(self, customer_id: int) -> dict[str, Any]:
         PermissionService.require(f"{self.PERM}.view")
@@ -585,10 +605,15 @@ class SalesInvoiceService:
             costs.append((ln.get("category_id"), cost))
         if not posted:
             need: dict[tuple[int, int, str, Decimal], dict[str, Any]] = {}
+            negative = self.can_negative()
+            layers = self.ledger.layers_many(
+                [(ln["item_id"], ln["warehouse_id"], ln["stock_kind"]) for ln in stock_lines], header["invoice_date"])
             for ln in stock_lines:
                 if ln["layer_cost"] is None:
                     if self.can_see_cost_price():               # اللي بيعرض بس مالوش يختار، والسعر مخفي عنه
-                        out["lines"][ln["line"]] = ("no", NO_COST)
+                        count = len(layers[(ln["item_id"], ln["warehouse_id"], ln["stock_kind"])])
+                        out["lines"][ln["line"]] = ("no", f"{NO_COST} (المتاح: {price_count(count)})" if count else
+                                                    NO_COST if negative else NO_STOCK)
                     continue
                 key = (ln["item_id"], ln["warehouse_id"], ln["stock_kind"], ln["layer_cost"])
                 m = need.setdefault(key, {"item_id": ln["item_id"], "warehouse_id": ln["warehouse_id"],
@@ -597,19 +622,14 @@ class SalesInvoiceService:
                                           "unit_name": ln["item"]["unit_name"], "qty": ZERO, "lines": []})
                 m["qty"] += Decimal(ln["base_qty"])
                 m["lines"].append(ln["line"])
-            negative = self.can_negative()
-            balances: dict[tuple[int, int, str], dict[Decimal, Decimal]] = {}
             for (*place, cost), m in need.items():
-                if tuple(place) not in balances:
-                    balances[tuple(place)] = {r["cost"]: r["qty"] for r in
-                                              self.ledger.layers(*place, on_date=header["invoice_date"])}
-                have = balances[tuple(place)].get(cost, ZERO)
+                have = next((r["qty"] for r in layers[tuple(place)] if r["cost"] == cost), ZERO)
                 out["stock"].append({**m, "qty_before": have, "qty_after": have - m["qty"]})
                 if m["qty"] > have:
-                    short = (f"المتاح بسعر التكلفة {fmt_qty(cost)}: {fmt_qty(have)} {m['unit_name']} بس "
-                             f"(مطلوب {fmt_qty(m['qty'])})")
-                    mark = ("warn", short + " — هيتباع من غير رصيد بالصلاحية") if negative else (
-                        "no", short + " — البيع أكتر من المتاح محتاج صلاحية «من غير رصيد»")
+                    short = (f"رصيد سعر التكلفة {fmt_qty(cost)} هو {fmt_qty(have)} {m['unit_name']}، "
+                             f"والمطلوب {fmt_qty(m['qty'])}")
+                    mark = ("warn", short + " — مسموح بصلاحية «من غير رصيد»") if negative else (
+                        "no", short + " — البيع بأكثر من الرصيد يحتاج إلى صلاحية «من غير رصيد»")
                     for n in m["lines"]:
                         out["lines"].setdefault(n, mark)
         show_cost = self.can_show_cost()

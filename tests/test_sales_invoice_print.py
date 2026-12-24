@@ -209,7 +209,7 @@ def test_sec01_cost_revoked_in_save_dialog(screen, env, monkeypatch, tmp_path):
     from app.services.auth_service import AuthService
     from app.services.user_service import UserService
     from app.ui.common import messages
-    from app.ui.screens.sales_invoices_screen import HEADERS, C_COST, C_PROFIT
+    from app.ui.screens.sales_invoices_screen import HEADERS, C_COST
 
     db = env["db"]
     buy(env)
@@ -235,7 +235,7 @@ def test_sec01_cost_revoked_in_save_dialog(screen, env, monkeypatch, tmp_path):
     try:
         screen.export_excel()
         headers = [c.value for c in load_workbook(path).active[1]]
-        assert HEADERS[C_COST] not in headers and HEADERS[C_PROFIT] not in headers
+        assert HEADERS[C_COST] not in headers
         assert screen.lines_table.isColumnHidden(C_COST)
         other.execute("UPDATE sec.app_users SET is_active=false WHERE id=%s", [uid])
         with pytest.raises(PermissionDenied):

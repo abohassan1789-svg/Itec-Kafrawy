@@ -213,7 +213,7 @@ def test_draft_without_cost_saves_but_post_asks_for_it(env):
     iid = s.save_draft(None, payload)
     assert [ln["layer_cost"] for ln in s.get_invoice(iid)["lines"]] == [None, None]
     r = s.review(payload, iid)
-    assert not r["ready"] and r["lines"] == {2: ("no", "اختر سعر التكلفة")}      # الخدمي مالوش تكلفة
+    assert not r["ready"] and r["lines"] == {2: ("no", "اختر سعر التكلفة (المتاح: سعر واحد)")}      # الخدمي مالوش تكلفة
     assert r["profit"] is None                                    # من غير تكلفة سطر، الربح كان هيبان أكبر من الحقيقي
     with pytest.raises(BusinessError, match="سطر 2 .*اختر سعر التكلفة"):
         s.post(iid)
@@ -848,7 +848,7 @@ def test_screen_multi_select_edit_in_table_save_post(env):
     assert screen.mode == "new" and screen.wh_combo.currentData() == env["main"]
     screen.customer_edit.set_value(env["cust"])
     assert screen.due_edit.date() == screen.date_edit.date().addDays(30)
-    assert "من غير حد" in screen.credit_edit.text()
+    assert "بدون حد" in screen.credit_edit.text()
     assert screen.add_items([env["item"], env["item2"], env["svc"]]) == 3       # الاختيار المتعدد
     assert [ln["unit_price"] for ln in screen._lines] == [D_("150.00"), D_("40.00"), D_("500.00")]
     assert screen._lines[2]["warehouse_id"] is None and screen._lines[0]["warehouse_id"] == env["main"]
@@ -858,9 +858,7 @@ def test_screen_multi_select_edit_in_table_save_post(env):
     t.item(1, C_PRICE).setText("45")
     assert screen._lines[0]["qty"] == 4 and screen._lines[1]["unit_price"] == 45
     screen._refresh_review()
-    assert "اختر سعر التكلفة" in screen.review_label.text()                   # الخانة نفسها في شاشة المرحلة 7
-    screen._lines[0]["layer_cost"], screen._lines[1]["layer_cost"] = "100", "10"
-    screen._refresh_review()
+    assert [ln["layer_cost"] for ln in screen._lines] == [100, 10, None]       # السعر الوحيد بيتختار لوحده
     assert t.item(0, C_TOTAL).text() == "684.00"                               # 4 × 150 × 1.14
     assert screen.net_value.text() == "1,305.30"                               # (600 + 45 + 500) × 1.14
     assert screen.profit_row.isVisibleTo(screen) and "·" in screen.profit_value.text()
@@ -936,7 +934,7 @@ def test_sec01_batch_prices(env, monkeypatch):
             assert screen.add_items(ids) == len(ids)
             assert [line["item_id"] for line in screen._lines] == ids
             assert all(line["unit_price"] == 0 for line in screen._lines)
-            assert len(calls) <= 2
+            assert len(calls) <= 4                             # الأسعار · تكلفة الأصناف · المراجعة · اللوحة — مش لكل سطر
             assert prices.call_count == 1
             assert set(prices.call_args.args[1]) == set(ids)
     finally:

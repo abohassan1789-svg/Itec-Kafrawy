@@ -95,6 +95,12 @@ def fmt_qty(qty: Decimal) -> str:
     return text or "0"
 
 
+def price_count(n: int) -> str:
+    """«سعر واحد» · «سعران» · «5 أسعار» · «30 سعرًا»."""
+    return {1: "سعر واحد", 2: "سعران"}.get(n) or (f"{n} أسعار" if 3 <= n % 100 <= 10 else
+                                                  f"{n} سعر" if n % 100 < 3 else f"{n} سعرًا")
+
+
 def _decimal(value: Any, label: str) -> Decimal:
     if isinstance(value, Decimal):
         number = value
@@ -511,6 +517,20 @@ class StockLedgerService:
         if stock_kind not in KINDS:
             raise BusinessError("نوع المخزون لازم «فاتورة» أو «بيان».")
         return self.layer_repository.layers(int(item_id), int(warehouse_id), stock_kind, on_date, ex=ex)
+
+    def layers_many(self, places: list[tuple[int, int, str]], on_date: dt.date) -> dict[tuple, list[dict[str, Any]]]:
+        """``layers`` لكل (صنف، مخزن، نوع) باستعلام واحد — لسطور المستند كلها."""
+        return self.layer_repository.layers_many(sorted(set(places)), on_date) if places else {}
+
+    def issue_costs_many(self, places: list[tuple[int, int, str]], on_date: dt.date,
+                         allow_negative: bool = False) -> dict[tuple, list[dict[str, Any]]]:
+        """``issue_costs`` لكل (صنف، مخزن، نوع)."""
+        out = self.layers_many(places, on_date)
+        if allow_negative:
+            for place in [p for p, rows in out.items() if not rows]:
+                last = self.last_purchase_cost(place[0])
+                out[place] = [] if last is None else [{"cost": last, "qty": ZERO}]
+        return out
 
     def issue_costs(self, item_id: int, warehouse_id: int, stock_kind: str, on_date: dt.date,
                     allow_negative: bool = False) -> list[dict[str, Any]]:
