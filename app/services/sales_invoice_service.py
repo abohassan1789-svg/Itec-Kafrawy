@@ -225,13 +225,12 @@ class SalesInvoiceService(CostAccess):
         return prices
 
     def item_info(self, item_id: int, warehouse_id: int | None, stock_kind: str = "invoice") -> dict[str, Any]:
-        """لخانة «إضافة صنف»: المتاح في المخزن · سعر البيع · المتوسط (بس لو عنده «إظهار التكلفة والربح»)."""
+        """لخانة «إضافة صنف»: المتاح في المخزن · سعر البيع."""
         PermissionService.require(f"{self.PERM}.view")
         kind = stock_kind if stock_kind in KINDS else "invoice"
         item = self.repository.items([int(item_id)]).get(int(item_id)) or {}
         return {"available": self.ledger.available(int(item_id), warehouse_id, kind) if warehouse_id else None,
-                "sale_price": item.get("sale_price"),
-                "avg": self.ledger.average_cost(int(item_id), kind) if self.can_show_cost() else None}
+                "sale_price": item.get("sale_price")}
 
     def cost_layers(self, item_id: int, warehouse_id: int, stock_kind: str,
                     invoice_date: dt.date) -> list[dict[str, Any]]:

@@ -734,7 +734,6 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
                 parts.append(f"المتاح في «{self.add_wh.currentText()}»: {fmt_qty(info['available'])} {item['unit_name']}")
             if info.get("last_cost"):
                 parts.append(f"آخر سعر شراء: {money(info['last_cost'])} ج / {item['unit_name']}")
-            parts.append(f"المتوسط: {money(info['avg'])}" if info.get("avg") else "مالوش متوسط")
         factor = self._factor()
         parts.append(f"الوحدة الأساسية: {item['unit_name']}" +
                      (f" · «{self.add_unit.currentText()}» = {fmt_qty(factor)} {item['unit_name']}" if factor != 1 else ""))

@@ -689,7 +689,7 @@ def test_cost_and_profit_need_permission(env, monkeypatch):
     deny(monkeypatch, "show_cost")
     r = s.review(data(env, [line(env, qty="2", price="90")]))
     assert r["profit"] is None and not any(e["role_name"] == "تكلفة المبيعات" for e in r["entry"])
-    assert s.item_info(env["item"], env["main"])["avg"] is None and s.item_info(env["item"], env["main"])["available"] == 10
+    assert "avg" not in s.item_info(env["item"], env["main"]) and s.item_info(env["item"], env["main"])["available"] == 10
 
 
 def test_two_devices_same_item_same_customer_same_invoice(env, base_settings, monkeypatch):

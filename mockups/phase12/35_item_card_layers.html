@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang=ar dir=rtl><meta charset=utf-8><title>كارت الصنف بأسعار التكلفة — 3 نماذج</title><style>
+*{box-sizing:border-box}body{margin:0;background:#dfe3e8;font:14px 'Segoe UI',Tahoma;color:#111827}
+nav{background:#0B3B23;color:#fff;padding:7px 14px;display:flex;gap:6px;align-items:center}nav a{color:#fff;background:#137A38;border-radius:6px;padding:4px 11px;text-decoration:none}nav a.on{background:#fff;color:#0B3B23}nav b{margin-inline-start:auto}
+bdi{direction:ltr;unicode-bidi:isolate}.neg{color:#B91C1C}
+#s{width:1366px;height:700px;background:#F0F0F0;padding:10px;margin:0 auto;display:flex;flex-direction:column;gap:9px;position:relative;overflow:hidden}
+.tb{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:8px;display:flex;gap:6px}.b{border-radius:5px;padding:7px 11px;color:#fff;font-weight:700;background:#137A38}.tb .m{margin-inline-start:auto;background:#ECFDF3;color:#137A38;border:1px solid #BBE5C8;padding:7px 28px}
+.cs{display:flex;gap:9px}.c{flex:1;background:#fff;border:1px solid #E5E7EB;border-right:4px solid #137A38;border-radius:7px;padding:6px 10px;color:#64748B;font-weight:600}.c b{display:block;text-align:left;color:#111827}
+.two{display:flex;gap:14px;flex:1;min-height:0}.side{width:634px;display:flex;flex-direction:column}.main{flex:1;display:flex;flex-direction:column}
+h4{margin:0 6px 2px;color:#137A38;font-size:13px}.box{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:14px 22px;flex:1;display:flex;flex-direction:column;gap:7px}
+.f{display:flex;align-items:center;gap:8px;font-size:13px}.f label{width:92px}.in{flex:1;border:1px solid #CBD5E1;border-radius:7px;padding:8px 12px;min-height:37px;background:#F8FAFC;color:#6B7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.f.new .in{background:#F0FDF4;border-color:#137A38;color:#111827;font-weight:600}
+.h{color:#64748B;font-size:12px}table{width:100%;border-collapse:collapse;font-size:13px}th{background:#137A38;color:#fff;padding:6px;border-inline-end:1px solid #0f6a2f}td{border:1px solid #E2E8F0;padding:5px 8px;text-align:center;background:#fff}tr.t td{background:#EAF6EF;color:#137A38;font-weight:700}
+.scr{flex:1;border:1px solid #137A38;max-height:142px;overflow:auto}.scr thead{position:sticky;top:0}
+.dim{position:absolute;inset:0;background:#0f172a55;display:flex;align-items:center;justify-content:center}.dlg{background:#F1F5F9;border-radius:7px;width:640px;padding:13px;display:flex;flex-direction:column;gap:9px}
+</style><nav><span>كارت الصنف (بيانات وهمية)</span><span id=n style="display:flex;gap:6px"></span><b id=t></b></nav><div id=o></div><script>
+{const T=['نفس الخانة: السعر أو عدد الأسعار، وزر «الأسعار» يفتح التفاصيل','نفس الخانة: كل الأسعار مكتوبة ومعها رصيدها','جدول صغير مكان الخانة'];
+// [النوع، سعر التكلفة، الرصيد]
+const L=[['فاتورة',726,10],['فاتورة',800,8],['فاتورة',810,-1],['بيان',95,4]];
+const mo=x=>`<bdi class="${x<0?'neg':''}">${x.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}</bdi>`,q=x=>`<bdi class="${x<0?'neg':''}">${x}</bdi>`;
+const Q=L.reduce((a,l)=>a+l[2],0),V=L.reduce((a,l)=>a+l[1]*l[2],0);
+const table=`<table><thead><tr><th>النوع</th><th>سعر التكلفة</th><th>الرصيد</th><th>القيمة بالجنيه</th></tr></thead>${L.map(l=>`<tr><td>${l[0]}</td><td>${mo(l[1])}</td><td>${q(l[2])}</td><td>${mo(l[1]*l[2])}</td></tr>`).join('')}<tr class=t><td colspan=2>الإجمالي</td><td>${q(Q)}</td><td>${mo(V)}</td></tr></table>`;
+const f=(a,b,c='')=>`<div class="f ${c}"><label>${a}</label>${b}</div>`,inp=x=>`<span class=in>${x}</span>`;
+const cost=[()=>f('سعر التكلفة',inp('فاتورة: 3 أسعار &nbsp;·&nbsp; بيان: 95.00')+'<span class=b data-d=1 style="cursor:pointer">الأسعار</span>','new'),
+()=>f('أسعار التكلفة',inp(`فاتورة: 726.00 (10) &nbsp;·&nbsp; 800.00 (8) &nbsp;·&nbsp; 810.00 (<bdi class=neg>-1</bdi>) &nbsp;|&nbsp; بيان: 95.00 (4)`),'new'),
+()=>f('أسعار التكلفة',`<div class=scr>${table}</div>`,'new')];
+function draw(){const [a,d]=location.hash.slice(1).split('-'),N=Math.min(3,Math.max(1,+a||1));t.textContent=N+' — '+T[N-1];
+n.innerHTML=T.map((_,i)=>`<a class="${i+1==N?'on':''}" href="#${i+1}">${i+1}</a>`).join('')+`<a class="${d?'on':''}" href="#1-d">نافذة الأسعار في 1</a>`;
+o.innerHTML=`<div id=s><div class=tb><span class=b>صنف جديد</span><span class=b style="background:#64748B">تعديل</span><span class=b style="background:#DC2626">حذف</span><span class=b style="background:#0E7490">تصدير إكسل</span><span class="b m">عرض</span></div>
+<div class=cs><div class=c>أصناف نشطة<b>2</b></div><div class=c>أصناف خدمية<b>0</b></div><div class=c>من غير نوع<b>2</b></div><div class=c>تحت حد الطلب<b>0</b></div></div>
+<div class=two><div class=main><h4>البيع والمخزن</h4><div class=box>${f('النوع','<span>☐ صنف خدمي</span>')+f('المخزن الافتراضي',inp('المخزن الرئيسي'))+f('كود الضريبة *',inp('قيمة مضافة 14%'))+f('سعر البيع',inp('950.00'))+f('حد الطلب',inp('5'))+f('الرصيد',inp(`${Q} (القيمة ${mo(V)})`))+cost[N-1]()+f('ملاحظات',inp('&nbsp;'))}<div class=h>الرصيد وأسعار التكلفة من «دفتر المخزون».</div></div></div>
+<div class=side><h4>البحث والتسجيل</h4><div class=box><span class=in style="flex:none;background:#fff">🔍 الاسم أو الكود أو الوصف أو الماركة</span><table><tr><th>الكود</th><th>الصنف</th><th>النوع</th><th>الوحدة</th><th>الحالة</th></tr>${[1,2].map(i=>`<tr${i==1?' class=t':''}><td>ITM-000${i}</td><td>صنف تجريبي ${i}</td><td>—</td><td>عدد</td><td>نشط</td></tr>`).join('')}</table></div></div></div>
+${d?`<div class=dim><div class=dlg><b>أسعار تكلفة الصنف — <bdi>ITM-0001</bdi> صنف تجريبي 1</b>${table}<span class=b data-x=1 style="align-self:flex-end;background:#374151;cursor:pointer">إغلاق</span></div></div>`:''}</div>`}
+o.onclick=e=>{if(e.target.dataset.d)location.hash='1-d';if(e.target.dataset.x)location.hash='1'};onhashchange=draw;draw()}</script></html>

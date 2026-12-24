@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QFrame,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -35,6 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.stock_ledger_service import fmt_qty, price_count
+from app.ui.common.data_table import DataTable
 
 GREEN = "#137A38"
 ZERO = Decimal("0")
@@ -60,6 +62,34 @@ def cost_text(cost: Decimal, costs: Any = ()) -> str:
     """رقمين عشريين، وكل الكسور لو سعر تاني في ``costs`` بيبان زيه."""
     short = f"{cost:,.2f}"
     return _plain(cost) if any(c != cost and f"{c:,.2f}" == short for c in costs) else short
+
+
+def price_table(prices: Any) -> DataTable:
+    """سطر لكل سعر تكلفة ``{"kind", "cost", "qty", "value"}`` وبعدهم الإجمالي — لنافذة الصنف في التقارير وكارت الصنف."""
+    costs = {p["cost"] for p in prices}
+
+    def text(key: str, value: Any, _row: dict) -> str:
+        if value is None or key == "kind":
+            return value or ""
+        return cost_text(value, costs) if key == "cost" else \
+            f"\u2066{fmt_qty(value) if key == 'qty' else f'{value:,.2f}'}\u2069"
+
+    table = DataTable([("kind", "النوع"), ("cost", "سعر التكلفة"), ("qty", "الكمية"), ("value", "القيمة بالجنيه")],
+                      formatter=text)
+    table.set_rows([*prices, {"kind": "الإجمالي", "qty": sum(p["qty"] for p in prices),
+                              "value": sum(p["value"] for p in prices)}])
+    table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+    last = len(prices)
+    for i, row in enumerate(table.rows):
+        for j in range(table.columnCount()):
+            if i == last:
+                table.item(i, j).setBackground(QColor("#203D5C"))
+                table.item(i, j).setForeground(QColor("white"))
+            elif j > 1 and row["qty"] < 0:
+                table.item(i, j).setForeground(QColor("#91363F"))
+    shown = min(len(table.rows), 6)                     # الباقي بالتمرير عشان اللي تحت الجدول يفضل ظاهر
+    table.setFixedHeight(table.horizontalHeader().sizeHint().height() + sum(map(table.rowHeight, range(shown))) + 4)
+    return table
 
 
 class _PriceDelegate(QStyledItemDelegate):

@@ -178,7 +178,7 @@ def test_post_takes_from_virtual_only_without_entry(env):
     assert env["ledger"].average_cost(env["item"], "invoice") == avg_before
     r = s.review(data(env, [line(env, qty="1")]))
     assert r["entry"] is None and r["profit"] is None and r["ready"]
-    assert s.item_info(env["item"], env["virtual"])["available"] == 6 and s.item_info(env["item"], env["virtual"])["avg"] is None
+    assert s.item_info(env["item"], env["virtual"])["available"] == 6
 
 
 def test_real_warehouse_service_item_and_shortage(env, monkeypatch):

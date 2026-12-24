@@ -343,8 +343,8 @@ def test_transfer_same_kind_moves_layer(env):
     with pytest.raises(NegativeStockError, match="بسعر التكلفة 115"):       # الرصيد 11 بس منه 5 بالسعر ده
         post(env, 51, [S(env["item"], env["main"], -6, unit_cost="115"),
                        S(env["item"], env["branch"], 6, transfer_of=0)], D2, doc="transfer")
-    summary = env["ledger"].warehouse_summary()
-    assert env["main"] in summary and env["branch"] not in summary
+    summary = env["ledger"].warehouse_summary()                    # كل مخزن بأسعاره: 6@100 + 5@115
+    assert summary == {env["main"]: {"items": 1, "value": Decimal("1175.00")}}
     check_books(env)
 
 
@@ -530,11 +530,11 @@ def test_item_and_warehouse_screens_data(env):
     from app.services.warehouse_service import WarehouseService
 
     items, warehouses = ItemService(env["db"]), WarehouseService(env["db"])
-    assert items.stock_text(env["item"]) == ("0 — مفيش حركة لسه", "—")
+    assert items.stock_text(env["item"]) == {"balance": "0 — مفيش حركة لسه", "cost": "—", "prices": []}
     buy(env, 1, 4, "25")
     post(env, 2, [S(env["item"], env["virtual"], 3)], doc="opening_stock")
-    balance, avg = items.stock_text(env["item"])
-    assert balance == "4 (القيمة 100.00) + 3 في الوهمي" and avg == "فاتورة: 25.00"
+    card = items.stock_text(env["item"])
+    assert card["balance"] == "4 (القيمة 100.00) + 3 في الوهمي" and card["cost"] == "فاتورة: 25.00"
     assert warehouses.stats()["value"] == Decimal("100.00")
     assert warehouses.stock_of(env["main"]) == {"items": 1, "value": Decimal("100.00")}
     assert warehouses.stock_of(env["virtual"]) == {"items": 1, "value": Decimal("0.00")}

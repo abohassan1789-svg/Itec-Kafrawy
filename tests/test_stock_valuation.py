@@ -309,3 +309,126 @@ def test_negative_only_filter_on_the_screen(env, qapp, tmp_path, monkeypatch):
     finally:
         screen.close()
         screen.deleteLater()
+
+
+def test_year_closing_with_two_costs_and_a_negative_one(env):
+    """إقفال سنة فيها صنف بسعرين منهم سالب: الإقفال كله من القيود، وقيمة المخزون = التقييم = الحساب = لقطة الميزانية."""
+    import datetime as dt
+
+    from app.services.year_closing_service import YearClosingService
+
+    db, last = env["db"], dt.date(2025, 12, 31)
+    buy(env, 10, 100, dt.date(2025, 3, 1))
+    buy(env, 5, 160, dt.date(2025, 4, 1))
+    sell(env, 4, dt.date(2025, 5, 1), cost="100")
+    sell(env, 7, dt.date(2025, 6, 1), cost="160")                 # السعر ده بقى −2
+    closing = YearClosingService(db)
+    year = db.fetch_value("SELECT id FROM core.fiscal_years WHERE year_code = '2025'")
+    r = closing.review(year)
+    assert r["ready"], r["blockers"]
+    cogs = [ln["credit"] for ln in r["lines"] if ln["credit"] == 4 * 100 + 7 * 160]
+    assert len(cogs) == 1 and r["net_profit"] == 11 * 200 - 1520
+    closing.close_year(year, r["fingerprint"])
+    v = service(env).report(last)
+    assert [(x["cost"], x["qty"], x["value"]) for x in v["rows"]] == [(100, 6, 600), (160, -2, -320)]
+    assert (v["value"], v["accounts"], v["gap"]) == (280, 280, 0)
+    snap = {b["code"]: Decimal(b["balance"]) for b in db.fetch_value("SELECT balances FROM acc.year_end_closings")}
+    assert snap["1105"] == 280
+    # السنة الجديدة بتبدأ بنفس الأسعار، والبيع منها بسعره
+    sell(env, 1, D1, cost="100")
+    after = service(env).report(D1)
+    assert (after["value"], after["accounts"], after["gap"]) == (180, 180, 0)
+
+
+def test_warehouses_screen_values_are_the_valuation(env):
+    """قيمة كل مخزن وكارت «قيمة المخزون» في شاشة المخازن = تقييم المخزون (كانت الكمية × متوسط الشركة)."""
+    from app.services.warehouse_service import BALANCE_NOTE, WarehouseService
+
+    layered(env)
+    warehouses, r = WarehouseService(env["db"]), service(env).report(D1)
+    assert {w["warehouse_id"]: w["value"] for w in r["warehouses"]} == {
+        w: warehouses.stock_of(w)["value"] for w in (env["main"], env["branch"])} == {env["main"]: 650, env["branch"]: 400}
+    assert warehouses.stats()["value"] == r["value"] == 1050
+    assert "متوسط" not in BALANCE_NOTE
+
+
+def test_warehouse_with_only_zero_balances_keeps_its_value(env):
+    """كل أصناف المخزن صافيها صفر، بس على سعر موجب وسعر سالب: المخزن بقيمته ومايختفيش."""
+    from app.services.warehouse_service import WarehouseService
+
+    receive(env, 1, 3, 20, wh=env["branch"], d=D0)
+    issue(env, 2, 3, env["branch"], d=D1, cost="30")
+    warehouses = WarehouseService(env["db"])
+    assert warehouses.stock_of(env["branch"]) == {"items": 0, "value": -30} and warehouses.stats()["value"] == -30
+
+
+def test_warehouses_screen_hides_values_without_show_cost(remote_reader, env, qapp, monkeypatch):
+    from app.services.warehouse_service import WarehouseService
+    from app.ui.screens import warehouses_screen as ui
+
+    layered(env)
+    warehouses = WarehouseService(env["db"])
+    revoke = remote_reader("inv.warehouses.view", warehouses.SHOW_COST)
+    monkeypatch.setattr(ui.messages, "show_error", lambda _p, _t, e: pytest.fail(str(e)))
+    s = ui.WarehousesScreen(warehouses)
+    try:
+        s.fill_form(warehouses.get_warehouse(env["main"]))
+        assert s.kpi_values["value"].text() == "1,050.00" and s.value_view.text() == "650.00"
+        assert not s.kpi_frames["value"].isHidden() and not s.value_view.isHidden()
+        revoke(warehouses.SHOW_COST)
+        s.refresh_list()
+        s.fill_form(warehouses.get_warehouse(env["main"]))
+        assert s.kpi_frames["value"].isHidden() and s.value_view.isHidden()
+        assert s.kpi_values["value"].text() == s.value_view.text() == "" and s.items_view.text() == "1"
+        assert warehouses.stats()["value"] is None and warehouses.stock_of(env["main"]) == {"items": 1, "value": None}
+    finally:
+        s.close()
+        s.deleteLater()
+
+
+def test_item_card_lists_its_cost_prices_until_the_permission_is_gone(remote_reader, env, qapp, monkeypatch):
+    """كارت الصنف: «سعران» وزر «الأسعار»، والقيمة = تقييم المخزون. اللي بيعرض بس من غير «إظهار التكلفة» بيشوف الكمية."""
+    from app.services.item_service import ItemService
+    from app.ui.screens import items_screen as ui
+
+    from app.services.opening_stock_service import OpeningStockService
+
+    opening = OpeningStockService(env["db"]).status()
+    layered(env)
+    receive(env, 7, 2, 95, wh=env["branch"], kind="statement", d=D1)
+    items = ItemService(env["db"])
+    monkeypatch.setattr(items.opening, "item_line", lambda *a: {
+        "line": {"id": 1, "row_version": 1, "qty": Decimal(3), "unit_cost": Decimal("77.5"), "value": Decimal("232.5"),
+                 "is_virtual": False}, "others": 0, "warehouse_id": env["main"], "stock_kind": "invoice", **opening})
+    r = service(env).report(D1)
+    card = items.stock_text(env["item"])
+    assert [(p["kind"], p["cost"], p["qty"], p["value"]) for p in card["prices"]] == [
+        ("فاتورة", 100, 14, 1400), ("فاتورة", 160, -2, -320), ("بيان", 95, 2, 190)]           # كل المخازن الحقيقية
+    assert card["cost"] == "فاتورة: سعران · بيان: 95.00" and card["balance"] == "14 (القيمة 1,270.00)"
+    assert sum(p["value"] for p in card["prices"]) == sum(x["value"] for x in r["rows"] if x["item_id"] == env["item"])
+    empty = items.stock_text(env["item2"])                          # رصيده صفر وعليه سعر موجب وسعر سالب
+    assert empty["balance"] == "0 (القيمة \u2066-30.00\u2069)" and empty["cost"] == "فاتورة: سعران"
+
+    revoke = remote_reader("inv.items.view", items.SHOW_COST)
+    monkeypatch.setattr(ui.messages, "show_error", lambda _p, _t, e: pytest.fail(str(e)))
+    shown = []
+    monkeypatch.setattr(ui.QDialog, "exec", lambda dlg: shown.append(
+        [[t.item(i, j).text() for j in range(4)] for t in dlg.findChildren(ui.QTableWidget) for i in range(t.rowCount())]))
+    s = ui.ItemsScreen(items)
+    try:
+        s.fill_form(items.get_item(env["item"]))
+        assert s.opening_cost.text() == "77.5" and not s.opening_cost.isHidden()
+        assert s.cost_view.text() == card["cost"] and not s.cost_row.isHidden() and s.prices_button.isEnabled()
+        s.prices_button.click()
+        assert len(shown) == 1 and len(shown[0]) == 4 and "160.00" in shown[0][1] and "1,270.00" in shown[0][3][3]
+        revoke(items.SHOW_COST)                                      # اتسحبت من جهاز تاني والكارت مفتوح
+        s.prices_button.click()
+        assert len(shown) == 1 and s.cost_row.isHidden() and s.cost_view.text() == ""
+        assert s.balance_view.text() == "14" and s.opening_cost.isHidden() and s.opening_value.isHidden()
+        s.fill_form(items.get_item(env["item"]))
+        assert s.opening_qty.text() == "3" and s.opening_cost.text() == ""
+        assert not {"unit_cost", "value"} & set(items.opening_line(env["item"])["line"])
+        assert items.stock_text(env["item"]) == {"balance": "14", "cost": None, "prices": []}
+    finally:
+        s.close()
+        s.deleteLater()

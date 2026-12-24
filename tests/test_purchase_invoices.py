@@ -409,7 +409,13 @@ def test_review_checks_price_warning_and_list(env):
     assert not r["ready"] and r["entry"] and r["supplier"]["after"] - r["supplier"]["before"] == D_("148.20")
     st = {x["item_id"]: x for x in r["stock"]}
     assert st[env["item"]]["qty_before"] == 10 and st[env["item"]]["qty_after"] == 11
-    assert st[env["item"]]["avg_after"] == D_("102.727273")
+    assert "avg_after" not in st[env["item"]] and "avg" not in s.item_info(env["item"], env["main"])
+    first = [c[1] for c in r["checks"] if "سعر تكلفة" in c[1]]                 # الصنف الجديد بس، بأسعار سطوره
+    assert len(first) == 1 and "ITM-0002" in first[0] and "0.00" in first[0]
+    two = s.review(data(env, [line(env, env["item2"], "1", "30"), line(env, env["item2"], "1", "20")]))
+    assert any(c[1].endswith("20.00 ، 30.00") for c in two["checks"])
+    near = s.review(data(env, [line(env, env["item2"], "3", "33.3333"), line(env, env["item2"], "1", "33.33")]))
+    assert any(c[1].endswith("وسيصبح 33.33") for c in near["checks"])
     ok = s.review(data(env, [line(env, qty="1", price="110")], supplier_invoice_no="A2", e_invoice_no="EG-1"))
     assert ok["ready"]
     assert s.count_invoices(D1, D3)["total"] == 1

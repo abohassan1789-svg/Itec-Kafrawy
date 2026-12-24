@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
+    QDialog,
     QFormLayout,
     QFrame,
     QGroupBox,
@@ -49,6 +50,7 @@ from app.services.opening_stock_service import KINDS as STOCK_KINDS
 from app.services.opening_stock_service import line_value, parse_cost, parse_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, align_form_right
+from app.ui.common.cost_panel import price_table
 from app.ui.common.data_table import default_format
 from app.ui.common.theme import GREEN, toolbar_button_style
 
@@ -241,10 +243,22 @@ class ItemsScreen(BaseScreen):
         form.addRow("كود الضريبة *", self.tax)
         form.addRow("سعر البيع", self.sale_price)
         self.balance_view = self._readonly("")
-        self.avg_view = self._readonly("")
+        self._stock_item: dict[str, Any] = {}
+        self.cost_view = self._readonly("")
+        self.prices_button = QPushButton("الأسعار")
+        self.prices_button.setCursor(Qt.PointingHandCursor)
+        self.prices_button.setStyleSheet(toolbar_button_style("new"))
+        self.prices_button.setEnabled(False)
+        self.prices_button.clicked.connect(self._show_prices)
+        self.cost_row = QWidget()
+        cost_layout = QHBoxLayout(self.cost_row)
+        cost_layout.setContentsMargins(0, 0, 0, 0)
+        cost_layout.addWidget(self.cost_view, 1)
+        cost_layout.addWidget(self.prices_button)
+        self.sales_form = form
         form.addRow("حد الطلب", self.reorder_level)
         form.addRow("الرصيد", self.balance_view)
-        form.addRow("متوسط التكلفة", self.avg_view)
+        form.addRow("سعر التكلفة", self.cost_row)
         form.addRow("ملاحظات", self.notes)
         form.addRow(self._hint(BALANCE_NOTE))
         return box
@@ -278,6 +292,7 @@ class ItemsScreen(BaseScreen):
         form.addRow("السعر", self.opening_cost)
         form.addRow("القيمة", self.opening_value)
         form.addRow(self.opening_note)
+        self.opening_form = form
         return box
 
     def _build_accounts(self) -> QGroupBox:
@@ -501,7 +516,7 @@ class ItemsScreen(BaseScreen):
                 combo.setCurrentIndex(index)
         line = info.get("line")
         self.opening_qty.setText(fmt_amount(line["qty"]) if line else "")
-        self.opening_cost.setText(fmt_amount(line["unit_cost"]) if line and not line["is_virtual"] else "")
+        self.opening_cost.setText(fmt_amount(line.get("unit_cost")) if line and not line["is_virtual"] else "")
         self._opening_filling = False
         notes = []
         if info.get("locked"):
@@ -518,7 +533,7 @@ class ItemsScreen(BaseScreen):
         if warehouse_id is None and item_id is None:
             warehouse_id = self.warehouse.currentData() or self.service.opening.default_warehouse_id()
         try:
-            info = self.service.opening.item_line(item_id, warehouse_id, kind or "invoice")
+            info = self.service.opening_line(item_id, warehouse_id, kind or "invoice")
         except Exception:  # noqa: BLE001
             info = {"line": None, "others": 0, "warehouse_id": warehouse_id, "stock_kind": kind or "invoice"}
         self._show_opening(info)
@@ -812,15 +827,48 @@ class ItemsScreen(BaseScreen):
             self._add_unit_row(u["unit_id"], u["factor"], u.get("unit_name"))
         self._sync_unit_labels()
         self._show_accounts()
-        balance, avg = self.service.stock_text(record.get("id"))
-        self.balance_view.setText(balance)
-        self.avg_view.setText(avg)
+        self._stock_item = record
+        self._show_stock()
         self._load_opening(record.get("id"))
+
+    def _show_stock(self) -> list[dict[str, Any]]:
+        """رصيد الصنف وأسعاره في الكارت — وبيرجّع سطور الأسعار (اللي مالوش يشوف التكلفة: سطورها كلها مستخبية)."""
+        card = self.service.stock_text(self._stock_item.get("id"))
+        self.balance_view.setText(card["balance"])
+        self.cost_view.setText(card["cost"] or "")
+        for form, field in ((self.sales_form, self.cost_row), (self.opening_form, self.opening_cost),
+                            (self.opening_form, self.opening_value)):
+            form.setRowVisible(field, card["cost"] is not None)
+        self.prices_button.setEnabled(bool(card["prices"]))
+        return card["prices"]
+
+    def _show_prices(self) -> None:
+        """نافذة «الأسعار»: بتتقرا من الأول، فالرصيد والصلاحية بتوع اللحظة دي."""
+        try:
+            prices = self._show_stock()
+        except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر عرض أسعار التكلفة", exc)
+            return
+        if not prices:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"أسعار تكلفة الصنف — {self._stock_item['code']} {self._stock_item['name']}")
+        dialog.resize(640, 0)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(price_table(prices))
+        close = QPushButton("إغلاق")
+        close.setStyleSheet(toolbar_button_style("exit"))
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close, 0, Qt.AlignLeft)
+        dialog.exec()
+        dialog.deleteLater()
 
     def clear_form(self) -> None:
         for edit in (self.code_edit, self.name, self.alt_name, self.description, self.notes, self.sale_price,
-                     self.reorder_level, self.balance_view, self.avg_view):
+                     self.reorder_level, self.balance_view, self.cost_view):
             edit.clear()
+        self._stock_item = {}
+        self.prices_button.setEnabled(False)
         for combo in (self.category, self.brand, self.warehouse):
             combo.blockSignals(True)
             combo.setCurrentIndex(0)

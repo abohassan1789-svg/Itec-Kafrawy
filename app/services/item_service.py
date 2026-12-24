@@ -23,11 +23,12 @@ from app.repositories.item_repository import KINDS, STATUSES, ItemRepository, fo
 from app.services.audit_service import AuditService
 from app.services.brand_service import clean_name
 from app.services.concurrency import ConcurrencyGuard
+from app.services.cost_access import CostAccess
 from app.services.errors import BusinessError
 from app.services.opening_stock_service import OpeningStockService, parse_qty
 from app.services.permission_service import PermissionService
 from app.services.stock_ledger_service import KINDS as STOCK_KINDS
-from app.services.stock_ledger_service import StockLedgerService, fmt_qty
+from app.services.stock_ledger_service import StockLedgerService, fmt_qty, price_count
 
 ENTITY, ENTITY_LABEL = "inv.items", "صنف"
 PERM = "inv.items"
@@ -36,7 +37,7 @@ LOOKUP_LIMIT = 10000
 MAX_UNITS = 10
 DEFAULT_TAX = "VAT14"
 NOT_FOUND = "الصنف ده مش موجود (ممكن يكون اتمسح)."
-BALANCE_NOTE = ("الرصيد ومتوسط التكلفة من «دفتر المخزون» (بيتحرّك من الفواتير والتحويلات والجرد) — الصنف اللي عليه "
+BALANCE_NOTE = ("الرصيد وأسعار التكلفة من «دفتر المخزون» (بيتحرّك من الفواتير والتحويلات والجرد) — الصنف اللي عليه "
                 "حركة مايتمسحش ووحدته الأساسية و«خدمي» مايتغيّروش.")
 ACCOUNT_LABELS = {"inventory": "المخزون", "sales": "المبيعات", "cogs": "تكلفة المبيعات", "sales_ret": "المردودات"}
 # (المفتاح، الاسم، أقصى طول) للخانات النصية الاختيارية
@@ -76,7 +77,14 @@ def category_path(row: dict[str, Any]) -> str:
     return f"{parent} / {row['category_name']}" if parent else row["category_name"]
 
 
-class ItemService:
+def _signed(number: str) -> str:
+    """الرقم السالب جوه جملة عربي: من غير عزل الاتجاه «-30» بتبان «30-»."""
+    return f"\u2066{number}\u2069" if number.startswith("-") else number
+
+
+class ItemService(CostAccess):
+    PERM = PERM
+
     def __init__(self, db: Database | None = None, repository: ItemRepository | None = None,
                  audit: AuditService | None = None) -> None:
         self.db = db or get_db()
@@ -111,20 +119,37 @@ class ItemService:
         out["below_reorder"] = self.stock.below_reorder_count()
         return out
 
-    def stock_text(self, item_id: int | None) -> tuple[str, str]:
-        """(الرصيد، متوسط التكلفة) للفورم — من دفتر المخزون."""
+    def stock_text(self, item_id: int | None) -> dict[str, Any]:
+        """كارت الصنف من دفتر المخزون: ``balance`` الرصيد وقيمته · ``cost`` السعر أو «3 أسعار» لكل نوع · ``prices`` سطر
+        لكل سعر تكلفة. اللي مالوش يشوف التكلفة: الكمية بس و``cost`` = ``None``."""
         PermissionService.require(f"{PERM}.view")
+        see_cost = self.can_see_cost_price()               # بعد ``require`` لأنها بتراجع الصلاحيات من القاعدة
+        out: dict[str, Any] = {"balance": "", "cost": "" if see_cost else None, "prices": []}
         if item_id is None:
-            return "", ""
+            return out
         data = self.stock.item_summary(int(item_id))
         if not data["has_movements"]:
-            return "0 — مفيش حركة لسه", "—"
-        parts = [f"{fmt_qty(data['qty'])} (القيمة {data['value']:,.2f})"]
+            return {**out, "balance": "0 — مفيش حركة لسه", "cost": "—" if see_cost else None}
+        value = _signed(f"{data['value']:,.2f}")
+        parts = [_signed(fmt_qty(data["qty"])) + (f" (القيمة {value})" if see_cost else "")]
         virtual = sum((r["qty"] for r in data["warehouses"] if r["is_virtual"]), Decimal("0"))
         if virtual:
             parts.append(f"+ {fmt_qty(virtual)} في الوهمي")
-        avg = " · ".join(f"{STOCK_KINDS[r['stock_kind']]}: {r['avg_cost']:,.2f}" for r in data["kinds"] if r["qty"] > 0)
-        return " ".join(parts), avg or "—"
+        out["balance"] = " ".join(parts)
+        if see_cost:
+            out["prices"] = [{**p, "kind": STOCK_KINDS[p["stock_kind"]]} for p in data["prices"]]
+            kinds = {name: [p["cost"] for p in out["prices"] if p["kind"] == name] for name in STOCK_KINDS.values()}
+            out["cost"] = " · ".join(f"{name}: " + (f"{costs[0]:,.2f}" if len(costs) == 1 else price_count(len(costs)))
+                                     for name, costs in kinds.items() if costs) or "—"
+        return out
+
+    def opening_line(self, item_id: int | None, warehouse_id: int | None = None,
+                     stock_kind: str = "invoice") -> dict[str, Any]:
+        """سطر «بضاعة أول المدة» للكارت — من غير السعر للي مالوش يشوف التكلفة."""
+        info = self.opening.item_line(item_id, warehouse_id, stock_kind)
+        if info["line"]:
+            info["line"] = self._hide_costs([info["line"]], "unit_cost", "value")[0]
+        return info
 
     def lookup_items(self) -> list[dict[str, Any]]:
         """نافذة البحث F1 + «تصدير إكسل»."""

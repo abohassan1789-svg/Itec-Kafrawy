@@ -13,7 +13,7 @@
   «متعدد العملات» (كل سطر بعملته وسعره، والإجماليات بالجنيه + تفصيل لكل عملة — من غير خصم فاتورة). دين المورد
   بيتسجل **سطر لكل (عملة + سعر)** بالجنيه ومعاه العملة والسعر والمبلغ بالعملة (0048).
 * ``review`` = المراجعة قبل الترحيل: ✔ / ✖ / ⚠ / ℹ (رقم فاتورة المورد المتكرر · الوهمي · السعر صفر · **السعر أبعد
-  من آخر سعر شراء بأكتر من 20%** · …) + الرصيد والمتوسط قبل / بعد + القيد + رصيد المورد قبل / بعد.
+  من آخر سعر شراء بأكتر من 20%** · …) + الرصيد قبل / بعد + القيد + رصيد المورد قبل / بعد.
 * **«إلغاء الترحيل»** بالصلاحية في السنة المفتوحة: الحركات والقيدين بيتمسحوا والفاتورة ترجع مسودة **برقمها** — ولو
   البضاعة اتصرفت بعدها ورصيدها هيبقى بالسالب محتاج «من غير رصيد».
 * كل حاجة في ``sec.audit_log`` قبل/بعد (بالسطور) + ``row_version`` (جهازين على نفس الفاتورة).
@@ -258,12 +258,12 @@ class PurchaseInvoiceService:
 
     def item_info(self, item_id: int, warehouse_id: int | None, stock_kind: str = "invoice",
                   exclude_id: int | None = None) -> dict[str, Any]:
-        """لخانة «إضافة صنف»: المتاح في المخزن · آخر تكلفة شراء والمتوسط (للوحدة الأساسية بالجنيه)."""
+        """لخانة «إضافة صنف»: المتاح في المخزن · آخر تكلفة شراء (للوحدة الأساسية بالجنيه)."""
         PermissionService.require(f"{PERM}.view")
         kind = stock_kind if stock_kind in KINDS else "invoice"
         last = self.repository.last_costs([int(item_id)], exclude_id=exclude_id).get(int(item_id))
         return {"available": self.ledger.available(int(item_id), warehouse_id, kind) if warehouse_id else None,
-                "last_cost": last, "avg": self.ledger.average_cost(int(item_id), kind)}
+                "last_cost": last}
 
     def supplier_balance(self, supplier_id: int) -> dict[str, Any]:
         PermissionService.require(f"{PERM}.view")
@@ -494,7 +494,7 @@ class PurchaseInvoiceService:
     # ---- المراجعة قبل الترحيل -----------------------------------------------------
     def review(self, data: dict[str, Any], invoice_id: int | None = None) -> dict[str, Any]:
         """المراجعة (من غير كتابة): ``checks`` = [(ok / no / warn / info، النص)] · ``lines`` = غلط / تنبيه كل سطر ·
-        ``stock`` = الرصيد والمتوسط قبل / بعد · ``entry`` / ``payment`` = القيدين · ``supplier`` = رصيده قبل / بعد ·
+        ``stock`` = الرصيد قبل / بعد · ``entry`` / ``payment`` = القيدين · ``supplier`` = رصيده قبل / بعد ·
         ``calc`` = الحسبة · ``ready`` = مفيش ✖."""
         PermissionService.require(f"{PERM}.view")
         checks: list[tuple[str, str]] = []
@@ -577,33 +577,26 @@ class PurchaseInvoiceService:
         elif year["status"] == "closed":
             checks.append(("no", f"السنة المالية {year['year_code']} مقفولة."))
 
-        # الرصيد والمتوسط قبل / بعد (لكل صنف مخزني — على مستوى الشركة للنوع)
+        # الرصيد قبل / بعد (لكل صنف مخزني — على مستوى الشركة للنوع)
         kind = header["stock_kind"]
         merged: dict[int, dict[str, Any]] = {}
+        costs: dict[int, set[Decimal]] = {}
         for ln in calc["lines"]:
             if ln["is_service"]:
                 continue
             m = merged.setdefault(ln["item_id"], {"item_id": ln["item_id"], "item_code": ln["item"]["code"],
                                                   "item_name": ln["item"]["name"],
-                                                  "unit_name": ln["item"]["unit_name"], "qty": ZERO, "value": ZERO})
+                                                  "unit_name": ln["item"]["unit_name"], "qty": ZERO})
             m["qty"] += ln["base_qty"]
-            m["value"] += ln["net_base"]
+            costs.setdefault(ln["item_id"], set()).add(_r2(ln["unit_cost"]))
+        known = {} if posted else self.ledger.layer_repository.known_costs(list(merged))
         for m in merged.values():
             q_now = self.ledger.available(m["item_id"], None, kind)
-            a_now = self.ledger.average_cost(m["item_id"], kind)
-            if posted:
-                q0 = q_now - m["qty"]
-                a1 = a_now
-                a0 = max(ZERO, (q_now * a_now - m["value"]) / q0) if q0 > 0 else ZERO
-            else:
-                q0, a0 = q_now, a_now
-                total = q0 + m["qty"]
-                a1 = ((q0 * a0 + m["value"]) / total) if total > 0 else ZERO
-            if not a0 and not q0 and not posted:
-                checks.append(("info", f"{m['item_code']} مالوش متوسط — هيبقى {fmt(a1)}"))
-            out["stock"].append({**m, "qty_before": q0, "qty_after": q0 + m["qty"],
-                                 "avg_before": a0.quantize(STEP6, rounding=ROUND_HALF_UP),
-                                 "avg_after": Decimal(a1).quantize(STEP6, rounding=ROUND_HALF_UP)})
+            q0 = q_now - m["qty"] if posted else q_now
+            if not posted and m["item_id"] not in known:
+                checks.append(("info", f"{m['item_code']} ليس له سعر تكلفة بعد، وسيصبح "
+                                       + " ، ".join(fmt(c) for c in sorted(costs[m["item_id"]]))))
+            out["stock"].append({**m, "qty_before": q0, "qty_after": q0 + m["qty"]})
 
         # القيد (+ الصرف النقدي)
         if calc["lines"] and calc["total_base"]:

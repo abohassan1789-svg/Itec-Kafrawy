@@ -2,7 +2,6 @@
 from dataclasses import replace
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QSpinBox, QVBoxLayout,
 )
@@ -11,13 +10,13 @@ from app.printing.stagnant_items import stagnant_items_pdf
 from app.services.stagnant_items_service import STATES, StagnantItemsService
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
-from app.ui.common.cost_panel import cost_text
+from app.ui.common.cost_panel import price_table
 from app.ui.common.data_table import DataTable
 from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.ranked_stock_report_base import RankedStockReportBase, write_ranking
-from app.ui.screens.stock_report_base import NAVY, RED, StockPrintMixin, qty
+from app.ui.screens.stock_report_base import NAVY, StockPrintMixin, qty
 
 
 class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
@@ -182,25 +181,6 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
                 self.table.item(i, 4).setToolTip(f"بداية الركود {row['since']:%d/%m/%Y}  •  "
                                                  f"بداية الرصيد الحالي {row['started']:%d/%m/%Y}")
 
-    def _price_table(self, row):
-        """سطر لكل سعر تكلفة على الصنف (كل المخازن في نطاق التقرير) وإجماليهم = سطر الصنف في الشاشة."""
-        costs = {p["cost"] for p in row["prices"]}
-        table = DataTable([("kind", "النوع"), ("cost", "سعر التكلفة"), ("qty", "الكمية"), ("value", "القيمة بالجنيه")],
-                          formatter=lambda key, value, r: cost_text(value, costs) if key == "cost" and value is not None
-                          else self.format_cell(key, value, r))
-        table.set_rows([*row["prices"], dict(kind="الإجمالي", total=True, qty=row["quantity"], value=row["value"])])
-        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        for i, price in enumerate(table.rows):
-            for j in range(table.columnCount()):
-                if price.get("total"):
-                    table.item(i, j).setBackground(QColor(NAVY))
-                    table.item(i, j).setForeground(QColor("white"))
-                elif j > 1 and price["qty"] < 0:
-                    table.item(i, j).setForeground(QColor(RED))
-        shown = min(len(table.rows), 6)                 # الباقي بالتمرير عشان المستندات تفضل ظاهرة
-        table.setFixedHeight(table.horizontalHeader().sizeHint().height() + sum(map(table.rowHeight, range(shown))) + 4)
-        return table
-
     def _details(self, index, column):
         item_id = self.table.rows[index].get("item_id") if column == 1 else None
         if item_id is None or not self._access():
@@ -220,7 +200,7 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
         title.setWordWrap(True)
         title.setStyleSheet(f"background:{NAVY};color:white;font-weight:bold;padding:9px;")
         layout.addWidget(title)
-        prices = [QLabel("أسعار التكلفة"), self._price_table(row), QLabel("المستندات")] if "prices" in row else []
+        prices = [QLabel("أسعار التكلفة"), price_table(row["prices"]), QLabel("المستندات")] if "prices" in row else []
         for widget in prices:
             layout.addWidget(widget)
         if prices:

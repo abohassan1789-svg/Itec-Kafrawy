@@ -20,6 +20,7 @@ from app.database.db import Database, get_db
 from app.repositories.warehouse_repository import STATUSES, WarehouseRepository, format_code
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
+from app.services.cost_access import CostAccess
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
 from app.services.stock_ledger_service import StockLedgerService
@@ -32,13 +33,15 @@ NOT_FOUND = "المخزن ده مش موجود (ممكن يكون اتمسح)."
 DEFAULT_LOCKED = ("المخزن «{name}» هو المخزن الافتراضي (بيتملى لوحده في الفواتير) — {what} "
                   "(علّم مخزن تاني «افتراضي» الأول).")
 VIRTUAL_NOTE = "👻 مخزن وهمي — حركته كميات بس من غير قيد ولا تكلفة (الصرف الوهمي — المرحلة 8)."
-BALANCE_NOTE = "الأرصدة والقيمة من «دفتر المخزون» (القيمة = الكمية × متوسط تكلفة الشركة)."
+BALANCE_NOTE = "الأرصدة والقيمة من «دفتر المخزون» (القيمة = كمية كل سعر تكلفة × السعر)."
 # (المفتاح، الاسم، أقصى طول) للخانات النصية الاختيارية
 _TEXTS = (("name_en", "الاسم EN", 120), ("address", "العنوان", 200), ("phone", "التليفون", 30),
           ("notes", "الملاحظات", 500))
 
 
-class WarehouseService:
+class WarehouseService(CostAccess):
+    PERM = PERM
+
     def __init__(self, db: Database | None = None, repository: WarehouseRepository | None = None,
                  audit: AuditService | None = None) -> None:
         self.db = db or get_db()
@@ -62,18 +65,18 @@ class WarehouseService:
         return {k: int(row[k]) for k in ("total", "active", "inactive")}
 
     def stats(self) -> dict[str, Any]:
-        """كروت الأرقام: المخازن النشطة · منها وهمي · العادية من غير أمين · الافتراضي."""
+        """كروت الأرقام: المخازن النشطة · منها وهمي · العادية من غير أمين · الافتراضي · القيمة (``None`` من غير «إظهار التكلفة»)."""
         PermissionService.require(f"{PERM}.view")
         row = self.repository.stats()
         return {"active": int(row["active"]), "virtual": int(row["virtual"]), "no_keeper": int(row["no_keeper"]),
                 "default_code": row["default_code"], "default_name": row["default_name"],
-                "value": self.stock.total_value()}
+                "value": self.stock.total_value() if self.can_show_cost() else None}
 
     def stock_of(self, warehouse_id: int | None) -> dict[str, Any] | None:
-        """عدد الأصناف اللي عليها رصيد في المخزن + قيمتها (``None`` لو مفيش)."""
-        if warehouse_id is None:
-            return None
-        return self.stock.warehouse_summary().get(int(warehouse_id))
+        """عدد الأصناف اللي عليها رصيد في المخزن + قيمتها (``None`` لو مفيش، والقيمة ``None`` من غير «إظهار التكلفة»)."""
+        PermissionService.require(f"{PERM}.view")
+        stock = None if warehouse_id is None else self.stock.warehouse_summary().get(int(warehouse_id))
+        return stock if stock is None or self.can_show_cost() else {**stock, "value": None}
 
     def lookup_warehouses(self) -> list[dict[str, Any]]:
         """نافذة البحث F1: كل المخازن (لحد ``LOOKUP_LIMIT``)."""

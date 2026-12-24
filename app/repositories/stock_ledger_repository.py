@@ -4,7 +4,7 @@
 * قفل صفوف الأصناف (``FOR NO KEY UPDATE`` بالترتيب — مفيش deadlock) قبل أي كتابة.
 * إضافة / مسح حركات مستند · قراية الحالة قبل يوم معيّن · حركات الصنف من يوم معيّن · حفظ اللي اتحسب.
 * الأرصدة الحالية بتتحسب تاني من الدفتر بعد كل كتابة (مصدر الحقيقة = الدفتر).
-* قراية: المتاح · المتوسط · ملخص الأصناف والمخازن · فروق التكلفة.
+* قراية: المتاح · أسعار التكلفة · ملخص الأصناف والمخازن · فروق التكلفة.
 """
 
 from __future__ import annotations
@@ -20,6 +20,8 @@ from app.database.db import Database, Executor, get_db
 _MOVEMENT_COLUMNS = ("source_type", "source_id", "source_no", "line_no", "movement_date", "item_id",
                      "warehouse_id", "stock_kind", "qty", "cost_mode", "given_cost", "pair_id", "is_virtual",
                      "created_by")
+# قيمة رصيد سعر تكلفة واحد من ``inv.stock_layers l`` = ``layer_value`` (نفس تقريب تقييم المخزون).
+_LAYER_VALUE = "round(l.qty * l.cost, 2)"
 _COMPUTED = ("unit_cost", "value", "kind_qty_after", "kind_value_after", "avg_cost_after", "wh_qty_after", "day_seq")
 
 
@@ -176,14 +178,16 @@ class StockLedgerRepository:
 
     def item_summary(self, item_id: int, ex: Executor | None = None) -> dict:
         x = self._x(ex)
-        kinds = x.fetch_all("SELECT stock_kind, qty, value, avg_cost FROM inv.item_costs WHERE item_id = %s "
-                            "ORDER BY stock_kind", [item_id])
+        prices = x.fetch_all(
+            f"SELECT l.stock_kind, l.cost, sum(l.qty) AS qty, sum({_LAYER_VALUE}) AS value FROM inv.stock_layers l "
+            "JOIN inv.warehouses w ON w.id = l.warehouse_id WHERE l.item_id = %s AND NOT w.is_virtual "
+            "GROUP BY l.stock_kind, l.cost HAVING sum(l.qty) <> 0 ORDER BY l.stock_kind, l.cost", [item_id])
         warehouses = x.fetch_all(
             "SELECT b.warehouse_id, w.name_ar, w.is_virtual, b.stock_kind, b.qty FROM inv.stock_balances b "
             "JOIN inv.warehouses w ON w.id = b.warehouse_id WHERE b.item_id = %s ORDER BY w.seq, b.stock_kind",
             [item_id])
         moved = bool(x.fetch_value("SELECT EXISTS (SELECT 1 FROM inv.stock_movements WHERE item_id = %s)", [item_id]))
-        return {"kinds": kinds, "warehouses": warehouses, "has_movements": moved}
+        return {"prices": prices, "warehouses": warehouses, "has_movements": moved}
 
     def below_reorder_count(self, ex: Executor | None = None) -> int:
         return int(self._x(ex).fetch_value(
@@ -191,16 +195,19 @@ class StockLedgerRepository:
             "AND coalesce((SELECT sum(c.qty) FROM inv.item_costs c WHERE c.item_id = i.id), 0) <= i.reorder_level"))
 
     def total_value(self, ex: Executor | None = None) -> Decimal:
-        return self._x(ex).fetch_value("SELECT coalesce(sum(value), 0) FROM inv.item_costs")
+        return self._x(ex).fetch_value(f"SELECT coalesce(sum({_LAYER_VALUE}), 0) FROM inv.stock_layers l "
+                                       "JOIN inv.warehouses w ON w.id = l.warehouse_id WHERE NOT w.is_virtual")
 
     def warehouse_summary(self, ex: Executor | None = None) -> dict[int, dict]:
-        """لكل مخزن: عدد الأصناف اللي ليها رصيد + القيمة (الكمية × متوسط الشركة)."""
+        """لكل مخزن: عدد الأصناف اللي ليها رصيد + القيمة بأسعار تكلفة المخزن نفسه (الوهمي كميات بس)."""
         rows = self._x(ex).fetch_all(
-            "SELECT b.warehouse_id, count(DISTINCT b.item_id) FILTER (WHERE b.qty > 0) AS items, "
-            "round(sum(CASE WHEN w.is_virtual THEN 0 ELSE b.qty * coalesce(c.avg_cost, 0) END), 2) AS value "
-            "FROM inv.stock_balances b JOIN inv.warehouses w ON w.id = b.warehouse_id "
-            "LEFT JOIN inv.item_costs c ON c.item_id = b.item_id AND c.stock_kind = b.stock_kind "
-            "GROUP BY b.warehouse_id")
+            "SELECT w.id AS warehouse_id, coalesce(b.items, 0) AS items, "
+            "CASE WHEN w.is_virtual THEN 0.00 ELSE coalesce(v.value, 0.00) END AS value FROM inv.warehouses w "
+            "LEFT JOIN (SELECT warehouse_id, count(DISTINCT item_id) FILTER (WHERE qty > 0) AS items "
+            "           FROM inv.stock_balances GROUP BY warehouse_id) b ON b.warehouse_id = w.id "
+            f"LEFT JOIN (SELECT l.warehouse_id, sum({_LAYER_VALUE}) AS value FROM inv.stock_layers l "
+            "           GROUP BY l.warehouse_id) v ON v.warehouse_id = w.id "
+            "WHERE b.warehouse_id IS NOT NULL OR v.warehouse_id IS NOT NULL")
         return {int(r["warehouse_id"]): {"items": int(r["items"]), "value": r["value"]} for r in rows}
 
     def cost_differences(self, ex: Executor | None = None) -> list[dict]:

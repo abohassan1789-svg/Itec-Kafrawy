@@ -191,6 +191,7 @@ class WarehousesScreen(BaseScreen):
         self.items_view = self._readonly("")
         self.value_view = self._readonly("")
         self.accounting_hint = self._hint("")
+        self.accounting_form = form
         form.addRow("حساب المخزون", self.account_view)
         form.addRow("أصناف عليها رصيد", self.items_view)
         form.addRow("القيمة", self.value_view)
@@ -407,7 +408,9 @@ class WarehousesScreen(BaseScreen):
         self.kpi_values["no_keeper"].setStyleSheet(
             f"font-size:15px; font-weight:900; border:none; color:{'#B91C1C' if warn else ACTIVE_COLOR};")
         self.kpi_frames["no_keeper"].setStyleSheet(KPI_STYLE.format(color="#DC2626" if warn else GREEN))
-        self.kpi_values["value"].setText(f"{stats['value']:,.2f}")
+        show = stats["value"] is not None
+        self.kpi_values["value"].setText(f"{stats['value']:,.2f}" if show else "")
+        self.kpi_frames["value"].setVisible(show)
 
     def refresh_list(self) -> None:
         super().refresh_list()
@@ -466,7 +469,9 @@ class WarehousesScreen(BaseScreen):
         self._show_accounting()
         stock = self.warehouses.stock_of(record.get("id"))
         self.items_view.setText(f"{stock['items']:,}" if stock else "0")
-        self.value_view.setText("— (وهمي: كميات بس)" if record.get("is_virtual")
+        show = self.warehouses.can_show_cost()              # بعد ``stock_of`` لأنها بتراجع الصلاحيات من القاعدة
+        self.accounting_form.setRowVisible(self.value_view, show)
+        self.value_view.setText("" if not show else "— (وهمي: كميات بس)" if record.get("is_virtual")
                                 else f"{(stock or {}).get('value') or 0:,.2f}")
 
     def clear_form(self) -> None:

@@ -594,10 +594,10 @@ class StockLedgerService:
         return self.repository.avg_cost(int(item_id), stock_kind, on_date, ex=ex) or ZERO
 
     def item_summary(self, item_id: int) -> dict[str, Any]:
-        """رصيد الصنف لشاشة الأصناف: الإجمالي (المخازن الحقيقية) · القيمة · المتوسط لكل نوع · لكل مخزن."""
+        """رصيد الصنف لشاشة الأصناف: الإجمالي (المخازن الحقيقية) · القيمة · ``prices`` رصيد كل سعر تكلفة · لكل مخزن."""
         data = self.repository.item_summary(int(item_id))
-        data["qty"] = sum((r["qty"] for r in data["kinds"]), ZERO)
-        data["value"] = sum((r["value"] for r in data["kinds"]), ZERO)
+        data["qty"] = sum((r["qty"] for r in data["warehouses"] if not r["is_virtual"]), ZERO)
+        data["value"] = sum((r["value"] for r in data["prices"]), ZERO)
         return data
 
     def below_reorder_count(self) -> int:
