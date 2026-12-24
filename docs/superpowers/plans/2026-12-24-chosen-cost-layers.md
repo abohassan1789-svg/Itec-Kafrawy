@@ -23,14 +23,16 @@
 
 **اللي بيتغيّر:** قرار «متوسط مرجّح مستمر» (2026-11-07 و2026-11-28) بيبقى الطريقة الاحتياطية.
 
-## 2. قرارات محتاجة موافقة المستخدم قبل المرحلة 1
+## 2. القرارات (ردود المستخدم 2026-12-24)
 
-| # | السؤال | الاقتراح |
+| # | السؤال | القرار |
 |---|---|---|
-| ق1 | في الأكسس نوع البضاعة (فاتورة / بيان) بيتاختار **على كل سطر**، وممكن يختلف عن نوع الفاتورة: 1,289 سطر بيان على فاتورة، و997 سطر فاتورة على بيان. برنامجنا النوع فيه على الفاتورة كلها، والنقل اللي فات قسّم الفاتورة المختلطة لمستندين | **زي الأكسس**: خانة «نوع البضاعة» على السطر، وتبدأ بنوع الفاتورة. ض.ق.م تفضل على نوع الفاتورة |
-| ق2 | بيع أكتر من رصيد التكلفة المختارة | **ممنوع على الكل** زي الأكسس. صلاحية «من غير رصيد» مالهاش أثر مع طريقة التكلفة المختارة، وترجع تشتغل لو رجعنا للمتوسط |
-| ق3 | التكلفة دلوقتي ظاهرة للي معاه صلاحية «إظهار التكلفة والربح» بس، واللي بيبيع لازم يشوف الأسعار عشان يختار | قايمة التكلفة تظهر لأي حد بيسجّل فاتورة، و**الربح** يفضل بالصلاحية |
-| ق4 | الجرد بيعدّ الصنف كله، مش كل تكلفة لوحدها | العدّ زي ما هو، ولما يطلع عجز أو زيادة المستخدم يختار الفرق على أنهي تكلفة |
+| ق1 | نوع البضاعة (فاتورة / بيان) | **لكل صنف لوحده** زي الأكسس: خانة على السطر بتبدأ بنوع الفاتورة وتتغيّر. ض.ق.م تفضل على نوع الفاتورة |
+| ق2 | بيع أكتر من رصيد التكلفة المختارة | **يسمح بصلاحية** «من غير رصيد» الموجودة (كانت توصيتنا المنع). من غيرها ممنوع. رصيد التكلفة دي بيبقى بالسالب لحد ما يدخل شراء **بنفس السعر**، والشراء بسعر تاني مابيغطّيهوش |
+| ق3 | مين يشوف أسعار التكلفة | **كل اللي بيبيع**، والربح يفضل بصلاحية «إظهار التكلفة والربح» |
+| ق4 | فرق الجرد على أنهي تكلفة | **المستخدم يختار**، وممكن يقسّم الفرق على أكتر من تكلفة. العدّ للصنف كله زي دلوقتي |
+
+**نتيجة ق2 (بالاقتراح):** القايمة بتعرض اللي عليه رصيد بس للكل. الصنف اللي مالوش أي رصيد: اللي معاه الصلاحية بيظهرله آخر سعر شراء للصنف عشان يقدر يبيع. والتكاليف اللي بالسالب ليها كشف بيتراجع، وتتقفل بتسوية جرد.
 
 ## 3. ملاحظات من فحص البيانات (نسخة الأكسس 25-06-2026)
 
@@ -53,7 +55,7 @@
 ## Review Focus
 
 1. إلغاء ترحيل شراء (أو تغيير سعره) واتباع منه ← يترفض برسالة فيها الصنف والتكلفة والناقص (المرحلة 2).
-2. سطرين في نفس الفاتورة على نفس التكلفة ومجموعهم أكبر من الرصيد ← يترفض (المرحلة 3).
+2. سطرين في نفس الفاتورة على نفس التكلفة ومجموعهم أكبر من الرصيد ← يترفض من غير صلاحية «من غير رصيد» (المرحلة 3).
 3. بيع بتاريخ قديم والتكلفة اتصرفت بعده ← المتاح = أقل رصيد من اليوم ده لقدّام (المرحلة 1).
 4. مسودة اتحفظت بتكلفة، وجهاز تاني باع رصيدها قبل الترحيل ← الترحيل يترفض والمسودة تفضل (المرحلة 3).
 5. فاتورة بالدستة أو الكرتونة ← التكلفة للوحدة الأساسية، والرصيد يتقارن بالكمية × المعامل (المرحلة 3).
@@ -104,11 +106,11 @@
 
 **Interfaces:**
 - Consumes: المرحلة 1.
-- Produces: `StockLedgerService.uses_chosen_cost(ex=None) -> bool` · مع `chosen`: `StockLine.unit_cost` **إجباري لأي خارج حقيقي**، وإلا `BusinessError("… اختر سعر التكلفة.")` · `StockLedgerService.layers(item_id, warehouse_id, stock_kind, on_date=None, ex=None) -> list[dict]` · عناصر `NegativeStockError.shortages` بتزيد `"cost": Decimal`.
+- Produces: `StockLedgerService.uses_chosen_cost(ex=None) -> bool` · مع `chosen`: `StockLine.unit_cost` **إجباري لأي خارج حقيقي**، وإلا `BusinessError("… اختر سعر التكلفة.")` · `StockLedgerService.layers(item_id, warehouse_id, stock_kind, on_date=None, ex=None) -> list[dict]` · `allow_negative` زي دلوقتي لكن على مستوى التكلفة · عناصر `NegativeStockError.shortages` بتزيد `"cost": Decimal`.
 
 **قواعد الحساب:** قيمة الخارج = `round(qty × cost, 2)`، وآخر خروج بيصفّر الطبقة بياخد قيمتها الباقية كلها. `kind_value_after` = مجموع الطبقات، و`avg_cost_after` بيفضل للعرض = القيمة ÷ الكمية. منطق «الناقص اللي بيتصلّح بالشراء الجاي» بيشتغل مع المتوسط بس. مع `average` الحركة اللي وضعها `layer` بتتحسب بالمتوسط، وتكلفتها المختارة بتفضل متسجّلة.
 
-- [ ] اختبارات: `test_chosen_cost_is_cogs` (شراء 10×100 و5×115، بيع 10 بتكلفة 100 ← القيمة −1,000 والباقي 5 وقيمته 575) · `test_same_price_purchase_joins_layer` · `test_cannot_exceed_layer_even_if_other_layers_have_stock` · `test_unpost_purchase_already_sold_is_blocked` (الرسالة فيها 100 والكمية الناقصة) · `test_last_issue_takes_remaining_cents` (3 × 33.333333) · `test_two_devices_sell_last_unit` (واحد بس ينجح) · `test_average_method_ignores_chosen_cost` (نفس البيع بالمتوسط ← −1,050).
+- [ ] اختبارات: `test_chosen_cost_is_cogs` (شراء 10×100 و5×115، بيع 10 بتكلفة 100 ← القيمة −1,000 والباقي 5 وقيمته 575) · `test_same_price_purchase_joins_layer` · `test_cannot_exceed_layer_even_if_other_layers_have_stock` · `test_permission_allows_negative_layer` (رصيد 5، بيع 8 بتكلفة 100 ← القيمة −800 والرصيد −3، ومابيظهرش في القايمة) · `test_same_price_purchase_closes_negative_layer` (شراء 10×100 بعدها ← 7) · `test_other_price_purchase_leaves_negative_layer` · `test_unpost_purchase_already_sold_is_blocked` (الرسالة فيها 100 والكمية الناقصة) · `test_last_issue_takes_remaining_cents` (3 × 33.333333) · `test_two_devices_sell_last_unit` (واحد بس ينجح) · `test_average_method_ignores_chosen_cost` (نفس البيع بالمتوسط ← −1,050).
 - [ ] تشغيلهم ← يفشلوا ← تنفيذ ← `pytest tests/test_stock_ledger.py tests/test_stock_ledger_chosen.py tests/test_stock_layers.py tests/test_stock_documents_locking.py` ينجح ← commit.
 
 ### المرحلة 3: فاتورة البيع (من غير شاشة)
@@ -117,7 +119,7 @@
 
 **Interfaces — Produces:** `sales.sales_invoice_lines.stock_kind varchar(10) NOT NULL` (القديم = نوع فاتورته) و`layer_cost numeric(18,6)` (القديم فاضي) · سطر `save_draft` بياخد `"stock_kind"` و`"layer_cost"` · `SalesInvoiceService.cost_layers(item_id, warehouse_id, stock_kind, invoice_date) -> list[dict]` بصلاحية التسجيل (ق3).
 
-- [ ] اختبارات: `test_post_books_chosen_cost` (قيد تكلفة المبيعات 1,000 والمخزون −1,000) · `test_draft_without_cost_saves_but_post_asks_for_it` · `test_two_lines_same_cost_are_summed` · `test_layer_sold_by_other_device_blocks_post_and_keeps_draft` · `test_box_unit_checks_base_quantity` (معامل 12) · `test_statement_goods_on_invoice_line` (ق1) · `test_fake_dispatch_converted_invoice_needs_cost` · `test_cost_list_visible_without_profit_permission`.
+- [ ] اختبارات: `test_post_books_chosen_cost` (قيد تكلفة المبيعات 1,000 والمخزون −1,000) · `test_draft_without_cost_saves_but_post_asks_for_it` · `test_two_lines_same_cost_are_summed` · `test_layer_sold_by_other_device_blocks_post_and_keeps_draft` · `test_box_unit_checks_base_quantity` (معامل 12) · `test_statement_goods_on_invoice_line` (ق1) · `test_fake_dispatch_converted_invoice_needs_cost` · `test_cost_list_visible_without_profit_permission` · `test_over_balance_needs_negative_permission` · `test_no_stock_item_offers_last_purchase_cost_with_permission`.
 - [ ] يفشلوا ← تنفيذ ← `pytest tests/test_sales_invoices.py` ينجح ← commit.
 
 ### المرحلة 4: نماذج شاشة البيع
@@ -165,7 +167,7 @@
 
 **Files:** Create `0082_count_line_costs.sql` (جدول `inv.stock_count_line_costs (line_id, cost, qty)`) · Modify `stock_count_service.py`, `stock_count_repository.py`, `stock_counts_screen.py` · Test `tests/test_stock_counts.py`
 
-- [ ] العدّ زي ما هو. الفرق بيتوزّع على تكلفة أو أكتر، ومجموع التوزيع لازم = الفرق. لو الصنف ليه سعر واحد بيتوزّع لوحده.
+- [ ] العدّ زي ما هو. الفرق بيتوزّع على تكلفة أو أكتر، ومجموع التوزيع لازم = الفرق. تكلفة رصيدها بالسالب تظهر في التوزيع عشان تتقفل. لو الصنف ليه سعر واحد بيتوزّع لوحده.
 - [ ] اختبارات: `test_shortage_split_over_two_costs` · `test_split_must_equal_difference` · `test_single_cost_is_automatic` · `test_surplus_accepts_new_cost`.
 - [ ] تنفيذ ← ينجحوا ← commit ← وقوف.
 
