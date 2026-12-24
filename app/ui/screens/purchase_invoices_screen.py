@@ -26,18 +26,17 @@
 from __future__ import annotations
 
 import datetime as dt
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QDate, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QFontMetrics
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDialog,
     QFileDialog,
     QFrame,
     QGridLayout,
@@ -50,7 +49,6 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QStackedWidget,
     QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -60,7 +58,6 @@ from app.security.session import SESSION
 from app.services.purchase_invoice_print_service import PurchaseInvoicePrintService
 from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.purchase_invoice_service import (
-    PAGE_SIZE,
     PurchaseInvoiceService,
     fmt_rate,
     invoice_label,
@@ -68,128 +65,36 @@ from app.services.purchase_invoice_service import (
 from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
-from app.ui.common.data_table import DataTable
-from app.ui.common.date_edit import DateEdit, valid_input_dates
+from app.ui.common.date_edit import DateEdit
+from app.ui.common.document_style import (
+    MARK_COLORS,
+    QSS,
+    _cell,
+    _date_edit,
+    _dec,
+    _pydate,
+    _qdate,
+    button_qss,
+    money,
+    num,
+)
 from app.ui.common.invoice_print import InvoicePrintMixin
+from app.ui.common.line_entry import LineEntryMixin
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit, order_edit, order_settled
+from app.ui.dialogs.document_search_dialog import DocumentSearchDialog
 
-GREEN, GREEN_DARK = "#137A38", "#0F6B30"      # أخضر البرنامج (اقتراح سؤال الألوان — مش #00843D)
-FONT = "'Segoe UI', 'Tahoma', 'Arial'"
 MULTI = "__multi__"
-# (الخلفية، الكلام، الحد، hover) لكل نوع زرار — زي الفاتورة السعودية بأخضر البرنامج.
-BTN_KINDS: dict[str, tuple[str, str, str, str]] = {
-    "green": (GREEN, "#FFFFFF", GREEN, GREEN_DARK),
-    "blue": ("#2563EB", "#FFFFFF", "#2563EB", "#1D4ED8"),
-    "red": ("#DC2626", "#FFFFFF", "#DC2626", "#B91C1C"),
-    "white": ("#FFFFFF", "#374151", "#D7DEE7", "#F3F4F6"),
-    "gray": ("#4B5563", "#FFFFFF", "#4B5563", "#374151"),
-}
 STATUS_STYLE = {"draft": ("مسودة", "#FEF3C7", "#92400E"), "posted": ("مرحّلة ✔", "#E7F6EE", "#087443"),
                 "new": ("جديدة", "#EFF6FF", "#1D4ED8")}
 # أعمدة جدول التفاصيل
 (C_CODE, C_NAME, C_WH, C_UNIT, C_QTY, C_PRICE, C_DISC, C_CUR, C_PRE, C_TAXR, C_VAT, C_TOTAL) = range(12)
 HEADERS = ["رقم الصنف", "اسم الصنف", "المخزن", "الوحدة", "الكمية", "السعر", "الخصم %", "العملة",
            "إجمالي قبل الضريبة", "نسبة الضريبة", "قيمة الضريبة", "إجمالي شامل الضريبة"]
-MARK_COLORS = {"no": "#B91C1C", "warn": "#B45309"}
 
 SUPPLIER_COLUMNS = (("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة"))
-QSS = f"""
-QWidget#purchaseInvoiceScreen {{ background:#F5F7FA; }}
-QFrame#card {{ background:#FFFFFF; border:1px solid #E5E7EB; border-radius:12px; }}
-QLabel {{ font-family:{FONT}; font-weight:700; background:transparent; }}
-QLabel#titleLabel {{ color:#1F2D3D; font-size:21px; font-weight:800; }}
-QLabel#subtitleLabel, QLabel#metaLabel {{ color:#6B7280; font-size:12px; font-weight:700; }}
-QLabel#sectionTitle {{ color:{GREEN}; font-size:15px; font-weight:800; }}
-QLabel#fieldLabel {{ color:#111827; font-size:12px; font-weight:700; }}
-QLabel#infoLabel {{ color:#475569; font-size:12px; font-weight:700; }}
-QLineEdit, QComboBox, QDateEdit {{ min-height:26px; max-height:30px; border:1px solid #D7DEE7; border-radius:6px;
-    background:#FFFFFF; padding:1px 8px; color:#111827; font-size:12px; font-weight:700; }}
-QLineEdit:focus, QComboBox:focus, QDateEdit:focus {{ border:1px solid {GREEN}; }}
-QLineEdit:read-only {{ background:#F4F6F9; }}
-QLineEdit:disabled, QComboBox:disabled, QDateEdit:disabled {{ background:#F4F6F9; color:#4B5563; }}
-QTableWidget {{ border:1px solid #E5E7EB; border-radius:8px; background:#FFFFFF; gridline-color:#EEF1F4;
-    font-size:13px; font-weight:700; }}
-QTableWidget::item {{ padding:3px; color:#374151; }}
-QTableWidget::item:selected {{ background:#E7F6EE; color:#0B3B23; }}
-QHeaderView::section {{ background:{GREEN}; color:#FFFFFF; font-size:12px; font-weight:800; border:none; padding:6px 4px; }}
-QFrame#tableFooter {{ background:#EAF6EF; border:1px solid #D7EBDF; border-radius:8px; }}
-QFrame#summaryRow {{ background:#F9FAFB; border:1px solid #EEF1F4; border-radius:8px; }}
-QFrame#netBox {{ background:#E8F5EC; border:1px solid #BFE6CF; border-radius:10px; }}
-QFrame#egpBox {{ background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; }}
-QLabel#netLabel {{ color:{GREEN}; font-size:12px; font-weight:800; }}
-QLabel#netValue {{ color:{GREEN}; font-size:17px; font-weight:900; }}
-QLabel#sumValue {{ color:#111827; font-size:14px; font-weight:800; }}
-QPushButton#tabChip {{ background:#F9FAFB; color:#374151; border:1px solid #E5E7EB; border-radius:8px;
-    padding:5px 16px; font-weight:800; font-size:12px; }}
-QPushButton#tabChip:checked {{ background:{GREEN}; color:#FFFFFF; border-color:{GREEN}; }}
-QPushButton#lookupButton {{ background:{GREEN}; color:#FFFFFF; border:none; border-radius:6px; font-weight:800; }}
-QPushButton#lookupButton:hover {{ background:{GREEN_DARK}; }}
-QPushButton#lookupButton:disabled {{ background:#CBD5E1; }}
-QCheckBox {{ color:#111827; font-weight:800; font-size:12px; }}
-"""
-
-
-def button_qss(kind: str) -> str:
-    bg, fg, border, hover = BTN_KINDS.get(kind, BTN_KINDS["gray"])
-    return (f"QPushButton {{ background:{bg}; color:{fg}; border:1px solid {border}; border-radius:8px; "
-            f"padding:3px 9px; font-family:{FONT}; font-size:12px; font-weight:800; }}"
-            f"QPushButton:hover {{ background:{hover}; }}"
-            "QPushButton:disabled { background:#EAECEF; color:#AEB6C0; border-color:#EAECEF; }")
-
-
-def money(value: Any) -> str:
-    if value in (None, ""):
-        return ""
-    return f"{Decimal(str(value)):,.2f}"
-
-
-def num(value: Any) -> str:
-    """رقم للخانات (من غير فواصل ولا أصفار زيادة)."""
-    if value in (None, ""):
-        return ""
-    text = f"{Decimal(str(value)):f}"
-    return (text.rstrip("0").rstrip(".") if "." in text else text) or "0"
-
-
-def _dec(text: Any) -> Decimal:
-    try:
-        return Decimal(str(text or "0").replace(",", "").strip() or "0")
-    except InvalidOperation:
-        return Decimal("0")
-
-
-def _qdate(d: dt.date) -> QDate:
-    return QDate(d.year, d.month, d.day)
-
-
-def _pydate(q: QDate) -> dt.date:
-    return dt.date(q.year(), q.month(), q.day())
-
-
-def _date_edit() -> DateEdit:
-    edit = DateEdit()
-    edit.setCalendarPopup(True)
-    edit.setDisplayFormat("dd/MM/yyyy")
-    edit.setLayoutDirection(Qt.LeftToRight)
-    edit.setDate(_qdate(dt.date.today()))
-    return edit
-
-
-def _cell(text: str, *, number: bool = False, color: str | None = None, bold: bool = False) -> QTableWidgetItem:
-    item = QTableWidgetItem(text)
-    item.setTextAlignment((Qt.AlignLeft if number else Qt.AlignCenter) | Qt.AlignAbsolute | Qt.AlignVCenter)
-    item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-    if color:
-        item.setForeground(QColor(color))
-    if bold:
-        font = item.font()
-        font.setBold(True)
-        item.setFont(font)
-    return item
-
-
-class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
+class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
+    ADD_TEXT = "＋ إضافة إلى الفاتورة"
     PRINT_TARGET = "purchase_invoices"
     PRINT_KIND = "مشتريات"
     PRINT_SERVICE = PurchaseInvoicePrintService
@@ -260,20 +165,6 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         hidden = self._build_list_box()          # الـ Base محتاجها (البحث F1 بنافذة لوحدها) — مابتبانش
         hidden.setParent(self)
         hidden.hide()
-
-    def _card(self, title: str) -> tuple[QFrame, QVBoxLayout, QHBoxLayout]:
-        card = QFrame()
-        card.setObjectName("card")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(12, 8, 12, 10)
-        layout.setSpacing(6)
-        head = QHBoxLayout()
-        label = QLabel(title)
-        label.setObjectName("sectionTitle")
-        head.addWidget(label)
-        head.addStretch(1)
-        layout.addLayout(head)
-        return card, layout, head
 
     def _build_title(self) -> QWidget:
         box = QWidget()
@@ -371,24 +262,6 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
                                       "border-radius:8px; padding:5px 8px; font-weight:900; font-size:12px;")
         layout.addWidget(self.mode_badge)
         return bar
-
-    def _field(self, label: str, widget: QWidget, button=None) -> QWidget:
-        box = QWidget()
-        lay = QVBoxLayout(box)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(2)
-        caption = QLabel(label)
-        caption.setObjectName("fieldLabel")
-        lay.addWidget(caption)
-        if button is None:
-            lay.addWidget(widget)
-        else:
-            row = QHBoxLayout()
-            row.setSpacing(4)
-            row.addWidget(widget, 1)
-            row.addWidget(button)
-            lay.addLayout(row)
-        return box
 
     def _lookup_button(self, slot) -> QPushButton:
         button = QPushButton("🔍")
@@ -722,17 +595,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
                 self.add_cur.addItem(c["code"], c["code"])
         self.add_cur.blockSignals(False)
 
-    @staticmethod
-    def _set_combo(combo: QComboBox, value: Any, text: str | None = None) -> None:
-        index = combo.findData(value)
-        if index < 0 and value is not None and text:
-            combo.addItem(f"{text} (موقوف)", value)
-            index = combo.count() - 1
-        combo.setCurrentIndex(max(index, 0) if combo.count() else -1)
-
     # ---- الأحداث (الرأس) -----------------------------------------------------
-    def _editing(self) -> bool:
-        return self.mode in EDITING and not self._filling
 
     def _changed(self, *_args: Any) -> None:
         if not self._filling:
@@ -827,8 +690,6 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self._refresh_review()
 
     # ---- «إضافة صنف» -------------------------------------------------------
-    def _units(self, item_id: Any) -> list[tuple[int, str, Decimal]]:
-        return self._choices["units"].get(int(item_id), []) if item_id else []
 
     def _on_item(self, item_id: Any) -> None:
         item = self._items.get(int(item_id)) if item_id else None
@@ -975,14 +836,6 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self._entry_buttons()
         self._update_info()
 
-    def remove_line(self) -> None:
-        if self.mode not in EDITING or not 0 <= self._sel < len(self._lines):
-            return
-        del self._lines[self._sel]
-        self.clear_entry()
-        self._show_lines()
-        self._refresh_review()
-
     def _on_row(self, row: int, _col: int = 0) -> None:
         if not 0 <= row < len(self._lines):
             return
@@ -1000,18 +853,6 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
             self.add_rate.setText(num(ln.get("fx_rate")))
         self._entry_buttons()
         self._update_info()
-
-    def _entry_buttons(self) -> None:
-        editing = self.mode in EDITING
-        updating = 0 <= self._sel < len(self._lines)
-        self.add_button.setText("✎ تحديث السطر" if updating else "＋ إضافة إلى الفاتورة")
-        self.add_button.setStyleSheet(button_qss("blue" if updating else "green"))
-        self.clear_button.setText("＋ سطر جديد" if updating else "✎ تفريغ")
-        self.add_button.setEnabled(editing)
-        self.clear_button.setEnabled(editing)
-        self.remove_button.setEnabled(editing and updating)
-        if self.add_title is not None:
-            self.add_title.setText(f"🏷 تعديل السطر {self._sel + 1}" if updating else "🏷 إضافة صنف")
 
     # ---- الجدول والإجماليات ----------------------------------------------------
     def _apply_columns(self, *_args: Any) -> None:
@@ -1117,9 +958,6 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
                 self.currency_combo, self.incl_combo, self.einv_edit, self.note_edit, self.item_edit,
                 self.item_button, self.code_edit, self.add_wh, self.add_unit, self.add_qty, self.add_price,
                 self.add_disc, self.add_tax, self.add_cur, self.add_rate]
-
-    def _record_status(self) -> str | None:
-        return (self.current_record or {}).get("status") if self.current_id is not None else None
 
     def set_mode(self, mode: str) -> None:
         super().set_mode(mode)
@@ -1397,61 +1235,16 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.service.delete_invoice(int(record_id), expected_version=self.current_version)
 
 
-class InvoiceSearchDialog(QDialog):
-    """البحث عن فاتورة (F1): فترة + حالة + كلمة (رقم / مورد / رقم فاتورة المورد / صنف) + صفحات 50 فاتورة."""
-
-    COLUMNS = [("invoice_no", "رقم الفاتورة"), ("invoice_date", "التاريخ"), ("supplier_name", "المورد"),
-               ("supplier_invoice_no", "رقم فاتورة المورد"), ("total", "الإجمالي"), ("status", "الحالة")]
+class InvoiceSearchDialog(DocumentSearchDialog):
+    """البحث عن فاتورة (F1)."""
 
     def __init__(self, service: PurchaseInvoiceService, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.service = service
-        self.selected_id: Any = None
-        self.page = 1
-        self.setWindowTitle("بحث — فواتير الشراء")
-        self.setLayoutDirection(Qt.RightToLeft)
-        self.resize(900, 560)
-        layout = QVBoxLayout(self)
-        top = QHBoxLayout()
-        today = dt.date.today()
-        self.date_from, self.date_to = _date_edit(), _date_edit()
-        self.date_from.setDate(_qdate(today.replace(month=1, day=1)))
-        self.status = QComboBox()
-        for text, value in (("الكل", "all"), ("مسودات", "draft"), ("مرحّلة", "posted")):
-            self.status.addItem(text, value)
-        self.keyword = QLineEdit()
-        self.keyword.setPlaceholderText("🔍 رقم الفاتورة أو المورد أو رقم فاتورة المورد أو الصنف…")
-        for w, label in ((self.date_from, "من"), (self.date_to, "إلى"), (self.status, "الحالة")):
-            top.addWidget(QLabel(label))
-            top.addWidget(w)
-        top.addWidget(self.keyword, 1)
-        layout.addLayout(top)
-        self.table = DataTable(self.COLUMNS, formatter=self._format)
-        layout.addWidget(self.table, 1)
-        bottom = QHBoxLayout()
-        self.count = QLabel("")
-        bottom.addWidget(self.count, 1)
-        self.prev_button = QPushButton("→ السابق")
-        self.next_button = QPushButton("التالي ←")
-        choose = QPushButton("فتح")
-        choose.setStyleSheet(button_qss("green"))
-        close = QPushButton("إغلاق")
-        close.setStyleSheet(button_qss("gray"))
-        for b in (self.prev_button, self.next_button, choose, close):
-            bottom.addWidget(b)
-        layout.addLayout(bottom)
-        self.prev_button.clicked.connect(lambda: self._go(self.page - 1))
-        self.next_button.clicked.connect(lambda: self._go(self.page + 1))
-        choose.clicked.connect(self._choose)
-        close.clicked.connect(self.reject)
-        self.table.doubleClicked.connect(lambda _i: self._choose())
-        self.keyword.returnPressed.connect(lambda: self._go(1))
-        self.keyword.textChanged.connect(lambda _t: self._go(1))
-        for w in (self.date_from, self.date_to):
-            w.dateChanged.connect(lambda _d: self._go(1))
-        self.status.currentIndexChanged.connect(lambda _i: self._go(1))
-        self._go(1)
-        self.keyword.setFocus()
+        super().__init__(
+            "بحث — فواتير الشراء",
+            [("invoice_no", "رقم الفاتورة"), ("invoice_date", "التاريخ"), ("supplier_name", "المورد"),
+             ("supplier_invoice_no", "رقم فاتورة المورد"), ("total", "الإجمالي"), ("status", "الحالة")],
+            service.count_invoices, service.list_invoices, self._format, words=("فاتورة", "مرحّلة"), width=900, parent=parent,
+            placeholder="🔍 رقم الفاتورة أو المورد أو رقم فاتورة المورد أو الصنف…")
 
     @staticmethod
     def _format(key: str, value: Any, row: dict) -> str:
@@ -1464,37 +1257,3 @@ class InvoiceSearchDialog(QDialog):
         if key == "status":
             return "مرحّلة ✔" if value == "posted" else "مسودة"
         return "" if value is None else str(value)
-
-    def _args(self) -> tuple:
-        self.date_from.require_valid()
-        self.date_to.require_valid()
-        return (_pydate(self.date_from.date()), _pydate(self.date_to.date()), self.status.currentData(),
-                self.keyword.text().strip())
-
-    def _go(self, page: int) -> None:
-        try:
-            counts = self.service.count_invoices(*self._args())
-            pages = max(1, -(-counts["total"] // PAGE_SIZE))
-            self.page = min(max(1, page), pages)
-            rows = self.service.list_invoices(*self._args(), page=self.page)
-        except Exception as exc:  # noqa: BLE001
-            self.table.set_rows([])
-            self.count.clear()
-            messages.show_error(self, "تعذّر البحث", exc)
-            return
-        self.table.set_rows(rows)
-        if rows:
-            self.table.select_index(0)
-        self.count.setText(f"{counts['total']} فاتورة (مسودات {counts['drafts']} · مرحّلة {counts['posted']}) · "
-                           f"صفحة {self.page} من {pages}")
-        self.prev_button.setEnabled(self.page > 1)
-        self.next_button.setEnabled(self.page < pages)
-
-    def _choose(self) -> None:
-        if not valid_input_dates(self):
-            return
-        record_id = self.table.current_id()
-        if record_id is None:
-            return
-        self.selected_id = record_id
-        self.accept()

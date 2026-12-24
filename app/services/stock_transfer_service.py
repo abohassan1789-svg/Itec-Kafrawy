@@ -3,7 +3,7 @@
 * **خطوة واحدة**: من مخزن + نوع (فاتورة / بيان) ← إلى مخزن + نوع، والنوعين **في الرأس** للتحويل كله · نفس المخزن
   مسموح لو النوع اتغيّر · السطر = صنف + سعر تكلفة + وحدة من وحداته + كمية (نفس الصنف بنفس السعر بيتجمّع).
 * **سعر التكلفة المختار زي الأكسس** (0083 — طلب المستخدم 2026-12-24): البضاعة بتطلع من السعر اللي على السطر وبتوصل المخزن أو
-  النوع التاني **بنفس السعر**. من وهمي لحقيقي = المستخدم بيختار تكلفة الرجوع · بين وهميين مالوش سعر. ``cost_choices`` =
+  النوع التاني **بنفس السعر**. من وهمي لحقيقي = المستخدم بيختار تكلفة الرجوع · بين وهميين مالوش سعر. ``cost_choices_many`` =
   القايمة · المسودة تتحفظ من غيره والترحيل بيطلبه.
 * **«حفظ مسودة»** · **«ترحيل»** (أو حفظ + ترحيل في نفس الـ transaction) ← القاعدة بتصرف رقم ``TR-2026-00001`` أول
   مرة بس، و**دفتر المخزون** بيسجّل لكل سطر خارج من «من» بسعر تكلفته وداخل «إلى» بنفس السعر والقيمة (``transfer_of``)، ولو
@@ -13,7 +13,7 @@
   مايعدّيش رصيد السعر ده من النوع في الشركة حتى بالصلاحية (المحرك).
 * **«إلغاء الترحيل»** بالصلاحية في السنة المفتوحة: الحركات والقيد بيتمسحوا والتحويل يرجع مسودة **برقمه** — ولو اللي
   اتصرف بعده هيخلّي «إلى» بالسالب محتاج «من غير رصيد».
-* ``review`` = لوحة المراجعة (النموذج 8): كل الشروط ✔ / ✖ / ⚠ / ℹ + «قبل / بعد» للمخزنين + القيد اللي هيتعمل ·
+* ``review`` (المكتوب) و``review_saved`` (المحفوظ) = المراجعة: كل الشروط ✔ / ✖ / ⚠ / ℹ + «قبل / بعد» للمخزنين + القيد اللي هيتعمل ·
   وسعر التكلفة وقيمتها مخفيين عن اللي بيعرض أو بيرحّل بس (``CostAccess``).
 * كل حاجة في ``sec.audit_log`` قبل/بعد (بالسطور) + ``row_version`` (جهازين على نفس التحويل).
 """
@@ -21,6 +21,8 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Iterator
+from contextlib import contextmanager
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
@@ -32,11 +34,19 @@ from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.cost_access import CostAccess
-from app.services.errors import BusinessError, PermissionDenied
+from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
 from app.services.purchase_invoice_service import parse_number
-from app.services.stock_ledger_service import KINDS, MAX_COST, NO_COST, StockLedgerService, StockLine, fmt_qty
+from app.services.stock_ledger_service import (
+    KINDS,
+    MAX_COST,
+    NO_COST,
+    StockCostError,
+    StockLedgerService,
+    StockLine,
+    fmt_qty,
+)
 
 PAGE_SIZE = 50
 ZERO = Decimal("0")
@@ -134,6 +144,11 @@ class StockTransferService(CostAccess):
         row = self.repository.count_transfers(date_from, date_to, status, keyword.strip(), warehouse_id)
         return {k: int(row[k]) for k in ("total", "drafts", "posted")}
 
+    def search_period(self) -> tuple[dt.date, dt.date]:
+        """كل السنين المالية — «🔍 بحث» بيفتح على التحويلات كلها."""
+        PermissionService.require(f"{PERM}.view")
+        return self.repository.years_span()
+
     def get_transfer(self, transfer_id: int) -> dict[str, Any] | None:
         PermissionService.require(f"{PERM}.view")
         row = self.repository.get_transfer(int(transfer_id))
@@ -159,17 +174,27 @@ class StockTransferService(CostAccess):
         """قايمة «سعر التكلفة» لكل صنف ``[{"cost", "qty"}]`` — لأي حد بيسجّل التحويل. من مخزن حقيقي: الأسعار اللي عليها
         رصيد في «من» بتاريخه · من وهمي لحقيقي: كل أسعار الصنف ورصيدها في «إلى» (تكلفة الرجوع) · بين وهميين: فاضية."""
         PermissionService.require_any(f"{PERM}.view", f"{PERM}.create", f"{PERM}.edit")
-        whs = self.repository.warehouses([from_warehouse_id, to_warehouse_id])
-        if not whs[int(from_warehouse_id)]["is_virtual"]:
-            found = self.ledger.issue_costs_many([(int(i), int(from_warehouse_id), from_kind) for i in item_ids],
-                                                 transfer_date, self.can_negative())
-            return {place[0]: rows for place, rows in found.items()}
-        costless = self._costless(whs)
-        return {int(i): [] if costless else self.ledger.all_costs(i, to_warehouse_id, to_kind) for i in item_ids}
+        fw, tw = self._warehouses(from_warehouse_id, to_warehouse_id)
+        ids = [int(i) for i in item_ids]
+        if self._costless(fw, tw):
+            return {i: [] for i in ids}
+        if fw["is_virtual"]:
+            found = self.ledger.all_costs_many([(i, int(to_warehouse_id), to_kind) for i in ids])
+        else:
+            found = self.ledger.issue_costs_many([(i, int(from_warehouse_id), from_kind) for i in ids], transfer_date,
+                                                 self.can_negative())
+        return {place[0]: rows for place, rows in found.items()}
 
-    def cost_choices(self, item_id: int, **route: Any) -> list[dict[str, Any]]:
-        """``cost_choices_many`` لصنف واحد."""
-        return self.cost_choices_many([item_id], **route)[int(item_id)]
+    def _warehouses(self, from_id: int, to_id: int) -> tuple[dict[str, Any], dict[str, Any]]:
+        found = self.repository.warehouses([from_id, to_id])
+        if int(from_id) not in found or int(to_id) not in found:
+            raise BusinessError("المخزن غير موجود (ربما حُذف) — اضغط «تحديث» ثم اختر مخزنًا آخر.")
+        return found[int(from_id)], found[int(to_id)]
+
+    @staticmethod
+    def _costless(fw: dict[str, Any], tw: dict[str, Any]) -> bool:
+        """بين مخزنين وهميين: كميات بس."""
+        return bool(fw["is_virtual"] and tw["is_virtual"])
 
     # ---- التحقق --------------------------------------------------------------
     @staticmethod
@@ -199,10 +224,11 @@ class StockTransferService(CostAccess):
                 "from_kind": from_kind, "to_kind": to_kind, "description": description}
 
     def _lines(self, raw: list[dict[str, Any]], *, costless: bool = False,
-               errors: dict[int, str] | None = None) -> list[dict[str, Any]]:
+               errors: dict[int, str] | None = None, saved: bool = False) -> list[dict[str, Any]]:
         """السطور: الصنف + سعر التكلفة + الوحدة (من وحداته) + الكمية · السطر الفاضي بيتشال · **نفس الصنف بنفس السعر
         بيتجمّع** (بنفس الوحدة، ولو الوحدات مختلفة بالوحدة الأساسية) و``rows`` = أرقام سطوره. ``errors`` (المعاينة) = غلط
-        السطر بيتكتب فيها برقمه بدل ما يقف · ``costless`` = بين مخزنين وهميين (السعر المكتوب بيتساب)."""
+        السطر بيتكتب فيها برقمه بدل ما يقف · ``costless`` = بين مخزنين وهميين (السعر المكتوب بيتساب) · ``saved`` = السطور زي ما
+        هي محفوظة: بمعامل وحدتها المحفوظ (اللي الترحيل بيمشي عليه)، ومن غير سؤال عن الإيقاف (الترحيل مابيمنعوش)."""
         rows = [r for r in (raw or []) if self._id(r.get("item_id")) or str(r.get("qty") or "").strip()]
         if len(rows) > MAX_LINES:
             raise BusinessError(f"الحد الأقصى للتحويل الواحد {MAX_LINES:,} صنف.")
@@ -214,7 +240,7 @@ class StockTransferService(CostAccess):
         for n, r in enumerate(rows, start=1):
             item = items.get(self._id(r.get("item_id")))
             try:
-                line = self._line(r, item, units, costless)
+                line = self._line(r, item, units, costless, saved)
             except BusinessError as exc:
                 if errors is None:
                     label = f" ({item['code']} {item['name']})" if item else ""
@@ -238,15 +264,17 @@ class StockTransferService(CostAccess):
         return out
 
     def _line(self, r: dict[str, Any], item: dict[str, Any] | None, units: dict[int, dict[int, Decimal]],
-              costless: bool) -> dict[str, Any]:
+              costless: bool, saved: bool) -> dict[str, Any]:
         """سطر واحد بعد مراجعته."""
         if item is None:
             raise BusinessError("اختر الصنف.")
         if item["is_service"]:
             raise BusinessError("الصنف خدمي — لا رصيد له يُحوَّل.")
+        if not item["is_active"] and not saved:
+            raise BusinessError("الصنف موقوف — احذف سطره أو أعد تنشيطه.")
         item_id = int(r["item_id"])
         unit_id = self._id(r.get("unit_id")) or int(item["unit_id"])
-        factor = Decimal(1) if unit_id == int(item["unit_id"]) else units.get(item_id, {}).get(unit_id)
+        factor = Decimal(r["factor"]) if saved else Decimal(1) if unit_id == int(item["unit_id"]) else units.get(item_id, {}).get(unit_id)
         if factor is None:
             raise BusinessError("هذه الوحدة ليست من وحدات الصنف.")
         qty = parse_qty(r.get("qty"))
@@ -260,23 +288,18 @@ class StockTransferService(CostAccess):
 
     def _clean(self, data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         header = self._header(data)
-        whs = self.repository.warehouses([header["from_warehouse_id"], header["to_warehouse_id"]])
-        return header, self._lines(data.get("lines") or [], costless=self._costless(whs))
-
-    @staticmethod
-    def _costless(whs: dict[int, dict]) -> bool:
-        """بين مخزنين وهميين: كميات بس."""
-        return bool(whs) and all(w["is_virtual"] for w in whs.values())
+        fw, tw = self._warehouses(header["from_warehouse_id"], header["to_warehouse_id"])
+        return header, self._lines(data.get("lines") or [], costless=self._costless(fw, tw))
 
     # ---- المعاينة: لوحة المراجعة (النموذج 8) ---------------------------------------------
-    def _value_lines(self, header: dict[str, Any], lines: list[dict[str, Any]], whs: dict[int, dict],
+    @staticmethod
+    def _value_lines(from_virtual: bool, to_virtual: bool, lines: list[dict[str, Any]],
                      values: list[Decimal]) -> list[PostingLine]:
-        """سطور القيد بقيمة كل سطر (``values`` بترتيب ``lines``) (لو الوهمي داخل): حقيقي ← وهمي بمبلغ موجب · وهمي ← حقيقي بالسالب (الجنب بيتقلب)."""
-        from_v = bool(whs[header["from_warehouse_id"]]["is_virtual"])
-        to_v = bool(whs[header["to_warehouse_id"]]["is_virtual"])
-        if from_v == to_v:
+        """سطور القيد بقيمة كل سطر (``values`` بترتيب ``lines``) لو الوهمي داخل: حقيقي ← وهمي بمبلغ موجب · وهمي ← حقيقي
+        بالسالب (الجنب بيتقلب)."""
+        if from_virtual == to_virtual:
             return []
-        sign = Decimal(1) if to_v else Decimal(-1)
+        sign = Decimal(1) if to_virtual else Decimal(-1)
         out: list[PostingLine] = []
         for line, value in zip(lines, values):
             if value:
@@ -284,48 +307,56 @@ class StockTransferService(CostAccess):
                 out.append(PostingLine("inventory", sign * value, category_id=line["item"].get("category_id")))
         return out
 
-    def review(self, data: dict[str, Any], transfer_id: int | None = None) -> dict[str, Any]:
-        """لوحة المراجعة قبل الترحيل (من غير كتابة):
+    def review(self, data: dict[str, Any]) -> dict[str, Any]:
+        """لوحة المراجعة للي مكتوب في الشاشة قبل حفظه أو ترحيله (من غير كتابة):
 
         ``checks`` = [(الحالة ok / no / warn / info، النص)] · ``lines`` = {رقم السطر: (no / warn، النص)} · ``stock`` = لكل
         (صنف + سعر تكلفة) بأرقام سطوره ``rows``: رصيد السعر في «من» يوم التحويل وبعده · رصيده في «إلى» وبعده (``None`` =
-        لسه من غير سعر) · القيمة · ``entry`` = سطور القيد (أو ``None``) و``entry_note`` = (الحالة، كلامه) · ``ready`` = مفيش ✖ (والرصيد الناقص محسوب بصلاحية
-        «من غير رصيد»). اللي مالوش يشوف سعر التكلفة: أسعار التحويل المحفوظ هي اللي بتتراجع، والناتج من غيرها.
+        لسه من غير سعر) · القيمة · ``entry`` = سطور القيد (أو ``None``) و``entry_note`` = (الحالة، كلامه) · ``ready`` = مفيش ✖
+        (والرصيد الناقص محسوب بصلاحية «من غير رصيد»). اللي مالوش يشوف سعر التكلفة: الناتج من غيرها.
         """
         PermissionService.require(f"{PERM}.view")
-        see_cost = self.can_see_cost_price()
+        return self._review(data, data.get("lines") or [])
+
+    def review_saved(self, transfer_id: int) -> dict[str, Any]:
+        """``review`` للتحويل زي ما هو محفوظ (العرض): المسودة بنفس الأسعار والكميات اللي هتترحّل، والمرحّل برصيده دلوقتي
+        وقيده."""
+        PermissionService.require(f"{PERM}.view")
+        rec = self.repository.get_transfer(int(transfer_id))
+        if rec is None:
+            raise BusinessError("التحويل غير موجود (ربما حُذف).")
+        return self._review(rec, self.repository.lines(int(transfer_id)), rec)
+
+    def _review(self, data: dict[str, Any], raw: list[dict[str, Any]], rec: dict[str, Any] | None = None) -> dict[str, Any]:
+        see_cost, posted = self.can_see_cost_price(), rec is not None and rec["status"] == "posted"
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": {}, "stock": [], "entry": None, "entry_note": ("info", ""),
                                "ready": False, "value": ZERO if see_cost else None, "route_type": "wh"}
-        raw = self.repository.lines(int(transfer_id)) if transfer_id and not see_cost else data.get("lines") or []
         errors: dict[int, str] = {}
         try:
             header = self._header(data)
-            whs = self.repository.warehouses([header["from_warehouse_id"], header["to_warehouse_id"]])
-            fw, tw = whs.get(header["from_warehouse_id"]), whs.get(header["to_warehouse_id"])
-            if fw is None or tw is None:
-                raise BusinessError("المخزن غير موجود (ربما حُذف).")
-            lines = self._lines(raw, costless=self._costless(whs), errors=errors)
+            fw, tw = self._warehouses(header["from_warehouse_id"], header["to_warehouse_id"])
+            lines = self._lines(raw, costless=self._costless(fw, tw), errors=errors, saved=rec is not None)
         except BusinessError as exc:
             checks.append(("no", str(exc)))
             return out
         out["route_type"] = route_type(fw["id"], tw["id"], fw["is_virtual"], tw["is_virtual"])
-        posted_values = self._posted_values(transfer_id) if transfer_id else None
-        posted = posted_values is not None
         stop = "info" if posted else "no"                    # المرحّل خلاص: المخزن الموقوف والسنة المقفولة للعلم بس
         fk, tk = header["from_kind"], header["to_kind"]
-        checks.append(("ok", f"نفس المخزن «{fw['name_ar']}» والنوع مختلف ({KINDS[fk]} ← {KINDS[tk]})" if fw["id"] == tw["id"]
-                       else f"من «{fw['name_ar']}» ({KINDS[fk]}) ← إلى «{tw['name_ar']}» ({KINDS[tk]})"))
-        checks += [(stop, f"المخزن «{w['name_ar']}» موقوف" + ("" if posted else " — اختر مخزنًا نشطًا."))
-                   for w in whs.values() if not w["is_active"]]
+        checks.append(("ok", f"«{fw['name_ar']}»: {KINDS[fk]} ← {KINDS[tk]}" if fw["id"] == tw["id"] else
+                       f"«{fw['name_ar']}» ← «{tw['name_ar']}»" + ("" if fk == tk else f" ({KINDS[fk]} ← {KINDS[tk]})")))
+        checks += [(stop, f"المخزن «{name}» موقوف" + ("" if posted else " — اختر مخزنًا نشطًا."))
+                   for name in dict.fromkeys(w["name_ar"] for w in (fw, tw) if not w["is_active"])]
         for n, text in errors.items():
             out["lines"][n] = ("no", text)
             checks.append(("no", f"سطر {n}: {text}"))
         if not lines and not errors:
             checks.append(("no", "أضف صنفًا واحدًا على الأقل إلى التحويل."))
 
-        values = [(posted_values or {}).get((ln["item_id"], ln["layer_cost"]), (
-            ln["base_qty"] * (ln["layer_cost"] or ZERO)).quantize(CENT, rounding=ROUND_HALF_UP)) for ln in lines]
+        if posted:
+            values = self._moved_values(self.repository.movements(int(rec["id"])))
+        else:
+            values = [(ln["base_qty"] * (ln["layer_cost"] or ZERO)).quantize(CENT, rounding=ROUND_HALF_UP) for ln in lines]
         stock = self._stock_effect(header, lines, fw, tw, posted)
         if not posted and lines:
             self._check_balances(out, header, lines, stock, fw, tw)
@@ -342,8 +373,8 @@ class StockTransferService(CostAccess):
             checks.append((stop, f"السنة المالية {year['year_code']} مقفلة."))
         else:
             checks.append(("ok", f"التاريخ في السنة المالية {year['year_code']} المفتوحة"))
-        self._review_entry(out, transfer_id if posted else None, self._value_lines(header, lines, whs, values), fw, tw,
-                           see_cost)
+        self._review_entry(out, int(rec["id"]) if posted else None,
+                           self._value_lines(fw["is_virtual"], tw["is_virtual"], lines, values), fw, tw, see_cost)
         out["ready"] = bool(lines) and not any(c[0] == "no" for c in checks)
         return out
 
@@ -356,7 +387,7 @@ class StockTransferService(CostAccess):
         for wh, kind, sign, on_date in ((fw, header["from_kind"], -1, day), (tw, header["to_kind"], 1, None)):
             places = {ln["item_id"]: (ln["item_id"], int(wh["id"]), kind) for ln in lines}
             if wh["is_virtual"]:
-                found: dict[Any, Any] = {i: self.ledger.available(*place, on_date=on_date) for i, place in places.items()}
+                found: dict[Any, Any] = self.ledger.available_many(list(places), wh["id"], kind, on_date)
             elif on_date is None:
                 found = self.ledger.balances_many(list(places.values()))
             else:
@@ -381,10 +412,12 @@ class StockTransferService(CostAccess):
                         stock: list[dict[str, Decimal | None]], fw: dict[str, Any], tw: dict[str, Any]) -> None:
         """علامة كل سطر ناقصه السعر أو الرصيد، وسطر في المراجعة لكل نوع مشكلة."""
         fk, tk, day = header["from_kind"], header["to_kind"], header["transfer_date"]
-        costless = fw["is_virtual"] and tw["is_virtual"]
+        costless = self._costless(fw, tw)
         negative, see_cost = self.can_negative(), self.can_see_cost_price()
         crossing = fk != tk and not fw["is_virtual"] and not tw["is_virtual"]
-        company = self.ledger.company_layers([ln["item_id"] for ln in lines], fk, day) if crossing else {}
+        ids = [ln["item_id"] for ln in lines]
+        company = self.ledger.company_layers(ids, fk, day) if crossing else {}
+        later = self.ledger.crossing_limits(ids, fk, day) if crossing or tw["is_virtual"] and not fw["is_virtual"] else {}
         missing: list[int] = []
         over: list[int] = []
         short: list[int] = []
@@ -396,6 +429,9 @@ class StockTransferService(CostAccess):
             elif crossing and ln["base_qty"] > (most := company.get((ln["item_id"], cost), ZERO)):
                 rows, mark = over, ("no", f"أكبر من رصيد {of_cost} من «{KINDS[fk]}» في الشركة كلها يوم {day:%d/%m/%Y} "
                                           f"({fmt_qty(most)} {unit})")
+            elif ln["base_qty"] > (most := later.get((ln["item_id"], cost), ln["base_qty"])):
+                rows, mark = over, ("no", f"المتاح {fmt_qty(max(most, ZERO))} {unit} من {of_cost}: الباقي حُوّل من "
+                                          f"«{KINDS[fk]}» إلى النوع الآخر في تحويل مرحّل بعد هذا التاريخ")
             elif effect["from_after"] < 0:
                 of = f"الصنف في «{fw['name_ar']}»" if fw["is_virtual"] else of_cost
                 rows, mark = short, ("warn" if negative else "no",
@@ -450,15 +486,6 @@ class StockTransferService(CostAccess):
         rows = self.repository.posting_accounts(sorted(set(ids)))
         return {int(r["id"]): r for r in rows}
 
-    def _posted_values(self, transfer_id: int) -> dict[tuple[int, Decimal | None], Decimal] | None:
-        """التحويل المرحّل: قيمة كل (صنف + سعر تكلفة) من حركاته — ``None`` لو مش مرحّل."""
-        rec = self.repository.get_transfer(int(transfer_id))
-        if rec is None or rec["status"] != "posted":
-            return None
-        lines = self.repository.lines(int(transfer_id))
-        values = self._moved_values(self.repository.movements(int(transfer_id)))
-        return {(int(ln["item_id"]), ln["layer_cost"]): value for ln, value in zip(lines, values)}
-
     @staticmethod
     def _moved_values(moves: list[dict[str, Any]]) -> list[Decimal]:
         """قيمة كل سطر من حركتينه (الخارج ثم الداخل): الحركة الحقيقية منهم — وبين وهميين صفر."""
@@ -466,6 +493,19 @@ class StockTransferService(CostAccess):
                 for pair in zip(moves[::2], moves[1::2])]
 
     # ---- مساعدات الكتابة ----------------------------------------------------------
+    @contextmanager
+    def _writing(self) -> Iterator[Executor]:
+        """transaction الكتابة: رسالة القاعدة بنصها، ورفض دفتر المخزون من غير سعر التكلفة للي مالوش يشوفه."""
+        try:
+            with self.db.atomic() as tx:
+                yield tx
+        except psycopg.errors.RaiseException as exc:
+            raise _db_message(exc) from exc
+        except StockCostError as exc:
+            if self.can_see_cost_price():
+                raise
+            raise BusinessError(exc.hidden) from None
+
     def _lock(self, tx: Executor, transfer_id: int, expected_version: int | None, *, draft_only: bool = False,
               posted_only: bool = False) -> dict[str, Any]:
         before = self.repository.get_transfer(int(transfer_id), ex=tx, for_update=True)
@@ -516,9 +556,8 @@ class StockTransferService(CostAccess):
                          movement_date=v["transfer_date"], lines=stock, allow_negative=self.can_negative())
         if from_v != to_v:
             values = self._moved_values(self.repository.movements(transfer_id, ex=tx))
-            whs = {v["from_warehouse_id"]: {"is_virtual": from_v}, v["to_warehouse_id"]: {"is_virtual": to_v}}
             lines = [{"item": {"category_id": ln["category_id"]}} for ln in v["lines"]]
-            posting = self._value_lines(v, lines, whs, values)
+            posting = self._value_lines(from_v, to_v, lines, values)
             if posting:
                 note = v["description"] or f"تحويل {v['from_name']} ← {v['to_name']}"
                 self.posting.post_document(tx, doc_type=DOC_TYPE, source_id=transfer_id, source_no=v["transfer_no"],
@@ -537,69 +576,50 @@ class StockTransferService(CostAccess):
         if post:
             PermissionService.require(f"{PERM}.post")
         header, lines = self._clean(data)
-        try:
-            with self.db.atomic() as tx:
-                before = None
-                if transfer_id is None:
-                    transfer_id = self.repository.insert_transfer({**header, "user_id": SESSION.user_id}, ex=tx)
-                else:
-                    before = self._lock(tx, int(transfer_id), expected_version, draft_only=True)
-                    updated = self.repository.update_transfer(int(transfer_id), header, ex=tx,
-                                                              expected_version=expected_version)
-                    self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=transfer_id)
-                self.repository.replace_lines(int(transfer_id), lines, ex=tx)
-                after = self._snapshot(tx, int(transfer_id))
-                self._record(tx, "create" if before is None else "update", int(transfer_id), before, after)
-                if post:
-                    self._post(tx, int(transfer_id), after)
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = None
+            if transfer_id is None:
+                transfer_id = self.repository.insert_transfer({**header, "user_id": SESSION.user_id}, ex=tx)
+            else:
+                before = self._lock(tx, int(transfer_id), expected_version, draft_only=True)
+                updated = self.repository.update_transfer(int(transfer_id), header, ex=tx,
+                                                          expected_version=expected_version)
+                self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=transfer_id)
+            self.repository.replace_lines(int(transfer_id), lines, ex=tx)
+            after = self._snapshot(tx, int(transfer_id))
+            self._record(tx, "create" if before is None else "update", int(transfer_id), before, after)
+            if post:
+                self._post(tx, int(transfer_id), after)
         return int(transfer_id)
 
     def post(self, transfer_id: int, expected_version: int | None = None) -> str:
         """ترحيل مسودة محفوظة ← بيرجّع الرقم الرسمي."""
         PermissionService.require(f"{PERM}.post")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(transfer_id), expected_version, draft_only=True)
-                after = self._post(tx, int(transfer_id), before, expected_version)
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(transfer_id), expected_version, draft_only=True)
+            after = self._post(tx, int(transfer_id), before, expected_version)
         return after["transfer_no"]
 
     def unpost(self, transfer_id: int, expected_version: int | None = None) -> None:
         """إلغاء الترحيل (بالصلاحية بس): الحركات والقيد بيتمسحوا والتحويل بيرجع مسودة برقمه."""
         PermissionService.require(f"{PERM}.unpost")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(transfer_id), expected_version, posted_only=True)
-                self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(transfer_id))
-                self.ledger.remove(tx, doc_type=STOCK_DOC, source_id=int(transfer_id),
-                                   allow_negative=self.can_negative())
-                updated = self.repository.set_status(int(transfer_id), "draft", None, ex=tx,
-                                                     expected_version=expected_version)
-                self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=transfer_id)
-                self._record(tx, "unpost", int(transfer_id), before, self._snapshot(tx, int(transfer_id)))
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(transfer_id), expected_version, posted_only=True)
+            self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(transfer_id))
+            self.ledger.remove(tx, doc_type=STOCK_DOC, source_id=int(transfer_id),
+                               allow_negative=self.can_negative())
+            updated = self.repository.set_status(int(transfer_id), "draft", None, ex=tx,
+                                                 expected_version=expected_version)
+            self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=transfer_id)
+            self._record(tx, "unpost", int(transfer_id), before, self._snapshot(tx, int(transfer_id)))
 
     def delete_transfer(self, transfer_id: int, expected_version: int | None = None) -> None:
         PermissionService.require(f"{PERM}.delete")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(transfer_id), expected_version, draft_only=True)
-                if before["transfer_no"]:
-                    raise BusinessError(f"التحويل {before['transfer_no']} له رقم رسمي — لا يُحذف حتى لا "
-                                        "تنقطع الأرقام (عدّله ثم رحّله من جديد).")
-                deleted = self.repository.delete_transfer(int(transfer_id), ex=tx, expected_version=expected_version)
-                self.guard.ensure(tx, deleted, expected_version, entity=ENTITY, entity_id=transfer_id)
-                self._record(tx, "delete", int(transfer_id), before, None)
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
-
-    def entry_for(self, transfer_id: int) -> dict[str, Any] | None:
-        """قيد التحويل المرحّل بسطوره (للوهمي بس) — بقيمة البضاعة، فمحتاج صلاحية سعر التكلفة."""
-        PermissionService.require(f"{PERM}.view")
-        if not self.can_see_cost_price():
-            raise PermissionDenied()
-        return self.posting.entry_for(DOC_TYPE, int(transfer_id))
+        with self._writing() as tx:
+            before = self._lock(tx, int(transfer_id), expected_version, draft_only=True)
+            if before["transfer_no"]:
+                raise BusinessError(f"التحويل {before['transfer_no']} له رقم رسمي — لا يُحذف حتى لا "
+                                    "تنقطع الأرقام (عدّله ثم رحّله من جديد).")
+            deleted = self.repository.delete_transfer(int(transfer_id), ex=tx, expected_version=expected_version)
+            self.guard.ensure(tx, deleted, expected_version, entity=ENTITY, entity_id=transfer_id)
+            self._record(tx, "delete", int(transfer_id), before, None)

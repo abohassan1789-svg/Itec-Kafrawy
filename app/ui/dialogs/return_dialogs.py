@@ -16,7 +16,6 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QComboBox,
     QDialog,
     QHBoxLayout,
     QHeaderView,
@@ -32,16 +31,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.services.purchase_return_service import PAGE_SIZE, return_label
+from app.services.purchase_return_service import PAGE_SIZE
 from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
 from app.ui.common.cost_entry import cost_qss
-from app.ui.common.data_table import DataTable
 from app.ui.common.date_edit import valid_input_dates
 from app.ui.common.party_edit import PartyEdit
-from app.ui.screens.purchase_invoices_screen import (
+from app.ui.common.document_style import (
     QSS as INVOICE_QSS,
-    SUPPLIER_COLUMNS,
     _cell,
     _date_edit,
     _dec,
@@ -51,6 +48,7 @@ from app.ui.screens.purchase_invoices_screen import (
     money,
     num,
 )
+from app.ui.screens.purchase_invoices_screen import SUPPLIER_COLUMNS
 
 QSS = cost_qss(INVOICE_QSS.replace("purchaseInvoiceScreen", "returnScreen"))
 
@@ -470,103 +468,4 @@ class ReasonsDialog(QDialog):
         self._reload()
 
 
-class ReturnSearchDialog(QDialog):
-    """البحث عن مرتجع (F1): فترة + حالة + كلمة (رقم / طرف / إشعار / صنف / فاتورة) + صفحات 50."""
-
-    def __init__(self, service: Any, party: ReturnParty, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.service = service
-        self.selected_id: Any = None
-        self.page = 1
-        self.setWindowTitle(f"بحث — {party.returns}")
-        self.setLayoutDirection(Qt.RightToLeft)
-        self.resize(900, 560)
-        layout = QVBoxLayout(self)
-        top = QHBoxLayout()
-        today = dt.date.today()
-        self.date_from, self.date_to = _date_edit(), _date_edit()
-        self.date_from.setDate(_qdate(today.replace(month=1, day=1)))
-        self.status = QComboBox()
-        for text, value in (("الكل", "all"), ("مسودات", "draft"), ("مرحّلة", "posted")):
-            self.status.addItem(text, value)
-        self.keyword = QLineEdit()
-        self.keyword.setPlaceholderText(f"🔍 رقم المرتجع أو {party.name} أو رقم الإشعار أو الصنف أو رقم الفاتورة…")
-        for w, label in ((self.date_from, "من"), (self.date_to, "إلى"), (self.status, "الحالة")):
-            top.addWidget(QLabel(label))
-            top.addWidget(w)
-        top.addWidget(self.keyword, 1)
-        layout.addLayout(top)
-        self.table = DataTable(party.columns, formatter=self._format)
-        layout.addWidget(self.table, 1)
-        bottom = QHBoxLayout()
-        self.count = QLabel("")
-        bottom.addWidget(self.count, 1)
-        self.prev_button = QPushButton("→ السابق")
-        self.next_button = QPushButton("التالي ←")
-        choose = QPushButton("فتح")
-        choose.setStyleSheet(button_qss("green"))
-        close = QPushButton("إغلاق")
-        close.setStyleSheet(button_qss("gray"))
-        for b in (self.prev_button, self.next_button, choose, close):
-            bottom.addWidget(b)
-        layout.addLayout(bottom)
-        self.prev_button.clicked.connect(lambda: self._go(self.page - 1))
-        self.next_button.clicked.connect(lambda: self._go(self.page + 1))
-        choose.clicked.connect(self._choose)
-        close.clicked.connect(self.reject)
-        self.table.doubleClicked.connect(lambda _i: self._choose())
-        self.keyword.textChanged.connect(lambda _t: self._go(1))
-        for w in (self.date_from, self.date_to):
-            w.dateChanged.connect(lambda _d: self._go(1))
-        self.status.currentIndexChanged.connect(lambda _i: self._go(1))
-        self._go(1)
-        self.keyword.setFocus()
-
-    @staticmethod
-    def _format(key: str, value: Any, row: dict) -> str:
-        if key == "return_no":
-            return return_label(row)
-        if key == "return_date":
-            return value.strftime("%d-%m-%Y") if value else ""
-        if key == "total":
-            return f"{money(row['total_amount'])} {row['currency_code']}"
-        if key == "status":
-            return "مرحّل ✔" if value == "posted" else "مسودة"
-        return "" if value is None else str(value)
-
-    def _args(self) -> tuple:
-        self.date_from.require_valid()
-        self.date_to.require_valid()
-        return (_pydate(self.date_from.date()), _pydate(self.date_to.date()), self.status.currentData(),
-                self.keyword.text().strip())
-
-    def _go(self, page: int) -> None:
-        try:
-            counts = self.service.count_returns(*self._args())
-            pages = max(1, -(-counts["total"] // PAGE_SIZE))
-            self.page = min(max(1, page), pages)
-            rows = self.service.list_returns(*self._args(), page=self.page)
-        except Exception as exc:  # noqa: BLE001
-            self.table.set_rows([])
-            self.count.clear()
-            messages.show_error(self, "تعذّر البحث", exc)
-            return
-        self.table.set_rows(rows)
-        if rows:
-            self.table.select_index(0)
-        self.count.setText(f"{counts['total']} مرتجع (مسودات {counts['drafts']} · مرحّلة {counts['posted']}) · "
-                           f"صفحة {self.page} من {pages}")
-        self.prev_button.setEnabled(self.page > 1)
-        self.next_button.setEnabled(self.page < pages)
-
-    def _choose(self) -> None:
-        if not valid_input_dates(self):
-            return
-        record_id = self.table.current_id()
-        if record_id is None:
-            return
-        self.selected_id = record_id
-        self.accept()
-
-
-__all__ = ["InvoicePickerDialog", "QSS", "ReasonsDialog", "ReturnParty", "ReturnSearchDialog"]
+__all__ = ["InvoicePickerDialog", "QSS", "ReasonsDialog", "ReturnParty"]

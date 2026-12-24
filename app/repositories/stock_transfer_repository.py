@@ -94,6 +94,11 @@ class StockTransferRepository:
             [sorted({int(i) for i in ids if i})])
         return {int(r["id"]): r for r in rows}
 
+    def years_span(self, ex: Executor | None = None) -> tuple[date, date]:
+        row = self._x(ex).fetch_one("SELECT coalesce(min(start_date), current_date) AS first, "
+                                    "coalesce(max(end_date), current_date) AS last FROM core.fiscal_years")
+        return row["first"], row["last"]
+
     def year_of(self, day: date, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(
             "SELECT year_code, status FROM core.fiscal_years WHERE %s BETWEEN start_date AND end_date", [day])

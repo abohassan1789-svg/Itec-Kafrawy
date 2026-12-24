@@ -162,6 +162,19 @@ class StockLedgerRepository:
             "             coalesce((SELECT min(bal) FROM run WHERE movement_date >= %s), 'Infinity'::numeric))",
             [item_id, warehouse_id, stock_kind, day, day])
 
+    def balances_in(self, item_ids: list[int], warehouse_id: int, stock_kind: str, day: date | None,
+                    ex: Executor | None = None) -> dict[int, Decimal]:
+        """رصيد كل صنف في المخزن والنوع: دلوقتي (``day`` = ``None``) أو ``min_balance_from``."""
+        sql = ("SELECT item_id, qty FROM inv.stock_balances WHERE item_id = ANY(%s) AND warehouse_id = %s AND stock_kind = %s"
+               if day is None else
+               "WITH days AS (SELECT item_id, movement_date, sum(qty) AS q FROM inv.stock_movements "
+               "  WHERE item_id = ANY(%s) AND warehouse_id = %s AND stock_kind = %s GROUP BY item_id, movement_date), "
+               "run AS (SELECT *, sum(q) OVER (PARTITION BY item_id ORDER BY movement_date) AS bal FROM days) "
+               "SELECT item_id, least(coalesce(sum(q) FILTER (WHERE movement_date <= %s), 0), "
+               "  min(bal) FILTER (WHERE movement_date >= %s)) AS qty FROM run GROUP BY item_id")
+        params = [item_ids, warehouse_id, stock_kind, *([] if day is None else [day, day])]
+        return {int(r["item_id"]): r["qty"] for r in self._x(ex).fetch_all(sql, params)}
+
     def avg_cost(self, item_id: int, stock_kind: str, day: date | None, ex: Executor | None = None) -> Decimal | None:
         if day is None:
             return self._x(ex).fetch_value(

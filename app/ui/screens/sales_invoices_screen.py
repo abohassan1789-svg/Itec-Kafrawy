@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
@@ -42,8 +41,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDialog,
-    QFileDialog,
     QFrame,
     QGridLayout,
     QGroupBox,
@@ -62,20 +59,19 @@ from app.printing.sales_invoice import sales_invoice_pdf
 from app.security.session import SESSION
 from app.services.sales_invoice_print_service import SalesInvoicePrintService
 from app.services.errors import BusinessError, ConcurrentEditError
-from app.services.sales_invoice_service import PAGE_SIZE, SalesInvoiceService, fmt_rate, invoice_label
+from app.services.sales_invoice_service import SalesInvoiceService, fmt_rate, invoice_label
 from app.services.stock_ledger_service import KINDS, fmt_qty, price_count
 from app.ui.common import messages
-from app.ui.common.date_edit import DateEdit, valid_input_dates
-from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
+from app.ui.common.date_edit import DateEdit
+from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right
 from app.ui.common.cost_entry import ZERO, CostEntryMixin, cost_qss
-from app.ui.common.data_table import DataTable
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit, drop_other_order, fill_order_customer, order_edit, order_settled
-from app.ui.screens.purchase_invoices_screen import (
+from app.ui.dialogs.document_search_dialog import DocumentSearchDialog
+from app.ui.common.document_style import (
     MARK_COLORS,
     QSS as _PURCHASE_QSS,
-    STATUS_STYLE,
     _cell,
     _date_edit,
     _dec,
@@ -85,6 +81,7 @@ from app.ui.screens.purchase_invoices_screen import (
     money,
     num,
 )
+from app.ui.screens.purchase_invoices_screen import STATUS_STYLE
 
 MULTI = "__multi__"
 QSS = cost_qss(_PURCHASE_QSS.replace("QWidget#purchaseInvoiceScreen", "QWidget#salesInvoiceScreen")) + """
@@ -115,6 +112,7 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
     # النصوص اللي بتتغيّر في «الصرف الوهمي» (fake_dispatches_screen بيورث الشاشة دي):
     NAME_COLUMN, COST_COLUMN = C_NAME, C_COST
     ADD_TEXT = "＋ إضافة إلى الفاتورة"
+    EXPORT_ALWAYS = (C_CODE,)
     MERGE_KEYS = ("item_id", "warehouse_id", "unit_id", "unit_price", "discount_pct", "tax_code_id", "currency_code",
                   "fx_rate", "stock_kind", "layer_cost")
     PICK_ITEM_TEXT = "اختر الصنف — أو اضغط 🔍 لاختيار أكثر من صنف"
@@ -557,6 +555,7 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.add_wh.currentIndexChanged.connect(self._load_costs)
         self.add_unit = QComboBox()
         self.add_unit.currentIndexChanged.connect(self._on_unit)
+        self._make_kind_field()
         self._make_cost_fields()
         self.add_kind.setToolTip("رصيد البضاعة الذي يخرج منه الصنف — والضريبة على نوع الفاتورة نفسها")
         self.add_price = QLineEdit()
@@ -1468,13 +1467,6 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             return
         self.load(self.current_id)
 
-    def open_lookup(self) -> None:
-        if self.mode in EDITING:
-            return
-        dialog = SalesInvoiceSearchDialog(self.service, self, title=self.SEARCH_TITLE)
-        if dialog.exec() and dialog.selected_id is not None:
-            self.load(dialog.selected_id)
-
     def _pick(self, combo: QComboBox, title: str) -> None:
         """🔍 جنب أي خانة اختيار: نفس اختيارات القايمة في نافذة بحث."""
         from app.ui.dialogs.lookup_dialog import LookupDialog
@@ -1490,6 +1482,30 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                  "price": money(i["sale_price"]) if i["sale_price"] is not None else "—",
                  "kind": "خدمي" if i["is_service"] else "مخزني"} for i in self._choices["items"]
                 if i["is_active"] and self._item_allowed(i)]
+
+    def _document_label(self) -> str:
+        return invoice_label(self.current_record or {"draft_no": ""})
+
+    def _search_dialog(self) -> DocumentSearchDialog:
+        columns = [("invoice_no", "رقم الفاتورة"), ("invoice_date", "التاريخ"), ("customer_name", "العميل"),
+                   ("customer_ref", "رقم أمر العميل"), ("e_invoice_no", "الرقم الإلكتروني"), ("total", "الإجمالي"),
+                   ("status", "الحالة")]
+        return DocumentSearchDialog(
+            self.SEARCH_TITLE, columns, self.service.count_invoices, self.service.list_invoices, self._format_found,
+            placeholder="🔍 رقم الفاتورة أو العميل أو رقم أمر العميل أو الرقم الإلكتروني أو الصنف…",
+            words=("فاتورة", "مرحّلة"), width=960, parent=self)
+
+    @staticmethod
+    def _format_found(key: str, value: Any, row: dict) -> str:
+        if key == "invoice_no":
+            return invoice_label(row)
+        if key == "invoice_date":
+            return value.strftime("%d-%m-%Y") if value else ""
+        if key == "total":
+            return f"{money(row['total_amount'])} {row['currency_code'] if row['currency_mode'] == 'single' else 'ج'}"
+        if key == "status":
+            return "مرحّلة ✔" if value == "posted" else "مسودة"
+        return "" if value is None else str(value)
 
     def _find_items(self) -> None:
         """🔍 الأصناف: صنف واحد ← بينزل في «إضافة صنف» · أكتر من صنف (Ctrl / Shift) ← بينزلوا في الجدول على طول."""
@@ -1508,27 +1524,6 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                 self._focus(self.add_qty)
         else:
             self.add_items(list(dialog.selected_ids))
-
-    def export_excel(self) -> None:
-        owner = self.export_owner()
-        if not self.can("export") or not self._lines:
-            return
-        path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل",
-                                              f"{invoice_label(self.current_record or {'draft_no': ''})}.xlsx",
-                                              "Excel (*.xlsx)")
-        if not path or owner != self.export_owner() or not self.can("export"):
-            return
-        self._sync_cost_visibility()
-        visible = [c for c in range(len(HEADERS)) if c == C_CODE or not self.lines_table.isColumnHidden(c)]
-        columns = [(str(c), HEADERS[c]) for c in visible]
-        rows = self._export_rows(visible)
-        try:
-            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
-                                 before_save=self._cost_guard(owner, C_COST in visible, self.code("show_cost")))
-        except Exception as exc:  # noqa: BLE001
-            messages.show_error(self, "تعذّر التصدير", exc)
-            return
-        messages.info(self, "تصدير إكسل", f"تم تصدير {len(rows)} صنف.")
 
     # ---- الـ Base -------------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
@@ -1643,108 +1638,3 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
 
     def delete_record(self, record_id: Any) -> None:
         self.service.delete_invoice(int(record_id), expected_version=self.current_version)
-
-
-class SalesInvoiceSearchDialog(QDialog):
-    """البحث عن فاتورة بيع (F1): فترة + حالة + كلمة (رقم / عميل / رقم أمر العميل / الرقم الإلكتروني / صنف) + صفحات."""
-
-    COLUMNS = [("invoice_no", "رقم الفاتورة"), ("invoice_date", "التاريخ"), ("customer_name", "العميل"),
-               ("customer_ref", "رقم أمر العميل"), ("e_invoice_no", "الرقم الإلكتروني"), ("total", "الإجمالي"),
-               ("status", "الحالة")]
-
-    def __init__(self, service: SalesInvoiceService, parent: QWidget | None = None,
-                 title: str = "بحث — فواتير البيع") -> None:
-        super().__init__(parent)
-        self.service = service
-        self.selected_id: Any = None
-        self.page = 1
-        self.setWindowTitle(title)
-        self.setLayoutDirection(Qt.RightToLeft)
-        self.resize(960, 560)
-        layout = QVBoxLayout(self)
-        top = QHBoxLayout()
-        today = dt.date.today()
-        self.date_from, self.date_to = _date_edit(), _date_edit()
-        self.date_from.setDate(_qdate(today.replace(month=1, day=1)))
-        self.status = QComboBox()
-        for text, value in (("الكل", "all"), ("مسودات", "draft"), ("مرحّلة", "posted")):
-            self.status.addItem(text, value)
-        self.keyword = QLineEdit()
-        self.keyword.setPlaceholderText("🔍 رقم الفاتورة أو العميل أو رقم أمر العميل أو الرقم الإلكتروني أو الصنف…")
-        for w, label in ((self.date_from, "من"), (self.date_to, "إلى"), (self.status, "الحالة")):
-            top.addWidget(QLabel(label))
-            top.addWidget(w)
-        top.addWidget(self.keyword, 1)
-        layout.addLayout(top)
-        self.table = DataTable(self.COLUMNS, formatter=self._format)
-        layout.addWidget(self.table, 1)
-        bottom = QHBoxLayout()
-        self.count = QLabel("")
-        bottom.addWidget(self.count, 1)
-        self.prev_button = QPushButton("→ السابق")
-        self.next_button = QPushButton("التالي ←")
-        choose = QPushButton("فتح")
-        choose.setStyleSheet(button_qss("green"))
-        close = QPushButton("إغلاق")
-        close.setStyleSheet(button_qss("gray"))
-        for b in (self.prev_button, self.next_button, choose, close):
-            bottom.addWidget(b)
-        layout.addLayout(bottom)
-        self.prev_button.clicked.connect(lambda: self._go(self.page - 1))
-        self.next_button.clicked.connect(lambda: self._go(self.page + 1))
-        choose.clicked.connect(self._choose)
-        close.clicked.connect(self.reject)
-        self.table.doubleClicked.connect(lambda _i: self._choose())
-        self.keyword.returnPressed.connect(lambda: self._go(1))
-        self.keyword.textChanged.connect(lambda _t: self._go(1))
-        for w in (self.date_from, self.date_to):
-            w.dateChanged.connect(lambda _d: self._go(1))
-        self.status.currentIndexChanged.connect(lambda _i: self._go(1))
-        self._go(1)
-        self.keyword.setFocus()
-
-    @staticmethod
-    def _format(key: str, value: Any, row: dict) -> str:
-        if key == "invoice_no":
-            return invoice_label(row)
-        if key == "invoice_date":
-            return value.strftime("%d-%m-%Y") if value else ""
-        if key == "total":
-            return f"{money(row['total_amount'])} {row['currency_code'] if row['currency_mode'] == 'single' else 'ج'}"
-        if key == "status":
-            return "مرحّلة ✔" if value == "posted" else "مسودة"
-        return "" if value is None else str(value)
-
-    def _args(self) -> tuple:
-        self.date_from.require_valid()
-        self.date_to.require_valid()
-        return (_pydate(self.date_from.date()), _pydate(self.date_to.date()), self.status.currentData(),
-                self.keyword.text().strip())
-
-    def _go(self, page: int) -> None:
-        try:
-            counts = self.service.count_invoices(*self._args())
-            pages = max(1, -(-counts["total"] // PAGE_SIZE))
-            self.page = min(max(1, page), pages)
-            rows = self.service.list_invoices(*self._args(), page=self.page)
-        except Exception as exc:  # noqa: BLE001
-            self.table.set_rows([])
-            self.count.clear()
-            messages.show_error(self, "تعذّر البحث", exc)
-            return
-        self.table.set_rows(rows)
-        if rows:
-            self.table.select_index(0)
-        self.count.setText(f"{counts['total']} فاتورة (مسودات {counts['drafts']} · مرحّلة {counts['posted']}) · "
-                           f"صفحة {self.page} من {pages}")
-        self.prev_button.setEnabled(self.page > 1)
-        self.next_button.setEnabled(self.page < pages)
-
-    def _choose(self) -> None:
-        if not valid_input_dates(self):
-            return
-        record_id = self.table.current_id()
-        if record_id is None:
-            return
-        self.selected_id = record_id
-        self.accept()

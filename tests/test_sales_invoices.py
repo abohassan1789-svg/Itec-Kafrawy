@@ -262,7 +262,7 @@ def test_layer_sold_by_other_device_blocks_post_and_keeps_draft(env, base_settin
         SalesInvoiceService(other).save_draft(None, data(env, [line(env, qty="8")]), post=True)
     finally:
         other.close()
-    with pytest.raises(NegativeStockError, match="بسعر تكلفة 100 .*ناقص 4"):
+    with pytest.raises(NegativeStockError, match="بسعر التكلفة 100 .*ناقص 4"):
         s.post(iid, expected_version=before["row_version"])
     assert s.get_invoice(iid) == before                                  # المسودة بتكلفتها ونسختها زي ما هي
     assert not s.review(payload, iid)["ready"] and layers(env) == [(100, 2), (115, 50)]
@@ -1035,8 +1035,8 @@ def test_sec01_cost_and_order_lookups_recheck_permissions(env, remote_reader):
         f"{PERM}.edit": lambda: sales.cost_layers(it, wh, "invoice", D3),
         "sales.sales_returns.edit": lambda: returns.cost_choices(it, wh, "invoice"),
         "purch.purchase_returns.create": lambda: back.cost_layers(it, wh, "invoice", D3),
-        "inv.stock_transfers.edit": lambda: moves.cost_choices(
-            it, from_warehouse_id=wh, to_warehouse_id=env["branch"], from_kind="invoice", to_kind="invoice",
+        "inv.stock_transfers.edit": lambda: moves.cost_choices_many(
+            [it], from_warehouse_id=wh, to_warehouse_id=env["branch"], from_kind="invoice", to_kind="invoice",
             transfer_date=D3),
         "inv.stock_counts.show_book": lambda: counts.cost_choices(it, "invoice", wh, D3)}
     views = {f"{PERM}.view": sales.orders, "sales.sales_returns.view": returns.orders,

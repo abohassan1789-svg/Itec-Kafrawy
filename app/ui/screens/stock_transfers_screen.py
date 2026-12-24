@@ -1,21 +1,24 @@
-"""شاشة «التحويل بين المخازن» — النموذج 8 «لوحة المراجعة قبل الترحيل» (اختيار المستخدم 2026-11-27)، وكارت «إضافة صنف»
-بلوحة أسعار التكلفة زي البيع والمرتجعات (اختياره 2026-12-24).
+"""شاشة «التحويل بين المخازن» — لوحة المراجعة قبل الترحيل (النموذج 8، 2026-11-27) بترتيب «كارت على الشمال» وكارت
+«إضافة صنف» بلوحة أسعار التكلفة (اختيار المستخدم 2026-12-24 — mockups/phase6/04_transfer_layout_costs.html رقم 2).
 
 ```
-┌ [تحويل جديد][تعديل][حفظ مسودة][ترحيل ✔][إلغاء الترحيل][حذف][إلغاء][تحديث][تصدير إكسل][خروج]          (عرض) ┐
-│ ┌ تحويل ┐ الرقم · التاريخ · الحالة          │ ┌ ✔ المراجعة — جاهز للترحيل ┐  │ ┌ التحويلات ┐ 🔍          │
-│   من مخزن * [..] [فاتورة]                  │  ✔ من «الرئيسي» ← إلى «الفرع»   │   من [..] إلى [..]      │
-│   إلى مخزن * [..] [فاتورة]                 │  ✖ الرصيد لا يكفي في السطر 2     │   [الكل][مسودة][مرحّل]  │
-│ ┌ الأصناف ┐ الصنف│الوحدة│الكمية│المتاح│    │ ┌ قبل / بعد ┐                    │   الرقم│التاريخ│من ← إلى│ │
-│   سعر التكلفة│القيمة           الإجمالي …   │ ┌ 📒 القيد ┐                     │                          │
-│ ┌ 🏷 إضافة صنف ┐ الصنف · الوحدة · سعر التكلفة · الكمية │ ┌ 💰 أسعار التكلفة ┐   │   › السابق  صفحة 1  ‹     │
-└────────────────────────────────────────────┴─────────────────────────────────┴──────────────────────────┘
+[تحويل جديد][تعديل][حفظ مسودة][ترحيل ✔][إلغاء الترحيل][حذف][إلغاء][🔍 بحث][تحديث][تصدير إكسل][خروج]        (عرض)
+┌ رقم التحويل · التاريخ · من مخزن · النوع ⇄ إلى مخزن · النوع · ملاحظات                      [بين مخزنين] ┐
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ ☰ أصناف التحويل ──────────────────────────────────────────────────────┐ ┌ ✖ المراجعة ──────────┐
+│ الصنف │ الوحدة │ الكمية │ سعر التكلفة │ القيمة │ «من» قبل ← بعد │ «إلى» قبل ← بعد │ │ الشروط ✔ / ✖ / ⚠     │
+│                                                                                │ │ 📒 القيد عند الترحيل  │
+│                                                                                │ │ إجمالي القيمة  0.00   │
+└────────────────────────────────────────────────────────────────────────┘ └──────────────────────┘
+┌ 🏷 إضافة صنف: الصنف 🔍 · الوحدة · سعر التكلفة · الرصيد · الكمية ┐ ┌ 💰 أسعار التكلفة ───────────────────┐
+└──────────────────────────────────────────────────────────────┘ └───────────────────────────────────┘
 ```
 * **سعر التكلفة** (``CostEntryMixin``): من مخزن حقيقي = الأسعار اللي عليها رصيد في «من» يوم التحويل · من وهمي لحقيقي = البضاعة
   داخلة، فكل أسعار الصنف ورصيدها في «إلى» · بين وهميين = كميات بس. تغيير المخزن أو النوع بيراجع أسعار السطور كلها.
-* اللوحة بتتحسب مع كل تغيير: الشروط ✔ / ✖ / ⚠ / ℹ · رصيد السعر في «من» و«إلى» قبل وبعد · القيد لو الوهمي داخل.
+* المراجعة بتتحسب مع كل تغيير: الشروط · رصيد السعر في «من» و«إلى» قبل وبعد · القيد لو الوهمي داخل. وفي العرض = التحويل
+  زي ما هو محفوظ.
 * «حفظ مسودة» · «ترحيل» (وانت بتعدّل = حفظ + ترحيل) · «إلغاء الترحيل» بالصلاحية — زي حركات الخزائن.
-* الرصيد مش مكفي ← ممنوع إلا بصلاحية «من غير رصيد» · الطباعة مع مرحلة الطباعة.
+* «🔍 بحث» (F1) = كل التحويلات · «تصدير إكسل» = أصناف التحويل المفتوح · الطباعة مع مرحلة الطباعة.
 """
 
 from __future__ import annotations
@@ -25,46 +28,40 @@ from html import escape
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView,
-    QButtonGroup,
     QComboBox,
-    QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
-    QHeaderView,
     QLabel,
     QLineEdit,
-    QPushButton,
-    QTableWidget,
+    QScrollArea,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
 from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.stock_ledger_service import KINDS, fmt_qty
-from app.services.stock_transfer_service import PAGE_SIZE, ROUTE_TYPES, StockTransferService, route_type, transfer_label
+from app.services.stock_transfer_service import ROUTE_TYPES, StockTransferService, route_type, transfer_label
 from app.ui.common import messages
-from app.ui.common.base_screen import EDITING, BaseScreen, align_form_right
+from app.ui.common.base_screen import EDITING, BaseScreen
 from app.ui.common.cost_entry import CostEntryMixin, cost_qss
-from app.ui.common.cost_panel import cost_text
 from app.ui.common.data_table import default_format
-from app.ui.common.date_edit import DateEdit
+from app.ui.common.document_style import QSS as INVOICE_QSS
+from app.ui.common.document_style import _cell, _date_edit, _dec, _pydate, _qdate, money, num
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
-from app.ui.screens.purchase_invoices_screen import QSS as INVOICE_QSS
-from app.ui.screens.purchase_invoices_screen import _cell, _dec, num
-from app.ui.screens.vouchers_screen import BAD, DRAFT_COLOR, MUTED, OK_COLOR, _pydate, _qdate
+from app.ui.dialogs.document_search_dialog import DocumentSearchDialog
+from app.ui.screens.journal_entries_screen import BADGE, STATUS_BADGES, ltr
+from app.ui.screens.vouchers_screen import BAD, MUTED, OK_COLOR
 
-GREEN = "#137A38"
-STATUS_CHIPS = (("all", "الكل"), ("draft", "مسودة"), ("posted", "مرحّل"))
-KIND_ITEMS = (("فاتورة", "invoice"), ("بيان", "statement"))
+QSS = cost_qss(INVOICE_QSS.replace("purchaseInvoiceScreen", "transferScreen"))
 # أعمدة جدول الأصناف
-C_ITEM, C_UNIT, C_QTY, C_AVAIL, C_COST, C_VALUE = range(6)
-LINE_HEADERS = ["الصنف", "الوحدة", "الكمية", "المتاح", "سعر التكلفة", "القيمة"]
-# علامات لوحة المراجعة: (الرمز، اللون)
-MARKS = {"ok": ("✔", OK_COLOR), "no": ("✖", BAD), "warn": ("⚠", "#B45309"), "info": ("ℹ", "#2563EB")}
+C_CODE, C_ITEM, C_UNIT, C_QTY, C_COST, C_VALUE, C_FROM, C_TO = range(8)
+LINE_HEADERS = ["رقم الصنف", "الصنف", "الوحدة", "الكمية", "سعر التكلفة", "القيمة", "رصيد «من»", "رصيد «إلى»"]
+SIDE_WIDTH = 320
+# علامات لوحة المراجعة بترتيب ظهورها: (الرمز، اللون)
+MARKS = {"no": ("✖", BAD), "warn": ("⚠", "#B45309"), "ok": ("✔", OK_COLOR), "info": ("ℹ", "#2563EB")}
 
 
 class StockTransfersScreen(CostEntryMixin, BaseScreen):
@@ -74,14 +71,10 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
     ICON = "⇄"
     FORM_TITLE = "تحويل"
     NEW_TEXT = "تحويل جديد"
-    LIST_TITLE = "التحويلات"
-    SEARCH_PLACEHOLDER = "🔍 رقم التحويل أو المخزن أو الصنف… (F1)"
-    COLUMNS = [("transfer_no", "رقم التحويل"), ("transfer_date", "التاريخ"), ("route", "من ← إلى"),
-               ("line_count", "أصناف"), ("status", "الحالة")]
-    FORM_STRETCH, LIST_STRETCH = 22, 7
     EXIT_LAST = True
 
     NAME_COLUMN, COST_COLUMN = C_ITEM, C_COST
+    EXPORT_ALWAYS = (C_CODE,)
     MERGE_KEYS = ("item_id", "unit_id", "layer_cost")
     PICK_COST_TEXT = "اختر سعر التكلفة الذي تنتقل به البضاعة"
     OVER_HINT = "التحويل بأكثر من الرصيد يحتاج إلى صلاحية «من غير رصيد»."
@@ -89,22 +82,14 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
 
     def __init__(self, service: StockTransferService | None = None, parent: QWidget | None = None) -> None:
         self.service = service or StockTransferService()
-        self.page = 1
-        self.pages = 1
-        self.status = "all"
-        self._last_query: tuple | None = None
-        self._counts: dict[str, int] | None = None
         self._choices: dict[str, Any] = {"warehouses": [], "items": [], "units": {}}
         self._items: dict[int, dict[str, Any]] = {}
         self._whs: dict[int, dict[str, Any]] = {}
         self._lines: list[dict[str, Any]] = []
         self._sel = -1
-        self._priced_at: tuple[int, str] | None = None     # المكان اللي أسعار السطور اتراجعت عليه
+        self._priced_at: tuple | None = None                # ``_pricing`` اللي أسعار السطور اتراجعت عليه
         self._filling = False
         self._review: dict[str, Any] | None = None
-        today = dt.date.today()
-        self._from = today.replace(day=1)
-        self._to = (self._from + dt.timedelta(days=32)).replace(day=1) - dt.timedelta(days=1)
         self._timer = QTimer()
         self._timer.setSingleShot(True)
         self._timer.setInterval(250)
@@ -113,85 +98,106 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         super().__init__(parent)
         self.save_button.setText("حفظ مسودة")
         self.save_button.setMinimumWidth(self.save_button.fontMetrics().horizontalAdvance("حفظ مسودة") + 30)
-        self.count_label.parentWidget().layout().addLayout(self.paging)
-        if self.table.rows:
-            first = self.table.rows[0]
-            self.load(first["id"])
-            self.table.select_id(first["id"])
 
     # ---- البناء ------------------------------------------------------------
-    def _side_row(self, side: str) -> QHBoxLayout:
-        wh = QComboBox()
-        wh.currentIndexChanged.connect(self._on_route)
-        kind = QComboBox()
-        for text, value in KIND_ITEMS:
+    def _side_fields(self, side: str, label: str) -> list[tuple[QWidget, int]]:
+        """المخزن ونوع البضاعة لجنب «من» أو «إلى»."""
+        wh, kind = QComboBox(), QComboBox()
+        wh.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)      # الاسم الطويل مايوسّعش الشاشة
+        for value, text in KINDS.items():
             kind.addItem(text, value)
         kind.setToolTip("نوع البضاعة: فاتورة أو بيان")
-        kind.currentIndexChanged.connect(self._on_route)
+        kind.setFixedWidth(84)
+        for combo in (wh, kind):
+            combo.currentIndexChanged.connect(self._on_route)
         setattr(self, f"{side}_wh", wh)
         setattr(self, f"{side}_kind", kind)
-        row = QHBoxLayout()
-        row.addWidget(wh, 3)
-        row.addWidget(kind, 1)
-        return row
+        return [(self._field(label, wh), 4), (self._field("النوع", kind), 0)]
 
     def build_form(self, box: QGroupBox) -> None:
-        self.form_box = box
-        form = QFormLayout(box)
-        form.setSpacing(7)
-        form.setContentsMargins(14, 18, 14, 10)
+        box.setTitle("")
+        box.setStyleSheet("QGroupBox { border:none; margin:0; padding:0; background:transparent; }")
+        outer = QVBoxLayout(box)
+        outer.setContentsMargins(0, 0, 0, 0)
+        card = QFrame()
+        card.setObjectName("card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(12, 6, 12, 8)
+        layout.setSpacing(4)
         self.number_edit = QLineEdit()
         self.number_edit.setReadOnly(True)
+        self.number_edit.setFixedWidth(132)
         self.number_edit.setToolTip("الرقم الرسمي (TR-2026-00001) يصدر مع أول ترحيل — وللمسودة رقم مؤقت")
-        self.date_edit = DateEdit()
-        self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDisplayFormat("dd/MM/yyyy")
-        self.date_edit.setLayoutDirection(Qt.LeftToRight)
-        self.date_edit.setDate(_qdate(dt.date.today()))
+        self.date_edit = _date_edit()
+        self.date_edit.setFixedWidth(112)
         self.date_edit.dateChanged.connect(self._on_date)
-        self.status_label = QLabel("")
-        top = QHBoxLayout()
-        top.addWidget(self.number_edit, 2)
-        top.addWidget(QLabel("التاريخ *"))
-        top.addWidget(self.date_edit, 1)
-        top.addWidget(QLabel("الحالة"))
-        top.addWidget(self.status_label)
-        form.addRow("رقم التحويل", top)
-        form.addRow("من مخزن *", self._side_row("from"))
-        swap = QHBoxLayout()
-        self.swap_button = QPushButton("⇅ اعكس")
-        self.swap_button.setCursor(Qt.PointingHandCursor)
-        self.swap_button.setToolTip("بدّل «من» و«إلى»")
-        self.swap_button.clicked.connect(self._swap)
-        self.type_label = QLabel("")
-        swap.addWidget(self.swap_button)
-        swap.addWidget(self.type_label)
-        swap.addStretch(1)
-        form.addRow("", swap)
-        form.addRow("إلى مخزن *", self._side_row("to"))
+        self.swap_button = self._small_button("⇄", self._swap, "بدّل «من» و«إلى»")
         self.description = QLineEdit()
         self.description.setMaxLength(500)
-        self.description.setPlaceholderText("اختياري (مثال: طلب الفرع رقم 15)")
-        form.addRow("ملاحظات", self.description)
+        self.description.setPlaceholderText("اختياري")
+        self.status_label, self.type_label = QLabel(""), QLabel("")
+        row = self._entry_row([(self._field("رقم التحويل", self.number_edit), 0), (self._field("التاريخ *", self.date_edit), 0),
+                               *self._side_fields("from", "من مخزن *"), (self.swap_button, 0),
+                               *self._side_fields("to", "إلى مخزن *"), (self._field("ملاحظات", self.description), 4),
+                               (self.type_label, 0), (self.status_label, 0)])
+        for widget in (self.swap_button, self.type_label, self.status_label):
+            row.setAlignment(widget, Qt.AlignBottom)
+        layout.addLayout(row)
         self.year_note = QLabel("")
         self.year_note.setWordWrap(True)
         self.year_note.hide()
-        form.addRow(self.year_note)
+        layout.addWidget(self.year_note)
+        outer.addWidget(card)
 
-    def _build_lines(self) -> QGroupBox:
-        box = QGroupBox("الأصناف")
-        col = QVBoxLayout(box)
-        col.setContentsMargins(10, 18, 10, 8)
-        col.setSpacing(4)
-        self._make_lines_table(LINE_HEADERS).horizontalHeaderItem(C_AVAIL).setToolTip(
-            "رصيد سعر التكلفة في «من» يوم التحويل — ومن المخزن الوهمي: رصيد الصنف فيه")
-        col.addWidget(self.lines_table, 1)
+    def _build_lines(self) -> QFrame:
+        card, layout, head = self._card("☰ أصناف التحويل")
+        self.lines_hint = QLabel("")
+        self.lines_hint.setObjectName("infoLabel")
+        head.addWidget(self.lines_hint)
+        layout.addWidget(self._make_lines_table(LINE_HEADERS), 1)
+        self.lines_table.setColumnHidden(C_CODE, True)
+        return card
+
+    def _build_review(self) -> QFrame:
+        """الشمال: الشروط والقيد (بيتسحبوا لو طوال) وإجمالي القيمة."""
+        card, layout, _head = self._card("المراجعة")
+        card.setFixedWidth(SIDE_WIDTH)
+        self.review_title = card.findChild(QLabel, "sectionTitle")
+        self.checks_label, self.entry_label = QLabel(""), QLabel("")
+        body = QWidget()
+        column = QVBoxLayout(body)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(10)
+        self.entry_title = QLabel("")
+        self.entry_title.setObjectName("sectionTitle")
+        for label in (self.checks_label, self.entry_label):
+            label.setTextFormat(Qt.RichText)
+            label.setWordWrap(True)
+            label.setStyleSheet("font-size:12px;")
+        for label in (self.checks_label, self.entry_title, self.entry_label):
+            column.addWidget(label)
+        column.addStretch(1)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background:transparent; }")
+        scroll.setWidget(body)
+        layout.addWidget(scroll, 1)
+        self.value_box = QFrame()
+        self.value_box.setObjectName("netBox")
+        total = QHBoxLayout(self.value_box)
+        total.setContentsMargins(12, 6, 12, 6)
+        caption = QLabel("إجمالي القيمة")
+        caption.setObjectName("netLabel")
         self.total_label = QLabel("")
-        self.total_label.setStyleSheet(f"color:{MUTED}; font-weight:900;")
-        col.addWidget(self.total_label)
-        return box
+        self.total_label.setObjectName("netValue")
+        total.addWidget(caption, 1)
+        total.addWidget(self.total_label)
+        layout.addWidget(self.value_box)
+        return card
 
-    def _build_add_card(self) -> QWidget:
+    def _build_add_card(self) -> QFrame:
         card, layout, _head = self._card("🏷 إضافة صنف")
         self.add_title = card.findChild(QLabel, "sectionTitle")
         self.item_edit = LookupEdit("اكتب كود الصنف أو اسمه…")
@@ -202,93 +208,35 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         self.add_unit.currentIndexChanged.connect(self._update_info)
         self._make_cost_fields()
         self.add_qty = QLineEdit("1")
-        self.add_qty.setMaximumWidth(95)
+        self.add_qty.setFixedWidth(95)
         self.add_qty.returnPressed.connect(self.add_line)
         self.add_qty.textChanged.connect(self._update_info)
-        layout.addLayout(self._entry_row([(self._field("الصنف", self.item_edit, self.item_button), 3),
+        layout.addLayout(self._entry_row([(self._field("الصنف", self.item_edit, self.item_button), 5),
                                           (self._field("الوحدة", self.add_unit), 1)]))
-        layout.addLayout(self._entry_row([*((box, 0) for box in self._cost_boxes),
-                                          (self._field("الكمية", self.add_qty), 0),
-                                          *((button, 0) for button in self._make_entry_buttons())]))
+        fields = self._entry_row([*((box, 0) for box in self._cost_boxes), (self._field("الكمية", self.add_qty), 0)])
+        fields.addStretch(1)
+        for button in self._make_entry_buttons():
+            fields.addWidget(button, 0, Qt.AlignBottom)
+        layout.addLayout(fields)
         self.info_label = QLabel("")
         self.info_label.setObjectName("infoLabel")
         self.info_label.setWordWrap(True)
         layout.addWidget(self.info_label)
         return card
 
-    def _build_review(self) -> QWidget:
-        holder = QWidget()
-        col = QVBoxLayout(holder)
-        col.setContentsMargins(0, 0, 0, 0)
-        col.setSpacing(8)
-        self.review_box = QGroupBox("✔ المراجعة")
-        rcol = QVBoxLayout(self.review_box)
-        rcol.setContentsMargins(10, 18, 10, 8)
-        self.checks_label = QLabel("")
-        self.checks_label.setWordWrap(True)
-        self.checks_label.setTextFormat(Qt.RichText)
-        self.checks_label.setAlignment(Qt.AlignTop | Qt.AlignRight)
-        rcol.addWidget(self.checks_label)
-        col.addWidget(self.review_box)
-
-        self.effect_box = QGroupBox("قبل / بعد")
-        ecol = QVBoxLayout(self.effect_box)
-        ecol.setContentsMargins(10, 18, 10, 8)
-        self.effect_table = QTableWidget(0, 3)
-        self.effect_table.setHorizontalHeaderLabels(["الصنف", "«من»", "«إلى»"])
-        self.effect_table.verticalHeader().setVisible(False)
-        self.effect_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.effect_table.setSelectionMode(QAbstractItemView.NoSelection)
-        self.effect_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        for c in (1, 2):
-            self.effect_table.setColumnWidth(c, 125)
-        ecol.addWidget(self.effect_table)
-        col.addWidget(self.effect_box, 1)
-
-        self.entry_box = QGroupBox("📒 القيد")
-        jcol = QVBoxLayout(self.entry_box)
-        jcol.setContentsMargins(10, 18, 10, 8)
-        self.entry_table = QTableWidget(0, 3)
-        self.entry_table.setHorizontalHeaderLabels(["الحساب", "مدين", "دائن"])
-        self.entry_table.verticalHeader().setVisible(False)
-        self.entry_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.entry_table.setSelectionMode(QAbstractItemView.NoSelection)
-        self.entry_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        for c in (1, 2):
-            self.entry_table.setColumnWidth(c, 100)
-        self.entry_table.setMaximumHeight(120)
-        jcol.addWidget(self.entry_table)
-        self.entry_label = QLabel("")
-        self.entry_label.setWordWrap(True)
-        self.entry_label.setStyleSheet(f"color:{MUTED}; font-weight:700;")
-        jcol.addWidget(self.entry_label)
-        col.addWidget(self.entry_box)
-        return holder
-
     def arrange_content(self, content: QHBoxLayout, form_box: QGroupBox, list_box: QGroupBox) -> None:
-        """النموذج 8: الفورم والأصناف يمين ولوحة المراجعة في النص، وتحتهم «إضافة صنف» وأسعار التكلفة · التحويلات شمال."""
-        self.setStyleSheet(cost_qss(INVOICE_QSS))
-        lines = self._build_lines()
-        align_form_right(lines)
-        right = QVBoxLayout()
-        right.setSpacing(8)
-        right.addWidget(form_box)
-        right.addWidget(lines, 1)
-        top = QHBoxLayout()
-        top.setSpacing(10)
-        top.addLayout(right, 14)                                   # RTL: أول عنصر = يمين
-        top.addWidget(self._build_review(), 8)
+        """الرأس فوق · الأصناف والمراجعة · «إضافة صنف» وأسعار التكلفة تحت. قايمة الـ Base مخفية (البحث بنافذة لوحده)."""
+        self.setObjectName("transferScreen")
+        self.setStyleSheet(QSS)
         self._make_cost_panel()
-        bottom = QHBoxLayout()
-        bottom.setSpacing(10)
-        bottom.addWidget(self._build_add_card(), 14)
-        bottom.addWidget(self.cost_panel, 8)
         work = QVBoxLayout()
         work.setSpacing(8)
-        work.addLayout(top, 1)
-        work.addLayout(bottom)
-        content.addLayout(work, self.FORM_STRETCH)
-        content.addWidget(list_box, self.LIST_STRETCH)
+        work.addWidget(form_box)
+        work.addLayout(self._entry_row([(self._build_lines(), 1), (self._build_review(), 0)], 10), 1)
+        work.addLayout(self._entry_row([(self._build_add_card(), 146), (self.cost_panel, 100)], 10))
+        content.addLayout(work)
+        list_box.setParent(self)
+        list_box.hide()
         self._apply_cost_access()
         self._reload_choices()
 
@@ -296,58 +244,15 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         self.post_button = self._button("ترحيل ✔", "primary", self.post_transfer)
         self.post_button.setToolTip("يحرّك الأصناف في دفتر المخزون ويصدر الرقم الرسمي — وأثناء التعديل: حفظ ثم ترحيل")
         self.unpost_button = self._button("إلغاء الترحيل", "lock", self.unpost_transfer)
+        self.find_button = self._button("🔍 بحث", "primary", self.open_lookup)
+        self.find_button.setToolTip("كل التحويلات (F1)")
         self.unpost_button.setToolTip("تُحذف الحركات (والقيد) ويعود التحويل مسودة برقمه (يشترط أن تكون السنة مفتوحة)")
         self.post_button.setVisible(self.has_action("post"))
         self.unpost_button.setVisible(self.has_action("unpost"))
         index = layout.indexOf(self.save_button)
         layout.insertWidget(index + 1, self.post_button)
         layout.insertWidget(index + 2, self.unpost_button)
-
-    def add_list_filters(self, layout: QVBoxLayout) -> None:
-        period = QHBoxLayout()
-        self.period_from, self.period_to = DateEdit(), DateEdit()
-        for edit, value in ((self.period_from, self._from), (self.period_to, self._to)):
-            edit.setCalendarPopup(True)
-            edit.setDisplayFormat("dd/MM/yyyy")
-            edit.setLayoutDirection(Qt.LeftToRight)
-            edit.setDate(_qdate(value))
-            edit.dateChanged.connect(self._on_period)
-        period.addWidget(QLabel("من"))
-        period.addWidget(self.period_from, 1)
-        period.addWidget(QLabel("إلى"))
-        period.addWidget(self.period_to, 1)
-        layout.addLayout(period)
-        chips = QHBoxLayout()
-        chips.setSpacing(5)
-        self.status_buttons = QButtonGroup(self)
-        self.status_buttons.setExclusive(True)
-        for key, text in STATUS_CHIPS:
-            chip = QPushButton(text)
-            chip.setCheckable(True)
-            chip.setChecked(key == "all")
-            chip.setCursor(Qt.PointingHandCursor)
-            chip.setStyleSheet(CHIP_STYLE)
-            chip.setProperty("value", key)
-            self.status_buttons.addButton(chip)
-            chips.addWidget(chip)
-        self.status_buttons.buttonClicked.connect(self._on_status)
-        chips.addStretch(1)
-        layout.addLayout(chips)
-        self.paging = QHBoxLayout()
-        self.prev_button = QPushButton("› السابق")
-        self.next_button = QPushButton("التالي ‹")
-        for button in (self.prev_button, self.next_button):
-            button.setCursor(Qt.PointingHandCursor)
-            button.setStyleSheet(CHIP_STYLE)
-        self.prev_button.clicked.connect(lambda: self._go_page(self.page - 1))
-        self.next_button.clicked.connect(lambda: self._go_page(self.page + 1))
-        self.page_label = QLabel("")
-        self.page_label.setStyleSheet(f"color:{MUTED}; font-weight:800;")
-        self.paging.addStretch(1)
-        self.paging.addWidget(self.prev_button)
-        self.paging.addWidget(self.page_label)
-        self.paging.addWidget(self.next_button)
-        self.paging.addStretch(1)
+        layout.insertWidget(layout.indexOf(self.refresh_button), self.find_button)
 
     # ---- الاختيارات -----------------------------------------------------------
     def _load_choices(self) -> bool:
@@ -381,9 +286,9 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
                 combo.clear()
                 for w in self._whs.values():
                     if w["is_active"] or w["id"] == current:
-                        text = f"{w['code']} — {w['name_ar']}" + (" 👻 وهمي" if w["is_virtual"] else "") + \
-                               ("" if w["is_active"] else " (موقوف)")
-                        combo.addItem(text, w["id"])
+                        combo.addItem(("👻 " if w["is_virtual"] else "") + w["name_ar"] + (
+                            "" if w["is_active"] else " (موقوف)"), w["id"])
+                        combo.setItemData(combo.count() - 1, w["code"], Qt.ToolTipRole)
                 combo.setCurrentIndex(combo.findData(current))
                 kind = getattr(self, f"{side}_kind")
                 kind.setCurrentIndex(max(0, kind.findData(rec.get(f"{side}_kind") or kind.currentData() or "invoice")))
@@ -396,15 +301,16 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         first = next((w for w in active if w["is_default"]), active[0] if active else None)
         other = next((w for w in active if first and w["id"] != first["id"] and not w["is_virtual"]),
                      next((w for w in active if first and w["id"] != first["id"]), None))
-        self._filling = True
+        was, self._filling = self._filling, True
         try:
             for side, w in (("from", first), ("to", other)):
                 combo = getattr(self, f"{side}_wh")
                 combo.setCurrentIndex(combo.findData(w["id"]) if w else -1)
                 getattr(self, f"{side}_kind").setCurrentIndex(0)
-            self._priced_at = self._side()
+            self._priced_at = self._pricing()
         finally:
-            self._filling = False
+            self._filling = was
+        self._update_type()
 
     def _swap(self) -> None:
         if self.mode not in EDITING:
@@ -423,12 +329,12 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
 
     def _on_route(self, *_args: Any) -> None:
         """«من» أو «إلى» أو النوع اتغيّر: لو مكان رصيد الأسعار اتغيّر معاه، السطور كلها واللوحة بيتراجعوا."""
-        if not self._editing() or self._side() == self._priced_at:
+        if not self._editing() or self._pricing() == self._priced_at:
             self._changed()
             return
         changed = self._recheck_costs(range(len(self._lines)))
-        self._priced_at = self._side()
-        self._load_costs(cost=self._lines[self._sel]["layer_cost"] if self._sel >= 0 else None)
+        self._priced_at = self._pricing()
+        self._load_costs(cost=self._open_cost())
         self._refresh_review()
         self._tell_changed_costs("المخزن ونوع البضاعة", changed)
 
@@ -445,6 +351,10 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
     def GOODS_IN(self) -> bool:  # noqa: N802 - اسم المشترك
         """من وهمي لحقيقي: البضاعة راجعة، فكل أسعارها ومن غير منع برصيد السعر."""
         return self._is_virtual("from") and not self._is_virtual("to")
+
+    def _pricing(self) -> tuple:
+        """مكان رصيد الأسعار واتجاه البضاعة: لو اتغيّروا الأسعار بتتراجع (العكس حوالين نفس المخزن بيقلب الاتجاه بس)."""
+        return self._side(), self.GOODS_IN
 
     def _costless(self) -> bool:
         return self._is_virtual("from") and self._is_virtual("to")
@@ -565,10 +475,11 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         self._load_costs(cost=ln["layer_cost"])
 
     def _show_lines(self) -> None:
-        review = self._review or {}
+        review, posted = self._review or {}, self._record_status() == "posted"
         stock = {n: row for row in review.get("stock") or [] for n in row["rows"]}
-        marks = review.get("lines") or {}
-        posted, costs, table = self._record_status() == "posted", self._line_costs(), self.lines_table
+        marks, costs, table = review.get("lines") or {}, self._line_costs(), self.lines_table
+        for column, side in ((C_FROM, "من"), (C_TO, "إلى")):
+            table.horizontalHeaderItem(column).setText(f"رصيد «{side}» الآن" if posted else f"رصيد «{side}» قبل ← بعد")
         self._fit_columns(False)
         try:
             table.setRowCount(len(self._lines))
@@ -578,20 +489,30 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
                              color=MARKS[mark[0]][1] if mark else None)
                 name.setToolTip(f"{item['code']} — {item['name']}" + (f"\n{mark[1]}" if mark else ""))
                 unit = next((n for u, n, _f in self._units(ln["item_id"]) if u == ln["unit_id"]), "")
-                avail, value = row.get("from_before"), row.get("value")
+                value = row.get("value")
                 if len(row.get("rows", ())) > 1 and value is not None:      # نفس السعر بوحدتين: قيمة السطر ده لوحده
                     value = self._base_qty(ln) * (ln["layer_cost"] or 0)
                 for column, cell in (
-                        (C_ITEM, name), (C_UNIT, _cell(unit)),
+                        (C_CODE, _cell(item["code"])), (C_ITEM, name), (C_UNIT, _cell(unit)),
                         (C_QTY, _cell(fmt_qty(ln["qty"]), number=True, bold=True)),
-                        (C_AVAIL, _cell("—" if avail is None else fmt_qty(avail), number=True)),
                         (C_COST, self._cost_cell(ln, costs.get(ln["item_id"], ()), self._has_stock(ln), posted)),
-                        (C_VALUE, _cell("" if value is None else money(value), number=True))):
+                        (C_VALUE, _cell("—" if value is None or ln["layer_cost"] is None else money(value), number=True)),
+                        (C_FROM, self._balance_cell(row, "from", posted)), (C_TO, self._balance_cell(row, "to", posted))):
                     table.setItem(r, column, cell)
                 table.setRowHeight(r, 44 if mark else 30)
             self._tint_rows()
         finally:
             self._fit_columns(True)
+        self._show_hint()
+
+    @staticmethod
+    def _balance_cell(row: dict[str, Any], side: str, posted: bool) -> QTableWidgetItem:
+        """رصيد سعر التكلفة «قبل ← بعد» (المرحّل: الآن) — «—» لسطر لسه من غير سعر."""
+        before, after = row.get(f"{side}_before"), row.get(f"{side}_after")
+        if before is None:
+            return _cell("—", number=True)
+        return _cell(fmt_qty(before) if posted else f"{fmt_qty(before)} ← {fmt_qty(after)}", number=True,
+                     color=BAD if after < 0 else None if posted or side == "from" else OK_COLOR)
 
     # ---- لوحة المراجعة ----------------------------------------------------------
     def _changed(self, *_args: Any) -> None:
@@ -610,8 +531,6 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         name, color = ROUTE_TYPES[route_type(fw, tw, self._is_virtual("from"), self._is_virtual("to"))]
         self.type_label.setText(name)
         self.type_label.setStyleSheet(BADGE.format(bg=color, fg="#FFFFFF", bd=color))
-        self.form_box.setStyleSheet(f"QGroupBox#formBox {{ border-top:3px solid {color}; }}"
-                                    f"QGroupBox#formBox::title {{ color:{color}; }}")
 
     def _refresh_review(self) -> None:
         if not self.same_viewer():
@@ -622,7 +541,7 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
             self._clear_review()
             return
         try:
-            review = self.service.review(self._data(), int(self.current_id) if self.current_id is not None else None)
+            review = self.service.review(self._data()) if self.mode in EDITING else self.service.review_saved(self.current_id)
         except Exception as exc:  # noqa: BLE001 - اللوحة للعرض بس
             review = {"checks": [("no", messages.error_text(exc))], "ready": False}
         self._review = review
@@ -633,54 +552,39 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
     def _sync_cost_visibility(self) -> None:
         super()._sync_cost_visibility()
         self.lines_table.setColumnHidden(C_VALUE, not self._see_cost)
+        self.value_box.setVisible(self._see_cost)
 
     def _clear_review(self) -> None:
         self._review = None
-        self.checks_label.setText("")
-        self.review_box.setTitle("✔ المراجعة")
-        self.effect_table.setRowCount(0)
-        self.entry_table.setRowCount(0)
-        self.entry_label.setText("")
-        self.total_label.setText("")
+        self.review_title.setText("المراجعة")
+        for label in (self.checks_label, self.entry_title, self.entry_label, self.total_label):
+            label.clear()
         self._show_lines()
 
     def _show_review(self, review: dict[str, Any], posted: bool) -> None:
-        title, color = ("✔ مرحّل", OK_COLOR) if posted else ("✔ المراجعة — جاهز للترحيل", OK_COLOR) if review["ready"] \
+        title, color = ("✔ مرحّل", OK_COLOR) if posted else ("✔ جاهز للترحيل", OK_COLOR) if review["ready"] \
             else ("✖ المراجعة — توجد مشاكل", BAD)
-        self.review_box.setTitle(title)
-        self.review_box.setStyleSheet(f"QGroupBox::title {{ color:{color}; }}")
-        self.checks_label.setText("".join(
-            f"<div style='margin:2px 0'><b style='color:{MARKS[state][1]}'>{MARKS[state][0]}</b>&nbsp; {escape(text)}</div>"
-            for state, text in review["checks"]))
+        self.review_title.setText(title)
+        self.review_title.setStyleSheet(f"color:{color};")
+        self.checks_label.setText("".join(self._mark_html(state, text) for state, text in sorted(review["checks"], key=lambda c: tuple(MARKS).index(c[0]))))
         value = review.get("value")
-        self.total_label.setText(" · ".join([
-            f"عدد السطور: {len(self._lines)}", *([f"القيمة {ltr(money(value))}"] if value is not None else []),
-            *(["اضغط على سطر لتعديله بالأسفل"] if self.mode in EDITING else [])]) if self._lines else "")
+        self.total_label.setText("" if value is None else money(value))
+        self.entry_title.setText("📒 القيد المرحّل" if posted else "📒 القيد عند الترحيل")
+        state, note = review.get("entry_note") or ("info", "")
+        rows = "".join(f"<tr><td align='left'>{money(row['debit'] or row['credit'])}</td>"      # Qt بيرسم أول خانة شمال
+                       f"<td align='right'>{'من' if row['debit'] else 'إلى'} ح/ {escape(row['account_code'])} "
+                       f"{escape(row['account_name'])}</td></tr>" for row in review.get("entry") or [])
+        self.entry_label.setText((self._mark_html(state, note) if note else "") +
+                                 (f"<table width='100%' cellspacing='4'>{rows}</table>" if rows else ""))
 
-        stock, costs = review.get("stock") or [], self._line_costs()
-        self.effect_box.setTitle("الرصيد الآن" if posted else "قبل / بعد")
-        self.effect_table.setRowCount(len(stock))
-        for r, row in enumerate(stock):
-            cost = row.get("layer_cost")
-            name = f"{row['item_name']}" + ("" if cost is None else f" · {cost_text(cost, costs.get(row['item_id'], ()))}")
-            self.effect_table.setItem(r, 0, _cell(name))
-            self.effect_table.item(r, 0).setToolTip(f"{row['item_code']} — {name}")
-            for column, side, good in ((1, "from", None), (2, "to", OK_COLOR)):
-                before, after = row[f"{side}_before"], row[f"{side}_after"]
-                text = "—" if before is None else fmt_qty(before) if posted else f"{fmt_qty(before)} ← {fmt_qty(after)}"
-                self.effect_table.setItem(r, column, _cell(text, number=True, color=BAD if (after or 0) < 0 else
-                                                           None if posted else good))
+    @staticmethod
+    def _mark_html(state: str, text: str) -> str:
+        return (f"<div style='margin:3px 0'><b style='color:{MARKS[state][1]}'>\u200f{MARKS[state][0]}</b>&nbsp; "
+                f"{escape(text)}</div>")
 
-        self.entry_box.setTitle("📒 القيد المرحّل" if posted else "📒 القيد عند الترحيل")
-        entry = review.get("entry") or []
-        self.entry_table.setRowCount(len(entry))
-        for r, row in enumerate(entry):
-            self.entry_table.setItem(r, 0, _cell(f"{row['account_code']} {row['account_name']}"))
-            for column, side in ((1, "debit"), (2, "credit")):
-                self.entry_table.setItem(r, column, _cell(money(row[side]) if row[side] else "", number=True))
-        self.entry_table.setVisible(bool(entry))
-        state, text = review.get("entry_note") or ("info", "")
-        self.entry_label.setText(f"{MARKS[state][0]} {text}" if text else "")
+    def _show_hint(self) -> None:
+        self.lines_hint.setText(f"عدد السطور: {len(self._lines)}" + (
+            " · اضغط على سطر لتعديله بالأسفل" if self._lines and self.mode in EDITING else ""))
 
     # ---- الأوضاع ----------------------------------------------------------
     def editable_widgets(self) -> list[QWidget]:
@@ -701,16 +605,13 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
             self.edit_button.setEnabled(self.edit_button.isEnabled() and self._is_editable_record())
             self.delete_button.setEnabled(self.delete_button.isEnabled() and self._is_editable_record()
                                           and not rec.get("transfer_no"))
-        for chip in self.status_buttons.buttons():
-            chip.setEnabled(not editing)
-        self.period_from.setEnabled(not editing)
-        self.period_to.setEnabled(not editing)
-        self._update_paging(editing)
+        self._show_hint()
 
     def update_extra_buttons(self) -> None:
         rec = self.current_record or {}
         editing = self.mode in EDITING
         year_open = rec.get("year_status") != "closed"
+        self.find_button.setEnabled(not editing)
         self.post_button.setEnabled(self.can("post") and (
             (editing and self.can("save")) or
             (not editing and self.current_id is not None and year_open and rec.get("status") == "draft")))
@@ -722,10 +623,7 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         super().new_record()
         if self.mode != "new":
             return
-        self.number_edit.setText("يصدر مع الترحيل")
         self._show_status(None)
-        self._default_warehouses()
-        self.clear_entry()
         self._refresh_review()
         self.item_edit.setFocus()
 
@@ -737,6 +635,7 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         if self.mode == "edit" and not self._is_editable_record():  # جهاز تاني رحّله في الوقت ده
             self.load(self.current_id)
             messages.warn(self, "تعديل", "التحويل مرحّل — ألغِ ترحيله أولًا لتعديله.")
+        self._refresh_review()                                     # المكتوب بشروط الحفظ (الصنف الموقوف مثلًا)
         self._fill_missing_costs()
 
     def save(self) -> None:
@@ -803,82 +702,36 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         messages.info(self, "تم", f"عاد التحويل {label} مسودة — اضغط «تعديل» لتعديله.")
 
     def _after_action(self) -> None:
-        self.refresh_list()
         if not self.load(self.current_id):
             self.show_empty()
-        else:
-            self.table.select_id(self.current_id)
         self.record_saved.emit(self.current_id)
 
-    # ---- القائمة والصفحات --------------------------------------------------------
-    def _query(self, keyword: str) -> tuple:
-        return self._from, self._to, self.status, keyword
+    # ---- البحث ---------------------------------------------------------------
+    def _document_label(self) -> str:
+        return transfer_label(self.current_record or {"draft_no": ""})
 
-    def _on_period(self, *_args: Any) -> None:
-        self._from, self._to = _pydate(self.period_from.date()), _pydate(self.period_to.date())
-        self._after_filter()
+    def _search_dialog(self) -> DocumentSearchDialog:
+        columns = [("transfer_no", "رقم التحويل"), ("transfer_date", "التاريخ"), ("from_name", "من مخزن"),
+                   ("to_name", "إلى مخزن"), ("route_type", "النوع"), ("line_count", "أصناف"), ("description", "ملاحظات"),
+                   ("status", "الحالة")]
+        return DocumentSearchDialog(
+            "بحث — التحويلات بين المخازن", columns, self.service.count_transfers, self.service.list_transfers,
+            self._format_found, placeholder="🔍 رقم التحويل أو المخزن أو الصنف…", words=("تحويل", "مرحّلة"),
+            period=self.service.search_period(), width=960, parent=self)
 
-    def _on_status(self, chip: QPushButton) -> None:
-        self.status = chip.property("value")
-        self._after_filter()
-
-    def _after_filter(self) -> None:
-        self.page = 1
-        self.refresh_list()
-        if self.mode == "view" and self.current_id is not None and not self.table.select_id(self.current_id):
-            self.show_empty()
-
-    def _go_page(self, page: int) -> None:
-        self.page = max(1, min(self.pages, page))
-        self.refresh_list()
-
-    def _update_paging(self, editing: bool = False) -> None:
-        if not hasattr(self, "prev_button"):
-            return
-        self.prev_button.setEnabled(not editing and self.page > 1)
-        self.next_button.setEnabled(not editing and self.page < self.pages)
-        self.page_label.setText(f"صفحة {self.page} من {self.pages}")
-
-    def fetch_rows(self, keyword: str) -> list[dict]:
-        query = self._query(keyword)
-        if query != self._last_query:
-            self._last_query = query
-            self.page = 1
-        self._counts = self.service.count_transfers(*query)
-        self.pages = max(1, -(-self._counts["total"] // PAGE_SIZE))
-        self.page = min(self.page, self.pages)
-        rows = self.service.list_transfers(*query, page=self.page, page_size=PAGE_SIZE)
-        for row in rows:
-            kinds = "" if row["from_kind"] == row["to_kind"] else \
-                f" ({KINDS[row['from_kind']]} ← {KINDS[row['to_kind']]})"
-            row["route"] = f"{row['from_name']} ← {row['to_name']}{kinds}"
-        return rows
-
-    def format_cell(self, key: str, value: Any, row: dict) -> str:
+    @staticmethod
+    def _format_found(key: str, value: Any, row: dict) -> str:
         if key == "transfer_no":
-            return value or f"مسودة {row.get('draft_no')}"
+            return transfer_label(row)
         if key == "status":
-            return "مرحّل" if value == "posted" else "مسودة"
+            return "مرحّل ✔" if value == "posted" else "مسودة"
+        if key == "route_type":
+            crossing = row["from_kind"] != row["to_kind"]
+            return f"{KINDS[row['from_kind']]} ← {KINDS[row['to_kind']]}" if crossing else ROUTE_TYPES[value][0]
         return default_format(key, value, row)
 
-    def refresh_list(self) -> None:
-        super().refresh_list()
-        cols = [k for k, _t in self.COLUMNS]
-        status_col, route_col = cols.index("status"), cols.index("route")
-        for r, row in enumerate(self.table.rows):
-            for col, color in ((status_col, OK_COLOR if row.get("status") == "posted" else DRAFT_COLOR),
-                               (route_col, ROUTE_TYPES.get(row.get("route_type"), ("", GREEN))[1])):
-                item = self.table.item(r, col)
-                if item is not None:
-                    item.setForeground(QColor(color))
-                    font = item.font()
-                    font.setBold(True)
-                    item.setFont(font)
-        counts = self._counts
-        if counts is not None:
-            self.count_label.setText(f"{counts['total']:,} تحويل في الفترة · مسودة {counts['drafts']:,} · "
-                                     f"مرحّل {counts['posted']:,}")
-        self._update_paging(self.mode in EDITING)
+    def fetch_rows(self, keyword: str) -> list[dict]:
+        return []
 
     # ---- البيانات ----------------------------------------------------------
     def _show_status(self, record: dict | None) -> None:
@@ -907,17 +760,17 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
     def fill_form(self, record: dict) -> None:
         self._filling = True
         try:
-            self.number_edit.setText(record.get("transfer_no") or
-                                     f"مسودة {record.get('draft_no')} — الرقم الرسمي يصدر مع الترحيل")
+            self.number_edit.setText(transfer_label(record))
             self.date_edit.setDate(_qdate(record["transfer_date"]))
             self.description.setText(record.get("description") or "")
             self._show_status(record)
             self._fill_header_choices(record)
             for ln in record["lines"]:
                 self._learn_item(ln)
+                self._learn_unit(ln)
             self._lines = [{"item_id": int(ln["item_id"]), "unit_id": int(ln["unit_id"]), "qty": ln["qty"],
                             "layer_cost": ln.get("layer_cost")} for ln in record["lines"]]
-            self._priced_at = self._side()
+            self._priced_at = self._pricing()
             self.clear_entry()
         finally:
             self._filling = False
@@ -926,13 +779,14 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
     def clear_form(self) -> None:
         self._filling = True
         try:
-            for edit in (self.number_edit, self.description):
-                edit.clear()
+            self.number_edit.setText("يصدر مع الترحيل")
+            self.description.clear()
             self.date_edit.setDate(_qdate(dt.date.today()))
             self.status_label.setText("")
             self.status_label.setStyleSheet("")
             self.year_note.hide()
             self._lines = []
+            self._default_warehouses()
             self.clear_entry()
         finally:
             self._filling = False

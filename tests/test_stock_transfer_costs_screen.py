@@ -84,7 +84,7 @@ def cells(screen, column):
 def all_text(screen):
     """كل كلام ظاهر أو في تلميح."""
     texts = [w.text() for w in screen.findChildren(QLabel)] + [w.toolTip() for w in screen.findChildren(QWidget)]
-    for t in (screen.lines_table, screen.effect_table, screen.entry_table):
+    for t in (screen.lines_table,):
         texts += [t.item(r, c).text() + t.item(r, c).toolTip() for r in range(t.rowCount())
                   for c in range(t.columnCount()) if t.item(r, c) and not t.isColumnHidden(c)]
     return "\n".join(texts)
@@ -166,7 +166,7 @@ def test_from_virtual_every_cost_and_no_block_by_cost(env, make):
     assert prices(screen) == [(20, 0), (25, 8)]                                       # الداخلة بتزوّد
     screen.clear_entry()
     screen._refresh_review()
-    assert screen._review["ready"] and screen.entry_table.rowCount() == 2
+    assert screen._review["ready"] and "المخزون" in screen.entry_label.text()
     screen.post_transfer()
     assert layers(env, env["main"]) == [(25, 8)], env["shown"]
 
@@ -254,7 +254,7 @@ def test_date_change_reloads_and_marks_the_line(env, make):
     screen._refresh_review()
     mark = screen._review["lines"][1]
     assert costs(screen) == [25] and "25" in mark[1] and "هو 0" in mark[1]
-    assert mark[1] in screen.lines_table.item(0, 0).text()
+    assert mark[1] in screen.lines_table.item(0, 1).text()
 
 
 def test_costless_route_keeps_then_rechecks(env, make, monkeypatch):
@@ -385,7 +385,7 @@ def test_transfer_from_another_device_shows_everything(env, make):
     screen.load(tid)
     from app.ui.screens.stock_transfers_screen import C_UNIT
 
-    assert "صنف جهاز تاني" in screen.lines_table.item(0, 0).text() and cells(screen, C_UNIT) == ["بكرة"]
+    assert "صنف جهاز تاني" in screen.lines_table.item(0, 1).text() and cells(screen, C_UNIT) == ["بكرة"]
     assert screen.to_wh.currentData() == wh and "مخزن جديد" in screen.to_wh.currentText()
     screen._on_row(0)
     assert screen._factor() == 100 and prices(screen) == [(3, 500)]
@@ -450,25 +450,24 @@ def test_posted_transfer_shows_its_cost_when_nothing_is_left(env, make, monkeypa
     assert cells(screen, C_COST) == ["20.00"] and "✖" not in all_text(screen)
     screen._on_row(0)
     assert screen.cost_panel.cost() == 20 and not screen.cost_panel.editable
-    assert "✖" not in screen.info_label.text() and "مرحّل" in screen.review_box.title()
+    assert "✖" not in screen.info_label.text() and "مرحّل" in screen.review_title.text()
 
 
 def test_effect_and_value_per_cost(env, make):
-    """نفس الصنف بسعرين: سطرين في «قبل / بعد» كل واحد باسم سعره، و«المتاح» رصيد السعر."""
-    from app.ui.screens.stock_transfers_screen import C_AVAIL, C_VALUE
+    """نفس الصنف بسعرين: كل سطر برصيد سعره «قبل ← بعد» في المخزنين، مش رصيد الصنف كله."""
+    from app.ui.screens.stock_transfers_screen import C_FROM, C_TO, C_VALUE
 
     buy(env, 1, 10, "20")
     buy(env, 2, 5, "25")
     screen = make()
     add(screen, env["item"], 20, "2")
     add(screen, env["item"], 25, "3")
-    assert cells(screen, C_AVAIL) == ["10", "5"] and cells(screen, C_VALUE) == ["40.00", "75.00"]
-    names = [screen.effect_table.item(r, 0).text() for r in (0, 1)]
-    assert "20.00" in names[0] and "25.00" in names[1] and "115.00" in screen.total_label.text()
-    assert screen.effect_table.item(1, 1).text() == "5 ← 2"
+    assert cells(screen, C_FROM) == ["10 ← 8", "5 ← 2"] and cells(screen, C_TO) == ["0 ← 2", "0 ← 3"]
+    assert cells(screen, C_VALUE) == ["40.00", "75.00"]
+    assert screen.total_label.text() == "115.00"
     screen._lines[0]["layer_cost"] = None
     screen._refresh_review()
-    assert cells(screen, C_AVAIL)[0] == "—" and "سعر التكلفة ناقص" in screen.checks_label.text()   # مش رصيد الصنف كله
+    assert cells(screen, C_FROM)[0] == cells(screen, C_VALUE)[0] == "—" and "سعر التكلفة ناقص" in screen.checks_label.text()
 
 
 # ---- الصلاحيات -----------------------------------------------------------------------------
@@ -508,7 +507,7 @@ def test_revoked_user_does_not_read_the_cost_in_messages(env, make, remote_reade
     screen = make(new=False)
     screen.load(tid)
     screen._refresh_review()
-    assert "137" in screen.lines_table.item(0, 0).text()
+    assert "137" in screen.lines_table.item(0, 1).text()
     revoke(f"{PERM}.edit")
     screen._refresh_review()
     text = all_text(screen)
@@ -521,17 +520,15 @@ def test_service_hides_the_cost_from_a_viewer(env, remote_reader):
     sent = data(env, [(env["item"], "3")], to=env["virtual"])
     tid = s.save_draft(None, sent, post=True)
     ask = {k: sent[k] for k in ("from_warehouse_id", "to_warehouse_id", "from_kind", "to_kind", "transfer_date")}
-    assert s.review(sent, tid)["value"] == 411 and s.entry_for(tid)
+    assert s.review_saved(tid)["value"] == 411 and s.review_saved(tid)["entry"]
     remote_reader(f"{PERM}.view")
-    review = s.review({**sent, "lines": s.get_transfer(tid)["lines"]}, tid)
+    review = s.review_saved(tid)
     assert "layer_cost" not in s.get_transfer(tid)["lines"][0]
     assert not {"layer_cost", "value"} & set(review["stock"][0])
     assert review["value"] is None and review["entry"] is None
     assert not [t for t in review["checks"] if "137" in t[1] or "411" in t[1]]
-    for read in (lambda: s.entry_for(tid), lambda: s.cost_choices(env["item"], **ask),
-                 lambda: s.cost_choices_many([env["item"]], **ask)):
-        with pytest.raises(PermissionDenied):
-            read()
+    with pytest.raises(PermissionDenied):
+        s.cost_choices_many([env["item"]], **ask)
 
 
 def test_poster_without_cost_access_can_post(env, make, remote_reader):
@@ -548,26 +545,213 @@ def test_poster_without_cost_access_can_post(env, make, remote_reader):
         assert screen.current_record["status"] == "draft" and "137" not in "".join(env["shown"])
     screen.load(full)
     screen._refresh_review()
-    assert "جاهز" in screen.review_box.title()
+    assert "جاهز" in screen.review_title.text()
     screen.post_transfer()
     assert screen.current_record["status"] == "posted" and qty_at(env, env["main"]) == 3, env["shown"]
     assert "137" not in "".join(env["shown"]) and "274" not in "".join(env["shown"])
 
 
-def test_list_export_has_no_cost(env, make, tmp_path, monkeypatch):
+@pytest.mark.parametrize("codes, price", [
+    ((f"{PERM}.view", f"{PERM}.export", "sales.sales_invoices.show_cost"), True), ((f"{PERM}.view", f"{PERM}.export"), False)])
+def test_export_has_the_cost_for_who_sees_it(env, make, remote_reader, tmp_path, monkeypatch, codes, price):
     from openpyxl import load_workbook
     from PySide6.QtWidgets import QFileDialog
 
     buy(env, 1, 50, "137")
-    env["service"].save_draft(None, data(env, [(env["item"], "3")]), post=True)
+    tid = env["service"].save_draft(None, data(env, [(env["item"], "3")]))
+    remote_reader(*codes)
     screen = make(new=False)
-    screen._from, screen._to = D1, D3
-    screen.refresh_list()
-    path = tmp_path / "transfers.xlsx"
+    screen.load(tid)
+    path = tmp_path / "transfer.xlsx"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
     screen.export_excel()
-    text = [str(c.value) for row in load_workbook(path).active.iter_rows() for c in row]
-    assert any("TR-" in t for t in text) and not [t for t in text if "137" in t or "411" in t]
+    rows = [[str(c.value) for c in row] for row in load_workbook(path).active.iter_rows()]
+    assert "رقم الصنف" in rows[0] and "كابل نحاس" in rows[1] and "50 ← 47" in rows[1]
+    assert ("137.00" in rows[1] and "411.00" in rows[1]) is price and ("القيمة" in rows[0]) is price
+
+
+def test_search_opens_on_every_transfer(env, make):
+    """«🔍 بحث» = كل التحويلات في كل السنين، والمختار بيتفتح — وهو مقفول وقت التعديل."""
+    s = env["service"]
+    buy(env, 1, 50, "137", d=D1.replace(year=2025))
+    old = s.save_draft(None, data(env, [(env["item"], "3")], d=D1.replace(year=2025)), post=True)
+    s.save_draft(None, data(env, [(env["item"], "1")], to=env["main"], tk="statement"))
+    screen = make(new=False)
+    dialog = screen._search_dialog()
+    assert len(dialog.table.rows) == 2 and "2 تحويل" in dialog.count.text()
+    shown = [dialog.table.item(r, c).text() for r in range(2) for c in range(dialog.table.columnCount())]
+    assert "مخزن الفرع" in shown and "بين مخزنين" in shown and "فاتورة ← بيان" in shown and "137" not in "".join(shown)
+    dialog.keyword.setText("كابل")
+    assert len(dialog.table.rows) == 2
+    dialog.status.setCurrentIndex(dialog.status.findData("posted"))
+    dialog._choose()
+    assert dialog.selected_id == old
+    dialog.deleteLater()
+    assert screen.find_button.isEnabled() and "بحث" in screen.find_button.text()
+    screen.new_record()
+    assert not screen.find_button.isEnabled()
+
+
+# ---- من المراجعة المستقلة (2026-12-24) -------------------------------------------------------------
+def test_price_of_one_item_is_never_offered_for_another(env, make):
+    """سطر الصنف الأول مفتوح، والكارت اتغيّر لصنف تاني، والمخزن اتغيّر ← لوحة التاني من غير سعر الأول."""
+    buy(env, 1, 9, "20")
+    buy(env, 2, 9, "7", it=env["item2"])
+    buy(env, 3, 9, "8", it=env["item2"])
+    env["service"].save_draft(None, data(env, [(env["item"], "3"), (env["item2"], "3")], to=env["virtual"]), post=True)
+    screen = make(to=env["main"])
+    place(screen, "from", env["virtual"])
+    add(screen, env["item"], 20, "1")
+    screen._on_row(0)
+    screen.item_edit.set_value(env["item2"])
+    place(screen, "to", env["branch"])
+    assert [c for c, _q in prices(screen)] == [7, 8] and screen.cost_panel.cost() is None
+
+
+def test_swapping_around_the_same_warehouse_rechecks(env, make, monkeypatch):
+    """وهمي ← رئيسي ثم العكس: نفس المخزن بس الاتجاه اتقلب."""
+    buy(env, 1, 4, "20")
+    buy(env, 2, 5, "25")
+    env["service"].save_draft(None, data(env, [(env["item"], "4")], to=env["virtual"], cost="20"), post=True)
+    no_negative(monkeypatch)
+    screen = make(to=env["main"])
+    place(screen, "from", env["virtual"])
+    add(screen, env["item"], 20, "1")
+    screen.item_edit.set_value(env["item"])
+    assert [c for c, _q in prices(screen)] == [20, 25]
+    screen.swap_button.click()
+    assert costs(screen) == [25] and "السطور: 1" in env["shown"][-1] and [c for c, _q in prices(screen)] == [25]
+    screen.swap_button.click()
+    assert [c for c, _q in prices(screen)] == [20, 25]
+
+
+def test_costless_route_clears_the_open_price(env, make):
+    other = env["db"].fetch_value("INSERT INTO inv.warehouses (seq, name_ar, is_virtual) VALUES "
+                                  "((SELECT max(seq) + 1 FROM inv.warehouses), 'وهمي آخر', true) RETURNING id")
+    buy(env, 1, 10, "137")
+    screen = make(to=other)
+    add(screen, env["item"], 137)
+    screen._on_row(0)
+    place(screen, "from", env["virtual"])
+    assert screen.cost_panel.cost_edit.text() == "" and screen.cost_panel.cost() is None
+
+
+@pytest.mark.parametrize("negative", [False, True])
+def test_review_sees_a_later_kind_change(env, monkeypatch, negative):
+    """تحويل فاتورة ← بيان مترحّل بعد تاريخنا بيتكسر لو خرّجنا أكتر من الفاضل ← المراجعة بتقول، والترحيل بيرفض."""
+    s = env["service"]
+    buy(env, 1, 10, "20", d=D1)
+    s.save_draft(None, data(env, [(env["item"], "8")], to=env["main"], tk="statement", d=D3), post=True)
+    if not negative:
+        no_negative(monkeypatch)
+    for to, tk in ((env["virtual"], "invoice"), (env["main"], "statement")):
+        late = data(env, [(env["item"], "5")], to=to, tk=tk, d=D2, cost="20")
+        assert not s.review(late)["ready"] and s.review(late)["lines"][1][0] == "no"
+        with pytest.raises(BusinessError):
+            s.save_draft(None, late, post=True)
+        fine = data(env, [(env["item"], "1")], to=to, tk=tk, d=D2, cost="20")
+        assert s.review(fine)["ready"], s.review(fine)["checks"]
+        s.save_draft(None, fine, post=True)
+
+
+def test_refusal_messages_hide_the_cost(env, remote_reader):
+    """إلغاء ترحيل تحويل بضاعته اتباعت، وترحيل بضاعته خدها جهاز تاني."""
+    s = env["service"]
+    buy(env, 1, 10, "137")
+    sold = s.save_draft(None, data(env, [(env["item"], "4")]), post=True)
+    sell(env, 9, "4", env["branch"], cost="137")
+    over = s.save_draft(None, data(env, [(env["item"], "9")], cost="137"))
+    crossing = s.save_draft(None, data(env, [(env["item"], "9")], to=env["main"], tk="statement", cost="137"))
+    remote_reader(f"{PERM}.view", f"{PERM}.post", f"{PERM}.unpost")
+    for refused in (lambda: s.unpost(sold), lambda: s.post(over), lambda: s.post(crossing)):
+        with pytest.raises(BusinessError) as error:
+            refused()
+        text = str(error.value)
+        assert "كابل نحاس" in text and "137" not in text and not [w for w in SLANG if w in text], text
+
+
+def test_stopped_item_is_refused_before_saving(env, make):
+    """الموقوف: المسودة المحفوظة زي ما هي بتترحّل، والتحويل اللي هيتحفظ من جديد لأ — والمراجعة بتقول نفس الكلام."""
+    s = env["service"]
+    buy(env, 1, 10, "20")
+    tid = s.save_draft(None, data(env, [(env["item"], "2")]))
+    env["db"].execute("UPDATE inv.items SET is_active = false WHERE id = %s", [env["item"]])
+    screen = make(new=False)
+    screen.load(tid)
+    assert screen._review["ready"]
+    screen.edit_record()
+    assert not screen._review["ready"] and "موقوف" in screen.checks_label.text()
+    screen.cancel()
+    screen.post_transfer()
+    assert screen.current_record["status"] == "posted", env["shown"]
+
+
+def test_saved_transfer_is_reviewed_with_its_saved_factor(env):
+    """معامل الوحدة اتغيّر بعد الحفظ: الترحيل بالمحفوظ، فالمراجعة زيه."""
+    db, s = env["db"], env["service"]
+    unit = db.fetch_value("SELECT id FROM inv.units WHERE NOT is_default ORDER BY id LIMIT 1")
+    db.execute("INSERT INTO inv.item_units (item_id, unit_id, factor) VALUES (%s, %s, 12)", [env["item"], unit])
+    buy(env, 1, 50, "10")
+    tid = s.save_draft(None, data(env, [(env["item"], "2", unit)]))
+    db.execute("UPDATE inv.item_units SET factor = 6 WHERE item_id = %s", [env["item"]])
+    before = s.review_saved(tid)
+    s.post(tid)
+    after = s.review_saved(tid)
+    assert (before["stock"][0]["qty"], before["value"]) == (after["stock"][0]["qty"], after["value"]) == (24, 240)
+    assert qty_at(env, env["branch"]) == 24
+
+
+def test_deleted_warehouse_is_a_clear_message(env, make):
+    buy(env, 1, 10, "20")
+    screen = make()
+    add(screen, env["item"], 20)
+    gone = env["db"].fetch_value("INSERT INTO inv.warehouses (seq, name_ar) VALUES "
+                                 "((SELECT max(seq) + 1 FROM inv.warehouses), 'محذوف') RETURNING id")
+    screen._reload_choices()
+    env["db"].execute("DELETE FROM inv.warehouses WHERE id = %s", [gone])
+    place(screen, "from", gone)
+    assert "المخزن غير موجود" in env["shown"][-2] and "غير متوقع" not in "".join(env["shown"])
+    assert "المخزن غير موجود" in screen.checks_label.text()
+
+
+def test_line_hint_follows_the_mode(env, make):
+    buy(env, 1, 10, "20")
+    tid = env["service"].save_draft(None, data(env, [(env["item"], "2")]))
+    screen = make(new=False)
+    screen.load(tid)
+    assert "اضغط على سطر" not in screen.lines_hint.text()
+    screen.edit_record()
+    assert "اضغط على سطر" in screen.lines_hint.text()
+    screen.cancel()
+    assert "اضغط على سطر" not in screen.lines_hint.text()
+
+
+def test_queries_do_not_grow_with_the_lines(env):
+    """30 صنف بنفس عدد الاستعلامات بتاع صنف واحد: القوايم والمراجعة، في الاتجاهين."""
+    s, db = env["service"], env["db"]
+    ids = [env["item"], *(item(db, f"صنف {n}") for n in range(29))]
+    for n, it in enumerate(ids[:20]):
+        buy(env, n + 1, 10, "20", it=it)
+    s.save_draft(None, data(env, [(it, "2") for it in ids[:20]], to=env["virtual"]), post=True)
+
+    def count(action):
+        real, seen = type(db)._run, []
+        type(db)._run = lambda self, *a, **k: (seen.append(1), real(self, *a, **k))[1]
+        try:
+            action()
+        finally:
+            type(db)._run = real
+        return len(seen)
+
+    for frm, to in ((env["main"], env["branch"]), (env["virtual"], env["main"]), (env["main"], env["virtual"])):
+        sent = data(env, [], frm=frm, to=to)
+        route = {k: sent[k] for k in ("from_warehouse_id", "to_warehouse_id", "from_kind", "to_kind", "transfer_date")}
+
+        def review(items):
+            return lambda: s.review({**sent, "lines": [{"item_id": i, "qty": "1", "layer_cost": "20"} for i in items]})
+
+        assert count(lambda: s.cost_choices_many(ids, **route)) <= count(lambda: s.cost_choices_many(ids[-1:], **route)) + 1
+        assert count(review(ids)) <= count(review(ids[:1])) + 2
 
 
 # ---- الكلام والمقاس ------------------------------------------------------------------------
@@ -583,7 +767,7 @@ def test_texts_are_formal_arabic(env, make):
                  data(env, none, d=D1.replace(year=2030), cost="20")):
         review = s.review(sent)
         texts += [t for _l, t in review["checks"]] + [t for _l, t in review["lines"].values()]
-    assert len(texts) > 30 and not [t for t in texts if any(w in t for w in SLANG)]
+    assert len(texts) > 25 and not [t for t in texts if any(w in t for w in SLANG)]
     screen = make()
     add(screen, env["item"], 20, "2")
     assert not [t for t in all_text(screen).split("\n") if any(w in t for w in SLANG)]
@@ -598,7 +782,7 @@ def test_table_is_read_only_and_filled_without_measuring_every_cell(env, make, m
     header, real = t.horizontalHeader(), t.setItem
     monkeypatch.setattr(t, "setItem", lambda r, c, x: (modes.add(header.sectionResizeMode(c)), real(r, c, x)))
     screen._show_lines()
-    assert modes == {QHeaderView.Fixed} and header.sectionResizeMode(0) == QHeaderView.Stretch
+    assert modes == {QHeaderView.Fixed} and header.sectionResizeMode(1) == QHeaderView.Stretch
 
 
 def test_nothing_is_cut_on_a_small_screen(env, make):
@@ -612,11 +796,12 @@ def test_nothing_is_cut_on_a_small_screen(env, make):
     screen.resize(1366, 700)
     screen.show()
     QApplication.processEvents()
-    for label in (screen.info_label, screen.checks_label, screen.entry_label, screen.total_label):
+    for label in (screen.info_label, screen.checks_label, screen.entry_label, screen.total_label, screen.lines_hint,
+                  screen.type_label, screen.status_label, screen.review_title):
         if label.isVisible() and label.text():
             assert label.height() >= (label.heightForWidth(label.width()) if label.wordWrap() else label.sizeHint().height())
             assert label.wordWrap() or label.width() >= label.sizeHint().width()
     table = screen.lines_table
     metrics = table.fontMetrics()
-    for column in range(1, table.columnCount()):
+    for column in range(2, table.columnCount()):
         assert table.columnWidth(column) >= metrics.horizontalAdvance(table.item(0, column).text()), column

@@ -17,7 +17,7 @@ from app.services.purchase_return_service import PurchaseReturnService
 from app.services.return_print_service import PurchaseReturnPrintService
 from app.ui.common.return_screen import ReturnScreen
 from app.ui.dialogs.return_dialogs import ReturnParty
-from app.ui.screens.purchase_invoices_screen import _pydate
+from app.ui.common.document_style import _pydate
 
 SUPPLIER = ReturnParty(
     key="supplier", one="مورد", name="المورد", plural="الموردين", note_key="supplier_note_no",
@@ -84,7 +84,7 @@ class PurchaseReturnsScreen(ReturnScreen):
             self._loading_entry = was
         super()._on_kind()
         if editing and self._free():
-            self._load_costs(cost=self._lines[self._sel]["unit_cost"] if self._sel >= 0 else None)
+            self._load_costs(cost=self._open_cost())
         self._tell_changed_costs("نوع البضاعة", changed)
 
 

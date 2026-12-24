@@ -8,27 +8,29 @@
   بتظهر ومفيش منع برصيد.
 * الشاشة لازم تكتب ``_cost_rows`` (قايمة الخدمة) و``_entry_unchanged`` و``_select_row`` و``_info_text``، ولو سطرها ممكن
   ياخد سعره من مستند تاني تكتب ``_linked_cost``.
-* الأسماء اللي المشترك بيستعملها: ``service`` · ``_lines`` · ``_sel`` · ``_items`` · ``_whs`` · ``_choices`` · ``_timer`` ·
-  ``_review`` · ``mode`` · خانات ``add_*`` و``item_edit`` و``info_label`` · ``kind_combo`` · ``lines_table``.
+* مكان الرصيد (الصنف، المخزن، النوع) من ``add_wh`` و``add_kind`` و``kind_combo``؛ واللي رصيد سطورها من رأس المستند
+  (التحويلات) تكتب ``_entry_place`` و``_place`` و``_has_stock`` و``_panel_caption`` بدلهم.
+* وكمان: ``service`` · ``_timer`` · ``_review`` · ``info_label`` · ``add_qty`` · ``add_price`` (أو ``_after_cost``).
 """
 
 from __future__ import annotations
 
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QItemSelectionModel, Qt, Signal
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import QComboBox, QHeaderView, QWidget
+from PySide6.QtWidgets import QComboBox, QFileDialog, QWidget
 
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
 from app.services.stock_ledger_service import KINDS, NO_COST, fmt_qty
 from app.ui.common import messages
-from app.ui.common.base_screen import EDITING
+from app.ui.common.base_screen import EDITING, export_rows_to_excel
 from app.ui.common.cost_panel import CostPanel, cost_text
 from app.ui.common.line_entry import LineEntryMixin
-from app.ui.screens.purchase_invoices_screen import MARK_COLORS, _cell, _dec, num
+from app.ui.common.document_style import MARK_COLORS, _cell, _dec, num
 
 ZERO = Decimal("0")
 INFO_COLORS = {**MARK_COLORS, "": "#475569"}
@@ -65,7 +67,6 @@ class CostEntryMixin(LineEntryMixin):
     SHOW_COSTS = True                          # نوع البضاعة وسعر التكلفة واللوحة
     COST_KEY = "layer_cost"
     GOODS_IN = False
-    NAME_COLUMN = 1
     COST_COLUMN = 4
     PICK_ITEM_TEXT = "اختر الصنف"
     PICK_COST_TEXT = "اختر سعر التكلفة"
@@ -114,12 +115,12 @@ class CostEntryMixin(LineEntryMixin):
         return self.cost_panel
 
     def _make_cost_fields(self) -> None:
-        """خانات «نوع البضاعة» و«سعر التكلفة» و«الرصيد» (بعد ``_make_cost_panel``)."""
-        self._make_kind_field()
+        """خانتين «سعر التكلفة» و«الرصيد» (بعد ``_make_cost_panel``)."""
         self._cost_boxes = [self._key_field("سعر التكلفة", self.cost_panel.cost_edit, 108),
                             self._key_field("الرصيد", self.cost_panel.balance_edit, 96)]
 
     def _make_kind_field(self) -> None:
+        """خانة «نوع البضاعة» لو على السطر."""
         self.add_kind = KindCombo()
         for kind, name in KINDS.items():
             self.add_kind.addItem(name, kind)
@@ -167,6 +168,27 @@ class CostEntryMixin(LineEntryMixin):
 
         return check
 
+    def export_excel(self) -> None:
+        """سطور المستند زي الجدول (ومعاهم أعمدة ``EXPORT_ALWAYS`` المخفية) — وسعر التكلفة للي يشوفه بس."""
+        owner = self.export_owner()
+        if not self.can("export") or not self._lines:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self._document_label()}.xlsx", "Excel (*.xlsx)")
+        if not path or owner != self.export_owner() or not self.can("export"):
+            return
+        self._sync_cost_visibility()
+        table = self.lines_table
+        visible = [c for c in range(table.columnCount()) if c in self.EXPORT_ALWAYS or not table.isColumnHidden(c)]
+        columns = [(str(c), table.horizontalHeaderItem(c).text()) for c in visible]
+        rows = self._export_rows(visible)
+        try:
+            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
+                                 before_save=self._cost_guard(owner, self.COST_COLUMN in visible, self.service.SHOW_COST))
+        except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر التصدير", exc)
+            return
+        messages.info(self, "تصدير إكسل", f"تم تصدير {len(rows)} صنف.")
+
     def _export_rows(self, visible: list[int]) -> list[dict[str, str]]:
         """صفوف الإكسل زي الجدول، واسم الصنف من غير التنبيه اللي تحته (ممكن يكون فيه سعر تكلفة)."""
         def text(row: int, column: int) -> str:
@@ -177,7 +199,6 @@ class CostEntryMixin(LineEntryMixin):
         return [{str(c): text(r, c) for c in visible} for r in range(self.lines_table.rowCount())]
 
     # ---- السطر --------------------------------------------------------------------------
-
     def _factor(self) -> Decimal:
         return self._unit_factor(self._entry_item_id(), self.add_unit.currentData())
 
@@ -241,10 +262,17 @@ class CostEntryMixin(LineEntryMixin):
                     if self._found is not None:
                         self._found = [r for r in self._found if r["cost"] == fixed] or (
                             [] if fixed is None else [{"cost": fixed, "qty": ZERO}])
+            if not self._entry_place():
+                cost = None                                  # مالوش مكان رصيد ← مالوش سعر
             self._panel_args = {"unit_name": unit, "caption": caption, "note": note}
             self._show_costs(cost)
             self._adopt_single()
         self._update_info()
+
+    def _open_cost(self) -> Decimal | None:
+        """سعر السطر المفتوح — لو «إضافة صنف» لسه على صنفه (سعر صنف مايتعرضش على صنف تاني)."""
+        ln = self._lines[self._sel] if 0 <= self._sel < len(self._lines) else None
+        return ln[self.COST_KEY] if ln is not None and ln["item_id"] == self._entry_item_id() else None
 
     def _panel_caption(self, item: dict[str, Any]) -> str:
         return f"{item['name']} · {self.add_wh.currentText()} · {self.add_kind.currentText()}"
@@ -444,7 +472,6 @@ class CostEntryMixin(LineEntryMixin):
         return True
 
     # ---- التنقّل والمعلومات --------------------------------------------------------------------
-
     def _after_item(self) -> None:
         """الصنف ← نوع البضاعة (ولو مقفول ← سعر التكلفة، والخدمي ← السعر على طول)."""
         if self.SHOW_COSTS and self._entry_item_id():
@@ -510,13 +537,6 @@ class CostEntryMixin(LineEntryMixin):
             finally:
                 self._loading_entry = False
         self._recount()
-
-    def _fit_columns(self, on: bool) -> None:
-        """مقاس الأعمدة على المكتوب. بيقف وقت الكتابة: من غير كده كل خلية بتقيس الجدول كله (50 سطر = ثانية)."""
-        header = self.lines_table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeToContents if on else QHeaderView.Fixed)
-        if on:
-            header.setSectionResizeMode(self.NAME_COLUMN, QHeaderView.Stretch)
 
     def _tint_rows(self) -> None:
         """السطر المفتوح تحت بلون التحديد، والسطر اللي فيه ✖ بلون (لون الخلية بيغطّي التحديد)."""

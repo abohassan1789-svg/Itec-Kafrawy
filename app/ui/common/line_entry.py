@@ -2,8 +2,10 @@
 التكلفة (ده في ``CostEntryMixin`` اللي بيورث من هنا).
 
 الشاشة لازم تكتب ``_entry`` (السطر المكتوب) و``_select_row`` و``clear_entry`` و``_show_lines`` و``_refresh_review`` و
-``_fill_header_choices`` و``_fill_add_choices`` و``_load_choices``، وتحدد ``MERGE_KEYS`` و``ADD_TEXT``.
-الأسماء المستعملة: ``_lines`` · ``_sel`` · ``_items`` · ``_choices`` · ``_filling`` · ``mode`` · ``add_unit`` · ``item_edit``.
+``_load_choices`` و``_fill_header_choices`` و``_fill_add_choices`` و``_search_dialog`` و``_document_label``، وتحدد
+``MERGE_KEYS`` و``ADD_TEXT``.
+الأسماء المستعملة: ``_lines`` · ``_sel`` · ``_items`` · ``_choices`` · ``_filling`` · ``mode`` · ``add_unit`` · ``item_edit`` ·
+``add_title`` (عنوان الكارت).
 """
 
 from __future__ import annotations
@@ -15,8 +17,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
+    QDialog,
     QFrame,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -29,11 +33,13 @@ from app.services.errors import BusinessError
 from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING
-from app.ui.screens.purchase_invoices_screen import _dec, button_qss
+from app.ui.common.document_style import _dec, button_qss
 
 
 class LineEntryMixin:
     ADD_TEXT = "＋ إضافة صنف"
+    NAME_COLUMN = 1                            # العمود اللي بياخد باقي عرض الجدول
+    EXPORT_ALWAYS: tuple[int, ...] = ()        # أعمدة بتنزل في الإكسل حتى وهي مخفية
     MERGE_KEYS: tuple[str, ...] = ()           # سطر جديد زي سطر موجود في دول كلهم ← الكمية بتتجمع عليه
 
     # ---- البناء -----------------------------------------------------------------------
@@ -103,6 +109,13 @@ class LineEntryMixin:
         table.cellClicked.connect(self._on_row)
         return table
 
+    def _fit_columns(self, on: bool) -> None:
+        """مقاس الأعمدة على المكتوب. بيقف وقت الكتابة: من غير كده كل خلية بتقيس الجدول كله (50 سطر = ثانية)."""
+        header = self.lines_table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeToContents if on else QHeaderView.Fixed)
+        if on:
+            header.setSectionResizeMode(self.NAME_COLUMN, QHeaderView.Stretch)
+
     def _make_entry_buttons(self) -> list[QPushButton]:
         """«إضافة / تحديث» · «تفريغ / سطر جديد» · «حذف الصنف»."""
         self.add_button = QPushButton(self.ADD_TEXT)
@@ -116,6 +129,26 @@ class LineEntryMixin:
             button.setFixedHeight(34)
             button.clicked.connect(slot)
         return buttons
+
+    # ---- البحث والتصدير ------------------------------------------------------------------
+    def _search_dialog(self) -> QDialog:
+        """نافذة البحث (``selected_id`` = المستند المختار)."""
+        raise NotImplementedError
+
+    def _document_label(self) -> str:
+        """رقم المستند المفتوح — اسم ملف الإكسل."""
+        raise NotImplementedError
+
+    def open_lookup(self) -> None:
+        if self.mode in EDITING:
+            return
+        try:
+            dialog = self._search_dialog()
+        except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر البحث", exc)
+            return
+        if dialog.exec() and dialog.selected_id is not None:
+            self.load(dialog.selected_id)
 
     # ---- مساعدات -----------------------------------------------------------------------
     @staticmethod
@@ -152,15 +185,18 @@ class LineEntryMixin:
         self.add_unit.blockSignals(False)
 
     def _learn_item(self, src: dict[str, Any]) -> None:
-        """صنف (أو وحدة) على سطر محفوظ مش في الاختيارات المتحمّلة — اتسجّل على جهاز تاني أو الوحدة اتشالت من الصنف ←
-        بياناته من السطر لحد «تحديث»."""
+        """صنف على سطر محفوظ اتسجّل على جهاز تاني بعد فتح الشاشة ← بياناته من السطر لحد «تحديث»."""
         item_id = int(src["item_id"])
         if item_id not in self._items:
             self._items[item_id] = {"id": item_id, "code": src["item_code"], "name": src["item_name"],
                                     "unit_id": src["base_unit_id"], "unit_name": src["base_unit_name"],
                                     "is_service": src.get("is_service", False)}
             self._choices["units"][item_id] = [(int(src["base_unit_id"]), src["base_unit_name"], Decimal("1"))]
-        units = self._choices["units"].setdefault(item_id, [])
+            self._learn_unit(src)
+
+    def _learn_unit(self, src: dict[str, Any]) -> None:
+        """وحدة على سطر محفوظ مابقتش من وحدات الصنف — بمعاملها المحفوظ."""
+        units = self._choices["units"].setdefault(int(src["item_id"]), [])
         if all(unit_id != int(src["unit_id"]) for unit_id, _name, _factor in units):
             units.append((int(src["unit_id"]), src["unit_name"], Decimal(src["factor"])))
 

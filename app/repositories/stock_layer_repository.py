@@ -107,9 +107,24 @@ class StockLayerRepository:
             "    AND stock_kind = %s AND movement_date > %s AND layer_cost IS NOT NULL) q GROUP BY item_id, cost",
             [item_ids, stock_kind, item_ids, stock_kind, on_date])}
 
-    def last_purchase_cost(self, item_id: int, ex: Executor | None = None) -> Decimal | None:
-        """تكلفة آخر شراء للصنف في الشركة كلها (بعد الخصم) — ولو مااتشراش: بضاعة أول المدة."""
-        return (ex if ex is not None else self.db).fetch_value(
-            "SELECT layer_cost FROM inv.stock_movements WHERE item_id = %s AND layer_cost IS NOT NULL "
-            "AND source_type IN ('purchase_invoice', 'opening_stock') "
-            "ORDER BY source_type = 'purchase_invoice' DESC, movement_date DESC, id DESC LIMIT 1", [item_id])
+    def crossing_limits(self, item_ids: list[int], stock_kind: str, on_date: date,
+                        ex: Executor | None = None) -> dict[tuple[int, Decimal], Decimal]:
+        """أقل رصيد لكل (صنف، سعر) في الشركة بعد كل تحويل خارج من النوع ده للنوع التاني **بعد** ``on_date``."""
+        return {(int(r["item_id"]), r["cost"]): r["qty"] for r in (ex if ex is not None else self.db).fetch_all(
+            "SELECT o.item_id, o.layer_cost AS cost, min("
+            "  (SELECT coalesce(sum(l.qty), 0) FROM inv.stock_layers l WHERE l.item_id = o.item_id "
+            "     AND l.stock_kind = o.stock_kind AND l.cost = o.layer_cost) "
+            "  - (SELECT coalesce(sum(m.qty), 0) FROM inv.stock_movements m WHERE m.item_id = o.item_id "
+            "       AND m.stock_kind = o.stock_kind AND m.layer_cost = o.layer_cost AND m.movement_date >= o.movement_date "
+            "       AND (m.movement_date, m.day_seq, m.id) > (o.movement_date, o.day_seq, o.id))) AS qty "
+            "FROM inv.stock_movements o JOIN inv.stock_movements i ON i.pair_id = o.id AND i.stock_kind <> o.stock_kind "
+            "  AND NOT i.is_virtual "
+            "WHERE o.item_id = ANY(%s) AND o.stock_kind = %s AND o.movement_date > %s AND o.layer_cost IS NOT NULL "
+            "GROUP BY o.item_id, o.layer_cost", [item_ids, stock_kind, on_date])}
+
+    def last_purchase_costs(self, item_ids: list[int], ex: Executor | None = None) -> dict[int, Decimal]:
+        """تكلفة آخر شراء لكل صنف في الشركة كلها (بعد الخصم) — ولو مااتشراش: بضاعة أول المدة."""
+        return {int(r["item_id"]): r["layer_cost"] for r in (ex if ex is not None else self.db).fetch_all(
+            "SELECT DISTINCT ON (item_id) item_id, layer_cost FROM inv.stock_movements WHERE item_id = ANY(%s) "
+            "AND layer_cost IS NOT NULL AND source_type IN ('purchase_invoice', 'opening_stock') "
+            "ORDER BY item_id, source_type = 'purchase_invoice' DESC, movement_date DESC, id DESC", [item_ids])}

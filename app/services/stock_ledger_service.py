@@ -70,20 +70,28 @@ class StockLine:
     transfer_of: int | None = None   # الداخل في التحويل ← رقم سطر الخارج (من 0) في نفس المستند
 
 
-class NegativeStockError(BusinessError):
+class StockCostError(BusinessError):
+    """رفض من دفتر المخزون في كلامه سعر تكلفة · ``hidden`` = نفس الكلام من غير السعر، للي مالوش يشوفه."""
+
+    def __init__(self, text: str, cost_text: str) -> None:
+        self.hidden = text.replace(cost_text, "")
+        super().__init__(text)
+
+
+class NegativeStockError(StockCostError):
     """الرصيد هيبقى بالسالب والمستخدم مالوش صلاحية «من غير رصيد» — ``shortages`` فيها كل صنف ومخزن وسعر تكلفة ويوم
     (``cost`` = ``None`` للمخزن الوهمي)."""
 
     def __init__(self, shortages: list[dict[str, Any]]) -> None:
         self.shortages = shortages
         first = shortages[0]
-        at = "" if first["cost"] is None else f" بسعر تكلفة {fmt_qty(first['cost'])}"
+        at = "" if first["cost"] is None else f" بسعر التكلفة {fmt_qty(first['cost'])}"
         text = (f"الصنف {first['item_code']} «{first['item_name']}»: رصيد «{KINDS[first['stock_kind']]}»{at} في المخزن "
-                f"«{first['warehouse_name']}» هيبقى بالسالب آخر يوم {first['date']:%d/%m/%Y} "
+                f"«{first['warehouse_name']}» يصبح بالسالب آخر يوم {first['date']:%d/%m/%Y} "
                 f"(ناقص {fmt_qty(first['short'])} {first['unit_name']})")
         if len(shortages) > 1:
-            text += f" — و{len(shortages) - 1} تاني"
-        super().__init__(text + " — الصرف من غير رصيد محتاج صلاحية.")
+            text += f" — ومعه {len(shortages) - 1} غيره"
+        super().__init__(text + " — الصرف بدون رصيد يحتاج إلى صلاحية «من غير رصيد».", at)
 
 
 def item_code(seq: int) -> str:
@@ -450,10 +458,11 @@ class StockLedgerService:
             return
         layer = state.layer(kind, cost)
         if pair is not None and not pair["is_virtual"] and layer.qty + qty < 0:
-            raise BusinessError(
-                f"الصنف {item_code(item['seq'])} «{item['name']}»: التحويل من «{KINDS[kind]}» لـ "
-                f"«{KINDS[pair['stock_kind']]}» أكبر من رصيد «{KINDS[kind]}» بسعر التكلفة {fmt_qty(cost)} في الشركة يوم "
-                f"{m['movement_date']:%d/%m/%Y} — مينفعش حتى بصلاحية «من غير رصيد».")
+            at = f" بسعر التكلفة {fmt_qty(cost)}"
+            raise StockCostError(
+                f"الصنف {item_code(item['seq'])} «{item['name']}»: التحويل من «{KINDS[kind]}» إلى "
+                f"«{KINDS[pair['stock_kind']]}» أكبر من رصيد «{KINDS[kind]}»{at} في الشركة يوم "
+                f"{m['movement_date']:%d/%m/%Y} — غير مسموح حتى بصلاحية «من غير رصيد».", at)
         value = self._issue_value(layer, qty, cost)
         state.add(kind, cost, qty, value)
         results[mid] = state.result(kind, cost, value)
@@ -530,14 +539,32 @@ class StockLedgerService:
         """رصيد كل (صنف، سعر) من النوع في الشركة آخر اليوم ده — حد التحويل من نوع لنوع."""
         return self.layer_repository.company_layers(sorted(set(item_ids)), stock_kind, on_date)
 
+    def crossing_limits(self, item_ids: list[int], stock_kind: str, on_date: dt.date) -> dict[tuple[int, Decimal], Decimal]:
+        """اللي ينفع يخرج من رصيد الشركة من النوع يوم ``on_date`` من غير ما يكسر تحويل نوع لنوع **مترحّل بعده** (المحرك
+        بيعيد حسابه) — (الصنف، السعر) اللي عليه تحويل زي ده بس."""
+        return self.layer_repository.crossing_limits(sorted(set(item_ids)), stock_kind, on_date)
+
+    def all_costs_many(self, places: list[tuple[int, int, str]]) -> dict[tuple, list[dict[str, Any]]]:
+        """``all_costs`` لكل (صنف، مخزن، نوع) باستعلامين."""
+        known, now = self.layer_repository.known_costs([place[0] for place in places]), self.balances_many(places)
+        return {place: [{"cost": cost, "qty": now[place].get(cost, ZERO)} for cost in known.get(place[0], [])]
+                for place in places}
+
+    def available_many(self, item_ids: list[int], warehouse_id: int, stock_kind: str,
+                       on_date: dt.date | None = None) -> dict[int, Decimal]:
+        """``available`` لأصناف في مخزن ونوع واحد باستعلام واحد."""
+        found = self.repository.balances_in(sorted(set(item_ids)), int(warehouse_id), stock_kind, on_date)
+        return {i: found.get(i, ZERO) if on_date is None else max(ZERO, found.get(i, ZERO)) for i in item_ids}
+
     def issue_costs_many(self, places: list[tuple[int, int, str]], on_date: dt.date,
                          allow_negative: bool = False) -> dict[tuple, list[dict[str, Any]]]:
         """``issue_costs`` لكل (صنف، مخزن، نوع)."""
         out = self.layers_many(places, on_date)
         if allow_negative:
-            for place in [p for p, rows in out.items() if not rows]:
-                last = self.last_purchase_cost(place[0])
-                out[place] = [] if last is None else [{"cost": last, "qty": ZERO}]
+            empty = [place for place, rows in out.items() if not rows]
+            last = self.layer_repository.last_purchase_costs([place[0] for place in empty])
+            for place in empty:
+                out[place] = [{"cost": last[place[0]], "qty": ZERO}] if place[0] in last else []
         return out
 
     def issue_costs(self, item_id: int, warehouse_id: int, stock_kind: str, on_date: dt.date,
@@ -558,7 +585,7 @@ class StockLedgerService:
         return self.layer_repository.all_costs(int(item_id), int(warehouse_id), stock_kind, ex=ex)
 
     def last_purchase_cost(self, item_id: int, ex: Executor | None = None) -> Decimal | None:
-        return self.layer_repository.last_purchase_cost(int(item_id), ex=ex)
+        return self.layer_repository.last_purchase_costs([int(item_id)], ex=ex).get(int(item_id))
 
     def average_cost(self, item_id: int, stock_kind: str = "invoice", *, on_date: dt.date | None = None,
                      ex: Executor | None = None) -> Decimal:

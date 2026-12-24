@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
@@ -42,7 +41,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QFileDialog,
     QFrame,
     QGridLayout,
     QGroupBox,
@@ -62,23 +60,14 @@ from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.purchase_return_service import return_label
 from app.services.stock_ledger_service import KINDS, fmt_qty
 from app.ui.common import messages
-from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
+from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right
 from app.ui.common.cost_entry import CostEntryMixin
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import order_edit, order_settled
-from app.ui.dialogs.return_dialogs import QSS, InvoicePickerDialog, ReasonsDialog, ReturnParty, ReturnSearchDialog
-from app.ui.screens.purchase_invoices_screen import (
-    MARK_COLORS,
-    _cell,
-    _date_edit,
-    _dec,
-    _pydate,
-    _qdate,
-    button_qss,
-    money,
-    num,
-)
+from app.ui.dialogs.document_search_dialog import DocumentSearchDialog
+from app.ui.dialogs.return_dialogs import QSS, InvoicePickerDialog, ReasonsDialog, ReturnParty
+from app.ui.common.document_style import MARK_COLORS, _cell, _date_edit, _dec, _pydate, _qdate, button_qss, money, num
 
 STATUS_STYLE = {"draft": ("مسودة", "#FEF3C7", "#92400E"), "posted": ("مرحّل ✔", "#E7F6EE", "#087443"),
                 "new": ("جديد", "#EFF6FF", "#1D4ED8")}
@@ -102,6 +91,7 @@ class _DetailsDelegate(QStyledItemDelegate):
 class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
     COST_KEY = "unit_cost"
     ADD_TEXT = "＋ إضافة إلى المرتجع"
+    EXPORT_ALWAYS = (C_CODE,)
     MERGE_KEYS = ("source_line_id", "item_id", "warehouse_id", "unit_id", "unit_price", "tax_code_id", "stock_kind",
                   "unit_cost")
     NAME_COLUMN, COST_COLUMN = C_NAME, C_COST
@@ -494,6 +484,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.add_wh.currentIndexChanged.connect(self._load_costs)
         self.add_unit = QComboBox()
         self.add_unit.currentIndexChanged.connect(self._on_unit)
+        self._make_kind_field()
         self._make_cost_fields()
         self.add_kind.setToolTip("رصيد البضاعة الذي يعود إليه الصنف — والضريبة على نوع المرتجع نفسه")
         self.add_price = QLineEdit()
@@ -1290,33 +1281,26 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self._fill_reasons(dialog.selected_id or self.reason_combo.currentData())
         self._changed()
 
-    def open_lookup(self) -> None:
-        if self.mode in EDITING:
-            return
-        dialog = ReturnSearchDialog(self.service, self.PARTY, self)
-        if dialog.exec() and dialog.selected_id is not None:
-            self.load(dialog.selected_id)
+    def _document_label(self) -> str:
+        return return_label(self.current_record or {"draft_no": ""})
 
-    def export_excel(self) -> None:
-        owner = self.export_owner()
-        if not self.can("export") or not self._lines:
-            return
-        path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل",
-                                              f"{return_label(self.current_record or {'draft_no': ''})}.xlsx",
-                                              "Excel (*.xlsx)")
-        if not path or owner != self.export_owner() or not self.can("export"):
-            return
-        self._sync_cost_visibility()
-        visible = [c for c in range(len(HEADERS)) if c == C_CODE or not self.lines_table.isColumnHidden(c)]
-        rows = self._export_rows(visible)
-        columns = [(str(c), HEADERS[c]) for c in visible]
-        try:
-            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
-                                 before_save=self._cost_guard(owner, C_COST in visible, self.service.SHOW_COST))
-        except Exception as exc:  # noqa: BLE001
-            messages.show_error(self, "تعذّر التصدير", exc)
-            return
-        messages.info(self, "تصدير إكسل", f"تم تصدير {len(rows)} صنف.")
+    def _search_dialog(self) -> DocumentSearchDialog:
+        return DocumentSearchDialog(
+            f"بحث — {self.PARTY.returns}", self.PARTY.columns, self.service.count_returns, self.service.list_returns,
+            self._format_found, placeholder=f"🔍 رقم المرتجع أو {self.PARTY.name} أو رقم الإشعار أو الصنف أو رقم الفاتورة…",
+            words=("مرتجع", "مرحّلة"), parent=self)
+
+    @staticmethod
+    def _format_found(key: str, value: Any, row: dict) -> str:
+        if key == "return_no":
+            return return_label(row)
+        if key == "return_date":
+            return value.strftime("%d-%m-%Y") if value else ""
+        if key == "total":
+            return f"{money(row['total_amount'])} {row['currency_code']}"
+        if key == "status":
+            return "مرحّل ✔" if value == "posted" else "مسودة"
+        return "" if value is None else str(value)
 
     # ---- الـ Base -------------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:

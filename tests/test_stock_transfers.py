@@ -97,7 +97,7 @@ def data(env, lines, frm=None, to=None, fk="invoice", tk="invoice", d=D2, note=N
     def picked(it):
         if cost != "auto":
             return cost
-        rows = StockTransferService(env["db"]).cost_choices(it, **head)
+        rows = StockTransferService(env["db"]).cost_choices_many([it], **head)[it]
         return max(rows, key=lambda r: r["qty"])["cost"] if rows else None
 
     return {**head, "description": note, "lines": [
@@ -204,8 +204,7 @@ def test_transfer_moves_layer_between_warehouses(env):
     assert layers(env, env["main"]) == [(Decimal("100"), 6)]
     assert layers(env, env["branch"]) == [(Decimal("100"), 4), (Decimal("115.333333"), 5)]
     assert ledger.total_value() == total and entry(env, tid) is None
-    lines = [{k: ln[k] for k in ("item_id", "qty", "unit_id", "layer_cost")} for ln in s.get_transfer(tid)["lines"]]
-    assert [ln["value"] for ln in s.review({**both, "lines": lines}, tid)["stock"]] == [Decimal("400"), Decimal("576.67")]
+    assert [ln["value"] for ln in s.review_saved(tid)["stock"]] == [Decimal("400"), Decimal("576.67")]
     s.unpost(tid)
     assert layers(env, env["main"]) == [(Decimal("100"), 10), (Decimal("115.333333"), 5)]
 
@@ -253,7 +252,7 @@ def test_virtual_to_real_requires_cost(env, monkeypatch):
         s.save_draft(None, back, post=True)
     # القايمة: كل أسعار الصنف (حتى اللي خلص) ورصيدها في «إلى»
     head = {k: back[k] for k in ("from_warehouse_id", "to_warehouse_id", "from_kind", "to_kind", "transfer_date")}
-    assert [(r["cost"], r["qty"]) for r in s.cost_choices(env["item"], **head)] == [(Decimal("100"), 0), (Decimal("130"), 0)]
+    assert [(r["cost"], r["qty"]) for r in s.cost_choices_many([env["item"]], **head)[env["item"]]] == [(Decimal("100"), 0), (Decimal("130"), 0)]
     two = data(env, [(env["item"], "2")], frm=env["virtual"], d=D3, cost="100")
     two["lines"] += data(env, [(env["item"], "3")], frm=env["virtual"], d=D3, cost="130")["lines"]
     review = s.review(two)
@@ -270,7 +269,7 @@ def test_virtual_to_real_requires_cost(env, monkeypatch):
         s.save_draft(None, two, post=True)
     # وهمي ← وهمي: كميات بس، والسعر المكتوب بيتساب
     moved = data(env, [(env["item"], "1")], frm=env["virtual"], to=second, d=D3, cost="100")
-    assert s.cost_choices(env["item"], **{**head, "to_warehouse_id": second}) == []
+    assert s.cost_choices_many([env["item"]], **{**head, "to_warehouse_id": second}) == {env["item"]: []}
     assert s.review(moved)["ready"]
     tid = s.save_draft(None, moved, post=True)
     assert s.get_transfer(tid)["lines"][0]["layer_cost"] is None and entry(env, tid) is None
@@ -462,21 +461,18 @@ def test_list_count_and_posted_review(env):
     assert len(s.list_transfers(D1, D3, keyword="كابل")) == 1
     assert len(s.list_transfers(D1, D3, keyword=s.get_transfer(tid)["transfer_no"])) == 1
     assert len(s.list_transfers(D1, D3, warehouse_id=env["virtual"])) == 1
-    rec = s.get_transfer(tid)
-    review = s.review({**data(env, [(env["item"], "2")]), "lines": [
-        {k: ln[k] for k in ("item_id", "qty", "unit_id", "layer_cost")} for ln in rec["lines"]]}, tid)
+    review = s.review_saved(tid)
     assert review["stock"][0]["value"] == Decimal("20.00") and review["lines"] == {}
 
 
 # ---- الشاشة ------------------------------------------------------------------
 def test_screen_new_review_post_unpost(env, monkeypatch):
-    from app.ui.screens.stock_transfers_screen import C_AVAIL, StockTransfersScreen
+    from app.ui.screens.stock_transfers_screen import C_FROM, StockTransfersScreen
 
     s = env["service"]
     no_negative(monkeypatch)
     buy(env, 1, 10, "10")
     screen = StockTransfersScreen(service=s)
-    screen._from, screen._to = D1, D3
     screen.new_record()
     assert screen.mode == "new" and screen.from_wh.currentData() == env["main"]
     assert screen.to_wh.currentData() not in (None, env["main"])
@@ -486,21 +482,20 @@ def test_screen_new_review_post_unpost(env, monkeypatch):
     screen.add_line()
     screen._lines[0]["qty"] = Decimal("12")
     screen._refresh_review()
-    assert not screen._review["ready"] and "توجد مشاكل" in screen.review_box.title()
-    assert screen.lines_table.item(0, C_AVAIL).text() == "10"
+    assert not screen._review["ready"] and "توجد مشاكل" in screen.review_title.text()
+    assert screen.lines_table.item(0, C_FROM).text() == "10 ← -2"
     screen._on_row(0)
     screen.add_qty.setText("4")
     screen.add_line()
-    assert screen._review["ready"] and "جاهز" in screen.review_box.title()
+    assert screen._review["ready"] and "جاهز" in screen.review_title.text()
     assert "لا يُنشأ قيد" in screen.entry_label.text()
     screen.post_transfer()
     rec = screen.current_record
     assert rec["status"] == "posted" and rec["transfer_no"].startswith("TR-")
     assert qty_at(env, env["branch"]) == 4
-    assert screen.effect_box.title() == "الرصيد الآن" and screen.unpost_button.isEnabled()
+    assert screen.lines_table.item(0, C_FROM).text() == "6" and screen.unpost_button.isEnabled()
     screen.unpost_transfer()
     assert screen.current_record["status"] == "draft" and qty_at(env, env["branch"]) == 0
-    assert len(screen.table.rows) == 1
     screen.close()
     screen.deleteLater()
 
@@ -515,7 +510,7 @@ def test_screen_virtual_entry_preview_and_save_draft(env):
     screen.item_edit.set_value(env["item"])
     screen.add_qty.setText("2")
     screen.add_line()
-    assert screen.entry_table.rowCount() == 2 and screen.type_label.text() == "للوهمي / من الوهمي"
+    assert "المخزون" in screen.entry_label.text() and screen.type_label.text() == "للوهمي / من الوهمي"
     screen.save()
     assert screen.mode == "view" and screen.current_record["status"] == "draft"
     assert len(screen.current_record["lines"]) == 1
