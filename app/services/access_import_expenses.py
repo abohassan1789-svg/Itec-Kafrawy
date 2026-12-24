@@ -7,7 +7,7 @@
   رقم الإيصال = ``NumberEx`` · من غير ض.ق.م · أمر التوريد لو رقمه (``IC99-001``) مكتوب في البيان وموجود ومش متكرر ·
   النوع اللي حسابه بيطلب مركز تكلفة (أمر توريد) ومالقيناش أمر ← «مصاريف عامة» (ويتكتب في التقرير).
 * ``Tb3hoda`` ← **صرف عهدة** من الخزينة للموظف · ``TbTAswia`` ← **تسوية** على العهد المفتوحة للموظف: «رد باقي العهدة»
-  = فلوس راجعة للخزينة · غير كده بند مصروف («ضيافة» ← إكراميات · الباقي ← مستلزمات الورشة والتشغيل).
+  (أو ``AmountADD``) = فلوس راجعة للخزينة · غير كده بند مصروف («ضيافة» ← إكراميات · الباقي ← مستلزمات الورشة والتشغيل).
 * كله بالترتيب الزمني وكل مستند في transaction لوحده بيتعلّم بـ ``access_ref``.
 """
 
@@ -29,6 +29,8 @@ NEW_TYPES = {11: ("عمولات", "53"), 12: ("أجور تركيبات وعما�
              14: ("أدوات مكتبية ومستلزمات كمبيوتر", "52"), 15: ("مصاريف إدارية وعمومية", "52"),
              16: ("تأمين طبي", "52"), 17: ("تأمينات اجتماعية", "52"), 18: ("رسوم حكومية", "52"),
              19: ("تحويلات ومقاولين", "52"), 20: ("مكافآت", "52"), 21: ("مستلزمات ورشة وتشغيل", "52")}
+# الأكسس رجّع بعد كده أرقام 11–14 بأسامي تانية ← المصروف اللي بتاريخ النوع الجديد أو بعده بياخد الاسم الجديد
+RENUMBERED = {"فواتير مياه": 7, "مرتبات": 13, "عمولات": 11, "رسوم": 18}
 GENERAL_TYPE = 3                       # «مصاريف عامة» (EXT-003)
 HOSPITALITY_TYPE = 6                   # «إكراميات» (EXT-006)
 PROJECT_RE = re.compile(r"\b(IC\d{2}-\d{3})\b", re.IGNORECASE)
@@ -46,7 +48,8 @@ def read_access_expenses(path: str) -> dict[str, list[dict[str, Any]]]:
             cols = [c[0] for c in cur.description]
             return [dict(zip(cols, r)) for r in cur.fetchall()]
 
-        return {"expen": rows("SELECT id, [date] AS d, Amount, data, type12, TypeEXP, NumberEx FROM expen"),
+        return {"types": rows("SELECT id, [date] AS d, [expenses typeH] AS name FROM typeExpens WHERE id > 10"),
+                "expen": rows("SELECT id, [date] AS d, Amount, data, type12, TypeEXP, NumberEx FROM expen"),
                 "Tb3hoda": rows("SELECT id, date123, Emp_id, Amount, bian FROM Tb3hoda"),
                 "TbTAswia": rows("SELECT id, date123, Emp_id, Amount, bian, AmountADD FROM TbTAswia")}
     finally:
@@ -108,6 +111,8 @@ class AccessExpensesImport:
         report = ExpensesReport()
         types = self._type_map(report)
         done = self.repo.done_refs(self.db)
+        renumbered = {int(t["id"]): (fix_date(t.get("d"))[0], RENUMBERED.get(clean_name(t.get("name")), GENERAL_TYPE))
+                      for t in data.get("types", [])}
         treasury = self.repo.main_treasury(self.db)
         projects = self.repo.project_codes(self.db)
         employees = self.repo.employees(self.db)
@@ -133,7 +138,9 @@ class AccessExpensesImport:
             try:
                 with self.db.atomic() as tx:
                     if order == 0:
-                        type_id = types.get(as_int(r.get("TypeEXP")), types[GENERAL_TYPE])
+                        type_no = as_int(r.get("TypeEXP"))
+                        since, now = renumbered.get(type_no, (None, None))
+                        type_id = types.get(now if since and day >= since else type_no, types[GENERAL_TYPE])
                         codes = {c.upper() for c in PROJECT_RE.findall(text)}
                         project = projects.get(codes.pop()) if len(codes) == 1 else None
                         if project is None and type_id in needs_center:     # حسابه بيطلب أمر توريد ← «مصاريف عامة»
@@ -171,9 +178,13 @@ class AccessExpensesImport:
                             kind = HOSPITALITY_TYPE if "ضياف" in text else 21
                             line = {"line_kind": "expense", "amount": str(amount), "expense_type_id": types[kind],
                                     "description": desc}
+                        lines, back = [line], money(r.get("AmountADD"))
+                        if back > 0:                                   # الباقي اللي رجع الخزينة مع نفس التسوية
+                            lines.append({"line_kind": "return", "amount": str(back), "return_kind": "treasury",
+                                          "treasury_id": treasury, "description": desc})
                         custody_ids = [c["id"] for c in self.custody.open_custodies(emp)]
                         doc = self.custody.save_settlement(None, {
-                            "settle_date": day, "employee_id": emp, "custody_ids": custody_ids, "lines": [line],
+                            "settle_date": day, "employee_id": emp, "custody_ids": custody_ids, "lines": lines,
                             "description": desc})
                         self.repo.set_ref(tx, "cash.custody_settlements", doc, ref)
                         self.custody.post_settlement(doc)

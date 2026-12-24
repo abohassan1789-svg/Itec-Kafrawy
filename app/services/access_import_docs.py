@@ -43,6 +43,7 @@ CENT = Decimal("0.01")
 Q4 = Decimal("0.0001")
 Q6 = Decimal("0.000001")
 MAIN_STORE = "رئيسى"
+ACCOUNT_CLOSE = "تقفيل حساب"        # سطر شراء بسعر سالب على الصنف ده = تسوية رصيد مورد مش خصم (``AccessAccountClose``)
 
 
 def read_access_docs(path: str) -> dict[str, list[dict[str, Any]]]:
@@ -68,8 +69,10 @@ def read_access_docs(path: str) -> dict[str, list[dict[str, Any]]]:
                 h["lines"] = lines.get(int(h["id"]), [])
             return heads
 
+        closing = {int(r[0]) for r in cur.execute("SELECT id, matrialname FROM pruduct").fetchall()
+                   if clean_name(r[1]) == ACCOUNT_CLOSE}
         lines_cols = {"quantity": "qty", "price": "unit_price", "type123": "kind"}
-        return {
+        data = {
             "purchase": docs("SELECT id, inv_date, res_id, op_type1, type123, YADNUMBER, NumberDak, notes, Raassy "
                              "FROM purchaseHead", {"res_id": "party_id", "type123": "kind", "YADNUMBER": "project",
                                                    "NumberDak": "e_invoice", "Raassy": "store"},
@@ -91,6 +94,10 @@ def read_access_docs(path: str) -> dict[str, list[dict[str, Any]]]:
                                  "SELECT id, inv_id, item_id, quantity, price, price5, type123, type124 "
                                  "FROM Sallesdata1", {**lines_cols, "price5": "cost", "type124": "bill_kind"}),
         }
+        for d in data["purchase"]:
+            for ln in d["lines"]:
+                ln["account_close"] = ln["item_id"] in closing and (ln["unit_price"] or 0) < 0
+        return data
     finally:
         conn.close()
 
@@ -270,6 +277,9 @@ class AccessDocsImport:
                 continue
             line_kind = _line_kind(kind, head, ln)
             group = line_kind if purchase_side else ""        # المبيعات ومرتجعها: النوع على السطر ← مستند واحد
+            if ln.get("account_close"):
+                traces.append(trace(ln, "account_close"))
+                continue
             if price < 0:
                 discounts[group] += money(-price * qty)
                 traces.append(trace(ln, "discount_line"))

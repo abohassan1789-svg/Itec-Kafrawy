@@ -22,7 +22,7 @@ ZERO = Decimal(0)
 VIEW = "rep.stock_valuation.view"
 REASONS = {**HOW, "kind": "نوع البضاعة مختلف", NO_COST: "جرد من غير سعر أو نوع في الأكسس ← آخر تكلفة شراء",
            "virtual": "شراء للمخزن الوهمي", "discount_line": "سطر خصم (سعر سالب) الأكسس بيعدّه بضاعة",
-           "dropped": "كمية صفر أو سالبة", "not_imported": "المستند مااتنقلش", "deleted": "صنف ممسوح من الأكسس", "uncounted": "الأكسس مابيعدّوش في الرصيد"}
+           "account_close": "«تقفيل حساب» مورد (قيد تسوية مش بضاعة)", "dropped": "كمية صفر أو سالبة", "not_imported": "المستند مااتنقلش", "deleted": "صنف ممسوح من الأكسس", "uncounted": "الأكسس مابيعدّوش في الرصيد"}
 Key = tuple[int, str | None, Decimal]
 
 
@@ -97,7 +97,7 @@ class AccessCompareService:
 
     @staticmethod
     def _reason(t: Any) -> str:
-        if t.how in (NO_COST, "virtual", "discount_line", "dropped", "not_imported", "deleted"):
+        if t.how in (NO_COST, "virtual", "discount_line", "account_close", "dropped", "not_imported", "deleted"):
             return t.how
         if not t.access[2]:
             return "uncounted"

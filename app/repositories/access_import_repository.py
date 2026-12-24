@@ -57,6 +57,26 @@ class AccessImportRepository:
             f"INSERT INTO inv.items ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))}) RETURNING id",
             [row[c] for c in cols]))
 
+    @staticmethod
+    def delete_unused_item(ex: Executor, item_id: int) -> bool:
+        """يمسح الصنف لو مفيش أي جدول بيشاور عليه (بعد مسح الحركات) — غير كده False والصنف بيفضل."""
+        refs = ex.fetch_all(
+            "SELECT c.conrelid::regclass::text AS t, a.attname AS col FROM pg_constraint c JOIN pg_attribute a "
+            "ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] WHERE c.contype = 'f' "
+            "AND c.confrelid = 'inv.items'::regclass AND array_length(c.conkey, 1) = 1")
+        if any(ex.fetch_value(f"SELECT EXISTS (SELECT 1 FROM {r['t']} WHERE \"{r['col']}\" = %s)", [item_id])
+               for r in refs):
+            return False
+        ex.execute("DELETE FROM inv.items WHERE id = %s", [item_id])
+        return True
+
+    @staticmethod
+    def update_row(ex: Executor, table: str, row_id: int, values: dict[str, Any]) -> None:
+        """تعديل سجل أساسي من ملف أكسس أحدث (``AccessRefresh``)."""
+        assert table in ("inv.items", "party.customers", "party.suppliers", "party.employees", "acc.projects")
+        ex.execute(f"UPDATE {table} SET {', '.join(f'{c} = %s' for c in values)} WHERE id = %s",
+                   [*values.values(), row_id])
+
     # ================================================================ البيانات الأساسية (0066)
     @staticmethod
     def lock_master(ex: Executor) -> None:

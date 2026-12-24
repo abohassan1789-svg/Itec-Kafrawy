@@ -36,6 +36,10 @@ class AccessCashRepository:
         return int(ex.fetch_value(f"SELECT control_account_id FROM {table} WHERE is_system ORDER BY id LIMIT 1"))
 
     @staticmethod
+    def opening_account(ex: Executor) -> int:
+        return int(ex.fetch_value("SELECT id FROM acc.accounts WHERE role_code = 'opening' ORDER BY id LIMIT 1"))
+
+    @staticmethod
     def done_refs(ex: Executor) -> set[str]:
         return {r["access_ref"] for r in ex.fetch_all(
             "SELECT access_ref FROM cash.customer_receipts WHERE access_ref IS NOT NULL UNION ALL "

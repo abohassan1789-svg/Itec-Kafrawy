@@ -87,3 +87,26 @@ def test_import_expenses_and_custody(db):
     assert custody == 0
     again = AccessExpensesImport(db).run(fake())
     assert again.expenses == 0 and again.skipped_done == 9 and again.types_created == []
+
+
+def test_renumbered_types_and_returned_change(db):
+    """ملف 2026-12-24: الأرقام 11–14 رجعت بأسامي تانية، و``AmountADD`` في التسوية = باقي رجع الخزينة."""
+    d = dt.datetime
+    row = {"Amount": 100.0, "data": "", "type12": None, "NumberEx": None}
+    AccessExpensesImport(db).run({
+        "types": [{"id": 14, "d": d(2026, 12, 13), "name": " رسوم"}, {"id": 12, "d": d(2026, 11, 2), "name": "مرتبات"},
+                  {"id": 13, "d": d(2026, 12, 9), "name": "اسم مش معروف"}],
+        "expen": [{**row, "id": 1, "d": d(2026, 1, 28), "TypeEXP": 14}, {**row, "id": 2, "d": d(2026, 12, 13), "TypeEXP": 14},
+                  {**row, "id": 3, "d": d(2026, 11, 5), "TypeEXP": 12}, {**row, "id": 4, "d": d(2026, 12, 10), "TypeEXP": 13}],
+        "Tb3hoda": [{"id": 1, "date123": d(2026, 10, 26), "Emp_id": 5, "Amount": 5000.0, "bian": "عهدة"}],
+        "TbTAswia": [{"id": 4, "date123": d(2026, 10, 26), "Emp_id": 5, "Amount": 4200.0, "bian": "انتقالات",
+                      "AmountADD": 800.0}]})
+    names = {r["access_ref"]: r["name_ar"] for r in db.fetch_all(
+        "SELECT e.access_ref, t.name_ar FROM exp.expenses e JOIN exp.expense_types t ON t.id = e.expense_type_id")}
+    assert names == {"expen:1": "أدوات مكتبية ومستلزمات كمبيوتر", "expen:2": "رسوم حكومية",
+                     "expen:3": "مرتبات وبدلات", "expen:4": "مصاريف عامة"}
+    lines = db.fetch_all("SELECT line_kind, amount FROM cash.custody_settlement_lines ORDER BY line_no")
+    assert [(r["line_kind"], r["amount"]) for r in lines] == [("expense", Decimal("4200.00")), ("return", Decimal("800.00"))]
+    treasury = db.fetch_value("SELECT sum(l.debit - l.credit) FROM acc.journal_lines l "
+                              "JOIN cash.treasuries t ON t.account_id = l.account_id")
+    assert treasury == Decimal("-4600.00")                     # 400 مصروفات + 5000 عهدة − 800 رجعت

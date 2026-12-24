@@ -12,6 +12,7 @@ import pytest
 
 from app.database import migrator
 from app.security.session import SESSION
+from app.services.access_import_cash import AccessAccountClose
 from app.services.access_import_docs import AccessDocsImport, as_int, fix_date
 from app.services.access_import_service import AccessImportService
 from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
@@ -185,3 +186,21 @@ def test_line_without_price5_stops_before_anything_is_written(db):
 def test_virtual_purchase_is_not_counted_in_real_stock(db):
     traces = AccessDocsImport(db).plan({"purchase": [buy(1, (10, 10, 100.0), store="وهمى")]})[1]
     assert [(t.access[2], t.program[2], t.how) for t in traces] == [(0, 0, "virtual")]
+
+
+def test_account_close_line_is_a_supplier_entry_not_a_discount(db):
+    """«تقفيل حساب» بسعر سالب في فاتورة شراء ← قيد: مدين المورد / دائن «أرصدة افتتاحية»، والفاتورة بأصنافها زي ما هي."""
+    doc = buy(1, (10, 2.0, 100.0))
+    only = buy(2, (11, 1.0, -500.0))
+    doc["lines"].append({**doc["lines"][0], "id": 901, "item_id": 11, "qty": 1.0, "unit_price": -5000.0})
+    doc["lines"][-1]["account_close"] = only["lines"][0]["account_close"] = True
+    data = {"purchase": [doc, only], "purchase_return": [], "sales": [], "sales_return": []}
+    AccessDocsImport(db).run(data)
+    assert db.fetch_value("SELECT string_agg(total_base::text, ',') FROM purch.purchase_invoices") == "200.00"
+    report = AccessAccountClose(db).run(data)
+    assert (report.done, report.amounts) == ({"close_supplier": 2}, {"close_supplier": Decimal("5500.00")})
+    got = {r["role_code"]: r["b"] for r in db.fetch_all(
+        "SELECT a.role_code, sum(l.debit - l.credit) AS b FROM acc.journal_lines l JOIN acc.accounts a ON a.id = l.account_id "
+        "WHERE a.role_code IN ('suppliers', 'opening') GROUP BY 1")}
+    assert got == {"suppliers": Decimal("5300.00"), "opening": Decimal("-5500.00")}
+    assert AccessAccountClose(db).run(data).skipped_done == 2

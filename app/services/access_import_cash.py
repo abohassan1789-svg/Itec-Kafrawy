@@ -26,7 +26,7 @@ from app.services.brand_service import clean_name
 
 CENT = Decimal("0.01")
 LABEL = {"receipt": "سند قبض", "payment": "سند صرف", "je_customer": "صرف لعميل (قيد)",
-         "je_supplier": "قبض من مورد (قيد)"}
+         "je_supplier": "قبض من مورد (قيد)", "close_supplier": "تقفيل حساب مورد (قيد)"}
 
 
 def read_access_cash(path: str) -> dict[str, list[dict[str, Any]]]:
@@ -253,4 +253,44 @@ class AccessCashFix:
                     self.repo.set_entry_ref(tx, eid, ref)
                     self.journal.post(eid)
                 report.add("je_supplier" if kind == "purchase" else "je_customer", abs(diff))
+        return report
+
+
+class AccessAccountClose:
+    """سطر «تقفيل حساب» السالب في فاتورة شراء = تسوية رصيد المورد (مالوش بضاعة ولا فلوس في الأكسس):
+    **قيد** بتاريخ الفاتورة: مدين المورد / دائن «أرصدة افتتاحية» ← الأرباح وتكلفة الأصناف مابتتأثرش."""
+
+    def __init__(self, db: Database | None = None, repository: AccessCashRepository | None = None) -> None:
+        from app.services.journal_service import JournalService  # noqa: PLC0415
+
+        self.db = db or get_db()
+        self.repo = repository or AccessCashRepository()
+        self.journal = JournalService(self.db)
+
+    def run(self, docs: dict[str, list[dict]]) -> CashReport:
+        report = CashReport()
+        done, suppliers = self.repo.done_refs(self.db), self.repo.access_map(self.db, "party.suppliers")
+        control, other = self.repo.control_account(self.db, "party.supplier_groups"), self.repo.opening_account(self.db)
+        for d in docs["purchase"]:
+            for ln in d["lines"]:
+                if not ln.get("account_close"):
+                    continue
+                ref = f"close:purchaseData:{ln['id']}"
+                if ref in done:
+                    report.skipped_done += 1
+                    continue
+                day, party = fix_date(d["inv_date"])[0], suppliers.get(as_int(d["party_id"]))
+                amount = money(-Decimal(str(ln["unit_price"])) * Decimal(str(ln["qty"] or 0)))
+                if day is None or party is None or amount <= 0:
+                    report.not_imported.append(f"{ref} (تاريخ / طرف / مبلغ)")
+                    continue
+                desc = f"من الأكسس — «تقفيل حساب» مورد في فاتورة شراء {d['id']}"
+                lines = [{"account_id": control, "party_id": party, "description": desc, "debit": str(amount), "credit": "0"},
+                         {"account_id": other, "description": desc, "debit": "0", "credit": str(amount)}]
+                with self.db.atomic() as tx:
+                    eid = self.journal.save_draft(None, {"entry_date": day, "description": desc, "reference": ref,
+                                                         "lines": lines})
+                    self.repo.set_entry_ref(tx, eid, ref)
+                    self.journal.post(eid)
+                report.add("close_supplier", amount)
         return report
