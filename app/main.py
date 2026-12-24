@@ -66,6 +66,14 @@ def run_app() -> int:
         app.setWindowIcon(QIcon(str(APP_ICON)))
     no_wheel.install(app)
 
+    from PySide6.QtCore import QTimer
+    from app.services.attachment_previews import cleanup
+
+    preview_cleanup = QTimer(app)
+    preview_cleanup.timeout.connect(cleanup)
+    preview_cleanup.start(3600_000)
+    QTimer.singleShot(0, cleanup)
+
     from app.ui.screens.connection_screen import ensure_connection
 
     if not ensure_connection():

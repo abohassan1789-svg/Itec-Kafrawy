@@ -17,7 +17,6 @@ from __future__ import annotations
 import hashlib
 import mimetypes
 import re
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -26,9 +25,10 @@ import psycopg
 from app.database.db import Database, get_db
 from app.repositories.fixed_asset_attachment_repository import FixedAssetAttachmentRepository
 from app.security.session import SESSION
+from app.services import attachment_previews
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
-from app.services.errors import BusinessError
+from app.services.errors import BusinessError, PermissionDenied
 from app.services.permission_service import PermissionService, guarded_output
 
 PERM = "acc.fixed_assets"
@@ -89,24 +89,28 @@ def _db_message(exc: psycopg.Error) -> BusinessError:
 class FixedAssetAttachmentService:
     def __init__(self, db: Database | None = None, repository: FixedAssetAttachmentRepository | None = None,
                  audit: AuditService | None = None, max_file_size: int = MAX_FILE_SIZE) -> None:
-        self.db = db or get_db()
+        self._owner = SESSION.identity
+        self.db = db or (repository.db if repository is not None else get_db())
         self.repository = repository or FixedAssetAttachmentRepository(self.db)
         self.audit = audit or AuditService(self.db)
         self.guard = ConcurrencyGuard(self.db)
         self.max_file_size = min(int(max_file_size), MAX_FILE_SIZE)
 
     # ---- الصلاحيات ----------------------------------------------------------------
-    @staticmethod
-    def can_view() -> bool:
-        return SESSION.can(f"{PERM}.view")
+    def _require(self, action: str = "view") -> None:
+        settings = self.repository.db.settings
+        if settings is None or settings != self.db.settings:
+            raise PermissionDenied()
+        PermissionService.require(f"{PERM}.{action}", owner=self._owner, settings=settings)
 
-    @staticmethod
-    def can_add() -> bool:
-        return SESSION.can(f"{PERM}.edit")
+    def can_view(self) -> bool:
+        return self._owner == SESSION.identity and SESSION.can(f"{PERM}.view")
 
-    @staticmethod
-    def can_delete() -> bool:
-        return SESSION.can(f"{PERM}.delete")
+    def can_add(self) -> bool:
+        return self._owner == SESSION.identity and SESSION.can(f"{PERM}.edit")
+
+    def can_delete(self) -> bool:
+        return self._owner == SESSION.identity and SESSION.can(f"{PERM}.delete")
 
     # ---- الملف ---------------------------------------------------------------------
     def validate_file(self, file_name: str, size: int) -> str:
@@ -136,7 +140,7 @@ class FixedAssetAttachmentService:
     # ---- قراية -----------------------------------------------------------------------
     def list_for_asset(self, asset_id: int) -> list[dict[str, Any]]:
         """بيانات المرفقات من غير الملفات نفسها (التبويب)."""
-        PermissionService.require(f"{PERM}.view")
+        self._require("view")
         rows = self.repository.list_for_asset(int(asset_id))
         for row in rows:
             row["category_name"] = CATEGORIES.get(row["category"], row["category"])
@@ -144,31 +148,37 @@ class FixedAssetAttachmentService:
 
     def payload(self, attachment_id: int) -> dict[str, Any]:
         """الملف نفسه (للفتح / حفظ نسخة) — لو اتمسح من جهاز تاني ← رسالة."""
-        PermissionService.require(f"{PERM}.view")
+        self._require("view")
         row = self.repository.file_payload(int(attachment_id))
         if row is None:
             raise BusinessError("المرفق ده اتمسح من جهاز تاني — دوس «تحديث».")
         return row
 
+    def _verified_payload(self, attachment_id: int) -> dict[str, Any]:
+        row = self.payload(attachment_id)
+        data, ext = row["file_data"], row["file_ext"]
+        if (ext not in ALLOWED_EXTENSIONS or not data or len(data) != row["file_size"]
+                or len(data) > MAX_FILE_SIZE or file_hash(data) != row["file_hash"]):
+            raise BusinessError("بيانات المرفق لا تطابق بصمته أو حجمه المسجل. راجع المسؤول.")
+        return row
+
     def save_copy(self, attachment_id: int, target: str | Path) -> Path:
         """«💾 حفظ نسخة»: الملف من القاعدة للمكان اللي اتختار."""
-        owner = SESSION.identity
-        row = self.payload(attachment_id)
+        row = self._verified_payload(attachment_id)
         target = Path(target)
-        with guarded_output(target, lambda: PermissionService.require(f"{PERM}.view", owner=owner)) as staged:
+        with guarded_output(target, self._require) as staged:
             staged.write_bytes(row["file_data"])
         return target
 
     def temp_copy(self, attachment_id: int) -> Path:
         """«👁 فتح»: نسخة مؤقتة على الجهاز (فولدر لوحده لكل مرفق) والشاشة بتفتحها بالبرنامج بتاعها."""
-        row = self.payload(attachment_id)
-        name = _BAD_NAME.sub("_", row["file_name"]).strip() or f"attachment.{row['file_ext']}"
-        folder = Path(tempfile.gettempdir()) / "ITEC_attachments" / f"{row['id']}_{row['file_hash'][:12]}"
-        folder.mkdir(parents=True, exist_ok=True)
-        path = folder / name
-        if not path.is_file() or path.stat().st_size != row["file_size"]:
-            path.write_bytes(row["file_data"])
-        return path
+        row = self._verified_payload(attachment_id)
+        data, ext = row["file_data"], row["file_ext"]
+        name = _BAD_NAME.sub("_", row["file_name"]).strip()
+        if (len(name) > 120 or Path(name).suffix.lower() != "." + ext
+                or re.match(r"(?i)^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *[.]", name)):
+            name = f"attachment.{ext}"
+        return attachment_previews.create(name, data, row["file_hash"], self._require)
 
     # ---- كتابة ------------------------------------------------------------------------
     def _meta(self, title: Any, category: Any, notes: Any) -> dict[str, Any]:
@@ -188,7 +198,7 @@ class FixedAssetAttachmentService:
     def add(self, asset_id: int, file: str | Path | dict[str, Any], title: Any = None, category: Any = None,
             notes: Any = None) -> int:
         """إضافة مرفق (``file`` = مسار أو ناتج ``read_file``) ← رقم المرفق."""
-        PermissionService.require(f"{PERM}.edit")
+        self._require("edit")
         info = file if isinstance(file, dict) else self.read_file(file)
         ext = self.validate_file(info["file_name"], len(info["file_data"]))
         meta = self._meta(title or Path(info["file_name"]).stem, category or suggest_category(ext), notes)
@@ -216,7 +226,7 @@ class FixedAssetAttachmentService:
     def update_meta(self, attachment_id: int, title: Any, category: Any, notes: Any = None,
                     expected_version: int | None = None) -> None:
         """تعديل العنوان والتصنيف والملاحظات (الملف نفسه ثابت)."""
-        PermissionService.require(f"{PERM}.edit")
+        self._require("edit")
         meta = self._meta(title, category, notes)
         try:
             with self.db.atomic() as tx:
@@ -233,7 +243,7 @@ class FixedAssetAttachmentService:
 
     def delete(self, attachment_id: int, expected_version: int | None = None) -> None:
         """مسح مرفق (نهائي من القاعدة) — بالإصدار اللي الشاشة شافته."""
-        PermissionService.require(f"{PERM}.delete")
+        self._require("delete")
         try:
             with self.db.atomic() as tx:
                 before = self.repository.get(int(attachment_id), ex=tx, for_update=True)

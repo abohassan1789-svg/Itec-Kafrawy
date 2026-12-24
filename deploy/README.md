@@ -68,3 +68,5 @@ python -c "from app.services.permissions_sync_service import build_permission_ro
 ```
 
 استخدم ترحيل جديد مرقّم فيه CREATE OR REPLACE FUNCTION sec.permission_catalog_pin() بنفس تعريف 0079 والبصمة الجديدة. ما تعدلش 0079 بعد تسليمه. اختبر نسخة قديمة وجديدة على نسخة تجريبية من القاعدة قبل نشر المثبّت. الصفوف المتطابقة مش بتتكتب تاني، وعداد updated بيعكس التغييرات الفعلية بس.
+
+- [جدولة نسخ السيرفر وفحصها وتجربة استرجاع معزولة](SERVER_BACKUP.md) — اختياري.

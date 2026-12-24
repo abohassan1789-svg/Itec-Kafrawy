@@ -54,21 +54,33 @@ def pg_tool(name="pg_dump"):
     raise BusinessError(f"أداة {name} غير موجودة. ثبّت أدوات PostgreSQL على جهاز النسخ.")
 
 
-def pg_environment(settings):
+# Explicit non-file prevents libpq from silently picking up a user pgpass.
+NO_PASSFILE = os.devnull if os.name == "nt" else "/dev/null/pgpass"
+
+
+def pg_environment(settings, *, isolated=False):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PG")}
+    if isolated:
+        env = {k: v for k, v in env.items() if k.upper() in {"SYSTEMROOT", "WINDIR", "TEMP", "TMP", "SYSTEMDRIVE"}}
+        env["PGPASSFILE"] = NO_PASSFILE
     env.update(PGHOST=settings.db_host, PGPORT=str(settings.db_port), PGUSER=settings.db_user,
                PGDATABASE=settings.db_name, PGPASSWORD=settings.db_password, PGSSLMODE=settings.db_sslmode,
                PGCONNECT_TIMEOUT="15", PGCLIENTENCODING="UTF8", LC_MESSAGES="C")
     return env
 
 
-def dump(settings, path):
+def dump(settings, path, *, snapshot=None):
     command = [pg_tool(), "--no-password", "--format=plain", "--encoding=UTF8", "--lock-wait-timeout=60s"]
+    if snapshot is not None:
+        command.append("--snapshot=" + snapshot)
     with path.open("xb") as handle:
-        result = subprocess.run(command, env=pg_environment(settings), stdin=subprocess.DEVNULL,
+        env = pg_environment(settings, isolated=True) if snapshot is not None else pg_environment(settings)
+        result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL,
                                 stdout=handle, stderr=subprocess.PIPE, timeout=7200,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if result.returncode:
+            if snapshot is not None:
+                raise BusinessError("فشل نسخ قاعدة السيرفر.")
             raise BusinessError(result.stderr.decode("utf8", "replace").strip() or "فشل pg_dump.")
         handle.flush()
         os.fsync(handle.fileno())
