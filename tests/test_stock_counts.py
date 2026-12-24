@@ -132,6 +132,26 @@ def deny(monkeypatch, *actions):
     monkeypatch.setattr(SESSION, "can", lambda code: code not in codes and real(code))
 
 
+def set_cell(screen, item_id, stock_kind="invoice", count=None, adjust=None, cost=None, reason=None):
+    """كتابة في خانات صف زي ما المستخدم بيكتب · ``cost`` = سعر واحد للفرق كله من كارت التوزيع."""
+    from app.ui.screens.stock_counts_screen import C_COUNT, C_DIFF, C_REASON
+
+    r = next(i for i, row in enumerate(screen.rows) if screen._key(row) == (item_id, stock_kind))
+    screen.select_row(r)
+    for column, text in ((C_COUNT, count), (C_DIFF, adjust)):
+        if text is not None:
+            screen.grid.item(r, column).setText(text)
+    if cost is not None:
+        panel = screen.split_panel
+        panel.clear_split()
+        panel.new_cost.setText(cost)
+        panel.add_cost()
+        panel.tile(Decimal(cost)).take()
+    if reason is not None:
+        combo = screen.grid.cellWidget(r, C_REASON)
+        combo.setCurrentIndex(combo.findData(reason))
+
+
 # ---- السكريبت ------------------------------------------------------------------
 def test_migration_numbering_and_permissions(env):
     db = env["db"]
@@ -157,12 +177,12 @@ def test_line_state_math():
     z = Decimal("0")
     s = line_state(direct=False, book=Decimal(10), counted=Decimal(7), layers=layer((5, 10)))
     assert (s["state"], s["diff"], s["value"], s["cost"], s["warning"]) == (
-        "short", Decimal(-3), Decimal("-15.00"), Decimal(5), "فرق أكبر من 20% من الرصيد — راجع العدّ")
+        "short", Decimal(-3), Decimal("-15.00"), Decimal(5), "الفرق أكبر من 20% من الرصيد — راجع العدّ")
     s = line_state(direct=False, book=Decimal(100), counted=Decimal(102), layers=layer((5, 100)), seen=Decimal(100))
     assert (s["state"], s["value"], s["warning"]) == ("over", Decimal("10.00"), "")
-    assert "اتغيّر" in line_state(direct=False, book=Decimal(95), counted=Decimal(95), seen=Decimal(100))["warning"]
+    assert "تغيّر" in line_state(direct=False, book=Decimal(95), counted=Decimal(95), seen=Decimal(100))["warning"]
     s = line_state(direct=False, book=z, counted=Decimal(3))
-    assert s["need_cost"] and "اكتب تكلفة" in s["error"]
+    assert s["need_cost"] and "اكتب سعر التكلفة" in s["error"]
     s = line_state(direct=False, book=z, counted=Decimal(3), typed_cost=Decimal(7))
     assert s["error"] == "" and s["value"] == Decimal("21.00")
     s = line_state(direct=False, book=z, counted=Decimal(3), known=[Decimal(8)])          # مش في المخزن وليه سعر واحد
@@ -179,7 +199,7 @@ def test_line_state_math():
 def test_line_state_split():
     two = layer((100, 6), (115, 4))
     s = line_state(direct=False, book=Decimal(10), counted=Decimal(7), layers=two)
-    assert s["need_cost"] and "2 أسعار تكلفة" in s["error"] and s["costs"] == []
+    assert s["need_cost"] and "أكثر من سعر تكلفة (2)" in s["error"] and s["costs"] == []
     s = line_state(direct=False, book=Decimal(10), counted=Decimal(7), layers=two, split=layer((100, -1), (115, -2)))
     assert s["error"] == "" and not s["need_cost"] and s["cost"] is None and s["value"] == Decimal("-330.00")
     s = line_state(direct=False, book=Decimal(10), counted=Decimal(7), layers=two, split=layer((100, -1), (115, -1)))
@@ -255,7 +275,7 @@ def test_uncounted_stays_and_zero_uncounted(env):
     assert len(saved(env, cid)) == 1
     # الجرد الشامل: اللي مااتعدّش = صفر
     review = s.review(data(env, [line(env["item"], "99")], d=D3, zero=True))
-    assert any(c[0] == "warn" and "هيتحسبوا صفر" in c[1] for c in review["checks"])
+    assert any(c[0] == "warn" and "ستُحسب صفرًا" in c[1] for c in review["checks"])
     assert review["totals"]["short_value"] == Decimal("1000.00")
     cid2 = s.save_draft(None, data(env, [line(env["item"], "99")], d=D3, zero=True), post=True)
     lines = saved(env, cid2)
@@ -269,9 +289,9 @@ def test_uncounted_stays_and_zero_uncounted(env):
 def test_surplus_without_any_cost_needs_one(env):
     s = env["service"]
     review = s.review(data(env, [line(env["item3"], "3")]))
-    assert not review["ready"] and any("اكتب تكلفة الوحدة" in c[1] for c in review["checks"] if c[0] == "no")
+    assert not review["ready"] and any("اكتب سعر التكلفة" in c[1] for c in review["checks"] if c[0] == "no")
     cid = s.save_draft(None, data(env, [line(env["item3"], "3")]))
-    with pytest.raises(BusinessError, match="اكتب تكلفة الوحدة"):
+    with pytest.raises(BusinessError, match="اكتب سعر التكلفة"):
         s.post(cid)
     assert s.get_count(cid)["status"] == "draft" and qty_at(env, it=env["item3"]) == 0
     v = saved(env, cid)[(env["item3"], "invoice")]["row_version"]
@@ -328,23 +348,23 @@ def test_split_must_equal_difference(env):
     buy(env, 2, 4, "115")
     bare = data(env, [line(env["item"], "7")])
     review = s.review(bare)
-    assert not review["ready"] and any("2 أسعار تكلفة" in c[1] for c in review["checks"] if c[0] == "no")
+    assert not review["ready"] and any("أكثر من سعر تكلفة" in c[1] for c in review["checks"] if c[0] == "no")
     cid = s.save_draft(None, bare)                                   # العدّ بيتحفظ والتوزيع بعدين
-    with pytest.raises(BusinessError, match="أسعار تكلفة"):
+    with pytest.raises(BusinessError, match="أكثر من سعر تكلفة"):
         s.post(cid)
     wrong = data(env, [line(env["item"], "7", costs=costs(("100", "-1"), ("115", "-1")))])
     assert not s.review(wrong)["ready"]
     cid = s.save_draft(None, wrong)
-    with pytest.raises(BusinessError, match="لازم يساوي الفرق"):
+    with pytest.raises(BusinessError, match="يجب أن يساوي الفرق"):
         s.post(cid)
     assert s.get_count(cid)["status"] == "draft" and layers(env) == [(100, 6), (115, 4)]
-    for bad, text in ((("", "-3"), "سعر التكلفة"), (("-5", "-3"), "بالسالب"), (("100", "س"), "مش رقم")):
+    for bad, text in ((("", "-3"), "سعر التكلفة"), (("-5", "-3"), "بالسالب"), (("100", "س"), "ليس رقمًا")):
         with pytest.raises(BusinessError, match=text):
             s.save_draft(None, data(env, [line(env["item"], "7", costs=costs(bad))]))
     # جهاز تاني باع بعد التوزيع: الفرق اتغيّر ← الترحيل يترفض والمسودة تفضل
     cid = s.save_draft(None, data(env, [line(env["item"], "7", costs=costs(("100", "-1"), ("115", "-2")))]))
     sell(env, 9, 1, d=D2, cost="100")
-    with pytest.raises(BusinessError, match="لازم يساوي الفرق"):
+    with pytest.raises(BusinessError, match="يجب أن يساوي الفرق"):
         s.post(cid)
     # القاعدة نفسها: حركات غير التوزيع
     v = saved(env, cid)[(env["item"], "invoice")]["row_version"]
@@ -373,7 +393,7 @@ def test_single_cost_is_automatic(env):
     s.unpost(cid)                                                    # التوزيع اللي اتعمل لوحده بيتمسح
     assert all(ln["costs"] == [] for ln in saved(env, cid).values())
     buy(env, 5, 5, "110", d=D1)                                      # بقى ليه سعرين ← لازم يختار
-    with pytest.raises(BusinessError, match="أسعار تكلفة"):
+    with pytest.raises(BusinessError, match="أكثر من سعر تكلفة"):
         s.post(cid)
 
 
@@ -417,12 +437,12 @@ def test_zero_count_after_typed_cost_empties_every_layer(env):
     screen = StockCountsScreen(service=s)
     screen.new_record()
     screen.date_edit.setDate(screen.date_edit.date().fromString("02/03/2026", "dd/MM/yyyy"))
-    screen.set_cell(env["item"], count="15")
-    screen.set_cell(env["item"], cost="100")
+    set_cell(screen, env["item"], count="15")
+    set_cell(screen, env["item"], cost="100")
     assert screen.grid.item(0, C_VALUE).text() == "-200.00"
-    screen.set_cell(env["item"], count="0")
+    set_cell(screen, env["item"], count="0")
     assert screen.grid.item(0, C_VALUE).text() == "-2,900.00"
-    assert screen.grid.item(0, C_COST).text() == "" and not screen.grid.item(0, C_COST).flags() & Qt.ItemIsEditable
+    assert screen.grid.item(0, C_COST).text() == "سعران" and not any(t.edit.isEnabled() for t in screen.split_panel.tiles)
     screen._refresh_review()
     assert screen._review["totals"]["short_value"] == 2900
     screen.post_count()
@@ -494,7 +514,7 @@ def test_virtual_warehouse_quantities_only(env):
     buy(env, 1, 40, None, wh=env["virtual"])
     review = s.review(data(env, [line(env["item"], "38")], wh=env["virtual"]))
     assert review["ready"] and review["entry"] is None
-    assert any("من غير قيد" in c[1] for c in review["checks"])
+    assert any("بدون قيد" in c[1] for c in review["checks"])
     cid = s.save_draft(None, data(env, [line(env["item"], "38")], wh=env["virtual"]), post=True)
     assert qty_at(env, wh=env["virtual"]) == 38 and entry(env, cid) is None
     assert db.fetch_value("SELECT count(*) FROM inv.stock_movements WHERE source_type = 'stock_adjustment' "
@@ -543,7 +563,7 @@ def test_unpost_keeps_number_and_delete_rules(env):
     rec = s.get_count(cid)
     assert rec["status"] == "draft" and rec["count_no"] == no and qty_at(env) == 10 and entry(env, cid) is None
     assert db.fetch_value("SELECT count(*) FROM inv.stock_movements WHERE source_type = 'stock_adjustment'") == 0
-    with pytest.raises(BusinessError, match="خد رقم رسمي"):
+    with pytest.raises(BusinessError, match="رقم رسمي"):
         s.delete_count(cid)
     assert s.post(cid) == no                                         # نفس الرقم
     with pytest.raises(BusinessError, match="مرحّل"):
@@ -551,7 +571,7 @@ def test_unpost_keeps_number_and_delete_rules(env):
     with pytest.raises(BusinessError, match="مرحّل"):
         s.save_draft(cid, data(env, [line(env["item"], "8")]))
     draft = s.save_draft(None, data(env, []))                        # مسودة فاضية (قبل العدّ) مسموح
-    with pytest.raises(BusinessError, match="مفيش ولا صنف"):
+    with pytest.raises(BusinessError, match="لم يُعدّ أي صنف"):
         s.post(draft)
     s.delete_count(draft, expected_version=s.get_count(draft)["row_version"])
     assert s.get_count(draft) is None
@@ -574,7 +594,7 @@ def test_line_versions_two_devices_same_count(env):
     assert s.get_count(cid)["row_version"] == head                   # الرأس مااتغيّرش
     assert {k[0]: l["counted_qty"] for k, l in saved(env, cid).items()} == {env["item"]: 98, env["item2"]: 49}
     # نفس السطر بالإصدار القديم ← تعارض
-    with pytest.raises(ConcurrentEditError, match="جهاز تاني"):
+    with pytest.raises(ConcurrentEditError, match="جهاز آخر"):
         s.save_draft(cid, data(env, [line(env["item"], "97", row_version=v1)]), expected_version=head)
     # الجهاز التاني شايف السطر فاضي وكتب عدّ تاني ← تعارض · ونفس القيمة بالظبط ← مفيش تعارض
     with pytest.raises(ConcurrentEditError):
@@ -584,7 +604,7 @@ def test_line_versions_two_devices_same_count(env):
     v2 = saved(env, cid)[(env["item2"], "invoice")]["row_version"]
     s.save_draft(cid, data(env, [line(env["item2"], "", row_version=v2)]), expected_version=head)
     assert list(saved(env, cid)) == [(env["item"], "invoice")]
-    with pytest.raises(ConcurrentEditError, match="اتمسح"):
+    with pytest.raises(ConcurrentEditError, match="حُذف"):
         s.save_draft(cid, data(env, [line(env["item2"], "47", row_version=v2)]), expected_version=head)
     # الرأس: جهاز غيّر التاريخ، والتاني بيغيّر الملاحظات بالإصدار القديم ← تعارض
     s.save_draft(cid, data(env, [], d=D3), expected_version=head)
@@ -690,7 +710,7 @@ def test_database_guards(env):
         raw_close_year(db, '2026')
     s.delete_count(draft)
     raw_close_year(db, '2026')
-    with pytest.raises(BusinessError, match="مقفولة"):
+    with pytest.raises(BusinessError, match="مقفلة"):
         s.unpost(cid)
 
 
@@ -708,8 +728,8 @@ def test_review_warnings_book_changed_and_big_diff(env):
     sell(env, 9, 5, d=D2)                                            # جهاز تاني صرف بعد ما اتعدّ
     review = s.review(data(env, [line(env["item"], "100"), line(env["item2"], "30")]), cid)
     state = review["lines"][(env["item"], "invoice")]
-    assert "الدفتري اتغيّر" in state["warning"] and state["diff"] == 5
-    assert any(c[0] == "warn" and "اتغيّر بعد ما اتعدّ" in c[1] for c in review["checks"])
+    assert "الدفتري تغيّر" in state["warning"] and state["diff"] == 5
+    assert any(c[0] == "warn" and "تغيّر رصيدها الدفتري بعد العدّ" in c[1] for c in review["checks"])
     # اتعدّ تاني (القيمة اتغيّرت) ← التنبيه القديم بيروح
     review = s.review(data(env, [line(env["item"], "95"), line(env["item2"], "30")]), cid)
     assert review["lines"][(env["item"], "invoice")]["warning"] == ""
@@ -747,7 +767,7 @@ def test_blind_user_posts_a_saved_split_without_seeing_it(env, monkeypatch):
     assert s.review(seen, cid)["ready"]
     review = s.review(seen, bare)
     problem = next(c[1] for c in review["checks"] if c[0] == "no")
-    assert "إظهار الدفتري" in problem and "أسعار تكلفة" not in problem
+    assert "إظهار الدفتري" in problem and "سعر تكلفة" not in problem
     sell(env, 9, 1, d=D2, cost="100")                                # الفرق اتغيّر بعد التوزيع
     review = s.review(seen, cid)
     assert not review["ready"] and "3" not in next(c[1] for c in review["checks"] if c[0] == "no")
@@ -837,59 +857,58 @@ def test_excel_sheet_export_and_import(env, tmp_path, monkeypatch):
     bad.save(tmp_path / "bad.xlsx")
     good, errors = s.match_sheet(s.read_sheet(tmp_path / "bad.xlsx"))
     assert len(good) == 1 and len(errors) == 5
-    assert "مش موجود" in errors[0] and "متكرر" in errors[3]
+    assert "غير موجود" in errors[0] and "مكرر" in errors[3]
     empty = Workbook()
     empty.active.append(["حاجة", "تانية"])
     empty.save(tmp_path / "empty.xlsx")
-    with pytest.raises(BusinessError, match="ناقصه عمود"):
+    with pytest.raises(BusinessError, match="ينقص الملف عمود"):
         s.read_sheet(tmp_path / "empty.xlsx")
 
 
 # ---- الشاشة ------------------------------------------------------------------
 def test_screen_count_post_unpost(env):
-    from app.ui.screens.stock_counts_screen import C_BOOK, C_COST, C_DIFF, C_NOTE, C_VALUE, StockCountsScreen
+    from app.ui.screens.stock_counts_screen import C_BOOK, C_COST, C_DIFF, C_VALUE, StockCountsScreen
 
     s = env["service"]
     buy(env, 1, 100, "10")
     buy(env, 2, 50, "20", it=env["item2"])
     screen = StockCountsScreen(service=s)
-    screen._from, screen._to = D1, D3
     screen.new_record()
     assert screen.mode == "new" and screen.warehouse.currentData() == env["main"]
     screen.date_edit.setDate(screen.date_edit.date().fromString("02/03/2026", "dd/MM/yyyy"))
     assert [r["item_id"] for r in screen.rows] == [env["item"], env["item2"]]
-    assert screen.grid.item(0, C_BOOK).text() == "100" and screen.grid.item(0, C_NOTE).text() == "مااتعدّش"
-    screen.set_cell(env["item"], count="97")
-    assert screen.grid.item(0, C_DIFF).text() == "▼ -3" and screen.grid.item(0, C_VALUE).text() == "-30.00"
-    assert screen.grid.item(0, C_COST).text() == "10.00" and screen.grid.item(0, C_NOTE).text() == "عجز"
-    assert "اتعدّ 1 من 2" in screen.total_label.text() and "عجز 1" in screen.total_label.text()
+    assert screen.grid.item(0, C_BOOK).text() == "100" and screen.info_label.text() == "لم يُعدّ بعد"
+    set_cell(screen, env["item"], count="97")
+    assert screen.grid.item(0, C_DIFF).text() == "-3" and screen.grid.item(0, C_VALUE).text() == "-30.00"
+    assert screen.grid.item(0, C_COST).text() == "10.00" and screen.info_label.text() == "عجز"
+    screen._refresh_review()
+    assert "تم عدّ 1 من 2" in screen.checks_label.text() and "فيها عجز: 1" in screen.checks_label.text()
     # صنف مش في الدفتر ومالوش أي سعر: زيادة ← لازم تكلفة
     assert screen.add_row(env["item3"], "invoice") and len(screen.rows) == 3
-    screen.set_cell(env["item3"], count="3")
-    assert "اكتب تكلفة الوحدة" in screen.grid.item(2, C_NOTE).text()
+    set_cell(screen, env["item3"], count="3")
+    assert "اكتب سعر التكلفة" in screen.info_label.text()
     screen._refresh_review()
-    assert not screen._review["ready"] and "فيه مشاكل" in screen.review_box.title()
+    assert not screen._review["ready"] and "توجد مشاكل" in screen.review_title.text()
     screen.post_count()
-    assert screen.mode == "new" and "اكتب تكلفة الوحدة" in env["shown"][-1]             # الترحيل وقف
-    screen.set_cell(env["item3"], cost="7")
-    assert screen.grid.item(2, C_VALUE).text() == "+21.00" and screen.grid.item(2, C_NOTE).text() == "زيادة"
+    assert screen.mode == "new" and "اكتب سعر التكلفة" in env["shown"][-1]             # الترحيل وقف
+    set_cell(screen, env["item3"], cost="7")
+    assert screen.grid.item(2, C_VALUE).text() == "+21.00" and screen.info_label.text() == "زيادة"
     screen.fill_matching()
-    assert screen.grid.item(1, C_NOTE).text() == "✔ مطابق"
+    assert screen.grid.item(1, C_DIFF).text() == "مطابق"
     screen._refresh_review()
-    assert screen._review["ready"] and screen.entry_table.rowCount() == 4
-    assert screen.side_stack.currentIndex() == 1                                        # وقت التعديل: المراجعة
+    assert screen._review["ready"] and screen.entry_label.text().count("<tr>") == 4
     screen.post_count()
     rec = screen.current_record
     assert screen.mode == "view" and rec["status"] == "posted" and rec["count_no"].startswith("SC-")
     assert (qty_at(env), qty_at(env, it=env["item3"])) == (97, 3)
-    assert len(screen.rows) == 3 and screen.grid.item(0, C_DIFF).text() == "▼ -3"
+    assert len(screen.rows) == 3 and screen.grid.item(0, C_DIFF).text() == "-3"
     assert screen.unpost_button.isEnabled() and not screen.edit_button.isEnabled()
-    assert screen.table.rows[0]["net_value"] == Decimal("-9.00")
+    assert s.list_counts(D1, D3)[0]["net_value"] == Decimal("-9.00")
     screen.unpost_count()
     assert screen.current_record["status"] == "draft" and qty_at(env) == 100
     # تعديل سطر واحد وحفظ: السطر ده بس اللي بيتبعت
     screen.edit_record()
-    screen.set_cell(env["item"], count="99")
+    set_cell(screen, env["item"], count="99")
     payload = screen.collect()
     assert [l["item_id"] for l in payload["lines"]] == [env["item"]]
     screen.save()
@@ -904,14 +923,13 @@ def test_screen_direct_adjustment_and_blind(env, monkeypatch, tmp_path):
     s = env["service"]
     buy(env, 1, 10, "10")
     screen = StockCountsScreen(service=s)
-    screen._from, screen._to = D1, D3
     screen.new_record()
     screen.date_edit.setDate(screen.date_edit.date().fromString("02/03/2026", "dd/MM/yyyy"))
     screen.type_combo.setCurrentIndex(screen.type_combo.findData("direct"))
     assert screen._direct_grid and screen.rows == [] and not screen.grid.isColumnHidden(C_REASON)
     assert not screen.zero_check.isVisible() or not screen.zero_check.isVisibleTo(screen)
     assert screen.add_row(env["item"], "invoice")
-    screen.set_cell(env["item"], adjust="-4", reason="broken")
+    set_cell(screen, env["item"], adjust="-4", reason="broken")
     assert screen.grid.item(0, C_COUNT).text() == "6" and screen.grid.item(0, C_BOOK).text() == "10"
     screen.post_count()
     assert screen.current_record["status"] == "posted" and qty_at(env) == 6
@@ -923,7 +941,9 @@ def test_screen_direct_adjustment_and_blind(env, monkeypatch, tmp_path):
     screen.date_edit.setDate(screen.date_edit.date().fromString("03/03/2026", "dd/MM/yyyy"))
     screen.blind_check.setChecked(True)
     assert screen.grid.isColumnHidden(C_BOOK) and screen.grid.isColumnHidden(C_DIFF)
-    assert screen.total_label.text() == "اتعدّ 0 من 1" and screen.side_stack.currentIndex() == 0
+    assert not screen.cards.isVisibleTo(screen)
+    screen._refresh_review()
+    assert "تم عدّ 0 من 1" in screen.checks_label.text()
     path = str(tmp_path / "count.xlsx")
     screen.export_excel(path)
     from openpyxl import load_workbook
@@ -933,9 +953,9 @@ def test_screen_direct_adjustment_and_blind(env, monkeypatch, tmp_path):
     wb.worksheets[0].cell(2, 5).value = 5
     wb.save(path)
     screen.import_excel(path)
-    assert screen.grid.item(0, C_COUNT).text() == "5" and "اتعدّ 1 من 1" in screen.total_label.text()
+    assert screen.grid.item(0, C_COUNT).text() == "5"
     screen.blind_check.setChecked(False)
-    assert not screen.grid.isColumnHidden(C_BOOK) and screen.grid.item(0, C_DIFF).text() == "▼ -1"
+    assert not screen.grid.isColumnHidden(C_BOOK) and screen.grid.item(0, C_DIFF).text() == "-1"
     screen.save()
     assert screen.mode == "view" and screen.current_record["status"] == "draft"
     screen.close()
@@ -950,8 +970,8 @@ def test_screen_direct_adjustment_and_blind(env, monkeypatch, tmp_path):
 
 
 def test_screen_keeps_split_and_drops_it_when_count_changes(env):
-    """قبل نافذة التوزيع (المرحلة 8): المسودة الموزّعة بتتعرض وتتحفظ زي ما هي، وتغيير الفعلي بيلغي توزيعها."""
-    from app.ui.screens.stock_counts_screen import C_NOTE, C_VALUE, StockCountsScreen
+    """المسودة الموزّعة بتتعرض وتتحفظ زي ما هي، وتغيير الفعلي بيلغي توزيعها."""
+    from app.ui.screens.stock_counts_screen import C_VALUE, StockCountsScreen
 
     s = env["service"]
     buy(env, 1, 6, "100")
@@ -960,17 +980,17 @@ def test_screen_keeps_split_and_drops_it_when_count_changes(env):
     screen = StockCountsScreen(service=s)
     screen.load(cid)
     screen.edit_record()
-    assert screen.grid.item(0, C_VALUE).text() == "-330.00" and screen.grid.item(0, C_NOTE).text() == "⚠ فرق أكبر من 20% من الرصيد — راجع العدّ"
+    assert screen.grid.item(0, C_VALUE).text() == "-330.00" and screen.info_label.text() == "⚠ الفرق أكبر من 20% من الرصيد — راجع العدّ"
     screen._refresh_review()
     assert screen._review["ready"]
     screen.description.setText("راجعته")
     screen.save()
     assert len(saved(env, cid)[(env["item"], "invoice")]["costs"]) == 2
     screen.edit_record()
-    screen.set_cell(env["item"], count="6")
+    set_cell(screen, env["item"], count="6")
     screen._reload_sheet(keep=True)                                  # تاريخ أو مخزن اتغيّر: التوزيع الملغي مايرجعش
-    assert "أسعار تكلفة" in screen.grid.item(0, C_NOTE).text()
-    screen.set_cell(env["item"], cost="100")                         # سعر واحد للفرق كله
+    assert "أكثر من سعر تكلفة" in screen.info_label.text()
+    set_cell(screen, env["item"], cost="100")                         # سعر واحد للفرق كله
     assert screen.grid.item(0, C_VALUE).text() == "-400.00"
     screen.save()
     rec = saved(env, cid)[(env["item"], "invoice")]

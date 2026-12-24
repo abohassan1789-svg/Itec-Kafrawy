@@ -24,7 +24,6 @@
 from __future__ import annotations
 
 import datetime as dt
-from html import escape
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
@@ -35,7 +34,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QScrollArea,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -51,20 +49,18 @@ from app.ui.common.data_table import default_format
 from app.ui.common.document_style import QSS as INVOICE_QSS
 from app.ui.common.document_style import _cell, _date_edit, _dec, _pydate, _qdate, money, num
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.review_card import MARKS, ReviewCardMixin
 from app.ui.dialogs.document_search_dialog import DocumentSearchDialog
-from app.ui.screens.journal_entries_screen import BADGE, STATUS_BADGES, ltr
-from app.ui.screens.vouchers_screen import BAD, MUTED, OK_COLOR
+from app.ui.screens.journal_entries_screen import BADGE, ltr
+from app.ui.screens.vouchers_screen import BAD, OK_COLOR
 
 QSS = cost_qss(INVOICE_QSS.replace("purchaseInvoiceScreen", "transferScreen"))
 # أعمدة جدول الأصناف
 C_CODE, C_ITEM, C_UNIT, C_QTY, C_COST, C_VALUE, C_FROM, C_TO = range(8)
 LINE_HEADERS = ["رقم الصنف", "الصنف", "الوحدة", "الكمية", "سعر التكلفة", "القيمة", "رصيد «من»", "رصيد «إلى»"]
-SIDE_WIDTH = 320
-# علامات لوحة المراجعة بترتيب ظهورها: (الرمز، اللون)
-MARKS = {"no": ("✖", BAD), "warn": ("⚠", "#B45309"), "ok": ("✔", OK_COLOR), "info": ("ℹ", "#2563EB")}
 
 
-class StockTransfersScreen(CostEntryMixin, BaseScreen):
+class StockTransfersScreen(ReviewCardMixin, CostEntryMixin, BaseScreen):
     MODULE = "inv"
     TARGET = "stock_transfers"
     TITLE = "التحويل بين المخازن"
@@ -78,6 +74,7 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
     MERGE_KEYS = ("item_id", "unit_id", "layer_cost")
     PICK_COST_TEXT = "اختر سعر التكلفة الذي تنتقل به البضاعة"
     OVER_HINT = "التحويل بأكثر من الرصيد يحتاج إلى صلاحية «من غير رصيد»."
+    LOCKED_YEAR_NOTE = "لا يمكن تعديل التحويل ولا إلغاء ترحيله."
     COSTLESS_NOTE = "بين مخزنين وهميين: تنتقل الكميات فقط بدون سعر تكلفة."
 
     def __init__(self, service: StockTransferService | None = None, parent: QWidget | None = None) -> None:
@@ -158,45 +155,6 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         head.addWidget(self.lines_hint)
         layout.addWidget(self._make_lines_table(LINE_HEADERS), 1)
         self.lines_table.setColumnHidden(C_CODE, True)
-        return card
-
-    def _build_review(self) -> QFrame:
-        """الشمال: الشروط والقيد (بيتسحبوا لو طوال) وإجمالي القيمة."""
-        card, layout, _head = self._card("المراجعة")
-        card.setFixedWidth(SIDE_WIDTH)
-        self.review_title = card.findChild(QLabel, "sectionTitle")
-        self.checks_label, self.entry_label = QLabel(""), QLabel("")
-        body = QWidget()
-        column = QVBoxLayout(body)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(10)
-        self.entry_title = QLabel("")
-        self.entry_title.setObjectName("sectionTitle")
-        for label in (self.checks_label, self.entry_label):
-            label.setTextFormat(Qt.RichText)
-            label.setWordWrap(True)
-            label.setStyleSheet("font-size:12px;")
-        for label in (self.checks_label, self.entry_title, self.entry_label):
-            column.addWidget(label)
-        column.addStretch(1)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background:transparent; }")
-        scroll.setWidget(body)
-        layout.addWidget(scroll, 1)
-        self.value_box = QFrame()
-        self.value_box.setObjectName("netBox")
-        total = QHBoxLayout(self.value_box)
-        total.setContentsMargins(12, 6, 12, 6)
-        caption = QLabel("إجمالي القيمة")
-        caption.setObjectName("netLabel")
-        self.total_label = QLabel("")
-        self.total_label.setObjectName("netValue")
-        total.addWidget(caption, 1)
-        total.addWidget(self.total_label)
-        layout.addWidget(self.value_box)
         return card
 
     def _build_add_card(self) -> QFrame:
@@ -559,31 +517,8 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
 
     def _clear_review(self) -> None:
         self._review = None
-        self.review_title.setText("المراجعة")
-        for label in (self.checks_label, self.entry_title, self.entry_label, self.total_label):
-            label.clear()
+        self._clear_review_card()
         self._show_lines()
-
-    def _show_review(self, review: dict[str, Any], posted: bool) -> None:
-        title, color = ("✔ مرحّل", OK_COLOR) if posted else ("✔ جاهز للترحيل", OK_COLOR) if review["ready"] \
-            else ("✖ المراجعة — توجد مشاكل", BAD)
-        self.review_title.setText(title)
-        self.review_title.setStyleSheet(f"color:{color};")
-        self.checks_label.setText("".join(self._mark_html(state, text) for state, text in sorted(review["checks"], key=lambda c: tuple(MARKS).index(c[0]))))
-        value = review.get("value")
-        self.total_label.setText("" if value is None else money(value))
-        self.entry_title.setText("📒 القيد المرحّل" if posted else "📒 القيد عند الترحيل")
-        state, note = review.get("entry_note") or ("info", "")
-        rows = "".join(f"<tr><td align='left'>{money(row['debit'] or row['credit'])}</td>"      # Qt بيرسم أول خانة شمال
-                       f"<td align='right'>{'من' if row['debit'] else 'إلى'} ح/ {escape(row['account_code'])} "
-                       f"{escape(row['account_name'])}</td></tr>" for row in review.get("entry") or [])
-        self.entry_label.setText((self._mark_html(state, note) if note else "") +
-                                 (f"<table width='100%' cellspacing='4'>{rows}</table>" if rows else ""))
-
-    @staticmethod
-    def _mark_html(state: str, text: str) -> str:
-        return (f"<div style='margin:3px 0'><b style='color:{MARKS[state][1]}'>\u200f{MARKS[state][0]}</b>&nbsp; "
-                f"{escape(text)}</div>")
 
     def _show_hint(self) -> None:
         self.lines_hint.setText(f"عدد السطور: {len(self._lines)}" + (
@@ -737,26 +672,6 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         return []
 
     # ---- البيانات ----------------------------------------------------------
-    def _show_status(self, record: dict | None) -> None:
-        if not record:
-            self.status_label.setText("جديد")
-            self.status_label.setStyleSheet(BADGE.format(bg="#EFF6FF", fg="#1D4ED8", bd="#BFDBFE"))
-            self.year_note.hide()
-            return
-        text, bg, fg, bd = STATUS_BADGES[record["status"]]
-        self.status_label.setText(text)
-        self.status_label.setStyleSheet(BADGE.format(bg=bg, fg=fg, bd=bd))
-        note = ""
-        if record.get("year_status") == "closed":
-            note = f"🔒 السنة المالية {record['year_code']} مقفلة — لا يمكن تعديل التحويل ولا إلغاء ترحيله."
-        elif record["status"] == "posted" and record.get("posted_by_name"):
-            when = record["posted_at"].astimezone().strftime("%d/%m/%Y %H:%M") if record.get("posted_at") else ""
-            note = f"✔ رحّله {ltr(record['posted_by_name'])} — {ltr(when)}"
-        self.year_note.setText(note)
-        self.year_note.setStyleSheet(f"color:{'#5B21B6' if record.get('year_status') == 'closed' else MUTED}; "
-                                     "font-weight:800;")
-        self.year_note.setVisible(bool(note))
-
     def fetch_record(self, record_id: Any) -> dict | None:
         return self.service.get_transfer(int(record_id))
 

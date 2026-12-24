@@ -14,6 +14,7 @@ from datetime import date
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.fiscal_years import years_span
 from app.repositories.item_locks import lock_items, lock_saved_items
 from app.repositories.versioning import version_clause
 
@@ -95,9 +96,7 @@ class StockTransferRepository:
         return {int(r["id"]): r for r in rows}
 
     def years_span(self, ex: Executor | None = None) -> tuple[date, date]:
-        row = self._x(ex).fetch_one("SELECT coalesce(min(start_date), current_date) AS first, "
-                                    "coalesce(max(end_date), current_date) AS last FROM core.fiscal_years")
-        return row["first"], row["last"]
+        return years_span(self._x(ex))
 
     def year_of(self, day: date, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(

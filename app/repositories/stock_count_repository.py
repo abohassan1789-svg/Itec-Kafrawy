@@ -18,6 +18,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.fiscal_years import years_span
 from app.repositories.versioning import version_clause
 
 TABLE = "inv.stock_counts"
@@ -78,7 +79,8 @@ class StockCountRepository:
     def item_choices(self, ex: Executor | None = None) -> list[dict]:
         """الأصناف اللي ليها مخزون (مش خدمية)."""
         return self._x(ex).fetch_all(
-            "SELECT i.id, i.code, i.name, i.is_active FROM inv.items i WHERE NOT i.is_service ORDER BY i.seq")
+            "SELECT i.id, i.code, i.name, i.is_active, u.name_ar AS unit_name FROM inv.items i "
+            "JOIN inv.units u ON u.id = i.unit_id WHERE NOT i.is_service ORDER BY i.seq")
 
     def items(self, item_ids: list[int], ex: Executor | None = None) -> dict[int, dict]:
         if not item_ids:
@@ -98,6 +100,9 @@ class StockCountRepository:
     def warehouse(self, warehouse_id: int, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(
             "SELECT id, code, name_ar, is_virtual, is_active FROM inv.warehouses WHERE id = %s", [warehouse_id])
+
+    def years_span(self, ex: Executor | None = None) -> tuple[date, date]:
+        return years_span(self._x(ex))
 
     def year_of(self, day: date, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(

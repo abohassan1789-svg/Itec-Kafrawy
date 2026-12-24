@@ -16,8 +16,9 @@
   الحركات: الزيادة مدين المخزون / دائن «تسوية جرد المخزون» والعجز العكس. **المخزن الوهمي كميات بس من غير قيد.**
 * الرصيد هيبقى بالسالب (جرد بتاريخ قديم واتصرف بعده) ← **ممنوع إلا بصلاحية «من غير رصيد»** للشاشة دي.
 * **«إلغاء الترحيل»** بالصلاحية في السنة المفتوحة: الحركات والقيد بيتمسحوا والجرد يرجع مسودة **برقمه**.
-* **«إظهار الدفتري»** (صلاحية): اللي مالوش الصلاحية بيعدّ «أعمى» — الخدمة مابترجّعلوش الدفتري ولا أسعار التكلفة،
-  والتوزيع المحفوظ بيفضل زي ما هو طول ما الكمية مااتغيّرتش.
+* **«إظهار الدفتري»** (صلاحية): اللي مالوش الصلاحية بيعدّ «أعمى» — الخدمة مابترجّعلوش الدفتري ولا أسعار التكلفة ·
+  واللي معاه وبيعرض أو بيرحّل بس بيشوف الكميات، وسعر التكلفة والقيمة والقيد بشرط باقي المستندات (``CostAccess``).
+  اللي مايشوفش السعر، التوزيع المحفوظ بيفضل زي ما هو طول ما الكمية مااتغيّرتش.
 * كل حاجة في ``sec.audit_log`` (الرأس + السطور اللي اتغيّرت).
 """
 
@@ -35,6 +36,7 @@ from app.repositories.stock_count_repository import FIELDS, LINES, STATUSES, STO
 from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
+from app.services.cost_access import CostAccess
 from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.permission_service import PermissionService, guarded_output
 from app.services.posting_service import PostingLine, PostingService
@@ -49,11 +51,10 @@ MAX_COST = Decimal("999999999999")
 MAX_LINES = 20000
 MAX_IMPORT = 20000
 BIG_DIFF = Decimal("0.2")            # فرق أكبر من 20% من الرصيد ← تنبيه
-NEGATIVE_CHECK_LIMIT = 60            # أكتر من كده المعاينة مابتسألش عن «المتاح» سطر سطر (الترحيل بيتأكد)
 DOC_TYPE = STOCK_DOC                 # القيد (acc.posting_doc_types) ودفتر المخزون (inv.stock_doc_types)
 ENTITY, ENTITY_LABEL = "inv.stock_counts", "جرد وتسوية مخزون"
 PERM = "inv.stock_counts"
-BLIND_ERROR = "توزيع الفرق على أسعار التكلفة محتاج حد معاه صلاحية «إظهار الدفتري»"
+BLIND_ERROR = "توزيع الفرق على أسعار التكلفة يحتاج إلى مستخدم له صلاحية «إظهار الدفتري»"
 COUNT_TYPES: dict[str, str] = {"periodic": "دوري", "annual": "سنوي", "partial": "جزئي", "direct": "تسوية مباشرة"}
 REASONS: dict[str, str] = {"damaged": "تالف", "broken": "كسر", "samples": "عينات", "count_diff": "فرق عد",
                            "expired": "منتهي الصلاحية"}
@@ -72,9 +73,9 @@ def fmt(amount: Decimal) -> str:
     return f"{amount:,.2f}"
 
 
-def _db_message(exc: psycopg.Error) -> BusinessError:
-    diag = getattr(exc, "diag", None)
-    return BusinessError((diag.message_primary if diag else None) or str(exc))
+def _plain(qty: Decimal) -> str:
+    """كمية جوه جملة عربي (من غير العلامة دي «-5» بتبان «5-»)."""
+    return f"\u200e{fmt_qty(qty)}"
 
 
 def _number(value: Any, label: str) -> Decimal | None:
@@ -88,11 +89,11 @@ def _number(value: Any, label: str) -> Decimal | None:
         try:
             number = Decimal(text)
         except InvalidOperation:
-            raise BusinessError(f"«{label}»: «{value}» مش رقم.") from None
+            raise BusinessError(f"«{label}»: «{value}» ليس رقمًا.") from None
     if not number.is_finite():
-        raise BusinessError(f"«{label}»: «{value}» مش رقم.")
+        raise BusinessError(f"«{label}»: «{value}» ليس رقمًا.")
     if number != number.quantize(QTY_STEP):
-        raise BusinessError(f"«{label}»: فيه كسور أكتر من 6 أرقام.")
+        raise BusinessError(f"«{label}»: الكسور أكثر من 6 أرقام.")
     return number
 
 
@@ -102,7 +103,7 @@ def parse_counted(value: Any, label: str = "الفعلي") -> Decimal | None:
     if qty is None:
         return None
     if qty < 0:
-        raise BusinessError(f"«{label}»: الفعلي مايبقاش بالسالب.")
+        raise BusinessError(f"«{label}»: لا يمكن أن يكون الفعلي بالسالب.")
     if qty > MAX_QTY:
         raise BusinessError(f"«{label}»: الكمية أكبر من المسموح.")
     return qty
@@ -123,7 +124,7 @@ def parse_cost(value: Any, label: str = "التكلفة") -> Decimal | None:
     if cost is None:
         return None
     if cost < 0:
-        raise BusinessError(f"«{label}»: التكلفة مينفعش تبقى بالسالب.")
+        raise BusinessError(f"«{label}»: لا يمكن أن تكون التكلفة بالسالب.")
     if cost > MAX_COST:
         raise BusinessError(f"«{label}»: التكلفة أكبر من المسموح.")
     return cost
@@ -174,8 +175,8 @@ def line_state(*, direct: bool, book: Decimal, counted: Decimal | None = None, a
             pairs = [(c["cost"], c["qty"]) for c in split]
             total = sum((q for _c, q in pairs), ZERO)
             if total != diff:
-                out["error"] = (f"مجموع التوزيع على أسعار التكلفة ({fmt_qty(total)}) لازم يساوي الفرق "
-                                f"({fmt_qty(diff)})")
+                out["error"] = (f"مجموع التوزيع على أسعار التكلفة ({_plain(total)}) يجب أن يساوي الفرق "
+                                f"({_plain(diff)})")
         else:
             pairs = _distribute(diff, out["after"], layers, known)
             out["need_cost"] = pairs is None
@@ -184,17 +185,17 @@ def line_state(*, direct: bool, book: Decimal, counted: Decimal | None = None, a
                 pairs = [(typed_cost, diff)]
             if pairs is None:
                 options = len(layers) or len(known)
-                out["error"] = (f"الصنف ليه {options} أسعار تكلفة — اختر سعر الفرق أو وزّعه عليها" if options else
-                                f"{'زيادة' if diff > 0 else 'عجز'} لصنف مالوش سعر تكلفة — اكتب تكلفة الوحدة")
+                out["error"] = (f"للصنف أكثر من سعر تكلفة ({options}) — وزّع الفرق عليها" if options else
+                                f"{'زيادة' if diff > 0 else 'عجز'} لصنف بلا سعر تكلفة — اكتب سعر التكلفة")
         out["costs"] = [{"cost": c, "qty": q, "value": (q * c).quantize(CENT, rounding=ROUND_HALF_UP)}
                         for c, q in pairs or []]
         out["cost"] = out["costs"][0]["cost"] if len(out["costs"]) == 1 else None
         out["value"] = sum((c["value"] for c in out["costs"]), ZERO)
     if not out["auto"] and not direct:
         if seen is not None and seen != book:
-            out["warning"] = f"الدفتري اتغيّر بعد ما اتعدّ (كان {fmt_qty(seen)} بقى {fmt_qty(book)}) — راجع العدّ"
+            out["warning"] = f"الدفتري تغيّر بعد العدّ (كان {_plain(seen)} وأصبح {_plain(book)}) — راجع العدّ"
         elif diff and book > 0 and abs(diff) > book * BIG_DIFF:
-            out["warning"] = "فرق أكبر من 20% من الرصيد — راجع العدّ"
+            out["warning"] = "الفرق أكبر من 20% من الرصيد — راجع العدّ"
     return out
 
 
@@ -207,7 +208,9 @@ def _key(text: Any) -> str:
     return " ".join(str(text if text is not None else "").split()).lower()
 
 
-class StockCountService:
+class StockCountService(CostAccess):
+    PERM = PERM
+
     def __init__(self, db: Database | None = None, repository: StockCountRepository | None = None,
                  ledger: StockLedgerService | None = None, audit: AuditService | None = None,
                  posting: PostingService | None = None) -> None:
@@ -223,6 +226,16 @@ class StockCountService:
         """المستخدم يشوف الرصيد الدفتري والفروق؟ (من غيرها = جرد أعمى)."""
         return SESSION.can(f"{PERM}.show_book")
 
+    @classmethod
+    def can_see_cost_price(cls) -> bool:
+        """سعر التكلفة هنا بيبيّن الدفتري ← «إظهار الدفتري» الأول، وبعدها نفس شرط باقي المستندات."""
+        return cls.can_show_book() and super().can_see_cost_price()
+
+    def search_period(self) -> tuple[dt.date, dt.date]:
+        """كل السنين المالية — «🔍 بحث» بيفتح على الجرود كلها."""
+        PermissionService.require(f"{PERM}.view")
+        return self.repository.years_span()
+
     # ---- قراية -------------------------------------------------------------
     def list_counts(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                     keyword: str = "", page: int = 1, page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
@@ -231,7 +244,7 @@ class StockCountService:
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         rows = self.repository.list_counts(date_from, date_to, status, keyword.strip(), limit=page_size,
                                            offset=offset)
-        if not self.can_show_book():
+        if not self.can_see_cost_price():
             for row in rows:
                 row["net_value"] = None
         return rows
@@ -261,7 +274,7 @@ class StockCountService:
         PermissionService.require(f"{PERM}.view")
         rec = self.repository.get_count(int(count_id)) if count_id else None
         saved = self.repository.lines(int(count_id)) if count_id else []
-        show = self.can_show_book()
+        show = self._shown()
         if rec is not None and rec["status"] == "posted":
             moves = self._posted_costs(int(count_id))
             return [self._row(line, line, None, (), show, posted={
@@ -294,6 +307,11 @@ class StockCountService:
         """أسعار الأصناف اللي مالهاش رصيد في المخزن (سعر الزيادة بيتاخد منها لو واحد بس)."""
         return self.ledger.layer_repository.known_costs([k[0] for k in keys if k not in book], ex=ex)
 
+    @classmethod
+    def _shown(cls) -> tuple[bool, bool]:
+        """(الدفتري، سعر التكلفة) — المستخدم يشوف إيه."""
+        return cls.can_show_book(), cls.can_see_cost_price()
+
     @staticmethod
     def _sum_costs(moves: list[dict[str, Any]]) -> dict[str, Any]:
         costs = [{"cost": m["unit_cost"], "qty": m["qty"], "value": Decimal(m["value"])} for m in moves
@@ -309,26 +327,27 @@ class StockCountService:
         return {key: self._sum_costs(rows) for key, rows in moves.items()}
 
     @staticmethod
-    def _row(base: dict[str, Any], line: dict[str, Any] | None, layers: Any, known: Sequence[Decimal], show: bool,
-             posted: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _row(base: dict[str, Any], line: dict[str, Any] | None, layers: Any, known: Sequence[Decimal],
+             shown: tuple[bool, bool], posted: dict[str, Any] | None = None) -> dict[str, Any]:
         line = line or {}
+        show, cost = shown
         book = posted["book_qty"] if posted is not None else book_of(layers)
         row = {"item_id": int(base["item_id"]), "stock_kind": base["stock_kind"], "item_code": base["item_code"],
                "item_name": base["item_name"], "item_active": base.get("item_active", True),
                "unit_name": base.get("unit_name") or "", "category_name": base.get("category_name") or "",
                "book_qty": Decimal(book or 0) if show else None,
-               "layers": layers if show and posted is None else None, "known_costs": known if show else (),
-               "costs": [{"cost": c["cost"], "qty": c["qty"]} for c in (line.get("costs") or [] if show else [])],
+               "layers": layers if cost and posted is None else None, "known_costs": known if cost else (),
+               "costs": [{"cost": c["cost"], "qty": c["qty"]} for c in (line.get("costs") or [] if cost else [])],
                "line_id": line.get("id"), "row_version": line.get("row_version"),
                "counted_qty": line.get("counted_qty"), "adjust_qty": line.get("adjust_qty"),
-               "reason": line.get("reason"), "unit_cost": line.get("unit_cost"),
+               "reason": line.get("reason"), "unit_cost": line.get("unit_cost") if cost else None,
                "seen_book_qty": line.get("seen_book_qty") if show else None,
                "auto_zero": bool(line.get("auto_zero")), "posted": posted is not None}
         if posted is not None:
             row["diff_qty"] = posted["diff_qty"] if show else None
-            row["costs"] = posted["costs"] if show else []
-            row["cost"] = posted["cost"] if show else None
-            row["value"] = posted["value"] if show else None
+            row["costs"] = posted["costs"] if cost else []
+            row["cost"] = posted["cost"] if cost else None
+            row["value"] = posted["value"] if cost else None
         return row
 
     def item_state(self, item_id: int, stock_kind: str, warehouse_id: int, count_date: dt.date) -> dict[str, Any]:
@@ -348,22 +367,23 @@ class StockCountService:
                     book: dict[tuple[int, str], list[dict[str, Any]]], known: dict[int, list[Decimal]]) -> dict[str, Any]:
         item = items.get(item_id)
         if item is None:
-            raise BusinessError("الصنف مش موجود (ممكن يكون اتمسح).")
+            raise BusinessError("الصنف غير موجود (ربما حُذف).")
         if item["is_service"]:
-            raise BusinessError(f"الصنف {item['code']} «{item['name']}» خدمي — مالوش رصيد يتجرد.")
+            raise BusinessError(f"الصنف {item['code']} «{item['name']}» خدمي — لا رصيد له يُجرد.")
         if stock_kind not in KINDS:
-            raise BusinessError("نوع المخزون لازم «فاتورة» أو «بيان».")
+            raise BusinessError("نوع البضاعة إما «فاتورة» أو «بيان».")
         key = (item_id, stock_kind)
         base = {"item_id": item_id, "stock_kind": stock_kind, "item_code": item["code"],
                 "item_name": item["name"], "item_active": item["is_active"], "unit_name": item["unit_name"],
                 "category_name": item["category_name"]}
         layers = book.get(key, [])
-        return self._row(base, None, layers, () if layers else known.get(item_id, ()), self.can_show_book())
+        return self._row(base, None, layers, () if layers else known.get(item_id, ()), self._shown())
 
     def cost_choices(self, item_id: int, stock_kind: str, warehouse_id: int, count_date: dt.date) -> list[dict[str, Any]]:
         """أسعار التكلفة اللي الفرق ممكن يتوزّع عليها ``[{"cost", "qty"}]``: رصيد كل سعر في المخزن آخر يوم الجرد (ومنه
         السالب عشان يتقفل)، وباقي أسعار الصنف برصيد صفر — للي بيشوف الدفتري بس."""
         PermissionService.require(f"{PERM}.view", f"{PERM}.show_book")
+        PermissionService.require_any(f"{PERM}.view", self.SHOW_COST, f"{PERM}.create", f"{PERM}.edit")
         rows = self.repository.book_layers(int(warehouse_id), count_date, [int(item_id)]).get((int(item_id), stock_kind), [])
         have = {r["cost"] for r in rows}
         rest = self.ledger.layer_repository.known_costs([int(item_id)]).get(int(item_id), [])
@@ -382,13 +402,13 @@ class StockCountService:
             raise BusinessError("تاريخ الجرد مطلوب.")
         warehouse_id = self._id(data.get("warehouse_id"))
         if warehouse_id is None:
-            raise BusinessError("اختار المخزن.")
+            raise BusinessError("اختر المخزن.")
         count_type = data.get("count_type") or "periodic"
         if count_type not in COUNT_TYPES:
-            raise BusinessError("نوع الجرد لازم دوري أو سنوي أو جزئي أو تسوية مباشرة.")
+            raise BusinessError("نوع الجرد: دوري أو سنوي أو جزئي أو تسوية مباشرة.")
         description = " ".join(str(data.get("description") or "").split()) or None
         if description and len(description) > 500:
-            raise BusinessError("«الملاحظات» أطول من المسموح (500 حرف).")
+            raise BusinessError("الملاحظات أطول من المسموح (500 حرف).")
         return {"count_date": count_date, "warehouse_id": warehouse_id, "count_type": count_type,
                 "zero_uncounted": bool(data.get("zero_uncounted")) and count_type != "direct",
                 "description": description}
@@ -398,10 +418,10 @@ class StockCountService:
         item_id = self._id(raw.get("item_id"))
         label = raw.get("label") or f"سطر {n}"
         if item_id is None:
-            raise BusinessError(f"{label}: اختار الصنف.")
+            raise BusinessError(f"{label}: اختر الصنف.")
         kind = str(raw.get("stock_kind") or "invoice")
         if kind not in KINDS:
-            raise BusinessError(f"{label}: النوع لازم «فاتورة» أو «بيان».")
+            raise BusinessError(f"{label}: النوع إما «فاتورة» أو «بيان».")
         out: dict[str, Any] = {"item_id": item_id, "stock_kind": kind, "label": label, "counted_qty": None,
                                "adjust_qty": None, "reason": None,
                                "unit_cost": parse_cost(raw.get("unit_cost"), f"تكلفة {label}"),
@@ -412,7 +432,7 @@ class StockCountService:
             if out["adjust_qty"] is not None:
                 reason = raw.get("reason") or ""
                 if reason not in REASONS:
-                    raise BusinessError(f"{label}: اختار سبب التسوية.")
+                    raise BusinessError(f"{label}: اختر سبب التسوية.")
                 out["reason"] = reason
         else:
             out["counted_qty"] = parse_counted(raw.get("counted_qty"), f"فعلي {label}")
@@ -438,7 +458,7 @@ class StockCountService:
     def _lines(self, raw: list[dict[str, Any]], direct: bool, *, strict: bool = True) -> list[dict[str, Any]]:
         rows = list(raw or [])
         if len(rows) > MAX_LINES:
-            raise BusinessError(f"الجرد الواحد لحد {MAX_LINES:,} سطر.")
+            raise BusinessError(f"الحد الأقصى للجرد الواحد {MAX_LINES:,} سطر.")
         out: list[dict[str, Any]] = []
         seen: set[tuple[int, str]] = set()
         for n, r in enumerate(rows, start=1):
@@ -488,10 +508,10 @@ class StockCountService:
             line_error = str(exc)
         wh = self.repository.warehouse(header["warehouse_id"])
         if wh is None:
-            checks.append(("no", "المخزن مش موجود (ممكن يكون اتمسح)."))
+            checks.append(("no", "المخزن غير موجود (ربما حُذف)."))
             return out
         if not wh["is_active"]:
-            checks.append(("no", f"المخزن «{wh['name_ar']}» موقوف — اختار مخزن نشط."))
+            checks.append(("no", f"المخزن «{wh['name_ar']}» موقوف — اختر مخزنًا نشطًا."))
         day = header["count_date"]
         virtual = bool(wh["is_virtual"])
         entered = {(l["item_id"], l["stock_kind"]): l for l in lines if not l["delete"]}
@@ -501,20 +521,19 @@ class StockCountService:
         known = self._known(entered, book)
         saved = {(int(l["item_id"]), l["stock_kind"]): l for l in self.repository.lines(int(count_id))} \
             if count_id else {}
-        show = self.can_show_book()
+        show, see = self._shown()
         errors, changed, big = [], 0, 0
         values: list[tuple[Decimal, Any]] = []
         for key in sorted(keys):
             item = items.get(key[0])
             if item is None or item["is_service"]:
                 continue
-            line = entered.get(key)
             old = saved.get(key)
-            split = self._split(line, old) if line else ()
+            line = self._with_saved_costs(entered[key], old) if key in entered else None
             state = line_state(
                 direct=direct, book=book_of(book.get(key, [])), counted=line["counted_qty"] if line else None,
                 adjust=line["adjust_qty"] if line else None, layers=book.get(key, []), known=known.get(key[0], ()),
-                typed_cost=line["unit_cost"] if line else None, split=split,
+                typed_cost=line["unit_cost"] if line else None, split=line["costs"] if line else (),
                 seen=old["seen_book_qty"] if old is not None and line is not None
                 and old["counted_qty"] is not None and Decimal(old["counted_qty"]) == line["counted_qty"]
                 else None,                                      # اتعدّ تاني دلوقتي ← مفيش تنبيه قديم
@@ -544,69 +563,71 @@ class StockCountService:
             values += [(c["value"], item["category_id"]) for c in state["costs"] if c["value"]]
         totals["net"] = sum((v for v, _c in values), ZERO)
 
-        what = "تسوية" if direct else "اتعدّ"
         if line_error:
             checks.append(("no", line_error))
         if not totals["counted"] and not (header["zero_uncounted"] and totals["rows"]):
-            checks.append(("no", "مفيش ولا سطر تسوية — ضيف صنف واكتب الكمية." if direct else
-                           "مفيش ولا صنف اتعدّ — اكتب الفعلي لصنف واحد على الأقل."))
+            checks.append(("no", "لا توجد سطور تسوية — أضف صنفًا واكتب الكمية." if direct else
+                           "لم يُعدّ أي صنف — اكتب الفعلي لصنف واحد على الأقل."))
         elif direct:
-            checks.append(("ok", f"{totals['counted']} سطر {what} في «{wh['name_ar']}»"))
+            checks.append(("ok", f"سطور التسوية في «{wh['name_ar']}»: {totals['counted']}"))
         else:
-            checks.append(("ok", f"{what} {totals['counted']} من {totals['rows']} سطر (صنف + نوع) في "
+            checks.append(("ok", f"تم عدّ {totals['counted']} من {totals['rows']} أصناف في "
                                  f"«{wh['name_ar']}»"))
         for text in errors[:5]:
             checks.append(("no", text))
         if len(errors) > 5:
-            checks.append(("no", f"و{len(errors) - 5} سطر تاني فيهم نفس المشكلة."))
+            checks.append(("no", f"وسطور أخرى فيها المشكلة نفسها: {len(errors) - 5}"))
         if changed:
-            checks.append(("warn", f"{changed} سطر الرصيد الدفتري بتاعه اتغيّر بعد ما اتعدّ (حركة من جهاز تاني) — "
-                                   "راجع العدّ؛ الفرق بيتحسب على الدفتري وقت الترحيل."))
+            checks.append(("warn", f"أصناف تغيّر رصيدها الدفتري بعد العدّ (حركة من جهاز آخر): {changed} — "
+                                   "راجع العدّ؛ يُحسب الفرق على الدفتري وقت الترحيل."))
         if big:
-            checks.append(("warn", f"{big} سطر الفرق فيه أكبر من 20% من الرصيد — راجع العدّ."))
+            checks.append(("warn", f"أصناف فرقها أكبر من 20% من الرصيد: {big} — راجع العدّ."))
         if not direct and totals["uncounted"]:
-            checks.append(("warn", f"{totals['uncounted']} سطر مااتعدّش هيتحسبوا صفر (عجز بكل رصيدهم) — "
-                                   "«اللي مااتعدّش = صفر» متعلّم.") if header["zero_uncounted"] else
-                          ("info", f"{totals['uncounted']} سطر مااتعدّش — هيفضلوا برصيدهم زي ما هم."))
+            checks.append(("warn", f"أصناف لم تُعدّ: {totals['uncounted']} — ستُحسب صفرًا (عجز بكل رصيدها) لأن "
+                                   "«غير المعدود = صفر» محدد.") if header["zero_uncounted"] else
+                          ("info", f"أصناف لم تُعدّ: {totals['uncounted']} — يبقى رصيدها كما هو."))
         if totals["match"]:
-            checks.append(("ok", f"{totals['match']} سطر مطابق — من غير حركة"))
+            checks.append(("ok", f"أصناف مطابقة: {totals['match']}"))
         if totals["short_n"]:
-            checks.append(("info", f"عجز: {totals['short_n']} سطر" +
-                           ("" if virtual else f" بقيمة {fmt(totals['short_value'])}")))
+            checks.append(("info", f"أصناف فيها عجز: {totals['short_n']}" +
+                           ("" if virtual or not see else f" بقيمة {fmt(totals['short_value'])}")))
         if totals["over_n"]:
-            checks.append(("info", f"زيادة: {totals['over_n']} سطر" +
-                           ("" if virtual else f" بقيمة {fmt(totals['over_value'])}")))
+            checks.append(("info", f"أصناف فيها زيادة: {totals['over_n']}" +
+                           ("" if virtual or not see else f" بقيمة {fmt(totals['over_value'])}")))
         self._negative_check(checks, out["lines"], header, wh, count_id)
         year = self.repository.year_of(day)
         if year is None:
-            checks.append(("no", f"مفيش سنة مالية فيها تاريخ {day:%d/%m/%Y}."))
+            checks.append(("no", f"لا توجد سنة مالية تشمل تاريخ {day:%d/%m/%Y}."))
         elif year["status"] == "closed":
-            checks.append(("no", f"السنة المالية {year['year_code']} مقفولة."))
+            checks.append(("no", f"السنة المالية {year['year_code']} مقفلة."))
         else:
             checks.append(("ok", f"التاريخ في سنة {year['year_code']} المفتوحة"))
 
         if virtual:
-            checks.append(("info", "المخزن الوهمي: الكميات بتتصلّح بس — من غير قيد"))
+            checks.append(("info", "المخزن الوهمي: تُصحَّح الكميات فقط بدون قيد"))
         elif not values:
-            checks.append(("info", "مفيش فروق ليها قيمة — مفيش قيد"))
+            checks.append(("info", "لا توجد فروق لها قيمة، فلا قيد"))
         else:
             try:
                 built = self.posting.build(DOC_TYPE, self._posting_lines(values))
                 out["entry"] = self._named(built)
-                checks.append(("info", f"هيتعمل قيد على «تسوية جرد المخزون» — الصافي {fmt(totals['net'])} "
-                                       "(بقيمة الحركات وقت الترحيل)"))
             except BusinessError as exc:
                 out["entry_error"] = str(exc)
                 checks.append(("no", f"القيد: {exc}"))
         out["ready"] = not any(c[0] == "no" for c in checks)
         return self._hide_book(out)
 
-    @staticmethod
-    def _hide_book(out: dict[str, Any]) -> dict[str, Any]:
+    def _hide_book(self, out: dict[str, Any]) -> dict[str, Any]:
         """من غير صلاحية «إظهار الدفتري»: المعاينة بترجّع عدد اللي اتعدّ والأغلاط بس (من غير فروق ولا قيم ولا قيد)."""
-        if out["show_book"]:
-            return out
         totals = out["totals"]
+        if out["show_book"]:
+            if not self.can_see_cost_price():
+                for key in ("short_value", "over_value", "net"):
+                    totals[key] = None
+                out["entry"], out["entry_error"] = None, ""
+                out["lines"] = {key: {**state, "costs": [], "cost": None, "value": ZERO}
+                                for key, state in out["lines"].items()}
+            return out
         for key in ("match", "short_n", "over_n"):
             totals[key] = 0
         for key in ("short_value", "over_value", "net"):
@@ -621,24 +642,26 @@ class StockCountService:
         virtual = bool(wh["is_virtual"])
         shorts = [(k, s) for k, s in states.items()
                   if (s["state"] == "short" if virtual else any(c["qty"] < 0 for c in s["costs"]))]
-        if not shorts or len(shorts) > NEGATIVE_CHECK_LIMIT:
+        if not shorts:
             return
-        bad = []
-        for key, state in shorts:
-            place = (key[0], header["warehouse_id"], key[1])
-            if virtual:
-                short = -state["diff"] > self.ledger.available(*place, on_date=header["count_date"])
-            else:
-                have = {r["cost"]: r["qty"] for r in self.ledger.layers(*place, on_date=header["count_date"])}
-                short = any(-c["qty"] > have.get(c["cost"], ZERO) for c in state["costs"] if c["qty"] < 0)
-            if short:
-                bad.append(state["label"])
+        warehouse_id, day = header["warehouse_id"], header["count_date"]
+        if virtual:
+            have = {kind: self.ledger.available_many([k[0] for k, _s in shorts if k[1] == kind], warehouse_id, kind, day)
+                    for kind in {k[1] for k, _s in shorts}}
+            bad = [s["label"] for k, s in shorts if -s["diff"] > have[k[1]][k[0]]]
+        else:
+            layers = self.ledger.layers_many([(k[0], warehouse_id, k[1]) for k, _s in shorts], day)
+            bad = []
+            for key, state in shorts:
+                left = {r["cost"]: r["qty"] for r in layers.get((key[0], warehouse_id, key[1]), ())}
+                if any(-c["qty"] > left.get(c["cost"], ZERO) for c in state["costs"] if c["qty"] < 0):
+                    bad.append(state["label"])
         if not bad:
             return
         can = SESSION.can(f"{PERM}.negative")
-        tail = "هيترحّل بصلاحية «من غير رصيد»" if can else "ممنوع من غير صلاحية «من غير رصيد»"
+        tail = "يُرحَّل بصلاحية «من غير رصيد»" if can else "يحتاج إلى صلاحية «من غير رصيد»"
         checks.append(("warn" if can else "no",
-                       f"{len(bad)} صنف العجز بتاعه هيخلّي رصيد «{wh['name_ar']}» بالسالب ({bad[0]}"
+                       f"أصناف يجعل عجزها رصيد «{wh['name_ar']}» بالسالب: {len(bad)} ({bad[0]}"
                        f"{' …' if len(bad) > 1 else ''}) — {tail}"))
 
     def _posted_review(self, rec: dict[str, Any], out: dict[str, Any]) -> dict[str, Any]:
@@ -697,13 +720,13 @@ class StockCountService:
         before = self.repository.get_count(int(count_id), ex=tx, for_update=True)
         self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=count_id)
         if before is None:
-            raise BusinessError("الجرد ده مش موجود (ممكن يكون اتمسح).")
+            raise BusinessError("الجرد غير موجود (ربما حُذف).")
         if before["year_status"] == "closed":
-            raise BusinessError(f"السنة المالية {before['year_code']} مقفولة — جرودها ماتتعدّلش.")
+            raise BusinessError(f"السنة المالية {before['year_code']} مقفلة — لا يمكن تعديل جرودها.")
         if draft_only and before["status"] != "draft":
-            raise BusinessError(f"الجرد {count_label(before)} مرحّل — الغي ترحيله الأول عشان تعدّله.")
+            raise BusinessError(f"الجرد {count_label(before)} مرحّل — ألغِ ترحيله أولًا لتعديله.")
         if posted_only and before["status"] != "posted":
-            raise BusinessError(f"الجرد {count_label(before)} مش مرحّل.")
+            raise BusinessError(f"الجرد {count_label(before)} غير مرحّل.")
         return before
 
     @staticmethod
@@ -728,18 +751,20 @@ class StockCountService:
     @staticmethod
     def _line_conflict(label: str, deleted: bool = False) -> ConcurrentEditError:
         if deleted:
-            return ConcurrentEditError(f"{label}: السطر ده اتمسح من جهاز تاني بعد ما فتحت الجرد — دوس «تحديث» "
-                                       "وشوف العدّ الجديد.", deleted=False)
-        return ConcurrentEditError(f"{label}: الصنف ده اتعدّ (أو اتعدّل) من جهاز تاني بعد ما فتحت الجرد — دوس "
-                                   "«تحديث» وشوف العدّ الجديد.")
+            return ConcurrentEditError(f"{label}: حُذف السطر من جهاز آخر بعد فتح الجرد — اضغط «تحديث» "
+                                       "لعرض العدّ الجديد.", deleted=False)
+        return ConcurrentEditError(f"{label}: عُدّ الصنف (أو عُدِّل) من جهاز آخر بعد فتح الجرد — اضغط "
+                                   "«تحديث» لعرض العدّ الجديد.")
 
     @classmethod
-    def _split(cls, line: dict[str, Any], saved: dict[str, Any] | None) -> list[dict[str, Any]]:
-        """توزيع السطر: اللي جاي من الشاشة — إلا اللي مالوش «إظهار الدفتري»: شاشته مابيجيلهاش التوزيع، فطول ما الكمية
-        (الفعلي أو التسوية) زي المحفوظ التوزيع المحفوظ بيفضل."""
-        if cls.can_show_book() or saved is None or any(saved[k] != line[k] for k in ("counted_qty", "adjust_qty")):
-            return line["costs"]
-        return [{"cost": c["cost"], "qty": c["qty"]} for c in saved["costs"]]
+    def _with_saved_costs(cls, line: dict[str, Any], saved: dict[str, Any] | None) -> dict[str, Any]:
+        """اللي مايشوفش سعر التكلفة شاشته مابيجيلهاش السعر ولا التوزيع: السعر الواحد المحفوظ بيفضل، والتوزيع بيفضل طول ما
+        الكمية (الفعلي أو التسوية) زي المحفوظ."""
+        if cls.can_see_cost_price() or saved is None:
+            return line
+        same = all(saved[k] == line[k] for k in ("counted_qty", "adjust_qty"))
+        return {**line, "unit_cost": saved["unit_cost"],
+                "costs": [{"cost": c["cost"], "qty": c["qty"]} for c in saved["costs"]] if same else []}
 
     def _apply_line(self, tx: Executor, count_id: int, change: dict[str, Any],
                     book: dict[tuple[int, str], list[dict[str, Any]]]) -> tuple[dict | None, dict | None] | None:
@@ -747,6 +772,7 @@ class StockCountService:
         key = (change["item_id"], change["stock_kind"])
         label = change["label"]
         existing = self.repository.find_line(count_id, key[0], key[1], tx, for_update=True)
+        change = self._with_saved_costs(change, existing)
         version = change["row_version"]
         values = {"counted_qty": change["counted_qty"], "adjust_qty": change["adjust_qty"],
                   "reason": change["reason"], "unit_cost": change["unit_cost"]}
@@ -761,7 +787,7 @@ class StockCountService:
                 SESSION.user_id, tx)
             self.repository.replace_costs(new_id, change["costs"], tx)
             return None, self.repository.find_line(count_id, key[0], key[1], tx) or {"id": new_id}
-        costs = self._split(change, existing)
+        costs = change["costs"]
         same = not change["delete"] and all(
             (existing[k] is None) == (v is None) and (v is None or (
                 Decimal(existing[k]) == v if isinstance(v, Decimal) else existing[k] == v))
@@ -809,9 +835,9 @@ class StockCountService:
                                             SESSION.user_id, tx)
             lines = self.repository.lines(count_id, ex=tx)
         if not lines:
-            raise BusinessError("مفيش ولا صنف اتعدّ — اكتب الفعلي لصنف واحد على الأقل قبل الترحيل.")
+            raise BusinessError("لم يُعدّ أي صنف — اكتب الفعلي لصنف واحد على الأقل قبل الترحيل.")
         if len(lines) > MAX_LINES:
-            raise BusinessError(f"الجرد الواحد لحد {MAX_LINES:,} سطر.")
+            raise BusinessError(f"الحد الأقصى للجرد الواحد {MAX_LINES:,} سطر.")
         known = self._known([(int(l["item_id"]), l["stock_kind"]) for l in lines], book, ex=tx)
         stock: list[StockLine] = []
         categories: list[Any] = []
@@ -870,7 +896,7 @@ class StockCountService:
         direct = header["count_type"] == "direct"
         changes = self._lines(data.get("lines") or [], direct)
         try:
-            with self.db.atomic() as tx:
+            with self._writing() as tx:
                 before = None
                 if count_id is None:
                     count_id = self.repository.insert_count({**header, "user_id": SESSION.user_id}, ex=tx)
@@ -894,54 +920,43 @@ class StockCountService:
                 if post:
                     self._post(tx, count_id, after)
         except psycopg.errors.UniqueViolation as exc:
-            raise ConcurrentEditError("صنف في الجرد اتعدّ من جهاز تاني في نفس اللحظة — دوس «تحديث» وشوف العدّ "
-                                      "الجديد.") from exc
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+            raise ConcurrentEditError("عُدّ صنف في الجرد من جهاز آخر في اللحظة نفسها — اضغط «تحديث» لعرض "
+                                      "العدّ الجديد.") from exc
         return int(count_id)
 
     def post(self, count_id: int, expected_version: int | None = None) -> str:
         """ترحيل مسودة محفوظة ← بيرجّع الرقم الرسمي."""
         PermissionService.require(f"{PERM}.post")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(count_id), expected_version, draft_only=True)
-                after = self._post(tx, int(count_id), before, expected_version)
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(count_id), expected_version, draft_only=True)
+            after = self._post(tx, int(count_id), before, expected_version)
         return after["count_no"]
 
     def unpost(self, count_id: int, expected_version: int | None = None) -> None:
         """إلغاء الترحيل (بالصلاحية بس): الحركات والقيد بيتمسحوا والجرد بيرجع مسودة برقمه."""
         PermissionService.require(f"{PERM}.unpost")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(count_id), expected_version, posted_only=True)
-                self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(count_id))
-                self.ledger.remove(tx, doc_type=STOCK_DOC, source_id=int(count_id),
-                                   allow_negative=SESSION.can(f"{PERM}.negative"))
-                updated = self.repository.set_status(int(count_id), "draft", None, ex=tx,
-                                                     expected_version=expected_version)
-                self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=count_id)
-                self.repository.clear_posted_values(int(count_id), tx)
-                self._record(tx, "unpost", int(count_id), before, self.repository.get_count(int(count_id), ex=tx))
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(count_id), expected_version, posted_only=True)
+            self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(count_id))
+            self.ledger.remove(tx, doc_type=STOCK_DOC, source_id=int(count_id),
+                               allow_negative=SESSION.can(f"{PERM}.negative"))
+            updated = self.repository.set_status(int(count_id), "draft", None, ex=tx,
+                                                 expected_version=expected_version)
+            self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=count_id)
+            self.repository.clear_posted_values(int(count_id), tx)
+            self._record(tx, "unpost", int(count_id), before, self.repository.get_count(int(count_id), ex=tx))
 
     def delete_count(self, count_id: int, expected_version: int | None = None) -> None:
         PermissionService.require(f"{PERM}.delete")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(count_id), expected_version, draft_only=True)
-                if before["count_no"]:
-                    raise BusinessError(f"الجرد {before['count_no']} خد رقم رسمي قبل كده — مايتمسحش "
-                                        "عشان الأرقام ماتعملش فجوة (عدّله ورحّله تاني).")
-                old = self.repository.lines(int(count_id), ex=tx)
-                deleted = self.repository.delete_count(int(count_id), ex=tx, expected_version=expected_version)
-                self.guard.ensure(tx, deleted, expected_version, entity=ENTITY, entity_id=count_id)
-                self._record(tx, "delete", int(count_id), before, None, [(l, None) for l in old])
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(count_id), expected_version, draft_only=True)
+            if before["count_no"]:
+                raise BusinessError(f"الجرد {before['count_no']} صدر له رقم رسمي — لا يمكن حذفه "
+                                    "حتى لا تنقطع الأرقام (عدّله ورحّله من جديد).")
+            old = self.repository.lines(int(count_id), ex=tx)
+            deleted = self.repository.delete_count(int(count_id), ex=tx, expected_version=expected_version)
+            self.guard.ensure(tx, deleted, expected_version, entity=ENTITY, entity_id=count_id)
+            self._record(tx, "delete", int(count_id), before, None, [(l, None) for l in old])
 
     def entry_for(self, count_id: int) -> dict[str, Any] | None:
         """قيد الجرد المرحّل بسطوره."""
@@ -978,8 +993,8 @@ class StockCountService:
             ws.column_dimensions[col].width = width
         info = wb.create_sheet("طريقة الملء")
         info.sheet_view.rightToLeft = True
-        info.append(["اكتب الكمية اللي اتعدّت في عمود «الفعلي» بالوحدة الأساسية · الفاضي = مااتعدّش · "
-                     "النوع: فاتورة / بيان (الفاضي = فاتورة) · تقدر تزوّد صفوف بكود صنف مش في الورقة."])
+        info.append(["اكتب الكمية المعدودة في عمود «الفعلي» بالوحدة الأساسية · الفارغ = لم يُعدّ · "
+                     "النوع: فاتورة / بيان (الفارغ = فاتورة) · يمكنك إضافة صفوف بأكواد أصناف غير موجودة في الورقة."])
         info.column_dimensions["A"].width = 110
         def authorize():
             PermissionService.require(f"{PERM}.view", f"{PERM}.export", owner=owner,
@@ -997,12 +1012,12 @@ class StockCountService:
         try:
             wb = load_workbook(Path(path), read_only=True, data_only=True)
         except Exception as exc:  # noqa: BLE001 - ملف بايظ / مش إكسل
-            raise BusinessError(f"الملف ده مش ملف إكسل سليم ({type(exc).__name__}).") from None
+            raise BusinessError(f"الملف ليس ملف إكسل سليمًا ({type(exc).__name__}).") from None
         try:
             rows = wb.worksheets[0].iter_rows(values_only=True)
             head = next(rows, None)
             if not head:
-                raise BusinessError("الملف فاضي.")
+                raise BusinessError("الملف فارغ.")
             cols: dict[str, int] = {}
             for i, title in enumerate(head):
                 t = _key(title)
@@ -1011,8 +1026,8 @@ class StockCountService:
                         cols[field] = i
             missing = [name for field, name in (("code", "كود الصنف"), ("counted", "الفعلي")) if field not in cols]
             if missing:
-                raise BusinessError("الملف ناقصه عمود: " + " · ".join(f"«{m}»" for m in missing)
-                                    + " — استعمل «نموذج العدّ».")
+                raise BusinessError("ينقص الملف عمود: " + " · ".join(f"«{m}»" for m in missing)
+                                    + " — استخدم «ورقة العدّ».")
             out: list[dict[str, Any]] = []
             for n, values in enumerate(rows, start=2):
                 def cell(field: str) -> Any:
@@ -1022,7 +1037,7 @@ class StockCountService:
                     continue
                 out.append({"row": n, "code": cell("code"), "kind": cell("kind"), "counted": cell("counted")})
                 if len(out) > MAX_IMPORT:
-                    raise BusinessError(f"الملف فيه أكتر من {MAX_IMPORT:,} صف.")
+                    raise BusinessError(f"في الملف أكثر من {MAX_IMPORT:,} صف.")
             return out
         finally:
             wb.close()
@@ -1040,14 +1055,14 @@ class StockCountService:
             code = str(r.get("code") if r.get("code") is not None else "").strip().upper()
             item = items.get(code)
             if not code:
-                errors.append(f"{where}: كود الصنف فاضي.")
+                errors.append(f"{where}: كود الصنف فارغ.")
                 continue
             if item is None:
-                errors.append(f"{where}: الكود «{code}» مش موجود (أو صنف خدمي).")
+                errors.append(f"{where}: الكود «{code}» غير موجود (أو صنف خدمي).")
                 continue
             kind = KIND_WORDS.get(_key(r.get("kind")))
             if kind is None:
-                errors.append(f"{where}: النوع «{r.get('kind')}» لازم «فاتورة» أو «بيان».")
+                errors.append(f"{where}: النوع «{r.get('kind')}» يجب أن يكون «فاتورة» أو «بيان».")
                 continue
             try:
                 counted = parse_counted(r["counted"] if not isinstance(r["counted"], float)
@@ -1057,7 +1072,7 @@ class StockCountService:
                 continue
             key = (int(item["id"]), kind)
             if key in seen:
-                errors.append(f"{where}: الصنف «{code}» ({KINDS[kind]}) متكرر في الملف (صف {seen[key]}).")
+                errors.append(f"{where}: الصنف «{code}» ({KINDS[kind]}) مكرر في الملف (صف {seen[key]}).")
                 continue
             seen[key] = r["row"]
             good.append({"item_id": int(item["id"]), "item_code": item["code"], "item_name": item["name"],

@@ -122,7 +122,7 @@ class _PriceList(QListWidget):
             self.setGridSize(size)
 
 
-class _Caption(QLabel):
+class Caption(QLabel):
     """اسم الصنف الطويل بيتقصّر بـ «…» وكامل في التلميح، ومابيزوّدش عرض الشاشة."""
 
     def __init__(self) -> None:
@@ -176,7 +176,7 @@ class CostPanel(QFrame):
         title = QLabel("💰 أسعار التكلفة")
         title.setObjectName("sectionTitle")
         head.addWidget(title)
-        self.caption_label = _Caption()
+        self.caption_label = Caption()
         head.addWidget(self.caption_label, 1)
         self.count_label = QLabel("")
         self.count_label.setObjectName("infoLabel")
@@ -354,4 +354,4 @@ class CostPanel(QFrame):
         return super().eventFilter(watched, event)
 
 
-__all__ = ["CostPanel", "cost_text"]
+__all__ = ["Caption", "CostPanel", "cost_text"]
