@@ -5,7 +5,7 @@
 🧾 فاتورة البيع [مسودة]                                              المستخدم · التاريخ
 [🔍][＋ جديد][⧉ تكرار][💾 حفظ][✎ تعديل][⟳ تحديث][✔✔ ترحيل][↩ إلغاء الترحيل][🔢 الرقم الإلكتروني][🗑][✕][⇥] ☐ مخزن ☐ وحدة ☐ خصم
 ┌ 📅 بيانات الفاتورة  [الأساسية][الدفع والعملة][إضافية] ───────────────────────────────────────────────┐
-│  رقم الفاتورة · التاريخ · العميل 🔍 · الرقم الضريبي · رقم أمر العميل · النوع · المخزن · أمر التوريد  │
+│  رقم الفاتورة · التاريخ · أمر التوريد 🔍 · العميل 🔍 · رقم أمر العميل · النوع · المخزن · الرقم الضريبي │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ┌ ◔ الإجماليات (340) ┐ ┌ ☰ تفاصيل الفاتورة  (الكمية · السعر · الخصم · الوحدة · العملة بتتعدّل في الجدول) ──┐
 │ … ■ النهائي        │ │ رقم الصنف │ اسم الصنف │ المخزن │ الوحدة▾ │ الكمية │ السعر │ … │ الإجمالي │ التكلفة │ الربح │
@@ -66,7 +66,7 @@ from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_for
 from app.ui.common.data_table import DataTable
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.common.party_edit import PartyEdit, order_edit, order_settled
+from app.ui.common.party_edit import PartyEdit, drop_other_order, fill_order_customer, order_edit, order_settled
 from app.ui.screens.purchase_invoices_screen import (
     MARK_COLORS,
     QSS as _PURCHASE_QSS,
@@ -368,11 +368,11 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.wh_pick = self._lookup_button(lambda: self._pick(self.wh_combo, "المخازن"))
         self.project_button = self._lookup_button(self.project_edit.open_search)
         page1 = self._grid([self._field(self.NUMBER_LABEL, self.number_edit), self._field("التاريخ", self.date_edit),
+                            self._field("أمر التوريد", self.project_edit, self.project_button),
                             self._field("اسم العميل", self.customer_edit, self.customer_button),
-                            self._field("الرقم الضريبي للعميل", self.tax_no_edit),
                             self._field("رقم أمر العميل", self.ref_edit), self._field("النوع", self.kind_combo),
                             self._field("المخزن الافتراضي", self.wh_combo, self.wh_pick),
-                            self._field("أمر التوريد", self.project_edit, self.project_button)])
+                            self._field("الرقم الضريبي للعميل", self.tax_no_edit)])
         # --- الدفع والعملة
         self.pay_combo = QComboBox()
         self.pay_combo.addItem("آجل", "credit")
@@ -661,12 +661,6 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.currency_combo.addItem("🌐 متعدد العملات (كل صنف بعملته)", MULTI)
         self.currency_combo.blockSignals(False)
 
-    def _drop_other_order(self) -> None:
-        """أمر مقفول أو لعميل آخر لا يبقى مختاراً بعد تغيير العميل."""
-        order, customer = self.project_edit.row(), self.customer_edit.currentData()
-        if order and (order["status"] != "open" or (customer and order["customer_id"] not in (None, customer))):
-            self.project_edit.set_party(None)
-
     def _fill_add_choices(self) -> None:
         self.item_edit.set_items([(int(i["id"]), i["code"], f"{i['code']} — {i['name']}")
                                   for i in self._choices["items"] if i["is_active"] and self._item_allowed(i)])
@@ -727,7 +721,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self._customer_tax = None
         if cust and cust.get("vat_tax_code_id") and Decimal(cust.get("vat_rate") or 0) == 0:
             self._customer_tax = int(cust["vat_tax_code_id"])
-        self._drop_other_order()
+        drop_other_order(self.project_edit, self.customer_edit)
         if self._editing() and cust:
             if self._mode() == "single":
                 self._set_combo(self.currency_combo, cust["currency_code"])
@@ -751,9 +745,8 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.credit_edit.setText(f"{money(bal)} / " + (money(limit) if limit else "من غير حد"))
 
     def _on_project(self, *_args: Any) -> None:
-        order = self.project_edit.row()
-        if self._editing() and order and order["customer_id"] and not self.customer_edit.currentData():
-            self.customer_edit.set_value(int(order["customer_id"]))     # الأمر الأول ← العميل بيتملى لوحده
+        if self._editing():
+            fill_order_customer(self.project_edit, self.customer_edit)
         self._changed()
 
     def _on_date(self, *_args: Any) -> None:
@@ -1325,7 +1318,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
     def new_record(self) -> None:
         super().new_record()
         if self.mode == "new":
-            self.customer_edit.setFocus()
+            self.project_edit.setFocus()
 
     def duplicate_invoice(self) -> None:
         """«تكرار»: فاتورة جديدة بنفس العميل والأصناف (من غير الأرقام) بتاريخ النهارده."""

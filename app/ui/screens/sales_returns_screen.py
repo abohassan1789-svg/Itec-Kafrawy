@@ -5,7 +5,7 @@
 ↩ مرتجع المبيعات [مسودة]                                              المستخدم · التاريخ
 [🔍][＋ جديد][💾 حفظ][✎ تعديل][⟳ تحديث][✔✔ ترحيل][↩ إلغاء الترحيل][🗑 حذف][✕ إلغاء][⇩ تصدير][⇥ خروج] ☐ مخزن ☐ وحدة
 ┌ 📅 بيانات المرتجع  [الأساسية][الدفع والعملة][إضافية] ─────────────────────────────────────────────┐
-│  رقم المرتجع · التاريخ · العميل 🔍 · الرقم الضريبي · رقم مرجع العميل · النوع · المخزن · السبب ⚙   │
+│  رقم المرتجع · التاريخ · أمر التوريد 🔍 · العميل 🔍 · رقم مرجع العميل · النوع · المخزن · السبب ⚙   │
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
 ┌ ◔ الإجماليات (340) ┐ ┌ ☰ تفاصيل المرتجع ───────────────────────────────────────────────────────┐
 │ قبل الضريبة · ض.ق.م │ │ رقم الصنف │ اسم الصنف │ المخزن │ الوحدة │ الكمية │ السعر │ الفاتورة │ … │ الإجمالي│
@@ -71,7 +71,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
 from app.ui.common.data_table import DataTable
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.common.party_edit import PartyEdit, order_edit, order_settled
+from app.ui.common.party_edit import PartyEdit, drop_other_order, fill_order_customer, order_edit, order_settled
 from app.ui.screens.purchase_invoices_screen import (
     QSS as INVOICE_QSS,
 )
@@ -323,6 +323,9 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
                                        columns=[("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة")])
         self.customer_edit.value_changed.connect(self._on_customer)
         self.customer_button = self._small_button("🔍", self.customer_edit.open_search)
+        self.project_edit = order_edit(lambda pid: self.service.orders(pid, self.customer_edit.currentData()))
+        self.project_edit.value_changed.connect(self._on_project)
+        self.project_button = self._small_button("🔍", self.project_edit.open_search)
         self.tax_no_edit = QLineEdit()
         self.tax_no_edit.setReadOnly(True)
         self.note_no_edit = QLineEdit()
@@ -339,8 +342,8 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self.reason_combo.currentIndexChanged.connect(self._changed)
         self.reason_button = self._small_button("⚙", self.manage_reasons, "أسباب المرتجع (إضافة · تعديل · إيقاف)")
         page1 = self._grid([self._field("رقم المرتجع", self.number_edit), self._field("التاريخ", self.date_edit),
+                            self._field("أمر التوريد", self.project_edit, self.project_button),
                             self._field("اسم العميل", self.customer_edit, self.customer_button),
-                            self._field("الرقم الضريبي للعميل", self.tax_no_edit),
                             self._field("رقم مرجع العميل", self.note_no_edit), self._field("النوع", self.kind_combo),
                             self._field("المخزن الافتراضي", self.wh_combo),
                             self._field("سبب المرتجع", self.reason_combo, self.reason_button)])
@@ -365,12 +368,9 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         cur_lay.setSpacing(4)
         cur_lay.addWidget(self.currency_combo, 2)
         cur_lay.addWidget(self.rate_edit, 1)
-        self.project_edit = order_edit(self.service.orders)
-        self.project_edit.value_changed.connect(self._changed)
-        self.project_button = self._small_button("🔍", self.project_edit.open_search)
         page2 = self._grid([self._field("نوع المرتجع", self.pay_combo), self.source_box,
                             self._field("العملة وسعر الصرف", cur_row),
-                            self._field("أمر التوريد", self.project_edit, self.project_button)])
+                            self._field("الرقم الضريبي للعميل", self.tax_no_edit)])
         self.note_edit = QLineEdit()
         self.note_edit.textChanged.connect(self._changed)
         page3 = self._grid([self._field("ملاحظات", self.note_edit)])
@@ -635,6 +635,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
     def _on_customer(self, customer_id: Any) -> None:
         sup = self.customer_edit.row() if customer_id else None
         self.tax_no_edit.setText((sup or {}).get("tax_reg_no") or ("—" if sup else ""))
+        drop_other_order(self.project_edit, self.customer_edit)
         if self._editing() and sup:
             linked = [ln for ln in self._lines if ln.get("source_line_id")]
             if linked and any(ln.get("customer_id") != customer_id for ln in linked):
@@ -645,6 +646,11 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
             if sup.get("is_system"):                         # «عميل نقدي» مرتجعه نقدي بس
                 self._set_combo(self.pay_combo, "cash")
         self._fill_invoices()
+        self._changed()
+
+    def _on_project(self, *_args: Any) -> None:
+        if self._editing():
+            fill_order_customer(self.project_edit, self.customer_edit)
         self._changed()
 
     def _on_date(self, *_args: Any) -> None:
@@ -1165,7 +1171,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
     def new_record(self) -> None:
         super().new_record()
         if self.mode == "new":
-            self.customer_edit.setFocus()
+            self.project_edit.setFocus()
 
     def _problems(self) -> str:
         review = self._review or {}

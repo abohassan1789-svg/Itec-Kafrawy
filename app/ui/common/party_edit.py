@@ -56,8 +56,10 @@ class PartyEdit(LookupEdit):
     def __init__(self, placeholder: str, fetch: Fetch | None = None, title: str = "العملاء", *,
                  columns: Sequence[tuple[str, str]] = COLUMNS, to_row: Callable[[dict], dict] | None = None,
                  extras: Sequence[tuple[Any, str]] = (), include_inactive: bool = False,
-                 label: Callable[[dict], str] | None = None, parent: QWidget | None = None) -> None:
+                 label: Callable[[dict], str] | None = None, window_size: tuple[int, int] | None = None,
+                 parent: QWidget | None = None) -> None:
         super().__init__(placeholder, parent)
+        self._window_size = window_size              # مقاس نافذة البحث (None = المعتاد)
         self._completer.setParent(self._model)       # من غيرها Qt بيمسح الاقتراحات مع setCompleter(None)
         self._columns, self._to_row, self._include_inactive = columns, to_row, include_inactive
         self._label = label or (lambda r: f"{r['code']} — {party_name(r)}")
@@ -218,6 +220,9 @@ class PartyEdit(LookupEdit):
         self._searching = True                       # النافذة بتاخد التركيز ← ``editingFinished`` مايحكمش قبل الاختيار
         try:
             dialog = LookupDialog(self._title, self._columns, shown, parent=self.window(), text=text)
+            if self._window_size:
+                room = self.screen().availableGeometry()      # لا تتجاوز شاشة الجهاز الصغيرة
+                dialog.resize(min(self._window_size[0], room.width() - 40), min(self._window_size[1], room.height() - 60))
             picked = dialog.selected_id if dialog.exec() else None
         finally:
             self._searching = False
@@ -271,6 +276,7 @@ class PartyEdit(LookupEdit):
             self._icon.setVisible(self._fetch is not None)
 
 
+ORDER_WINDOW = (1080, 680)
 ORDER_COLUMNS = (("code", "رقم الأمر"), ("name", "المشروع"), ("customer_name", "العميل"))
 
 
@@ -278,7 +284,21 @@ def order_edit(fetch: Fetch) -> PartyEdit:
     """خانة أمر التوريد (اختيارية): ``fetch(None)`` وقت البحث · ``fetch(id)`` للأمر المختار وحده."""
     return PartyEdit("رقم الأمر أو اسمه… ثم Enter (اختياري)", fetch, "أوامر التوريد", columns=ORDER_COLUMNS,
                      to_row=lambda p: {**p, "customer_name": p.get("customer_name") or "—"},
-                     label=lambda p: f"{p['code']} · {p['name']}")
+                     label=lambda p: f"{p['code']} · {p['name']}", window_size=ORDER_WINDOW)
+
+
+def fill_order_customer(order: PartyEdit, customer: PartyEdit) -> None:
+    """اختيار أمر توريد يملأ عميله، ويبدّله لو كان المختار عميلاً آخر (أمر بلا عميل لا يغيّر شيئاً)."""
+    owner = (order.row() or {}).get("customer_id")
+    if owner and owner != customer.currentData():
+        customer.set_value(int(owner))
+
+
+def drop_other_order(order: PartyEdit, customer: PartyEdit) -> None:
+    """بعد تغيير العميل: أمر مقفول أو لعميل آخر لا يبقى مختاراً."""
+    row, owner = order.row(), customer.currentData()
+    if row and (row["status"] != "open" or (owner and row["customer_id"] not in (None, owner))):
+        order.set_party(None)
 
 
 def order_settled(screen: QWidget, edit: PartyEdit) -> bool:

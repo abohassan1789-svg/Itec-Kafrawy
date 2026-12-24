@@ -168,7 +168,7 @@ class SalesInvoiceService:
         return self.repository.customer_choices(customer_id=customer_id)
 
     def orders(self, project_id: int | None = None, customer_id: int | None = None) -> list[dict[str, Any]]:
-        """خانة أمر التوريد: أوامر العميل الجارية (وقت البحث) أو أمر واحد."""
+        """خانة أمر التوريد: كل الأوامر الجارية وأوامر العميل أولاً (وقت البحث) أو أمر واحد."""
         return self.repository.order_picks(project_id, customer_id)
 
     def rate_on(self, currency_code: str, day: dt.date) -> Decimal | None:

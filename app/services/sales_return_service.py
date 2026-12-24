@@ -137,9 +137,9 @@ class SalesReturnService:
                 "base_currency": inv.base_currency(),
                 "reasons": self.repository.reasons()}
 
-    def orders(self, project_id: int | None = None) -> list[dict[str, Any]]:
-        """خانة أمر التوريد: الأوامر الجارية (وقت البحث) أو أمر واحد."""
-        return self.invoices.order_picks(project_id)
+    def orders(self, project_id: int | None = None, customer_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة أمر التوريد: كل الأوامر الجارية وأوامر العميل أولاً (وقت البحث) أو أمر واحد."""
+        return self.invoices.order_picks(project_id, customer_id)
 
     def customers(self, customer_id: int | None = None) -> list[dict[str, Any]]:
         """خانة العميل: كل العملاء (وقت البحث بس) أو عميل واحد."""

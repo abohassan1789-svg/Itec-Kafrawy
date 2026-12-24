@@ -26,7 +26,7 @@ SCREENS = [
     ("purchase_returns_screen", "PurchaseReturnsScreen", "purchase_return_service", "PurchaseReturnService"),
 ]
 IDS = [s[1] for s in SCREENS]
-SALES = SCREENS[:2]                     # تعرض أوامر العميل المختار فقط
+SALES = SCREENS[:3]                     # أمر التوريد مرتبط بالعميل
 
 
 @pytest.fixture(scope="module")
@@ -59,7 +59,7 @@ def env(temp_db, monkeypatch):
 
     yield {"db": db, "warned": warned, "cust": customers[0], "other": customers[1],
            "mine": order("ORD-1", customers[0]), "theirs": order("ORD-2", customers[1]),
-           "closed": order("ORD-3", customers[0], "closed")}
+           "closed": order("ORD-3", customers[0], "closed"), "free": order("ORD-0", None)}
     SESSION.clear()
 
 
@@ -102,8 +102,8 @@ def test_order_is_a_search_field_loaded_on_demand(env, qapp, monkeypatch, spec):
         screen.deleteLater()
 
 
-@pytest.mark.parametrize("spec", SALES, ids=IDS[:2])
-def test_sales_order_follows_customer(env, qapp, spec):
+@pytest.mark.parametrize("spec", SALES, ids=IDS[:3])
+def test_order_fills_and_switches_customer(env, qapp, spec):
     screen = _screen(env, spec)
     try:
         screen.new_record()
@@ -112,8 +112,58 @@ def test_sales_order_follows_customer(env, qapp, spec):
         assert screen.project_edit.currentData() == env["theirs"]
         screen.customer_edit.set_value(env["cust"])               # عميل آخر ← يُفرَّغ الأمر
         assert screen.project_edit.currentData() is None and screen.project_edit.text() == ""
-        _type(screen.project_edit, "ORD-2")                       # أمر عميل آخر لا يظهر
-        assert screen.project_edit.currentData() is None
+        _type(screen.project_edit, "ORD-2")                       # أمر عميل آخر ← يتبعه العميل
+        assert screen.project_edit.currentData() == env["theirs"]
+        assert screen.customer_edit.currentData() == env["other"]
+        _type(screen.project_edit, "ORD-0")                       # أمر بلا عميل ← يبقى العميل كما هو
+        assert screen.project_edit.currentData() == env["free"]
+        assert screen.customer_edit.currentData() == env["other"]
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("spec", SALES, ids=IDS[:3])
+def test_search_lists_customer_orders_first_then_the_rest(env, qapp, monkeypatch, spec):
+    from app.ui.dialogs.lookup_dialog import LookupDialog
+
+    shown: list[list[str]] = []
+    sizes = []
+
+    def fake_exec(self):
+        shown.append([r["code"] for r in self.all_rows])
+        room = self.screen().availableGeometry()
+        sizes.append((self.width(), self.height()) == (min(1080, room.width() - 40), min(680, room.height() - 60)))
+        return 0
+
+    monkeypatch.setattr(LookupDialog, "exec", fake_exec)
+    screen = _screen(env, spec)
+    try:
+        screen.new_record()
+        screen.project_edit.open_search()
+        screen.customer_edit.set_value(env["cust"])
+        screen.project_edit.open_search()
+        screen.customer_edit.set_value(env["other"])
+        screen.project_edit.open_search()
+        assert [set(codes) for codes in shown] == [{"ORD-0", "ORD-1", "ORD-2"}] * 3      # كل الجاري دائماً
+        assert all(sizes)                                         # نافذة أوامر التوريد أكبر من المعتاد
+        assert shown[0] == ["ORD-0", "ORD-2", "ORD-1"]            # بلا عميل: الأحدث أولاً
+        assert shown[1][0] == "ORD-1" and shown[2][0] == "ORD-2"
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("spec", SALES, ids=IDS[:3])
+def test_order_field_is_right_before_customer(env, qapp, spec):
+    screen = _screen(env, spec)
+    try:
+        grid = screen.pages.widget(0).layout()
+        fields = [grid.itemAtPosition(n // 4, n % 4).widget() for n in range(grid.count())]
+        at = {name: next((n for n, f in enumerate(fields) if f.isAncestorOf(getattr(screen, name))), None)
+              for name in ("project_edit", "customer_edit", "tax_no_edit")}
+        assert at["project_edit"] == 2 and at["customer_edit"] == 3
+        assert at["tax_no_edit"] in (7, None)                     # مكان أمر التوريد القديم
     finally:
         screen.close()
         screen.deleteLater()
