@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE))
 import common  # noqa: E402
 import fake_layers  # noqa: E402
 import psycopg  # noqa: E402
-from check_stock_docs import original  # noqa: E402
+from check_stock_docs import original, with_average  # noqa: E402
 
 ROUNDS = 3
 
@@ -34,6 +34,7 @@ def main() -> None:
     common.banner()
     db = common.open_db()
     common.login_admin(db)
+    with_average(ref)
     sides = {"قبل": (original("app/repositories/stock_valuation_repository.py", "StockValuationRepository", ref)(db),
                      original("app/services/stock_valuation_service.py", "StockValuationService", ref)),
              "بعد": (StockValuationRepository(db), StockValuationService)}

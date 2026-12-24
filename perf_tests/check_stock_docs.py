@@ -37,6 +37,15 @@ def original(rel: str, name: str, ref: str = "HEAD"):
     return getattr(module, name)
 
 
+def with_average(ref: str) -> None:
+    """ملفات المتوسط القديمة من ``ref`` بتنده ``average_costs`` اللي اتشالت من البرنامج: بترجع لحد آخر السكريبت."""
+    from app.repositories.stock_count_repository import StockCountRepository
+
+    old = original("app/repositories/stock_count_repository.py", "StockCountRepository", ref)
+    if hasattr(old, "average_costs"):
+        StockCountRepository.average_costs = old.average_costs
+
+
 def clean(rows):
     def value(v):
         text = re.sub(r"مسودة \d+", "مسودة #", str(v))

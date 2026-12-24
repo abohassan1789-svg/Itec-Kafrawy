@@ -1,11 +1,9 @@
 """مدة الركود من آخر بيع أو صرف وهمي، وبحد أقصى عمر الرصيد الموجب الحالي."""
-from decimal import ROUND_HALF_UP
-
 from app.database.db import get_db
 from app.repositories.stagnant_items_repository import StagnantItemsRepository
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
-from app.services.warehouse_balances_service import CENT, WarehouseBalancesService
+from app.services.warehouse_balances_service import WarehouseBalancesService, layer_value
 from app.services.warehouse_report_service import KINDS, LABELS, PAGE_SIZE, ZERO, movement_key
 
 STATES = {"issued": "سبق صرفه", "never": "لم يُصرف"}
@@ -43,8 +41,8 @@ class StagnantItemsService:
         data = self.repository.balances(scope, self.can_show_cost())
         if data is None:
             raise BusinessError("المخزن مش موجود. حدّث القائمة.")
-        parts, costs = data
-        # تقريب كل جزء على حدة زي تقييم المخزون لكل مخزن ونوع.
+        parts, show_cost = data
+        # تقريب كل جزء على حدة زي تقييم المخزون لكل مخزن ونوع وسعر، والأسعار نفسها على كل المخازن لنافذة الصنف.
         items = {}
         for part in parts:
             it = part["item_id"]
@@ -52,10 +50,19 @@ class StagnantItemsService:
                 row = {k: part[k] for k in ("item_id", "name", "code", "unit_id", "unit", "quantity",
                                              "last_issue", "started", "since")}
                 row.update(item=f"{row['code']} — {row['name']}", days=(date_to-row["since"]).days)
+                if show_cost:
+                    row.update(value=ZERO, prices={})
                 items[it] = row
-            if costs is not None:
-                value = (part["part_qty"] * costs[it, part["stock_kind"]]).quantize(CENT, rounding=ROUND_HALF_UP)
-                items[it]["value"] = items[it].get("value", ZERO) + value
+            if show_cost:
+                value = layer_value(part)
+                items[it]["value"] += value
+                price = items[it]["prices"].setdefault((part["stock_kind"], part["cost"]), dict(
+                    kind=KINDS[part["stock_kind"]], cost=part["cost"], qty=ZERO, value=ZERO))
+                price["qty"] += part["qty"]
+                price["value"] += value
+        if show_cost:
+            for row in items.values():
+                row["prices"] = [p for _, p in sorted(row["prices"].items()) if p["qty"] or p["value"]]
 
         groups = {}
         for row in items.values():
@@ -66,7 +73,7 @@ class StagnantItemsService:
             g["count"] += 1
             g["never"] += row["last_issue"] is None
             g["quantity"] += row["quantity"]
-            if costs is not None:
+            if show_cost:
                 g["value"] = g.get("value", ZERO) + row["value"]
             if not limit or g["count"] <= limit:
                 row["rank"] = g["count"]
@@ -77,13 +84,13 @@ class StagnantItemsService:
             shown = dict(total=True, item="إجمالي المعروض", unit=g["unit"],
                          quantity=sum(r["quantity"] for r in g["rows"]))
             shown["share"] = shown["quantity"] / g["quantity"]
-            if costs is not None:
+            if show_cost:
                 shown["value"] = sum(r["value"] for r in g["rows"])
             g["shown"] = shown
-        result = dict(scope=scope, show_cost=costs is not None, count=len(items),
+        result = dict(scope=scope, show_cost=show_cost, count=len(items),
                       never=sum(g["never"] for g in groups.values()),
                       groups=list(groups.values()), rows=[r for g in groups.values() for r in g["rows"]])
-        if costs is not None:
+        if show_cost:
             result["value"] = sum((g["value"] for g in groups.values()), ZERO)
         return result
 

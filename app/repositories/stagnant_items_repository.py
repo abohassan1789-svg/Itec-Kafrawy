@@ -38,11 +38,11 @@ _CANDIDATES = _SCOPE + "      AND m.item_id = ANY(%(candidates)s::int[])\n"
 
 class StagnantItemsRepository(WarehouseReportRepository):
     def balances(self, scope, allow_cost):
-        counts = StockCountRepository(self.db)
+        """(سطر لكل مخزن ونوع، ومع ``allow_cost`` لكل سعر تكلفة زي تقييم المخزون · التكلفة معروضة ولا لأ)."""
         with self.db.atomic() as tx:
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             if scope["warehouse_id"] is not None:
-                wh = counts.warehouse(scope["warehouse_id"], ex=tx)
+                wh = StockCountRepository(self.db).warehouse(scope["warehouse_id"], ex=tx)
                 if not wh:
                     return None
                 allow_cost = allow_cost and not wh["is_virtual"]
@@ -60,27 +60,25 @@ class StagnantItemsRepository(WarehouseReportRepository):
             """, scope)
             # ٢) الرصيد يوم بيوم للأصناف المرشّحة بس. التجميع بنهاية اليوم يمنع طرفي التحويل الداخلي من تصفير عمر الرصيد.
             #    كل جزء بيقرا الجدول مباشرة (من غير CTE مشترك متخزّن) عشان القاعدة توزّعه على الأنوية.
+            layer, cost = (", m.layer_cost", ", p.layer_cost AS cost") if allow_cost else ("", "")
             rows = tx.fetch_all(f"""
                 WITH daily AS (
                     SELECT m.item_id, m.movement_date, sum(m.qty) AS change,
                            bool_or(m.qty<0 AND m.source_type IN ('sales_invoice','fake_dispatch')) AS issued
                     {_CANDIDATES} GROUP BY m.item_id, m.movement_date
                 ), {_RUNNING}, parts AS (
-                    SELECT m.item_id, m.warehouse_id, m.stock_kind, sum(m.qty) AS part_qty
-                    {_CANDIDATES} GROUP BY m.item_id, m.warehouse_id, m.stock_kind HAVING sum(m.qty)<>0
+                    SELECT m.item_id, m.warehouse_id, m.stock_kind{layer}, sum(m.qty) AS qty
+                    {_CANDIDATES} GROUP BY m.item_id, m.warehouse_id, m.stock_kind{layer} HAVING sum(m.qty)<>0
                 )
                 SELECT h.*, greatest(h.last_issue,h.started) AS since, i.code, i.name, i.unit_id, u.name_ar AS unit,
-                       p.stock_kind, p.part_qty
+                       p.stock_kind, p.qty{cost}
                 FROM history h JOIN parts p ON p.item_id=h.item_id
                 JOIN inv.items i ON i.id=h.item_id JOIN inv.units u ON u.id=i.unit_id
                 WHERE %(date_to)s::date - greatest(h.last_issue,h.started) >= %(days)s
                   AND (%(state)s::text IS NULL OR (h.last_issue IS NULL)=(%(state)s='never'))
-                ORDER BY u.is_default DESC, u.name_ar, u.id, since, i.code, i.id
+                ORDER BY u.is_default DESC, u.name_ar, u.id, since, i.code, i.id, p.stock_kind{", cost" if allow_cost else ""}
             """, dict(scope, candidates=[r["item_id"] for r in totals]))
-            costs = None
-            if allow_cost:
-                costs = counts.average_costs([r["item_id"] for r in rows], scope["date_to"], ex=tx)
-            return rows, costs
+            return rows, allow_cost
 
     def details(self, scope, limit, offset):
         return self.db.fetch_all(f"""

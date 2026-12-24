@@ -2,6 +2,7 @@
 from dataclasses import replace
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QSpinBox, QVBoxLayout,
 )
@@ -10,12 +11,13 @@ from app.printing.stagnant_items import stagnant_items_pdf
 from app.services.stagnant_items_service import STATES, StagnantItemsService
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
+from app.ui.common.cost_panel import cost_text
 from app.ui.common.data_table import DataTable
 from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
 from app.ui.screens.ranked_stock_report_base import RankedStockReportBase, write_ranking
-from app.ui.screens.stock_report_base import NAVY, StockPrintMixin, qty
+from app.ui.screens.stock_report_base import NAVY, RED, StockPrintMixin, qty
 
 
 class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
@@ -116,7 +118,7 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
             return "لم يُصرف" if key == "last_issue" and "item_id" in row else ""
         if key in ("last_issue", "since", "movement_date"):
             return value.strftime("%d/%m/%Y")
-        if key in ("quantity", "received", "issued", "after_qty"):
+        if key in ("quantity", "qty", "received", "issued", "after_qty"):
             return ltr(qty(value)) if value or key == "after_qty" else "—"
         if key == "value":
             return ltr(f"{value:,.2f}")
@@ -153,7 +155,11 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
         return self.result is not None
 
     def refresh_list(self):
-        if not self._ready or not self._access() or not self._render_page(PAGE_SIZE):
+        if not self._ready or not self._access():
+            return
+        show_cost = self.result["show_cost"]
+        self.CLICK_HINT = "اضغط على الصنف لمراجعة " + ("الأسعار والمستندات" if show_cost else "المستندات")
+        if not self._render_page(PAGE_SIZE):
             return
         self.update_extra_buttons()
         result = self.result
@@ -164,22 +170,44 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
             text = "\n".join(values) if len(values) <= 3 else f"حسب الوحدة ({len(values)})"
         self.cards["quantity"].setText(text or "—")
         self.cards["quantity"].setToolTip("\n".join(values))
-        self.cards["value"].parentWidget().setVisible(result["show_cost"])
-        self.cards["value"].setText(f"{result['value']:,.2f}" if result["show_cost"] else "")
+        self.cards["value"].parentWidget().setVisible(show_cost)
+        self.cards["value"].setText(self.format_cell("value", result["value"], {}) if show_cost else "")
         if not result["count"]:
             self.note.setText("مفيش أصناف راكدة بالشروط دي. جرّب مدة أقل أو غيّر الفلاتر.")
         else:
-            self.note.setText("البطاقات والنسب لكل الأرصدة الراكدة قبل تحديد العدد  •  الترتيب بالأيام داخل كل وحدة")
+            self.note.setText("البطاقات والنسب لكل الأرصدة الراكدة قبل تحديد العدد  •  الترتيب بالأيام داخل كل وحدة"
+                              + ("  •  القيمة = الكمية × سعر التكلفة" if show_cost else ""))
         for i, row in enumerate(self.table.rows):
             if "item_id" in row:
                 self.table.item(i, 4).setToolTip(f"بداية الركود {row['since']:%d/%m/%Y}  •  "
                                                  f"بداية الرصيد الحالي {row['started']:%d/%m/%Y}")
 
+    def _price_table(self, row):
+        """سطر لكل سعر تكلفة على الصنف (كل المخازن في نطاق التقرير) وإجماليهم = سطر الصنف في الشاشة."""
+        costs = {p["cost"] for p in row["prices"]}
+        table = DataTable([("kind", "النوع"), ("cost", "سعر التكلفة"), ("qty", "الكمية"), ("value", "القيمة بالجنيه")],
+                          formatter=lambda key, value, r: cost_text(value, costs) if key == "cost" and value is not None
+                          else self.format_cell(key, value, r))
+        table.set_rows([*row["prices"], dict(kind="الإجمالي", total=True, qty=row["quantity"], value=row["value"])])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        for i, price in enumerate(table.rows):
+            for j in range(table.columnCount()):
+                if price.get("total"):
+                    table.item(i, j).setBackground(QColor(NAVY))
+                    table.item(i, j).setForeground(QColor("white"))
+                elif j > 1 and price["qty"] < 0:
+                    table.item(i, j).setForeground(QColor(RED))
+        shown = min(len(table.rows), 6)                 # الباقي بالتمرير عشان المستندات تفضل ظاهرة
+        table.setFixedHeight(table.horizontalHeader().sizeHint().height() + sum(map(table.rowHeight, range(shown))) + 4)
+        return table
+
     def _details(self, index, column):
-        if column != 1 or not self._access():
+        item_id = self.table.rows[index].get("item_id") if column == 1 else None
+        if item_id is None or not self._access():
             return
-        row = self.table.rows[index]
-        if "item_id" not in row:
+        # ``_access`` ممكن تعيد التقرير من أول صفحة: نفس الصنف مش نفس رقم السطر.
+        row = next((r for r in self.result["rows"] if r["item_id"] == item_id), None)
+        if row is None:
             return
         dialog = QDialog(self)
         dialog.setWindowTitle(row["item"])
@@ -192,6 +220,11 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
         title.setWordWrap(True)
         title.setStyleSheet(f"background:{NAVY};color:white;font-weight:bold;padding:9px;")
         layout.addWidget(title)
+        prices = [QLabel("أسعار التكلفة"), self._price_table(row), QLabel("المستندات")] if "prices" in row else []
+        for widget in prices:
+            layout.addWidget(widget)
+        if prices:
+            dialog.resize(970, min(650, 490 + 40 + prices[1].height()))
         columns = [("movement_date", "التاريخ"), ("source_no", "المستند"), ("activity", "الحركة"),
                    ("warehouse", "المخزن"), ("kind", "النوع"), ("received", "وارد"),
                    ("issued", "منصرف"), ("after_qty", "الرصيد")]
@@ -218,6 +251,9 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
                 messages.show_error(self, "تعذّر عرض المستندات", exc)
                 return False
             page = n
+            allowed = self.service.can_show_cost()      # بعد ``details`` لأنها بتراجع الصلاحيات من القاعدة
+            for widget in prices:
+                widget.setVisible(allowed)
             table.set_rows(result["rows"])
             for i in range(table.rowCount()):
                 for j in range(table.columnCount()):

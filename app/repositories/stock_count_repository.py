@@ -2,8 +2,7 @@
 0047 + 0084).
 
 * القائمة **بفلتر فترة وصفحات** (index على ``count_date``) · رقم الجرد الكامل من الـ unique index.
-* **الرصيد الدفتري** = مجموع حركات دفتر المخزون للمخزن لحد آخر يوم الجرد (لكل صنف + نوع + سعر تكلفة) · المتوسط = آخر
-  ``avg_cost_after`` لحد اليوم ده (للتقارير).
+* **الرصيد الدفتري** = مجموع حركات دفتر المخزون للمخزن لحد آخر يوم الجرد (لكل صنف + نوع + سعر تكلفة).
 * **كل سطر بإصداره** (``row_version``): السطر بيتضاف / يتعدّل / يتمسح لوحده، والرأس بيتعدّل بس لو بياناته اتغيّرت —
   عشان 2–3 أجهزة يعدّوا نفس المخزن في نفس الجرد.
 * الترحيل وإلغاؤه = تغيير ``status`` بس، والقاعدة بتصرف رقم SC جوه قفل العدّاد وبتتأكد من الحركات والقيد.
@@ -108,7 +107,7 @@ class StockCountRepository:
         return self._x(ex).fetch_one(
             "SELECT year_code, status FROM core.fiscal_years WHERE %s BETWEEN start_date AND end_date", [day])
 
-    # ---- الرصيد الدفتري والمتوسط -----------------------------------------------------
+    # ---- الرصيد الدفتري -----------------------------------------------------
     def book_layers(self, warehouse_id: int, day: date, item_ids: list[int] | None = None, ex: Executor | None = None
                     ) -> dict[tuple[int, str], list[dict[str, Any]]]:
         """رصيد كل سعر تكلفة في المخزن آخر يوم ``day`` لكل (صنف + نوع): ``[{"cost", "qty"}]`` من الأرخص للأغلى (ومنه
@@ -122,21 +121,6 @@ class StockCountRepository:
                 "HAVING sum(qty) <> 0 ORDER BY item_id, stock_kind, layer_cost", [warehouse_id, day, *params]):
             out.setdefault((int(r["item_id"]), r["stock_kind"]), []).append({"cost": r["cost"], "qty": r["qty"]})
         return out
-
-    def average_costs(self, item_ids: list[int], day: date, ex: Executor | None = None
-                      ) -> dict[tuple[int, str], Decimal]:
-        """متوسط التكلفة آخر يوم ``day`` لكل (صنف + نوع) من الأصناف دي (المخازن الحقيقية)."""
-        if not item_ids:
-            return {}
-        # آخر حركة لكل (صنف + نوع) من الفهرس على طول، بدل المرور على كل حركات الأصناف دي.
-        rows = self._x(ex).fetch_all(
-            "SELECT i.item_id, k.stock_kind, c.avg_cost_after FROM unnest(%s::int[]) AS i(item_id) "
-            "CROSS JOIN (VALUES ('invoice'), ('statement')) AS k(stock_kind) "
-            "CROSS JOIN LATERAL (SELECT m.avg_cost_after FROM inv.stock_movements m "
-            "WHERE m.item_id = i.item_id AND m.stock_kind = k.stock_kind AND NOT m.is_virtual AND m.movement_date <= %s "
-            "ORDER BY m.movement_date DESC, m.day_seq DESC, m.id DESC LIMIT 1) c",
-            [sorted({int(i) for i in item_ids}), day])
-        return {(int(r["item_id"]), r["stock_kind"]): Decimal(r["avg_cost_after"] or 0) for r in rows}
 
     # ---- القائمة ---------------------------------------------------------------
     @staticmethod

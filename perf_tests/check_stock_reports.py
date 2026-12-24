@@ -2,7 +2,7 @@
 
     py -3.11 perf_tests/check_stock_reports.py [full] [valuation|balances|stagnant]
 
-الأصلي = ملفات آخر commit (ومعاها متوسط التكلفة القديم). كل قياس على اتصال جديد (السبب في ``check_sales_purchases.py``).
+الأصلي = ملفات آخر commit. كل قياس على اتصال جديد (السبب في ``check_sales_purchases.py``).
 """
 
 from __future__ import annotations
@@ -27,22 +27,10 @@ REPORTS = {"valuation": ("stock_valuation", "StockValuation", "تقييم الم
 
 
 def old_service(db, key, cls):
-    """الخدمة والـ Repository ومتوسط التكلفة زي آخر commit."""
-    from app.repositories import stock_count_repository as counts
-
+    """الخدمة والـ Repository زي آخر commit."""
     service = original(f"app/services/{key}_service.py", cls + "Service")(db)
     service.repository = original(f"app/repositories/{key}_repository.py", cls + "Repository")(db)
-    old_costs = original("app/repositories/stock_count_repository.py", "StockCountRepository").average_costs
-    new_costs = counts.StockCountRepository.average_costs
-
-    def report(*args, **kw):
-        counts.StockCountRepository.average_costs = old_costs
-        try:
-            return service.report(*args, **kw)
-        finally:
-            counts.StockCountRepository.average_costs = new_costs
-
-    return report
+    return service.report
 
 
 def cases(db, name, full):

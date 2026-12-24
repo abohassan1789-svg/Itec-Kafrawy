@@ -345,25 +345,6 @@ def test_opening_reads_totals_only_and_details_one_account(env, qapp, monkeypatc
         qapp.processEvents()
 
 
-def test_average_cost_is_the_last_movement_of_each_kind(env):
-    """متوسط التكلفة من آخر حركة حقيقية لكل (صنف + نوع) لحد اليوم — نفس نتيجة المرور على كل الحركات."""
-    from app.repositories.stock_count_repository import StockCountRepository
-
-    sample(env)
-    db = env["db"]
-    buy(env, 4, 70, D3)
-    items = [r["id"] for r in db.fetch_all("SELECT id FROM inv.items")]
-    assert db.fetch_value("SELECT count(DISTINCT (item_id, stock_kind)) FROM inv.stock_movements") > 1
-    for day in (D0-dt.timedelta(days=1), D0, D1, D2, D3):
-        for ids in (items, items[:1], items[::-1] + items, [10**6]):
-            expected = db.fetch_all(
-                "SELECT DISTINCT ON (item_id, stock_kind) item_id, stock_kind, avg_cost_after FROM inv.stock_movements "
-                "WHERE item_id = ANY(%s) AND NOT is_virtual AND movement_date <= %s "
-                "ORDER BY item_id, stock_kind, movement_date DESC, day_seq DESC, id DESC", [ids, day])
-            assert StockCountRepository(db).average_costs(ids, day) == {
-                (r["item_id"], r["stock_kind"]): Decimal(r["avg_cost_after"] or 0) for r in expected}
-
-
 @pytest.mark.parametrize("ext,stock", [("csv", False), ("xlsx", False), ("xlsx", True)])
 def test_sec01_custom_writer(env, remote_reader, monkeypatch, tmp_path, ext, stock):
     from app.ui.screens import control_reconciliation_screen as ui

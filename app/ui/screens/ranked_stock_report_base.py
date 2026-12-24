@@ -70,6 +70,7 @@ class RankedStockReportBase(StockReportBase):
     GROUP_LABEL = "إجمالي الفترة"
     SOURCE_LABEL = "الحركة"
     SOURCE_OPTIONS = {}
+    CLICK_HINT = "اضغط على الصنف لمراجعة المستندات"
 
     def _add_warehouses(self, row):
         self.filters_layout = row
@@ -169,7 +170,7 @@ class RankedStockReportBase(StockReportBase):
         self._apply_columns()
         self._fill_table(self._page_rows((self.page-1)*page_size, page_size))
         self.cards["count"].setText(f"{result['count']:,}")
-        self.count_label.setText(f"صفحة {self.page} من {pages}   •   {count:,} صنف معروض   •   اضغط على الصنف لمراجعة المستندات"
+        self.count_label.setText(f"صفحة {self.page} من {pages}   •   {count:,} صنف معروض   •   {self.CLICK_HINT}"
                                  if count else "")
         return True
 

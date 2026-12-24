@@ -42,23 +42,11 @@ def without_id(result: dict) -> dict:
 
 
 def old_service(db):
-    """الخدمة والـ Repository ومتوسط التكلفة زي آخر commit."""
-    from app.repositories import stock_count_repository as counts
-
+    """الخدمة والـ Repository زي آخر commit."""
     service = original("app/services/control_reconciliation_service.py", "ControlReconciliationService")(db)
     service.repository = original("app/repositories/control_reconciliation_repository.py",
                                   "ControlReconciliationRepository")(db)
-    old_costs = original("app/repositories/stock_count_repository.py", "StockCountRepository").average_costs
-    new_costs = counts.StockCountRepository.average_costs
-
-    def report(*args, **kw):
-        counts.StockCountRepository.average_costs = old_costs
-        try:
-            return service.report(*args, **kw)
-        finally:
-            counts.StockCountRepository.average_costs = new_costs
-
-    return report
+    return service.report
 
 
 def main() -> int:
