@@ -40,6 +40,7 @@ class DocumentKind:
     e_invoice: str = "NULL::text"
     reason: str = "NULL::text"
     source: str = "NULL::text"                 # رقم المستند الأصلي / اللي اتحوّل له
+    goods_kind: str = "h.stock_kind"           # رصيد «فاتورة» ولا «بيان» اللي بضاعة السطر منه
     movement: str = ""                         # نوع حركة المخزن اللي بتجيب التكلفة (فاضي = من غير تكلفة)
 
     @property
@@ -130,7 +131,7 @@ class DocumentLinesRepository:
             f"SELECT {n} AS kind_order, '{k.kind}'::text AS doc_kind, {k.bucket_sql} AS bucket, h.id AS doc_id, "
             f"       h.{k.number} AS doc_no, h.draft_no, h.status, h.{k.day} AS doc_date, "
             f"       h.{self.PARTY}_id, p.name_ar AS {self.PARTY}_name, h.{k.ref} AS ref_no, "
-            f"       {k.e_invoice} AS e_invoice_no, h.stock_kind, h.pay_kind, {k.reason} AS reason, "
+            f"       {k.e_invoice} AS e_invoice_no, h.stock_kind, {k.goods_kind} AS goods_kind, h.pay_kind, {k.reason} AS reason, "
             f"       {k.source} AS source_no, l.line_no, l.item_id, it.name AS item_name, it.code AS item_code, "
             f"       it.is_service, un.name_ar AS unit_name, w.name_ar AS warehouse_name, pj.code AS project_code, "
             f"       pj.name AS project_name, {k.sign}l.qty AS qty, round(l.unit_price * l.fx_rate, 6) AS price, "

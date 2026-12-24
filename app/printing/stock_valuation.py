@@ -8,6 +8,7 @@ from app.printing.landscape import (
 )
 from app.printing.reports import H, box
 from app.services.stock_ledger_service import fmt_qty
+from app.services.stock_valuation_service import MATCH_STATES, gap_state
 
 WEIGHTS = dict(item=30, warehouse=16, kind=9, unit=8, qty=10, cost=12, value=15)
 
@@ -118,11 +119,12 @@ class _Valuation(ItemTable):
             return
         y -= self.TOTAL + 8
         gap = r["gap"]
-        color = RED if gap else GREEN
-        box(self.pdf, LEFT, y, WIDTH, 28, PALE_RED if gap else END_BG)
+        state = gap_state(gap)
+        color, bg = {"gap": (RED, PALE_RED), "rounding": (INK, "#F1F5F9")}.get(state, (GREEN, END_BG))
+        box(self.pdf, LEFT, y, WIDTH, 28, bg)
         parts = (("مطابقة دفتر الأستاذ", .19), (f"تقييم المخزون   {r['value']:,.2f}", .24),
                  (f"رصيد حساب المخزون   {r['accounts']:,.2f}", .28), (f"الفرق   {gap:,.2f}", .18),
-                 ("فيه فرق" if gap else "متطابق", .11))
+                 (MATCH_STATES[state], .11))
         x = RIGHT
         for label, fraction in parts:
             self._put(x, y, 28, WIDTH * fraction, label, color, True, 10.5)

@@ -1,4 +1,6 @@
 """تقييم المخازن الحقيقية حتى نهاية اليوم = مجموع (كمية كل سعر تكلفة × السعر)."""
+from decimal import Decimal
+
 from app.database.db import get_db
 from app.repositories.stock_valuation_repository import StockValuationRepository, company_scope
 from app.security.session import SESSION
@@ -6,6 +8,16 @@ from app.services.errors import BusinessError, PermissionDenied
 from app.services.permission_service import PermissionService
 from app.services.warehouse_balances_service import WarehouseBalancesService, layer_value
 from app.services.warehouse_report_service import KINDS, ZERO
+
+# الأستاذ بيقرّب كل حركة والتقييم بيقرّب رصيد كل سعر، فالفرق الأقل من جنيه تقريب مش غلط (قرار المستخدم 2026-12-24).
+ROUNDING_LIMIT = Decimal(1)
+ROUNDING_LABEL = "فرق تقريب"
+MATCH_STATES = {"ok": "متطابق", "rounding": ROUNDING_LABEL, "gap": "فيه فرق"}
+
+
+def gap_state(gap):
+    """حالة الفرق بين تقييم المخزون وحسابه: ``ok`` · ``rounding`` · ``gap``."""
+    return "gap" if abs(gap) >= ROUNDING_LIMIT else "rounding" if gap else "ok"
 
 
 class StockValuationService:

@@ -104,10 +104,11 @@ def test_three_groups_and_long_continuation(env, monkeypatch):
     company = CompanyService(env["db"])
     company.seed_logo()
     rows = []
-    for i, (state, amount) in enumerate((("ok", 0), ("review", 0), ("gap", 125), ("gap", -125))):
+    for i, (state, amount) in enumerate((("ok", 0), ("review", 0), ("gap", 125), ("gap", -125),
+                                        ("rounding", Decimal("0.04")))):
         rows.append(dict(state=state, item=f"ACCT{i}", group="الخزائن", side="مدين", detail=Decimal(300),
                          ledger=Decimal(300-amount), gap=Decimal(amount), note="تفاصيل للمراجعة " * (240 if i == 2 else 1)))
-    r = dict(rows=rows, count=4, matched=1, issues=3, absolute=Decimal(250), day=D2)
+    r = dict(rows=rows, count=5, matched=2, issues=3, absolute=Decimal("250.04"), day=D2)
     labels, pages = [], []
     original = printing.text
     draw = CompanyLogo.draw

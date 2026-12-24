@@ -432,3 +432,47 @@ def test_item_card_lists_its_cost_prices_until_the_permission_is_gone(remote_rea
     finally:
         s.close()
         s.deleteLater()
+
+
+def test_gap_under_one_pound_is_a_rounding_difference(env, qapp):
+    """أقل من جنيه = «فرق تقريب» بلون عادي والرقم ظاهر، ومن جنيه «فيه فرق» — في التقييم ومطابقة حسابات الرقابة."""
+    from app.services.control_reconciliation_service import ControlReconciliationService
+    from app.services.stock_valuation_service import gap_state
+    from app.ui.screens import control_reconciliation_screen, stock_valuation_screen as ui
+
+    assert [gap_state(Decimal(x)) for x in ("0", "0.04", "-0.99", "1", "-1", "150")] == [
+        "ok", "rounding", "rounding", "gap", "gap", "gap"]
+    layered(env)
+    entry(env["db"], D0, "المخزون", [("1105", "1049.96", 0), ("4101", 0, "1049.96")])
+    control = ControlReconciliationService(env["db"])
+
+    def look():
+        screen = ui.StockValuationScreen(service(env), today=D1)
+        other = control_reconciliation_screen.ControlReconciliationScreen(control, today=D1)
+        try:
+            return (screen.match_title.text(), screen.amounts["gap"].styleSheet(), screen.amounts["gap"].text(),
+                    [r for r in other.table.rows if r.get("kind") == "inventory"][0], other.cards["issues"].text())
+        finally:
+            for s in (screen, other):
+                s.close()
+                s.deleteLater()
+
+    title, style, text, row, issues = look()
+    assert "فرق تقريب" in title and ui.RED not in style and ui.NAVY in style and "0.04" in text
+    assert (row["state"], row["status"], row["gap"]) == ("rounding", "فرق تقريب", Decimal("0.04")) and issues == "0"
+    r = control.report(D1, group="inventory")
+    assert (r["matched"], r["issues"], r["gaps"], r["absolute"]) == (1, 0, 0, Decimal("0.04"))
+    assert control.report(D1, group="inventory", status="issues")["rows"] == []
+    for status in ("rounding", "ok"):                                          # «مطابق» = عدد الكارت
+        assert len(control.report(D1, group="inventory", status=status)["rows"]) == 1
+    entry(env["db"], D0, "فرق", [("1105", 0, "0.96"), ("4101", "0.96", 0)])                 # الفرق بقى 1.00
+    title, style, _text, row, issues = look()
+    assert "فيه فرق" in title and ui.RED in style and row["state"] == "gap" and issues == "1"
+
+
+def test_small_customer_gap_is_never_rounding(env):
+    """التقريب للمخزون بس: سطر عميل مش مربوط بنص جنيه غلطة ربط مش تقريب."""
+    from app.services.control_reconciliation_service import _result
+
+    row = _result("customers", "x", Decimal("0.50"), Decimal(0), [], "")
+    assert row["state"] == "gap" and row["status"] == "فرق مالي"

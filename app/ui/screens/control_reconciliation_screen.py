@@ -34,7 +34,8 @@ STOCK = [("item", "الصنف"), ("warehouse", "المخزن"), ("kind", "الن
          ("qty", "الكمية"), ("cost", "سعر التكلفة"), ("value", "التقييم")]
 JOURNAL = [("code", "الحساب"), *MOVES[:3], ("description", "البيان"), ("debit", "مدين"), ("credit", "دائن"),
            ("amount", "الأثر على الرصيد")]
-COLORS = {"gap": (RED, "#FFF0F1"), "review": ("#8A5000", "#FFF6DD"), "ok": (GREEN, "#E7F7EC")}
+COLORS = {"gap": (RED, "#FFF0F1"), "review": ("#8A5000", "#FFF6DD"), "ok": (GREEN, "#E7F7EC"),
+          "rounding": (NAVY, "#F1F5F9")}
 
 
 def sections(row):

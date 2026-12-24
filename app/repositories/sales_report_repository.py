@@ -29,6 +29,7 @@ KINDS = (
     DocumentKind(
         "sale", "sales.sales_invoices", "sales.sales_invoice_lines", "invoice_id", "invoice_date", "invoice_no",
         ref="customer_ref", discount="l.discount_base", e_invoice="h.e_invoice_no", movement="sales_invoice",
+        goods_kind="l.stock_kind",
         where="(%(kind)s::text IS NULL OR %(kind)s = 'sale') "
               "AND (NOT %(noe)s OR (h.stock_kind = 'invoice' AND coalesce(btrim(h.e_invoice_no), '') = ''))"),
     DocumentKind(
@@ -42,6 +43,7 @@ KINDS = (
     DocumentKind(
         "return", "sales.sales_returns", "sales.sales_return_lines", "return_id", "return_date", "return_no",
         ref="customer_ref", discount="0::numeric", sign="-", movement="sales_return",
+        goods_kind="l.stock_kind",
         reason="(SELECT rr.name_ar FROM sales.return_reasons rr WHERE rr.id = h.reason_id)",
         source="(SELECT src.invoice_no FROM sales.sales_invoice_lines sl JOIN sales.sales_invoices src "
                "ON src.id = sl.invoice_id WHERE sl.id = l.source_line_id)",

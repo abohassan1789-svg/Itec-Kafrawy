@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 from PySide6.QtCore import Qt
 
@@ -134,3 +136,9 @@ def test_repeated_rows_reuse_static_content_only(screen, env, tmp_path, monkeypa
     for i in range(len(pages)):
         a, b = (doc.render(i, QSize(1122, 794)) for doc in docs)
         assert not a.isNull() and a == b, i
+
+
+def test_rounding_gap_is_printed_as_rounding(screen, env, tmp_path):
+    r = screen.result
+    page = render_pages(screen, env["db"], tmp_path / "round.pdf", dict(r, accounts=r["value"], gap=Decimal("0.04")))[-1]
+    assert "فرق تقريب" in page and "0.04" in page and "فيه فرق" not in page

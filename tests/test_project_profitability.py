@@ -345,3 +345,28 @@ def test_perf01_project_rename_between_search_and_lines(env, monkeypatch):
         assert svc.report(Y0, Y1, keyword="اسم جديد")["profit"] == 1600
     finally:
         other.close()
+
+
+def test_project_profit_uses_chosen_cost(trade):
+    """صنف بسعرين: تكلفة الأمر = الأسعار اللي اتباعت، في الربحية وقائمة الدخل ولوحة المؤشرات (المتوسط كان 65)."""
+    from app.services.kpi_dashboard_service import KpiDashboardService, KpiFilters
+
+    db = trade["db"]
+    pid = db.fetch_value("INSERT INTO acc.projects (code, name, cost_center_id, currency_code, customer_id) "
+                         "VALUES ('Itec-905','أمر بسعرين',(SELECT id FROM acc.cost_centers WHERE is_leaf "
+                         "AND is_active ORDER BY code LIMIT 1),'EGP',%s) RETURNING id", [trade["cust"]])
+    for price in ("50", "80"):
+        trade["purchase"].save_draft(None, dict(
+            invoice_date=D1, warehouse_id=trade["main"], supplier_id=trade["sup"], currency_code="EGP", due_date=D3,
+            lines=[dict(item_id=trade["item"], qty="10", unit_price=price)]), post=True)
+    trade["sales"].save_draft(None, dict(
+        invoice_date=D2, customer_id=trade["cust"], warehouse_id=trade["main"], currency_code="EGP", due_date=D3,
+        project_id=pid, lines=[dict(item_id=trade["item"], qty="4", unit_price="150", layer_cost="80"),
+                               dict(item_id=trade["item"], qty="1", unit_price="150", layer_cost="50")]), post=True)
+    r = ProjectProfitabilityService(db).report(D1, D2)
+    assert (r["revenue"], r["cogs"], r["profit"]) == (750, 4 * 80 + 50, 380)
+    check_profit(db, r)
+    whole = IncomeStatementService(db).statement(D1, D2)["totals"]
+    assert (whole["cogs"], whole["npat"]) == (-370, 380)
+    card = next(c for c in KpiDashboardService(db).cards(KpiFilters(D1, D2)) if c["key"] == "profits")
+    assert (card["value"], card["parts"]["goods"]) == (380, 370)

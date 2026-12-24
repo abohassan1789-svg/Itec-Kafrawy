@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.printing.stock_valuation import stock_valuation_pdf
-from app.services.stock_valuation_service import StockValuationService
+from app.services.stock_valuation_service import MATCH_STATES, StockValuationService, gap_state
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
@@ -169,10 +169,10 @@ class StockValuationScreen(StockPrintMixin, ValuationReportBase):
             return
         fill_table(self.breakdown, warehouse_rows(r))
         self.breakdown.setFixedHeight(42 + 28 * min(4, self.breakdown.rowCount()))
-        state = "فيه فرق" if r["gap"] else "متطابق"
-        self.match_title.setText(f"مطابقة دفتر الأستاذ • {r['scope']['date_to']:%d/%m/%Y} • {state}")
+        state = gap_state(r["gap"])
+        self.match_title.setText(f"مطابقة دفتر الأستاذ • {r['scope']['date_to']:%d/%m/%Y} • {MATCH_STATES[state]}")
         for key, label in self.amounts.items():
-            color = (RED if r["gap"] else GREEN) if key == "gap" else NAVY
+            color = {"gap": RED, "ok": GREEN}.get(state, NAVY) if key == "gap" else NAVY
             label.setStyleSheet(f"color:{color};font-weight:bold;")
             label.setText(ltr(f"{r[key]:,.2f}"))
 

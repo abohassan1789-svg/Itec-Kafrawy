@@ -580,3 +580,49 @@ def test_bug01_invalid_trade_filter_cannot_refresh_or_export(env, monkeypatch):
         assert screen.result and query.called and screen.export_button.isEnabled()
     finally:
         screen.deleteLater()
+
+
+def test_goods_kind_is_the_line_stock_not_the_invoice(env, monkeypatch, tmp_path):
+    """عمود «نوع البضاعة»: كل سطر من أنهي رصيد، حتى لو نوع الفاتورة غيره — ومخفي في «⚙ الأعمدة»."""
+    from openpyxl import load_workbook
+
+    from app.ui.screens import sales_report_screen as mod
+
+    day = D(2026, 4, 1)
+    supplier = env["db"].fetch_value("SELECT id FROM party.suppliers WHERE seq = 1")
+    PurchaseInvoiceService(env["db"]).save_draft(None, {
+        "invoice_date": day, "supplier_id": supplier, "warehouse_id": env["site"], "currency_code": "EGP",
+        "due_date": day, "stock_kind": "statement",
+        "lines": [{"item_id": env["lamp"], "qty": "5", "unit_price": "20"}]}, post=True)
+    sales = SalesInvoiceService(env["db"])
+    sid = sales.save_draft(None, with_costs(sales, {
+        "invoice_date": day, "customer_id": env["cust"], "warehouse_id": env["main"], "currency_code": "EGP",
+        "due_date": day, "lines": [
+            {"item_id": env["lamp"], "qty": "2", "unit_price": "40"},
+            {"item_id": env["lamp"], "qty": "1", "unit_price": "40", "warehouse_id": env["site"],
+             "stock_kind": "statement"},
+            {"item_id": env["service_item"], "qty": "1", "unit_price": "10"}]}), post=True)
+    r = env["service"].report(day, day)
+    assert [(x["stock_kind"], x["goods_kind"]) for x in r["rows"] if x["kind"] == "line"] == [
+        ("فاتورة", "فاتورة"), ("فاتورة", "بيان"), ("فاتورة", "")]                 # الخدمة مالهاش بضاعة
+    rows = [x for x in env["service"].report(Y0, Y1, include_fake=True)["rows"] if x["kind"] == "line"]
+    assert all(x["goods_kind"] == x["stock_kind"] for x in rows if x["doc_kind"] in ("return", "fake"))
+    screen = make_screen(env)
+    try:
+        assert "goods_kind" not in shown(screen) and shown(screen) == list(mod.DEFAULT_COLUMNS)
+        set_year(screen)
+        screen.set_column_visible("goods_kind", True)
+        col = [k for k, _t in screen.COLUMNS].index("goods_kind")
+        texts = [screen.table.item(i, col).text() for i, x in enumerate(screen.table.rows)
+                 if x["kind"] == "line" and x["doc_id"] == sid and x["doc_kind"] == "sale"]
+        assert texts == ["فاتورة", "بيان", ""]
+        assert ("goods_kind", "نوع البضاعة") in screen._make_print_request().columns
+        target = tmp_path / "goods.xlsx"
+        monkeypatch.setattr(mod.QFileDialog, "getSaveFileName", lambda *_a, **_k: (str(target), ""))
+        screen.export_excel()
+        sheet = list(load_workbook(target).active.values)
+        at = sheet[0].index("نوع البضاعة")
+        assert {"فاتورة", "بيان"} <= {x[at] for x in sheet[1:]}
+    finally:
+        screen.close()
+        screen.deleteLater()

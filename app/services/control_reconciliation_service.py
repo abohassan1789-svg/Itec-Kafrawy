@@ -7,17 +7,19 @@ from app.repositories.control_reconciliation_repository import ControlReconcilia
 from app.security.session import SESSION
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
-from app.services.stock_valuation_service import StockValuationService
+from app.services.stock_valuation_service import ROUNDING_LABEL, StockValuationService, gap_state
 
 ZERO = Decimal("0.00")
 GROUPS = {"customers": "العملاء", "suppliers": "الموردين", "inventory": "المخزون", "cash": "الخزائن"}
-STATES = {"ok": "مطابق", "gap": "فرق مالي", "review": "تنبيه ربط"}
+STATES = {"ok": "مطابق", "gap": "فرق مالي", "review": "تنبيه ربط", "rounding": ROUNDING_LABEL}
+MATCHED = ("ok", "rounding")                       # مش محتاجين مراجعة
 
 
 def _result(kind, title, ledger, detail, balances, note, missing=0, **details):
     """``details`` = سطور الأستاذ وحركة الفرق، ومش موجودة في الملخص."""
     gap = detail - ledger
-    state = "gap" if gap else "review" if missing else "ok"
+    # التقريب للمخزون بس: أي قرش في الأطراف والخزائن سطر مش مربوط.
+    state = gap_state(gap) if kind == "inventory" else "gap" if gap else "review" if missing else "ok"
     return dict(item=title, kind=kind, group=GROUPS[kind], side="دائن" if kind == "suppliers" else "مدين",
                 detail=detail, ledger=ledger, gap=gap, state=state, status=STATES[state], note=note,
                 balances=balances, missing=missing, **details)
@@ -191,9 +193,11 @@ class ControlReconciliationService:
         groups = [group] if group else list(self.groups())
         rows = self._rows(day, groups, keyword, details)
         if status:
-            rows = [r for r in rows if (r["state"] != "ok" if status == "issues" else r["state"] == status)]
+            wanted = {"issues": set(STATES) - set(MATCHED), "ok": MATCHED}.get(status, (status,))   # زي الكروت
+            rows = [r for r in rows if r["state"] in wanted]
         counts = {s: sum(r["state"] == s for r in rows) for s in STATES}
-        return dict(day=day, rows=rows, count=len(rows), matched=counts["ok"], issues=len(rows)-counts["ok"],
+        matched = sum(counts[s] for s in MATCHED)
+        return dict(day=day, rows=rows, count=len(rows), matched=matched, issues=len(rows) - matched,
                     gaps=counts["gap"], warnings=counts["review"], stock=any(r["kind"] == "inventory" for r in rows),
                     absolute=sum((abs(r["gap"]) for r in rows), ZERO),
                     positive=sum((r["gap"] for r in rows if r["gap"] > 0), ZERO),

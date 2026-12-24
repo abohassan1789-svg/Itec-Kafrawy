@@ -29,7 +29,7 @@ class TradeLayout:
 
 
 WEIGHTS = {"doc_date": 43, "doc_no": 94, "supplier": 103, "customer": 103, "item": 180, "unit": 40, "warehouse": 74,
-           "project": 70, "stock_kind": 53, "pay_kind": 50, "e_invoice_no": 92, "ref_no": 75,
+           "project": 70, "stock_kind": 53, "goods_kind": 53, "pay_kind": 50, "e_invoice_no": 92, "ref_no": 75,
            "qty": 40, "price": 60, "discount": 57, "net": 73, "vat": 66, "total": 76,
            "cost": 68, "profit": 68, "fc": 85}
 DOCUMENT = {"doc_date", "doc_no", "supplier", "customer", "project", "stock_kind", "pay_kind", "e_invoice_no", "ref_no"}

@@ -71,12 +71,12 @@ ALL_ID = 0
 DOC_SCREENS = {"sale": "sales_invoices", "return": "sales_returns", "fake": "fake_dispatches"}
 COLUMNS_ALL = [("doc_date", "التاريخ"), ("doc_no", "المستند"), ("customer", "العميل"), ("item", "الصنف"),
                ("unit", "الوحدة"), ("warehouse", "المخزن"), ("project", "أمر التوريد"),
-               ("stock_kind", "فاتورة / بيان"), ("pay_kind", "نقدي / آجل"), ("e_invoice_no", "الرقم الإلكتروني"),
+               ("stock_kind", "فاتورة / بيان"), ("goods_kind", "نوع البضاعة"), ("pay_kind", "نقدي / آجل"), ("e_invoice_no", "الرقم الإلكتروني"),
                ("ref_no", "مرجع العميل"), ("qty", "الكمية"), ("price", "السعر"), ("discount", "الخصم"),
                ("net", "الصافي"), ("vat", "ض.ق.م"), ("total", "الإجمالي"), ("cost", "التكلفة"),
                ("profit", "الربح"), ("fc", "بالعملة")]
 DEFAULT_COLUMNS = ("doc_date", "doc_no", "customer", "item", "unit", "qty", "price", "net", "vat", "total")
-MONEY_START = 11                               # «الكمية» — كلام صفوف الإجمالي قبلها
+MONEY_START = 12                               # «الكمية» — كلام صفوف الإجمالي قبلها
 MONEY_KEYS = ("discount", "net", "vat", "total", "cost", "profit")
 IN_COLOR, RET_COLOR, FAKE_COLOR = "#087443", "#B91C1C", "#6B7280"
 RET_BG, DRAFT_BG, FAKE_BG = "#FFF5F5", "#FFFBEB", "#F3F4F6"

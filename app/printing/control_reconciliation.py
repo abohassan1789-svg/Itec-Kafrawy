@@ -12,7 +12,8 @@ from app.services.errors import BusinessError
 
 TITLE = "مطابقة حسابات الرقابة"
 WEIGHTS = {"item": 21, "group": 9, "side": 7, "detail": 13, "ledger": 13, "gap": 10, "note": 27}
-HINTS = {"review": "سطور غير مربوطة رغم تساوي الرصيدين", "ok": "لا توجد فروق أو تنبيهات ربط"}
+HINTS = {"review": "سطور غير مربوطة رغم تساوي الرصيدين", "ok": "لا توجد فروق أو تنبيهات ربط",
+         "rounding": "أقل من جنيه، من تقريب القروش بين التقييم والقيود"}
 LEADING, PAD = 12, 9
 SECTION_HEIGHT = 40
 MONEY = ("detail", "ledger", "gap")
@@ -67,7 +68,8 @@ class _Reconciliation:
         label = f"{STATES[state]}   ({count})"
         if continued:
             label += "   •   تابع"
-        hint = HINTS.get(state, f"مجموع الفروق المطلقة   {self.r['absolute']:,.2f}")
+        absolute = sum(abs(r["gap"]) for r in self.r["rows"] if r["state"] == state)
+        hint = HINTS.get(state, f"مجموع الفروق المطلقة   {absolute:,.2f}")
         box(pdf, RIGHT - 2, y, 2, 13, color)
         text(pdf, RIGHT - 8, y - 10, label, 11.5, color, True)
         text(pdf, LEFT, y - 10, hint, 10, color, True, "left")
@@ -109,7 +111,7 @@ class _Reconciliation:
 
     def draw(self):
         pdf = self.pdf
-        groups = {"gap": [], "review": [], "ok": []}
+        groups = {"gap": [], "review": [], "rounding": [], "ok": []}
         for row in self.r["rows"]:
             groups[row["state"]].append(row)
         y = self._header()

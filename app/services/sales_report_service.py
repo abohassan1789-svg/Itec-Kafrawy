@@ -228,6 +228,7 @@ def _line(ln: dict[str, Any]) -> dict[str, Any]:
         "cost": cost, "profit": None if cost is None else net - cost,
         "project": ln.get("project_code") or "", "project_name": ln.get("project_name") or "",
         "warehouse": ln.get("warehouse_name") or "", "stock_kind": STOCK_KINDS.get(ln["stock_kind"], ""),
+        "goods_kind": "" if ln["is_service"] else STOCK_KINDS.get(ln["goods_kind"], ""),
         "pay_kind": PAY_KINDS.get(ln["pay_kind"], ""), "e_invoice_no": ln.get("e_invoice_no") or "",
         "reason": ln.get("reason") or "", "source_no": ln.get("source_no") or "", "fc": fc,
         "currency_code": ln["currency_code"]}
