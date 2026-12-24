@@ -221,7 +221,7 @@ def test_negative_forbidden_any_day(env):
     sell(env, 10, 8, D4)
     buy(env, 2, 10, "100", D5)
     # النهارده الرصيد 12، بس صرف 5 يوم 3 يخلّي آخر يوم 4 = −3
-    with pytest.raises(BusinessError, match="بسعر تكلفة 100 .*بالسالب آخر يوم 04/03/2026.*ناقص 3"):
+    with pytest.raises(BusinessError, match="بسعر التكلفة 100 .*بالسالب آخر يوم 04/03/2026.*ناقص 3"):
         sell(env, 11, 5, D3)
     assert env["ledger"].available(env["item"], env["main"], "invoice", on_date=D3) == 2
     assert env["ledger"].available(env["item"], env["main"], "invoice", on_date=D5) == 12
@@ -256,9 +256,9 @@ def test_unpost_purchase_already_sold_is_blocked(env):
     buy(env, 1, 10, "100", D1)
     buy(env, 2, 20, "115", D1)
     sell(env, 10, 8, D3, cost="100")
-    with pytest.raises(NegativeStockError, match="ITM-0001 «كابل نحاس».*بسعر تكلفة 100 .*ناقص 8 "):
+    with pytest.raises(NegativeStockError, match="ITM-0001 «كابل نحاس».*بسعر التكلفة 100 .*ناقص 8 "):
         remove(env, 1)
-    with pytest.raises(NegativeStockError, match="بسعر تكلفة 100 .*ناقص 8 "):
+    with pytest.raises(NegativeStockError, match="بسعر التكلفة 100 .*ناقص 8 "):
         buy(env, 1, 10, "105", D1)                  # تغيير سعر الشراء = نقل رصيده لسعر تاني
     assert layers(env) == [(100, 2), (115, 20)]
     remove(env, 2)                                  # اللي محدش باع منه بيتلغي عادي
@@ -340,7 +340,7 @@ def test_transfer_same_kind_moves_layer(env):
     sell(env, 10, 4, D2, wh=env["branch"])
     with pytest.raises(BusinessError, match="مخزن الفرع"):
         sell(env, 11, 1, D2, wh=env["branch"])
-    with pytest.raises(NegativeStockError, match="بسعر تكلفة 115"):       # الرصيد 11 بس منه 5 بالسعر ده
+    with pytest.raises(NegativeStockError, match="بسعر التكلفة 115"):       # الرصيد 11 بس منه 5 بالسعر ده
         post(env, 51, [S(env["item"], env["main"], -6, unit_cost="115"),
                        S(env["item"], env["branch"], 6, transfer_of=0)], D2, doc="transfer")
     summary = env["ledger"].warehouse_summary()

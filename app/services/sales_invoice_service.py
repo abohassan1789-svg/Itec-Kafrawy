@@ -86,11 +86,6 @@ def _r2(value: Decimal) -> Decimal:
     return value.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
-def _db_message(exc: psycopg.Error) -> BusinessError:
-    diag = getattr(exc, "diag", None)
-    return BusinessError((diag.message_primary if diag else None) or str(exc))
-
-
 def calculate(lines: list[dict[str, Any]], *, discount_amount: Any = ZERO, prices_include_vat: bool = False,
               statement: bool = False, currency_mode: str = "single", base_currency: str = "EGP") -> dict[str, Any]:
     """نفس حسبة فاتورة الشراء + **الخصم قبل الضريبة بالجنيه** لكل سطر (``discount_base`` — بيتقيّد على 5303،
@@ -796,7 +791,7 @@ class SalesInvoiceService(CostAccess):
                                      "discount_base")}
                  for ln in calc["lines"]]
         try:
-            with self.db.atomic() as tx:
+            with self._writing() as tx:
                 before = None
                 if invoice_id is None:
                     invoice_id = self.repository.insert_invoice({**header, "user_id": SESSION.user_id}, ex=tx)
@@ -812,64 +807,50 @@ class SalesInvoiceService(CostAccess):
                     self._post(tx, int(invoice_id), after)
         except psycopg.errors.UniqueViolation as exc:
             raise BusinessError(f"{self.WORD} دي اتعدّلت من جهاز تاني في نفس اللحظة — دوس «تحديث» وجرّب تاني.") from exc
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
         return int(invoice_id)
 
     def post(self, invoice_id: int, expected_version: int | None = None) -> str:
         PermissionService.require(f"{self.PERM}.post")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(invoice_id), expected_version, draft_only=True)
-                after = self._post(tx, int(invoice_id), before, expected_version)
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(invoice_id), expected_version, draft_only=True)
+            after = self._post(tx, int(invoice_id), before, expected_version)
         return after["invoice_no"]
 
     def unpost(self, invoice_id: int, expected_version: int | None = None) -> None:
         """إلغاء الترحيل: الحركات والقيدين بيتمسحوا (البضاعة بترجع المخزن) والفاتورة مسودة برقمها."""
         PermissionService.require(f"{self.PERM}.unpost")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(invoice_id), expected_version, posted_only=True)
-                self.posting.unpost_document(tx, doc_type=RECEIPT_DOC, source_id=int(invoice_id))
-                self.posting.unpost_document(tx, doc_type=self.DOC_TYPE, source_id=int(invoice_id))
-                self.ledger.remove(tx, doc_type=self.DOC_TYPE, source_id=int(invoice_id),
-                                   allow_negative=self.can_negative())
-                updated = self.repository.set_status(int(invoice_id), "draft", None, ex=tx,
-                                                     expected_version=expected_version)
-                self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
-                self._record(tx, "unpost", int(invoice_id), before, self._snapshot(tx, int(invoice_id)))
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(invoice_id), expected_version, posted_only=True)
+            self.posting.unpost_document(tx, doc_type=RECEIPT_DOC, source_id=int(invoice_id))
+            self.posting.unpost_document(tx, doc_type=self.DOC_TYPE, source_id=int(invoice_id))
+            self.ledger.remove(tx, doc_type=self.DOC_TYPE, source_id=int(invoice_id),
+                               allow_negative=self.can_negative())
+            updated = self.repository.set_status(int(invoice_id), "draft", None, ex=tx,
+                                                 expected_version=expected_version)
+            self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
+            self._record(tx, "unpost", int(invoice_id), before, self._snapshot(tx, int(invoice_id)))
 
     def set_e_invoice_no(self, invoice_id: int, value: Any, expected_version: int | None = None) -> None:
         """الرقم الإلكتروني (من المنظومة) — يتكتب أو يتعدّل حتى بعد الترحيل."""
         PermissionService.require(f"{self.PERM}.edit")
         text = self._text(value, "الرقم الإلكتروني", 60)
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(invoice_id), expected_version)
-                updated = self.repository.set_e_invoice_no(int(invoice_id), text, ex=tx,
-                                                           expected_version=expected_version)
-                self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
-                self._record(tx, "update", int(invoice_id), before, self._snapshot(tx, int(invoice_id)))
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(invoice_id), expected_version)
+            updated = self.repository.set_e_invoice_no(int(invoice_id), text, ex=tx,
+                                                       expected_version=expected_version)
+            self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
+            self._record(tx, "update", int(invoice_id), before, self._snapshot(tx, int(invoice_id)))
 
     def delete_invoice(self, invoice_id: int, expected_version: int | None = None) -> None:
         PermissionService.require(f"{self.PERM}.delete")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(invoice_id), expected_version, draft_only=True)
-                if before["invoice_no"]:
-                    raise BusinessError(f"{self.WORD} {before['invoice_no']} خدت رقم رسمي قبل كده — ماتتمسحش "
-                                        "عشان الأرقام ماتعملش فجوة (عدّلها ورحّلها تاني).")
-                deleted = self.repository.delete_invoice(int(invoice_id), ex=tx, expected_version=expected_version)
-                self.guard.ensure(tx, deleted, expected_version, entity=self.ENTITY, entity_id=invoice_id)
-                self._record(tx, "delete", int(invoice_id), before, None)
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(invoice_id), expected_version, draft_only=True)
+            if before["invoice_no"]:
+                raise BusinessError(f"{self.WORD} {before['invoice_no']} خدت رقم رسمي قبل كده — ماتتمسحش "
+                                    "عشان الأرقام ماتعملش فجوة (عدّلها ورحّلها تاني).")
+            deleted = self.repository.delete_invoice(int(invoice_id), ex=tx, expected_version=expected_version)
+            self.guard.ensure(tx, deleted, expected_version, entity=self.ENTITY, entity_id=invoice_id)
+            self._record(tx, "delete", int(invoice_id), before, None)
 
     def entry_for(self, invoice_id: int) -> dict[str, Any] | None:
         PermissionService.require(f"{self.PERM}.view")

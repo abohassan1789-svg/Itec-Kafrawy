@@ -65,11 +65,8 @@ from app.ui.common import messages
 from app.ui.common.date_edit import DateEdit
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right
 from app.ui.common.cost_entry import ZERO, CostEntryMixin, cost_qss
-from app.ui.common.invoice_print import InvoicePrintMixin
-from app.ui.common.lookup_edit import LookupEdit
-from app.ui.common.party_edit import PartyEdit, drop_other_order, fill_order_customer, order_edit, order_settled
-from app.ui.dialogs.document_search_dialog import DocumentSearchDialog
 from app.ui.common.document_style import (
+    INVOICE_STATUS,
     MARK_COLORS,
     QSS as _PURCHASE_QSS,
     _cell,
@@ -81,7 +78,10 @@ from app.ui.common.document_style import (
     money,
     num,
 )
-from app.ui.screens.purchase_invoices_screen import STATUS_STYLE
+from app.ui.common.invoice_print import InvoicePrintMixin
+from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit, drop_other_order, fill_order_customer, order_edit, order_settled
+from app.ui.dialogs.document_search_dialog import DocumentSearchDialog, format_invoice
 
 MULTI = "__multi__"
 QSS = cost_qss(_PURCHASE_QSS.replace("QWidget#purchaseInvoiceScreen", "QWidget#salesInvoiceScreen")) + """
@@ -1339,7 +1339,7 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         if not self._filling:
             self._show_lines()                       # الخانات القابلة للتعديل في الجدول بتتفتح / تتقفل
         key = "new" if mode == "new" else (status or "new")
-        text, bg, fg = STATUS_STYLE.get(key, STATUS_STYLE["new"])
+        text, bg, fg = INVOICE_STATUS.get(key, INVOICE_STATUS["new"])
         self.status_badge.setText(text)
         self.status_badge.setStyleSheet(f"background:{bg}; color:{fg}; border-radius:10px; padding:3px 12px; "
                                         "font-weight:800; font-size:12px;")
@@ -1491,21 +1491,9 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                    ("customer_ref", "رقم أمر العميل"), ("e_invoice_no", "الرقم الإلكتروني"), ("total", "الإجمالي"),
                    ("status", "الحالة")]
         return DocumentSearchDialog(
-            self.SEARCH_TITLE, columns, self.service.count_invoices, self.service.list_invoices, self._format_found,
+            self.SEARCH_TITLE, columns, self.service.count_invoices, self.service.list_invoices, format_invoice,
             placeholder="🔍 رقم الفاتورة أو العميل أو رقم أمر العميل أو الرقم الإلكتروني أو الصنف…",
             words=("فاتورة", "مرحّلة"), width=960, parent=self)
-
-    @staticmethod
-    def _format_found(key: str, value: Any, row: dict) -> str:
-        if key == "invoice_no":
-            return invoice_label(row)
-        if key == "invoice_date":
-            return value.strftime("%d-%m-%Y") if value else ""
-        if key == "total":
-            return f"{money(row['total_amount'])} {row['currency_code'] if row['currency_mode'] == 'single' else 'ج'}"
-        if key == "status":
-            return "مرحّلة ✔" if value == "posted" else "مسودة"
-        return "" if value is None else str(value)
 
     def _find_items(self) -> None:
         """🔍 الأصناف: صنف واحد ← بينزل في «إضافة صنف» · أكتر من صنف (Ctrl / Shift) ← بينزلوا في الجدول على طول."""

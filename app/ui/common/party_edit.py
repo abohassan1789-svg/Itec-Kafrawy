@@ -26,6 +26,7 @@ from app.ui.common.lookup_edit import LookupEdit
 
 Fetch = Callable[[int | None], list[dict]]
 INACTIVE = " (موقوف)"
+SUPPLIER_COLUMNS = (("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة"))
 COLUMNS = (("code", "الكود"), ("name", "الاسم"))
 PARTY_TITLES = {"customer": "العملاء", "supplier": "الموردين", "employee": "الموظفين", "partner": "الشركاء",
                 "engineer": "مهندسين المبيعات"}

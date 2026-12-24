@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
     QDialog,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -32,7 +34,7 @@ from PySide6.QtWidgets import (
 from app.services.errors import BusinessError
 from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
-from app.ui.common.base_screen import EDITING
+from app.ui.common.base_screen import EDITING, export_rows_to_excel
 from app.ui.common.document_style import _dec, button_qss
 
 
@@ -149,6 +151,43 @@ class LineEntryMixin:
             return
         if dialog.exec() and dialog.selected_id is not None:
             self.load(dialog.selected_id)
+
+    def _before_export(self) -> None:
+        """بعد اختيار الملف وقبل قراية الجدول."""
+
+    def _export_check(self, owner, visible: list[int]):  # noqa: ANN001, ANN202
+        """آخر تأكيد قبل كتابة الملف."""
+        return self.export_guard(owner)
+
+    def export_excel(self) -> None:
+        """سطور المستند زي الجدول (ومعاهم أعمدة ``EXPORT_ALWAYS`` المخفية)."""
+        owner = self.export_owner()
+        if not self.can("export") or not self._lines:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self._document_label()}.xlsx", "Excel (*.xlsx)")
+        if not path or owner != self.export_owner() or not self.can("export"):
+            return
+        self._before_export()
+        table = self.lines_table
+        visible = [c for c in range(table.columnCount()) if c in self.EXPORT_ALWAYS or not table.isColumnHidden(c)]
+        columns = [(str(c), table.horizontalHeaderItem(c).text()) for c in visible]
+        rows = self._export_rows(visible)
+        try:
+            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
+                                 before_save=self._export_check(owner, visible))
+        except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر التصدير", exc)
+            return
+        messages.info(self, "تصدير إكسل", f"تم تصدير {len(rows)} صنف.")
+
+    def _export_rows(self, visible: list[int]) -> list[dict[str, str]]:
+        """صفوف الإكسل زي الجدول، واسم الصنف من غير التنبيه اللي تحته (ممكن يكون فيه سعر تكلفة)."""
+        def text(row: int, column: int) -> str:
+            cell = self.lines_table.item(row, column)
+            value = cell.text() if cell else ""
+            return value.split("\n")[0] if column == self.NAME_COLUMN else value
+
+        return [{str(c): text(r, c) for c in visible} for r in range(self.lines_table.rowCount())]
 
     # ---- مساعدات -----------------------------------------------------------------------
     @staticmethod

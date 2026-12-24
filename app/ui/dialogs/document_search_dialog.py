@@ -8,10 +8,11 @@ from typing import Any, Callable
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from app.services.purchase_invoice_service import invoice_label
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
 from app.ui.common.date_edit import valid_input_dates
-from app.ui.common.document_style import _date_edit, _pydate, _qdate, button_qss
+from app.ui.common.document_style import _date_edit, _pydate, _qdate, button_qss, money
 
 PAGE_SIZE = 50
 
@@ -59,7 +60,9 @@ class DocumentSearchDialog(QDialog):
         close = QPushButton("إغلاق")
         close.setStyleSheet(button_qss("gray"))
         for b in (self.prev_button, self.next_button, choose, close):
+            b.setAutoDefault(b is choose)                # Enter = «فتح»
             bottom.addWidget(b)
+        choose.setDefault(True)
         layout.addLayout(bottom)
         self.prev_button.clicked.connect(lambda: self._go(self.page - 1))
         self.next_button.clicked.connect(lambda: self._go(self.page + 1))
@@ -84,7 +87,7 @@ class DocumentSearchDialog(QDialog):
             counts = self._counts(*self._args())
             pages = max(1, -(-counts["total"] // PAGE_SIZE))
             self.page = min(max(1, page), pages)
-            rows = self._rows(*self._args(), page=self.page)
+            rows = self._rows(*self._args(), page=self.page, page_size=PAGE_SIZE)
         except Exception as exc:  # noqa: BLE001
             self.table.set_rows([])
             self.count.clear()
@@ -108,4 +111,17 @@ class DocumentSearchDialog(QDialog):
         self.accept()
 
 
-__all__ = ["DocumentSearchDialog"]
+def format_invoice(key: str, value: Any, row: dict) -> str:
+    """خلية في نافذة البحث عن الفواتير (بيع وشراء)."""
+    if key == "invoice_no":
+        return invoice_label(row)
+    if key == "invoice_date":
+        return value.strftime("%d-%m-%Y") if value else ""
+    if key == "total":
+        return f"{money(row['total_amount'])} {row['currency_code'] if row['currency_mode'] == 'single' else 'ج'}"
+    if key == "status":
+        return "مرحّلة ✔" if value == "posted" else "مسودة"
+    return "" if value is None else str(value)
+
+
+__all__ = ["DocumentSearchDialog", "format_invoice"]

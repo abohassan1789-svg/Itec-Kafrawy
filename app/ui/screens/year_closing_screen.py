@@ -50,10 +50,10 @@ from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.year_closing_service import YearClosingService, fd
 from app.ui.common import messages
 from app.ui.common.base_screen import MODE_NAMES, BaseScreen
-from app.ui.dialogs.lookup_dialog import LookupDialog
-from app.ui.screens.cost_differences_screen import _item, _table
 from app.ui.common.document_style import QSS as _PURCHASE_QSS
 from app.ui.common.document_style import button_qss, money
+from app.ui.dialogs.lookup_dialog import LookupDialog
+from app.ui.screens.cost_differences_screen import _item, _table
 
 OK, BAD, WARN, INFO, MUTED = "#087443", "#B91C1C", "#B45309", "#1D4ED8", "#64748B"
 QSS = _PURCHASE_QSS.replace("QWidget#purchaseInvoiceScreen", "QWidget#yearClosingScreen") + """

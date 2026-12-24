@@ -16,21 +16,20 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QItemSelectionModel, Qt, Signal
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import QComboBox, QFileDialog, QWidget
+from PySide6.QtWidgets import QComboBox, QWidget
 
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
 from app.services.stock_ledger_service import KINDS, NO_COST, fmt_qty
 from app.ui.common import messages
-from app.ui.common.base_screen import EDITING, export_rows_to_excel
+from app.ui.common.base_screen import EDITING
 from app.ui.common.cost_panel import CostPanel, cost_text
-from app.ui.common.line_entry import LineEntryMixin
 from app.ui.common.document_style import MARK_COLORS, _cell, _dec, num
+from app.ui.common.line_entry import LineEntryMixin
 
 ZERO = Decimal("0")
 INFO_COLORS = {**MARK_COLORS, "": "#475569"}
@@ -157,6 +156,12 @@ class CostEntryMixin(LineEntryMixin):
             self._apply_cost_access()
             self._update_info()
 
+    def _before_export(self) -> None:
+        self._sync_cost_visibility()
+
+    def _export_check(self, owner, visible: list[int]):  # noqa: ANN001, ANN202
+        return self._cost_guard(owner, self.COST_COLUMN in visible, self.service.SHOW_COST)
+
     def _cost_guard(self, owner, with_cost: bool, show_cost: str):  # noqa: ANN001, ANN202
         """قبل كتابة الملف: ``export_guard`` + لو فيه سعر التكلفة، لسه معاه صلاحية يشوفه (``show_cost`` أو التسجيل)."""
         guard = self.export_guard(owner)
@@ -167,36 +172,6 @@ class CostEntryMixin(LineEntryMixin):
                 PermissionService.require_any(self.code("view"), show_cost, self.code("create"), self.code("edit"))
 
         return check
-
-    def export_excel(self) -> None:
-        """سطور المستند زي الجدول (ومعاهم أعمدة ``EXPORT_ALWAYS`` المخفية) — وسعر التكلفة للي يشوفه بس."""
-        owner = self.export_owner()
-        if not self.can("export") or not self._lines:
-            return
-        path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self._document_label()}.xlsx", "Excel (*.xlsx)")
-        if not path or owner != self.export_owner() or not self.can("export"):
-            return
-        self._sync_cost_visibility()
-        table = self.lines_table
-        visible = [c for c in range(table.columnCount()) if c in self.EXPORT_ALWAYS or not table.isColumnHidden(c)]
-        columns = [(str(c), table.horizontalHeaderItem(c).text()) for c in visible]
-        rows = self._export_rows(visible)
-        try:
-            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
-                                 before_save=self._cost_guard(owner, self.COST_COLUMN in visible, self.service.SHOW_COST))
-        except Exception as exc:  # noqa: BLE001
-            messages.show_error(self, "تعذّر التصدير", exc)
-            return
-        messages.info(self, "تصدير إكسل", f"تم تصدير {len(rows)} صنف.")
-
-    def _export_rows(self, visible: list[int]) -> list[dict[str, str]]:
-        """صفوف الإكسل زي الجدول، واسم الصنف من غير التنبيه اللي تحته (ممكن يكون فيه سعر تكلفة)."""
-        def text(row: int, column: int) -> str:
-            cell = self.lines_table.item(row, column)
-            value = cell.text() if cell else ""
-            return value.split("\n")[0] if column == self.NAME_COLUMN else value
-
-        return [{str(c): text(r, c) for c in visible} for r in range(self.lines_table.rowCount())]
 
     # ---- السطر --------------------------------------------------------------------------
     def _factor(self) -> Decimal:

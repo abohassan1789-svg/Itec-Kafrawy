@@ -1049,3 +1049,18 @@ def test_sec01_cost_and_order_lookups_recheck_permissions(env, remote_reader):
             revoke(code)
             with pytest.raises(PermissionDenied):
                 call()
+
+
+def test_refusal_messages_hide_the_cost_everywhere(env, remote_reader):
+    """بيرحّل من غير ما يشوف التكلفة، والرصيد خلص من جهاز تاني: رسالة الدفتر من غير السعر — في البيع والمرتجعين."""
+    from app.services.purchase_return_service import PurchaseReturnService
+    from app.services.sales_return_service import SalesReturnService
+    from app.services.stock_ledger_service import NegativeStockError
+
+    remote_reader(f"{PERM}.view", f"{PERM}.post")
+    short = {"cost": Decimal("137"), "item_code": "ITM-1", "item_name": "كابل", "stock_kind": "invoice",
+             "warehouse_name": "الرئيسي", "date": D3, "short": Decimal("1"), "unit_name": "قطعة"}
+    for service in (SalesInvoiceService(env["db"]), SalesReturnService(env["db"]), PurchaseReturnService(env["db"])):
+        with pytest.raises(BusinessError) as error, service._writing():
+            raise NegativeStockError([short])
+        assert "كابل" in str(error.value) and "137" not in str(error.value)

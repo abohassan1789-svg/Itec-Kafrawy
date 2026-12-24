@@ -27,28 +27,23 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import (
-    QAbstractItemView,
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QFileDialog,
     QFrame,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
-    QHeaderView,
     QLabel,
     QLineEdit,
     QPushButton,
     QSizePolicy,
     QStackedWidget,
-    QTableWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -64,9 +59,10 @@ from app.services.purchase_invoice_service import (
 )
 from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
-from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
+from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right
 from app.ui.common.date_edit import DateEdit
 from app.ui.common.document_style import (
+    INVOICE_STATUS,
     MARK_COLORS,
     QSS,
     _cell,
@@ -81,20 +77,18 @@ from app.ui.common.document_style import (
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.line_entry import LineEntryMixin
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.common.party_edit import PartyEdit, order_edit, order_settled
-from app.ui.dialogs.document_search_dialog import DocumentSearchDialog
+from app.ui.common.party_edit import SUPPLIER_COLUMNS, PartyEdit, order_edit, order_settled
+from app.ui.dialogs.document_search_dialog import DocumentSearchDialog, format_invoice
 
 MULTI = "__multi__"
-STATUS_STYLE = {"draft": ("مسودة", "#FEF3C7", "#92400E"), "posted": ("مرحّلة ✔", "#E7F6EE", "#087443"),
-                "new": ("جديدة", "#EFF6FF", "#1D4ED8")}
 # أعمدة جدول التفاصيل
 (C_CODE, C_NAME, C_WH, C_UNIT, C_QTY, C_PRICE, C_DISC, C_CUR, C_PRE, C_TAXR, C_VAT, C_TOTAL) = range(12)
 HEADERS = ["رقم الصنف", "اسم الصنف", "المخزن", "الوحدة", "الكمية", "السعر", "الخصم %", "العملة",
            "إجمالي قبل الضريبة", "نسبة الضريبة", "قيمة الضريبة", "إجمالي شامل الضريبة"]
-
-SUPPLIER_COLUMNS = (("code", "الكود"), ("name_ar", "الاسم"), ("currency_code", "العملة"))
 class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
     ADD_TEXT = "＋ إضافة إلى الفاتورة"
+    MERGE_KEYS = ("item_id", "warehouse_id", "unit_id", "unit_price", "discount_pct", "tax_code_id", "currency_code",
+                  "fx_rate")
     PRINT_TARGET = "purchase_invoices"
     PRINT_KIND = "مشتريات"
     PRINT_SERVICE = PurchaseInvoicePrintService
@@ -130,18 +124,22 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
             self._refresh_review()
 
     # ---- البناء ------------------------------------------------------------
-    def _load_choices(self) -> None:
+    def _load_choices(self) -> bool:
+        """``False`` = فشل التحميل، واللي متحمّل من قبل بيفضل."""
         try:
             self._choices = self.service.choices()
         except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر تحميل البيانات", exc)
+            if self._choices:
+                return False
             self._choices = {"warehouses": [], "items": [], "units": {}, "tax_codes": [],
                              "currencies": [], "treasuries": [], "banks": [], "base_currency": "EGP"}
-            messages.show_error(self, "تعذّر تحميل البيانات", exc)
         self._items = {int(i["id"]): i for i in self._choices["items"]}
         self._by_code = {str(i["code"]).upper(): int(i["id"]) for i in self._choices["items"]}
         self._whs = {int(w["id"]): w for w in self._choices["warehouses"]}
         self._taxes = {int(t["id"]): t for t in self._choices["tax_codes"]}
         self._base = self._choices.get("base_currency") or "EGP"
+        return True
 
     def _build_ui(self) -> None:
         self.setObjectName("purchaseInvoiceScreen")
@@ -426,20 +424,7 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         self.lines_hint = QLabel("")
         self.lines_hint.setObjectName("infoLabel")
         dh.addWidget(self.lines_hint)
-        self.lines_table = QTableWidget(0, len(HEADERS))
-        self.lines_table.setHorizontalHeaderLabels(HEADERS)
-        self.lines_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.lines_table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.lines_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.lines_table.setAlternatingRowColors(True)
-        self.lines_table.verticalHeader().setVisible(False)
-        self.lines_table.verticalHeader().setDefaultSectionSize(30)
-        header = self.lines_table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(C_NAME, QHeaderView.Stretch)
-        header.setMinimumSectionSize(60)
-        self.lines_table.setMinimumHeight(140)
-        self.lines_table.cellClicked.connect(self._on_row)
+        self._make_lines_table(HEADERS).horizontalHeader().setMinimumSectionSize(60)
         dl.addWidget(self.lines_table, 1)
         footer = QFrame()
         footer.setObjectName("tableFooter")
@@ -499,18 +484,7 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         self.add_rate = QLineEdit()
         self.add_rate.setMaximumWidth(80)
         self.add_rate.setPlaceholderText("السعر")
-        self.add_button = QPushButton("＋ إضافة إلى الفاتورة")
-        self.add_button.setStyleSheet(button_qss("green"))
-        self.add_button.setFixedHeight(34)
-        self.add_button.clicked.connect(self.add_line)
-        self.clear_button = QPushButton("✎ تفريغ")
-        self.clear_button.setStyleSheet(button_qss("white"))
-        self.clear_button.setFixedHeight(34)
-        self.clear_button.clicked.connect(self.clear_entry)
-        self.remove_button = QPushButton("🗑 حذف الصنف")
-        self.remove_button.setStyleSheet(button_qss("white") + "QPushButton { color:#DC2626; }")
-        self.remove_button.setFixedHeight(34)
-        self.remove_button.clicked.connect(self.remove_line)
+        buttons = self._make_entry_buttons()
         item_box = self._field("الصنف", self.item_edit, self.item_button)
         item_box.setMinimumWidth(240)
         row.addWidget(item_box, 3)
@@ -531,15 +505,10 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         cl.addWidget(self._field("العملة", self.add_cur))
         cl.addWidget(self._field("سعر الصرف", self.add_rate))
         row.addWidget(self.add_cur_box)
-        buttons = QVBoxLayout()
-        buttons.addStretch(1)
-        brow = QHBoxLayout()
-        brow.setSpacing(6)
-        brow.addWidget(self.add_button)
-        brow.addWidget(self.clear_button)
-        brow.addWidget(self.remove_button)
-        buttons.addLayout(brow)
-        row.addLayout(buttons)
+        column = QVBoxLayout()
+        column.addStretch(1)
+        column.addLayout(self._entry_row([(button, 0) for button in buttons], 6))
+        row.addLayout(column)
         layout.addLayout(row)
         self.info_label = QLabel("")
         self.info_label.setObjectName("infoLabel")
@@ -596,7 +565,6 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         self.add_cur.blockSignals(False)
 
     # ---- الأحداث (الرأس) -----------------------------------------------------
-
     def _changed(self, *_args: Any) -> None:
         if not self._filling:
             self._timer.start()
@@ -690,15 +658,10 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         self._refresh_review()
 
     # ---- «إضافة صنف» -------------------------------------------------------
-
     def _on_item(self, item_id: Any) -> None:
         item = self._items.get(int(item_id)) if item_id else None
         self.code_edit.setText(item["code"] if item else "")
-        self.add_unit.blockSignals(True)
-        self.add_unit.clear()
-        for unit_id, name, factor in self._units(item_id):
-            self.add_unit.addItem(name if factor == 1 else f"{name} ({fmt_qty(factor)})", unit_id)
-        self.add_unit.blockSignals(False)
+        self._fill_units(item_id)
         service = bool(item and item["is_service"])
         self.add_wh.setEnabled(self.mode in EDITING and not service)
         if item and self._sel < 0 and self.mode in EDITING:
@@ -798,29 +761,6 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         if not item["is_service"] and not line["warehouse_id"]:
             raise BusinessError("اختار المخزن.")
         return line
-
-    def add_line(self) -> None:
-        if self.mode not in EDITING:
-            return
-        try:
-            line = self._entry()
-        except BusinessError as exc:
-            messages.warn(self, "إضافة صنف", str(exc))
-            return
-        if 0 <= self._sel < len(self._lines):
-            self._lines[self._sel] = line
-        else:
-            same = next((ln for ln in self._lines if all(ln.get(k) == line.get(k) for k in (
-                "item_id", "warehouse_id", "unit_id", "unit_price", "discount_pct", "tax_code_id", "currency_code",
-                "fx_rate"))), None)
-            if same is not None:
-                same["qty"] = _dec(same["qty"]) + line["qty"]
-            else:
-                self._lines.append(line)
-        self.clear_entry()
-        self._show_lines()
-        self._refresh_review()
-        self.item_edit.setFocus()
 
     def clear_entry(self) -> None:
         self._sel = -1
@@ -971,7 +911,7 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         self._apply_multi()
         self._entry_buttons()
         key = "new" if mode == "new" else (status or "new")
-        text, bg, fg = STATUS_STYLE.get(key, STATUS_STYLE["new"])
+        text, bg, fg = INVOICE_STATUS.get(key, INVOICE_STATUS["new"])
         self.status_badge.setText(text)
         self.status_badge.setStyleSheet(f"background:{bg}; color:{fg}; border-radius:10px; padding:3px 12px; "
                                         "font-weight:800; font-size:12px;")
@@ -1075,24 +1015,15 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
             return
         self.load(self.current_id)
 
-    def refresh_screen(self) -> None:
-        self._load_choices()
-        self._filling = True
-        try:
-            self._fill_header_choices()
-            self._fill_add_choices()
-        finally:
-            self._filling = False
-        super().refresh_screen()
-        if self.current_id is None:
-            self._refresh_review()
+    def _document_label(self) -> str:
+        return invoice_label(self.current_record or {"draft_no": ""})
 
-    def open_lookup(self) -> None:
-        if self.mode in EDITING:
-            return
-        dialog = InvoiceSearchDialog(self.service, self)
-        if dialog.exec() and dialog.selected_id is not None:
-            self.load(dialog.selected_id)
+    def _search_dialog(self) -> DocumentSearchDialog:
+        columns = [("invoice_no", "رقم الفاتورة"), ("invoice_date", "التاريخ"), ("supplier_name", "المورد"),
+                   ("supplier_invoice_no", "رقم فاتورة المورد"), ("total", "الإجمالي"), ("status", "الحالة")]
+        return DocumentSearchDialog(
+            "بحث — فواتير الشراء", columns, self.service.count_invoices, self.service.list_invoices, format_invoice,
+            placeholder="🔍 رقم الفاتورة أو المورد أو رقم فاتورة المورد أو الصنف…", words=("فاتورة", "مرحّلة"), parent=self)
 
     def _find_item(self) -> None:
         from app.ui.dialogs.lookup_dialog import LookupDialog
@@ -1103,28 +1034,6 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
                                           ("kind", "النوع")], rows, parent=self)
         if dialog.exec() and dialog.selected_id is not None:
             self.item_edit.set_value(dialog.selected_id)
-
-    def export_excel(self) -> None:
-        owner = self.export_owner()
-        if not self.can("export") or not self._lines:
-            return
-        path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل",
-                                              f"{invoice_label(self.current_record or {'draft_no': ''})}.xlsx",
-                                              "Excel (*.xlsx)")
-        if not path or owner != self.export_owner() or not self.can("export"):
-            return
-        rows = []
-        for r in range(self.lines_table.rowCount()):
-            rows.append({str(c): (self.lines_table.item(r, c).text() if self.lines_table.item(r, c) else "")
-                         for c in range(len(HEADERS))})
-        columns = [(str(c), h) for c, h in enumerate(HEADERS) if not self.lines_table.isColumnHidden(c)]
-        try:
-            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
-                                 before_save=self.export_guard(owner))
-        except Exception as exc:  # noqa: BLE001
-            messages.show_error(self, "تعذّر التصدير", exc)
-            return
-        messages.info(self, "تصدير إكسل", f"اتصدّر {len(rows)} صنف.")
 
     # ---- الـ Base -------------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
@@ -1233,27 +1142,3 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
 
     def delete_record(self, record_id: Any) -> None:
         self.service.delete_invoice(int(record_id), expected_version=self.current_version)
-
-
-class InvoiceSearchDialog(DocumentSearchDialog):
-    """البحث عن فاتورة (F1)."""
-
-    def __init__(self, service: PurchaseInvoiceService, parent: QWidget | None = None) -> None:
-        super().__init__(
-            "بحث — فواتير الشراء",
-            [("invoice_no", "رقم الفاتورة"), ("invoice_date", "التاريخ"), ("supplier_name", "المورد"),
-             ("supplier_invoice_no", "رقم فاتورة المورد"), ("total", "الإجمالي"), ("status", "الحالة")],
-            service.count_invoices, service.list_invoices, self._format, words=("فاتورة", "مرحّلة"), width=900, parent=parent,
-            placeholder="🔍 رقم الفاتورة أو المورد أو رقم فاتورة المورد أو الصنف…")
-
-    @staticmethod
-    def _format(key: str, value: Any, row: dict) -> str:
-        if key == "invoice_no":
-            return invoice_label(row)
-        if key == "invoice_date":
-            return value.strftime("%d-%m-%Y") if value else ""
-        if key == "total":
-            return f"{money(row['total_amount'])} {row['currency_code'] if row['currency_mode'] == 'single' else 'ج'}"
-        if key == "status":
-            return "مرحّلة ✔" if value == "posted" else "مسودة"
-        return "" if value is None else str(value)

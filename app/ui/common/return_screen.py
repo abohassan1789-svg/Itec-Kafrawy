@@ -62,12 +62,12 @@ from app.services.stock_ledger_service import KINDS, fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right
 from app.ui.common.cost_entry import CostEntryMixin
+from app.ui.common.document_style import MARK_COLORS, _cell, _date_edit, _dec, _pydate, _qdate, button_qss, money, num
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import order_edit, order_settled
 from app.ui.dialogs.document_search_dialog import DocumentSearchDialog
 from app.ui.dialogs.return_dialogs import QSS, InvoicePickerDialog, ReasonsDialog, ReturnParty
-from app.ui.common.document_style import MARK_COLORS, _cell, _date_edit, _dec, _pydate, _qdate, button_qss, money, num
 
 STATUS_STYLE = {"draft": ("مسودة", "#FEF3C7", "#92400E"), "posted": ("مرحّل ✔", "#E7F6EE", "#087443"),
                 "new": ("جديد", "#EFF6FF", "#1D4ED8")}

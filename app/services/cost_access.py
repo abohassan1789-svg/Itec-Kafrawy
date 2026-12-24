@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
+import psycopg
+
+from app.database.db import Executor
 from app.security.session import SESSION
+from app.services.errors import BusinessError
+from app.services.stock_ledger_service import StockCostError, _db_message
 
 
 class CostAccess:
@@ -28,6 +35,19 @@ class CostAccess:
     @classmethod
     def can_negative(cls) -> bool:
         return SESSION.can(f"{cls.PERM}.negative")
+
+    @contextmanager
+    def _writing(self) -> Iterator[Executor]:
+        """transaction الكتابة: رسالة القاعدة بنصها، ورفض دفتر المخزون من غير سعر التكلفة للي مالوش يشوفه."""
+        try:
+            with self.db.atomic() as tx:
+                yield tx
+        except psycopg.errors.RaiseException as exc:
+            raise _db_message(exc) from exc
+        except StockCostError as exc:
+            if self.can_see_cost_price():
+                raise
+            raise BusinessError(exc.hidden) from None
 
     def _hide_costs(self, rows: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
         """الصفوف من غير ``keys`` (سعر التكلفة وقيمتها) للي مالوش يشوفها."""

@@ -50,10 +50,10 @@ from app.services.cost_difference_service import CostDifferenceService
 from app.services.errors import BusinessError, ConcurrentEditError
 from app.ui.common import messages
 from app.ui.common.base_screen import MODE_NAMES, BaseScreen, export_rows_to_excel
-from app.ui.common.lookup_edit import LookupEdit
-from app.ui.dialogs.lookup_dialog import LookupDialog
 from app.ui.common.document_style import QSS as _PURCHASE_QSS
 from app.ui.common.document_style import _date_edit, _pydate, _qdate, button_qss, money
+from app.ui.common.lookup_edit import LookupEdit
+from app.ui.dialogs.lookup_dialog import LookupDialog
 
 QSS = _PURCHASE_QSS.replace("QWidget#purchaseInvoiceScreen", "QWidget#costDifferencesScreen")
 UP, DOWN, MUTED = "#B91C1C", "#087443", "#64748B"

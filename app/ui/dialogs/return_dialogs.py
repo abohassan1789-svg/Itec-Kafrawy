@@ -36,7 +36,6 @@ from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
 from app.ui.common.cost_entry import cost_qss
 from app.ui.common.date_edit import valid_input_dates
-from app.ui.common.party_edit import PartyEdit
 from app.ui.common.document_style import (
     QSS as INVOICE_QSS,
     _cell,
@@ -48,7 +47,7 @@ from app.ui.common.document_style import (
     money,
     num,
 )
-from app.ui.screens.purchase_invoices_screen import SUPPLIER_COLUMNS
+from app.ui.common.party_edit import SUPPLIER_COLUMNS, PartyEdit
 
 QSS = cost_qss(INVOICE_QSS.replace("purchaseInvoiceScreen", "returnScreen"))
 

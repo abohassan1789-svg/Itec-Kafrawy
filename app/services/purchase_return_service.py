@@ -61,11 +61,6 @@ def _r2(value: Decimal) -> Decimal:
     return value.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
-def _db_message(exc: psycopg.Error) -> BusinessError:
-    diag = getattr(exc, "diag", None)
-    return BusinessError((diag.message_primary if diag else None) or str(exc))
-
-
 def calculate(lines: list[dict[str, Any]], *, statement: bool = False, base_currency: str = "EGP") -> dict[str, Any]:
     """الحسبة (من غير قاعدة): لكل سطر الصافي = الكمية × السعر ← الضريبة (البيان صفر) ← بالجنيه × سعر الصرف.
     مفيش خصم على المرتجع."""
@@ -752,7 +747,7 @@ class PurchaseReturnService(CostAccess):
                                      "vat_amount", "total_amount", "net_base", "vat_base", "total_base", "unit_cost")}
                  for ln in calc["lines"]]
         try:
-            with self.db.atomic() as tx:
+            with self._writing() as tx:
                 before = None
                 if return_id is None:
                     return_id = self.repository.insert_return({**header, "user_id": SESSION.user_id}, ex=tx)
@@ -769,49 +764,38 @@ class PurchaseReturnService(CostAccess):
                     self._post(tx, int(return_id), after)
         except psycopg.errors.UniqueViolation as exc:
             raise BusinessError("عُدّل هذا المرتجع من جهاز آخر في اللحظة نفسها — اضغط «تحديث» وحاول مرة أخرى.") from exc
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
         return int(return_id)
 
     def post(self, return_id: int, expected_version: int | None = None) -> str:
         PermissionService.require(f"{PERM}.post")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(return_id), expected_version, draft_only=True)
-                after = self._post(tx, int(return_id), before, expected_version)
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(return_id), expected_version, draft_only=True)
+            after = self._post(tx, int(return_id), before, expected_version)
         return after["return_no"]
 
     def unpost(self, return_id: int, expected_version: int | None = None) -> None:
         PermissionService.require(f"{PERM}.unpost")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(return_id), expected_version, posted_only=True)
-                self.posting.unpost_document(tx, doc_type=REFUND_DOC, source_id=int(return_id))
-                self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(return_id))
-                self.ledger.remove(tx, doc_type=DOC_TYPE, source_id=int(return_id),
-                                   allow_negative=self.can_negative())
-                updated = self.repository.set_status(int(return_id), "draft", None, ex=tx,
-                                                     expected_version=expected_version)
-                self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=return_id)
-                self._record(tx, "unpost", int(return_id), before, self._snapshot(tx, int(return_id)))
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(return_id), expected_version, posted_only=True)
+            self.posting.unpost_document(tx, doc_type=REFUND_DOC, source_id=int(return_id))
+            self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(return_id))
+            self.ledger.remove(tx, doc_type=DOC_TYPE, source_id=int(return_id),
+                               allow_negative=self.can_negative())
+            updated = self.repository.set_status(int(return_id), "draft", None, ex=tx,
+                                                 expected_version=expected_version)
+            self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=return_id)
+            self._record(tx, "unpost", int(return_id), before, self._snapshot(tx, int(return_id)))
 
     def delete_return(self, return_id: int, expected_version: int | None = None) -> None:
         PermissionService.require(f"{PERM}.delete")
-        try:
-            with self.db.atomic() as tx:
-                before = self._lock(tx, int(return_id), expected_version, draft_only=True)
-                if before["return_no"]:
-                    raise BusinessError(f"المرتجع {before['return_no']} له رقم رسمي — لا يُحذف "
-                                        "حتى لا تحدث فجوة في الأرقام (عدّله ورحّله من جديد).")
-                deleted = self.repository.delete_return(int(return_id), ex=tx, expected_version=expected_version)
-                self.guard.ensure(tx, deleted, expected_version, entity=ENTITY, entity_id=return_id)
-                self._record(tx, "delete", int(return_id), before, None)
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
+        with self._writing() as tx:
+            before = self._lock(tx, int(return_id), expected_version, draft_only=True)
+            if before["return_no"]:
+                raise BusinessError(f"المرتجع {before['return_no']} له رقم رسمي — لا يُحذف "
+                                    "حتى لا تحدث فجوة في الأرقام (عدّله ورحّله من جديد).")
+            deleted = self.repository.delete_return(int(return_id), ex=tx, expected_version=expected_version)
+            self.guard.ensure(tx, deleted, expected_version, entity=ENTITY, entity_id=return_id)
+            self._record(tx, "delete", int(return_id), before, None)
 
     def entry_for(self, return_id: int) -> dict[str, Any] | None:
         PermissionService.require(f"{PERM}.view")

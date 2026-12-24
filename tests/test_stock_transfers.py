@@ -510,7 +510,7 @@ def test_screen_virtual_entry_preview_and_save_draft(env):
     screen.item_edit.set_value(env["item"])
     screen.add_qty.setText("2")
     screen.add_line()
-    assert "المخزون" in screen.entry_label.text() and screen.type_label.text() == "للوهمي / من الوهمي"
+    assert "المخزون" in screen.entry_label.text() and screen.type_label.text() == "مخزن وهمي"
     screen.save()
     assert screen.mode == "view" and screen.current_record["status"] == "draft"
     assert len(screen.current_record["lines"]) == 1

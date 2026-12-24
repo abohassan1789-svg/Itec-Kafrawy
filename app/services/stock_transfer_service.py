@@ -21,12 +21,8 @@
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Iterator
-from contextlib import contextmanager
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
-
-import psycopg
 
 from app.database.db import Database, Executor, get_db
 from app.repositories.stock_transfer_repository import STATUSES, StockTransferRepository
@@ -42,7 +38,6 @@ from app.services.stock_ledger_service import (
     KINDS,
     MAX_COST,
     NO_COST,
-    StockCostError,
     StockLedgerService,
     StockLine,
     fmt_qty,
@@ -62,7 +57,7 @@ PERM = "inv.stock_transfers"
 ROUTE_TYPES: dict[str, tuple[str, str]] = {
     "wh": ("بين مخزنين", "#137A38"),
     "kind": ("فاتورة ↔ بيان", "#B45309"),
-    "virtual": ("للوهمي / من الوهمي", "#6D28D9"),
+    "virtual": ("مخزن وهمي", "#6D28D9"),
 }
 
 
@@ -79,11 +74,6 @@ def route_type(from_id: Any, to_id: Any, from_virtual: bool, to_virtual: bool) -
 
 def fmt(amount: Decimal) -> str:
     return f"{amount:,.2f}"
-
-
-def _db_message(exc: psycopg.Error) -> BusinessError:
-    diag = getattr(exc, "diag", None)
-    return BusinessError((diag.message_primary if diag else None) or str(exc))
 
 
 def parse_qty(value: Any, label: str = "الكمية") -> Decimal:
@@ -493,19 +483,6 @@ class StockTransferService(CostAccess):
                 for pair in zip(moves[::2], moves[1::2])]
 
     # ---- مساعدات الكتابة ----------------------------------------------------------
-    @contextmanager
-    def _writing(self) -> Iterator[Executor]:
-        """transaction الكتابة: رسالة القاعدة بنصها، ورفض دفتر المخزون من غير سعر التكلفة للي مالوش يشوفه."""
-        try:
-            with self.db.atomic() as tx:
-                yield tx
-        except psycopg.errors.RaiseException as exc:
-            raise _db_message(exc) from exc
-        except StockCostError as exc:
-            if self.can_see_cost_price():
-                raise
-            raise BusinessError(exc.hidden) from None
-
     def _lock(self, tx: Executor, transfer_id: int, expected_version: int | None, *, draft_only: bool = False,
               posted_only: bool = False) -> dict[str, Any]:
         before = self.repository.get_transfer(int(transfer_id), ex=tx, for_update=True)

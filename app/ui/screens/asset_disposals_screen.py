@@ -62,10 +62,10 @@ from app.ui.common import messages
 from app.ui.common.base_screen import MODE_NAMES, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable
 from app.ui.common.date_edit import DateEdit, valid_input_dates
-from app.ui.common.lookup_edit import LookupEdit
-from app.ui.common.party_edit import PartyEdit
 from app.ui.common.document_style import QSS as _PURCHASE_QSS
 from app.ui.common.document_style import GREEN, _date_edit, _pydate, _qdate, button_qss, money
+from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 
 QSS = _PURCHASE_QSS.replace("QWidget#purchaseInvoiceScreen", "QWidget#assetDisposalScreen") + (
     "QTabWidget::pane { border:1px solid #E5E7EB; border-radius:0 8px 8px 8px; background:#FFFFFF; top:-1px; }"

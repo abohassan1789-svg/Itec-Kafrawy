@@ -714,6 +714,47 @@ def test_deleted_warehouse_is_a_clear_message(env, make):
     assert "المخزن غير موجود" in screen.checks_label.text()
 
 
+def test_costless_lines_show_no_value(env, make):
+    """نفس الصنف بسعرين، وبعدها المخزنين بقوا وهميين: من غير سعر ولا قيمة في أي سطر."""
+    from app.ui.screens.stock_transfers_screen import C_COST, C_VALUE
+
+    other = env["db"].fetch_value("INSERT INTO inv.warehouses (seq, name_ar, is_virtual) VALUES "
+                                  "((SELECT max(seq) + 1 FROM inv.warehouses), 'وهمي آخر', true) RETURNING id")
+    buy(env, 1, 10, "20")
+    buy(env, 2, 10, "25")
+    screen = make(to=other)
+    add(screen, env["item"], 20, "1")
+    add(screen, env["item"], 25, "2")
+    place(screen, "from", env["virtual"])
+    assert cells(screen, C_COST) == cells(screen, C_VALUE) == ["—", "—"]
+
+
+def test_enter_in_the_search_opens_the_transfer(env, make):
+    buy(env, 1, 10, "20")
+    tid = env["service"].save_draft(None, data(env, [(env["item"], "2")]))
+    dialog = make(new=False)._search_dialog()
+    dialog.show()
+    QTest.keyClick(dialog.keyword, Qt.Key_Return)
+    assert dialog.selected_id == tid
+    dialog.deleteLater()
+
+
+def test_long_name_does_not_hide_the_warning(env, make):
+    long = item(env["db"], ("كابل نحاس مسلح مقاس كبير جدًا بوصف طويل " * 4).strip())
+    buy(env, 1, 1, "20", it=long)
+    screen = make()
+    screen.resize(1130, 690)
+    screen.show()
+    add(screen, long, 20, "5")
+    QApplication.processEvents()
+    screen._refresh_review()
+    table = screen.lines_table
+    text = table.item(0, 1).text()
+    need = table.fontMetrics().boundingRect(0, 0, table.columnWidth(1) - 6, 9999, Qt.TextWordWrap, text).height()
+    assert "رصيد سعر التكلفة" in text and table.rowHeight(0) >= need
+    assert screen.from_wh.toolTip() == screen.from_wh.currentText() != ""
+
+
 def test_line_hint_follows_the_mode(env, make):
     buy(env, 1, 10, "20")
     tid = env["service"].save_draft(None, data(env, [(env["item"], "2")]))

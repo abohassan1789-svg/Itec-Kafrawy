@@ -15,9 +15,9 @@ from typing import Any
 from app.printing.returns import purchase_return_pdf
 from app.services.purchase_return_service import PurchaseReturnService
 from app.services.return_print_service import PurchaseReturnPrintService
+from app.ui.common.document_style import _pydate
 from app.ui.common.return_screen import ReturnScreen
 from app.ui.dialogs.return_dialogs import ReturnParty
-from app.ui.common.document_style import _pydate
 
 SUPPLIER = ReturnParty(
     key="supplier", one="مورد", name="المورد", plural="الموردين", note_key="supplier_note_no",

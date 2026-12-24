@@ -151,20 +151,10 @@ class StockLedgerRepository:
             "AND (%s::text IS NULL OR b.stock_kind = %s)",
             [item_id, warehouse_id, warehouse_id, stock_kind, stock_kind])
 
-    def min_balance_from(self, item_id: int, warehouse_id: int, stock_kind: str, day: date,
-                         ex: Executor | None = None) -> Decimal:
-        """أقل رصيد آخر يوم من ``day`` لقدّام — ده اللي ينفع يخرج يوم ``day`` من غير ما يوم بعده يبقى بالسالب."""
-        return self._x(ex).fetch_value(
-            "WITH days AS (SELECT movement_date, sum(qty) AS q FROM inv.stock_movements "
-            "  WHERE item_id = %s AND warehouse_id = %s AND stock_kind = %s GROUP BY movement_date), "
-            "run AS (SELECT movement_date, sum(q) OVER (ORDER BY movement_date) AS bal FROM days) "
-            "SELECT least((SELECT coalesce(sum(q), 0) FROM days WHERE movement_date <= %s), "
-            "             coalesce((SELECT min(bal) FROM run WHERE movement_date >= %s), 'Infinity'::numeric))",
-            [item_id, warehouse_id, stock_kind, day, day])
-
     def balances_in(self, item_ids: list[int], warehouse_id: int, stock_kind: str, day: date | None,
                     ex: Executor | None = None) -> dict[int, Decimal]:
-        """رصيد كل صنف في المخزن والنوع: دلوقتي (``day`` = ``None``) أو ``min_balance_from``."""
+        """رصيد كل صنف في المخزن والنوع: دلوقتي (``day`` = ``None``)، أو أقل رصيد آخر يوم من ``day`` لقدّام — ده اللي ينفع
+        يخرج يوم ``day`` من غير ما يوم بعده يبقى بالسالب."""
         sql = ("SELECT item_id, qty FROM inv.stock_balances WHERE item_id = ANY(%s) AND warehouse_id = %s AND stock_kind = %s"
                if day is None else
                "WITH days AS (SELECT item_id, movement_date, sum(qty) AS q FROM inv.stock_movements "

@@ -636,10 +636,11 @@ def test_hidden_due_date_does_not_block_a_cash_invoice(env):
 
 def test_sec01_expired_search(env):
     from app.services.errors import PermissionDenied
-    from app.ui.screens.purchase_invoices_screen import InvoiceSearchDialog
+    from app.ui.screens.purchase_invoices_screen import PurchaseInvoicesScreen
 
     svc = env["service"]
-    dialog = InvoiceSearchDialog(svc)
+    screen = PurchaseInvoicesScreen(service=svc)
+    dialog = screen._search_dialog()
     from app.services.user_service import UserService
 
     UserService(env["db"]).create_user({"username": "second", "is_admin": True}, "pw")
@@ -682,3 +683,26 @@ def test_sec01_document_export(env, monkeypatch, tmp_path):
     finally:
         other.close()
         screen.deleteLater()
+
+
+def test_refresh_loads_once_and_an_outage_keeps_the_choices(env, monkeypatch):
+    from app.ui.screens.purchase_invoices_screen import PurchaseInvoicesScreen
+
+    svc = env["service"]
+    screen = PurchaseInvoicesScreen(service=svc)
+    calls, real = [], svc.choices
+    monkeypatch.setattr(svc, "choices", lambda: (calls.append(1), real())[1])
+    screen.refresh_screen()
+    assert len(calls) == 1
+    items = screen._choices["items"]
+
+    def down():
+        calls.append(1)
+        raise RuntimeError("انقطع")
+
+    monkeypatch.setattr(svc, "choices", down)
+    env["shown"].clear()
+    screen.refresh_screen()
+    assert screen._choices["items"] is items and len([t for t in env["shown"] if "انقطع" in t]) == 1
+    screen.close()
+    screen.deleteLater()

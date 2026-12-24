@@ -517,7 +517,8 @@ class StockLedgerService:
             return self.repository.balance_now(int(item_id), warehouse_id, stock_kind, ex=ex)
         if warehouse_id is None or stock_kind not in KINDS:
             raise BusinessError("المتاح بتاريخ محتاج المخزن ونوع المخزون (فاتورة / بيان).")
-        return max(ZERO, self.repository.min_balance_from(int(item_id), int(warehouse_id), stock_kind, on_date, ex=ex))
+        found = self.repository.balances_in([int(item_id)], int(warehouse_id), stock_kind, on_date, ex=ex)
+        return max(ZERO, found.get(int(item_id), ZERO))
 
     def layers(self, item_id: int, warehouse_id: int, stock_kind: str, on_date: dt.date | None = None,
                ex: Executor | None = None) -> list[dict[str, Any]]:

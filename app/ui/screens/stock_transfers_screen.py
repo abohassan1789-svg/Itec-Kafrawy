@@ -106,6 +106,8 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
         wh.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)      # الاسم الطويل مايوسّعش الشاشة
         for value, text in KINDS.items():
             kind.addItem(text, value)
+        wh.setMinimumWidth(130)
+        wh.currentTextChanged.connect(wh.setToolTip)
         kind.setToolTip("نوع البضاعة: فاتورة أو بيان")
         kind.setFixedWidth(84)
         for combo in (wh, kind):
@@ -288,7 +290,6 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
                     if w["is_active"] or w["id"] == current:
                         combo.addItem(("👻 " if w["is_virtual"] else "") + w["name_ar"] + (
                             "" if w["is_active"] else " (موقوف)"), w["id"])
-                        combo.setItemData(combo.count() - 1, w["code"], Qt.ToolTipRole)
                 combo.setCurrentIndex(combo.findData(current))
                 kind = getattr(self, f"{side}_kind")
                 kind.setCurrentIndex(max(0, kind.findData(rec.get(f"{side}_kind") or kind.currentData() or "invoice")))
@@ -489,20 +490,22 @@ class StockTransfersScreen(CostEntryMixin, BaseScreen):
                              color=MARKS[mark[0]][1] if mark else None)
                 name.setToolTip(f"{item['code']} — {item['name']}" + (f"\n{mark[1]}" if mark else ""))
                 unit = next((n for u, n, _f in self._units(ln["item_id"]) if u == ln["unit_id"]), "")
-                value = row.get("value")
+                value = row.get("value") if self._has_stock(ln) and ln["layer_cost"] is not None else None
                 if len(row.get("rows", ())) > 1 and value is not None:      # نفس السعر بوحدتين: قيمة السطر ده لوحده
-                    value = self._base_qty(ln) * (ln["layer_cost"] or 0)
+                    value = self._base_qty(ln) * ln["layer_cost"]
                 for column, cell in (
                         (C_CODE, _cell(item["code"])), (C_ITEM, name), (C_UNIT, _cell(unit)),
                         (C_QTY, _cell(fmt_qty(ln["qty"]), number=True, bold=True)),
                         (C_COST, self._cost_cell(ln, costs.get(ln["item_id"], ()), self._has_stock(ln), posted)),
-                        (C_VALUE, _cell("—" if value is None or ln["layer_cost"] is None else money(value), number=True)),
+                        (C_VALUE, _cell("—" if value is None else money(value), number=True)),
                         (C_FROM, self._balance_cell(row, "from", posted)), (C_TO, self._balance_cell(row, "to", posted))):
                     table.setItem(r, column, cell)
                 table.setRowHeight(r, 44 if mark else 30)
             self._tint_rows()
         finally:
             self._fit_columns(True)
+        for n in marks:                                    # الاسم الطويل مايغطّيش سبب التنبيه
+            table.resizeRowToContents(n - 1)
         self._show_hint()
 
     @staticmethod

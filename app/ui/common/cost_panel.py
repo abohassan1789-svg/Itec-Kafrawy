@@ -39,7 +39,7 @@ from app.services.stock_ledger_service import fmt_qty, price_count
 GREEN = "#137A38"
 ZERO = Decimal("0")
 COST, BALANCE, SHORT = Qt.UserRole, Qt.UserRole + 1, Qt.UserRole + 2
-CELL_HEIGHT, GAP, MIN_CELL = 46, 6, 104
+CELL_HEIGHT, GAP, MIN_CELL = 46, 6, 112
 QSS = f"""
 QFrame#card[need="true"] {{ border:2px solid #FB923C; }}
 QListWidget {{ border:none; background:transparent; outline:0; }}

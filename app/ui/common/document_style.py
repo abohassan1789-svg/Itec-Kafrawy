@@ -22,6 +22,8 @@ BTN_KINDS: dict[str, tuple[str, str, str, str]] = {
     "white": ("#FFFFFF", "#374151", "#D7DEE7", "#F3F4F6"),
     "gray": ("#4B5563", "#FFFFFF", "#4B5563", "#374151"),
 }
+INVOICE_STATUS = {"draft": ("مسودة", "#FEF3C7", "#92400E"), "posted": ("مرحّلة ✔", "#E7F6EE", "#087443"),
+                "new": ("جديدة", "#EFF6FF", "#1D4ED8")}
 MARK_COLORS = {"no": "#B91C1C", "warn": "#B45309"}
 
 QSS = f"""
