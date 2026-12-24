@@ -45,7 +45,8 @@ def sample(env):
     common = dict(return_date=D2, warehouse_id=env["main"], currency_code="EGP")
     SalesReturnService(db).save_draft(None, dict(common, customer_id=env["cust"],
                                                  lines=[line(env, 200) | {"unit_cost": 100}]), post=True)
-    PurchaseReturnService(db).save_draft(None, dict(common, supplier_id=env["sup"], lines=[line(env, 100)]), post=True)
+    PurchaseReturnService(db).save_draft(None, dict(common, supplier_id=env["sup"],
+                                                    lines=[line(env, 100) | {"unit_cost": 100}]), post=True)
     fund(db)
     ExpenseService(db).save_draft(None, expense_data(db, "50", d=D3, has_vat=True), post=True)
     entry(db, D2, "تسوية يدوية", [("110601", 25, 0), ("110101", 0, 25)])

@@ -1,5 +1,5 @@
 """SQL «مرتجع المشتريات» (``purch.purchase_returns`` + ``purch.purchase_return_lines`` + ``purch.return_reasons`` —
-سكريبت 0049).
+سكريبت 0049 + 0084).
 
 * القائمة **بفلتر فترة وصفحات** (index على ``return_date``) · الرقم الكامل من الـ unique index.
 * الترحيل وإلغاؤه = تغيير ``status`` بس، والقاعدة بتصرف رقم PRT جوه قفل العدّاد وبتتأكد من حركات المخزون والقيد

@@ -510,6 +510,16 @@ class StockLedgerService:
             raise BusinessError("نوع المخزون لازم «فاتورة» أو «بيان».")
         return self.layer_repository.layers(int(item_id), int(warehouse_id), stock_kind, on_date, ex=ex)
 
+    def issue_costs(self, item_id: int, warehouse_id: int, stock_kind: str, on_date: dt.date,
+                    allow_negative: bool = False) -> list[dict[str, Any]]:
+        """قايمة «سعر التكلفة» لبضاعة خارجة: ``layers`` بتاريخ المستند. مفيش رصيد خالص ← اللي معاه «من غير رصيد»
+        (``allow_negative``) بيظهرله آخر سعر شراء للصنف برصيد صفر."""
+        rows = self.layers(item_id, warehouse_id, stock_kind, on_date)
+        if not rows and allow_negative:
+            last = self.last_purchase_cost(item_id)
+            rows = [] if last is None else [{"cost": last, "qty": ZERO}]
+        return rows
+
     def all_costs(self, item_id: int, warehouse_id: int, stock_kind: str,
                   ex: Executor | None = None) -> list[dict[str, Any]]:
         """كل أسعار تكلفة الصنف في الشركة ورصيد كل سعر في المخزن والنوع دول (ومنها الصفر) — لاختيار سعر بضاعة داخلة."""

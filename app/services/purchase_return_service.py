@@ -1,13 +1,13 @@
-"""«مرتجع المشتريات» — المرحلة 7، النموذج 1 «زي فاتورة الشراء بالظبط» (اختيار المستخدم 2026-11-28 — سكريبت 0049).
+"""«مرتجع المشتريات» — المرحلة 7، النموذج 1 «زي فاتورة الشراء بالظبط» (اختيار المستخدم 2026-11-28 — سكريبت 0049 + 0084).
 
 ردود المستخدم:
 * **الربط بفاتورة الشراء الأصلية اختياري** — كل سطر ممكن يتربط بسطر من فاتورة مرحّلة لنفس المورد (``source_line_id``)
   أو يبقى حر · **أكتر من فاتورة في المرتجع الواحد عادي**.
 * **السعر = سعر الفاتورة الأصلية ويتغيّر عادي**: الشاشة بتملّيه بـ ``source_price`` = صافي سعر الوحدة في الفاتورة
   (بعد خصم السطر ونصيبه من خصم الفاتورة — قبل الضريبة) بعملتها وبسعر صرفها · السطر الحر بآخر سعر شراء.
-* **البضاعة بتطلع بنفس سعر الوحدة اللي اتشرت بيه (مش بالمتوسط)**: تكلفة الخروج = صافي السطر بالجنيه ÷ الكمية
-  بالوحدة الأساسية (دفتر المخزون «given_out») — لو السعر اتغيّر التكلفة بتمشي معاه · الفرق اللي ممكن يطلع (المرتجع
-  بيصفّر الرصيد أو الباقي قيمته أقل) بيتقيّد على «فروق تكلفة المخزون» (``cost_var``).
+* **البضاعة بتطلع من سعر تكلفة سطر الشراء نفسه** (0084 — طلب المستخدم 2026-12-24: التكلفة المختارة)، والمكتوب على السطر
+  بيتساب · السطر الحر = المستخدم بيختار من الأسعار اللي عليها رصيد (``cost_layers``)؛ المسودة تتحفظ من غيره والترحيل
+  بيطلبه · **فرق سعر المرتجع عن التكلفة** بيتقيّد على «فروق تكلفة المخزون» (``cost_var``).
 * الكمية من فاتورة **مايتعدّاش اللي اتشرى ناقص اللي رجع قبل كده** (والقاعدة بتتأكد تاني وقت الترحيل بقفل الفاتورة).
 * «آجل» (الافتراضي — رصيد المورد بيقل) · «نقدي» = المورد رجّع الفلوس ← **قيد قبض لوحده** في خزنة / بنك.
 * سبب المرتجع اختياري من قايمة **المستخدم بيزوّد عليها** (``save_reason``).
@@ -34,7 +34,7 @@ from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
 from app.services.purchase_invoice_service import MAX_PRICE, MAX_QTY, MAX_RATE, fmt, fmt_rate, parse_number
-from app.services.stock_ledger_service import KINDS, StockLedgerService, StockLine, fmt_qty
+from app.services.stock_ledger_service import KINDS, MAX_COST, NO_COST, StockLedgerService, StockLine, fmt_qty
 
 PAGE_SIZE = 50
 ZERO = Decimal("0")
@@ -204,6 +204,17 @@ class PurchaseReturnService:
         return {"available": self.ledger.available(int(item_id), warehouse_id, kind) if warehouse_id else None,
                 "last_cost": last, "avg": self.ledger.average_cost(int(item_id), kind)}
 
+    @staticmethod
+    def can_negative() -> bool:
+        return SESSION.can(f"{PERM}.negative")
+
+    def cost_layers(self, item_id: int, warehouse_id: int, stock_kind: str,
+                    return_date: dt.date) -> list[dict[str, Any]]:
+        """قايمة «سعر التكلفة» للسطر الحر ``[{"cost", "qty"}]``: الأسعار اللي عليها رصيد بتاريخ المرتجع — لأي حد بيسجّله."""
+        if not SESSION.can(f"{PERM}.edit"):
+            PermissionService.require(f"{PERM}.create")
+        return self.ledger.issue_costs(item_id, warehouse_id, stock_kind, return_date, self.can_negative())
+
     def supplier_balance(self, supplier_id: int) -> Decimal:
         return self.invoices.supplier_balance(int(supplier_id))
 
@@ -372,6 +383,7 @@ class PurchaseReturnService:
                         raise BusinessError(f"{label}: اختار المخزن.")
                     if whs[warehouse_id]["is_virtual"]:
                         raise BusinessError(f"{label}: المخزن «{whs[warehouse_id]['name_ar']}» وهمي — مالوش مرتجع مشتريات.")
+                unit_cost = self._line_cost(label, item, r, src)
                 unit_id = self._id(r.get("unit_id")) or (int(src["unit_id"]) if src else int(item["unit_id"]))
                 factor = ONE if unit_id == int(item["unit_id"]) else units.get(item_id, {}).get(unit_id)
                 if factor is None:
@@ -415,20 +427,26 @@ class PurchaseReturnService:
                     errors[n] = str(exc).split(": ", 1)[-1]
                 continue
             out.append({"source_line_id": source_id, "item_id": item_id, "warehouse_id": warehouse_id,
-                        "unit_id": unit_id, "factor": factor, "qty": qty, "unit_price": price, "tax_code_id": tax_id,
+                        "unit_cost": unit_cost, "unit_id": unit_id, "factor": factor, "qty": qty, "unit_price": price, "tax_code_id": tax_id,
                         "tax_rate": tax_rate, "currency_code": currency, "fx_rate": fx, "item": item,
                         "is_service": bool(item["is_service"]), "line": n, "source": src})
         if strict and not out:
             raise BusinessError("ضيف صنف واحد على الأقل للمرتجع.")
         return out
 
+    @staticmethod
+    def _line_cost(label: str, item: dict[str, Any], row: dict[str, Any], src: dict[str, Any] | None) -> Decimal | None:
+        """سعر التكلفة للوحدة الأساسية: المربوط زي سطر الشراء بالظبط · الحر من السطر (``None`` لحد ما يتختار) · الخدمي مالوش."""
+        cost = src["unit_cost"] if src is not None else row.get("unit_cost")
+        if item["is_service"] or cost in (None, ""):
+            return None
+        return parse_number(cost, f"{label} — سعر التكلفة", maximum=MAX_COST)
+
     def _compute(self, header: dict[str, Any], lines: list[dict[str, Any]]) -> dict[str, Any]:
         calc = calculate(lines, statement=header["stock_kind"] == "statement",
                          base_currency=self.invoices.base_currency())
         for key in ("net_amount", "vat_amount", "total_amount", "net_base", "vat_base", "total_base"):
             header[key] = calc[key]
-        for ln in calc["lines"]:                    # تكلفة الخروج للوحدة الأساسية = الصافي بالجنيه ÷ الكمية الأساسية
-            ln["unit_cost"] = (ln["net_base"] / ln["base_qty"]).quantize(STEP6, rounding=ROUND_HALF_UP)
         return calc
 
     def _clean(self, data: dict[str, Any], return_id: int | None) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -448,8 +466,9 @@ class PurchaseReturnService:
         return {"currency_code": line["currency_code"], "fx_rate": line["fx_rate"], "amount_fc": amount_fc}
 
     def _posting_lines(self, header: dict[str, Any], lines: list[dict[str, Any]],
-                       values: dict[int, Decimal] | None = None) -> list[PostingLine]:
-        """``values`` = قيمة خروج كل سطر مخزني من دفتر المخزون (رقم السطر ← القيمة) — من غيرها = الصافي بالجنيه."""
+                       values: dict[int, Decimal]) -> list[PostingLine]:
+        """``values`` = قيمة خروج كل سطر مخزني (ترتيبه في ``lines`` ← القيمة): من الدفتر وقت الترحيل أو من السعر المختار
+        للمعاينة · فرقها عن صافي المرتجع على «فروق التكلفة»."""
         base = self.invoices.base_currency()
         party = ("supplier", int(header["supplier_id"]))
         out: list[PostingLine] = []
@@ -459,7 +478,7 @@ class PurchaseReturnService:
             if ln.get("is_service"):
                 out.append(PostingLine("service", net_base, category_id=category))
             else:
-                value = (values or {}).get(n, net_base)
+                value = values.get(n, ZERO)
                 out.append(PostingLine("inventory", value, category_id=category))
                 if net_base - value:
                     out.append(PostingLine("cost_var", net_base - value))
@@ -489,8 +508,8 @@ class PurchaseReturnService:
 
     # ---- المراجعة قبل الترحيل -----------------------------------------------------
     def review(self, data: dict[str, Any], return_id: int | None = None) -> dict[str, Any]:
-        """``checks`` = [(ok / no / warn / info، النص)] · ``lines`` = غلط / تنبيه كل سطر · ``stock`` = الرصيد والمتوسط
-        قبل / بعد · ``entry`` / ``refund`` = القيدين · ``supplier`` = رصيده قبل / بعد · ``calc`` · ``ready``."""
+        """``checks`` = [(ok / no / warn / info، النص)] · ``lines`` = غلط / تنبيه كل سطر · ``stock`` = الرصيد قبل / بعد
+        لكل (صنف + مخزن + سعر تكلفة) · ``entry`` / ``refund`` = القيدين · ``supplier`` = رصيده قبل / بعد · ``calc`` · ``ready``."""
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": {}, "stock": [], "entry": None, "refund": None,
                                "supplier": None, "calc": None, "ready": False}
@@ -530,14 +549,36 @@ class PurchaseReturnService:
         if invoices:
             checks.append(("ok", "من فاتورة " + "، ".join(invoices) + (f" + {free} صنف من غير فاتورة" if free else "")))
         elif free:
-            checks.append(("info", "من غير فاتورة أصلية — السعر من «آخر سعر شراء» أو مكتوب باليد"))
+            checks.append(("info", "من غير فاتورة أصلية — السعر من «آخر سعر شراء» أو مكتوب باليد، والتكلفة بالسعر المختار"))
         kind = header["stock_kind"]
-        allow_negative = SESSION.can(f"{PERM}.negative")
-        need: dict[tuple[int, int], Decimal] = {}
-        for ln in calc["lines"]:
-            if not ln["is_service"]:
-                need[(ln["item_id"], ln["warehouse_id"])] = need.get((ln["item_id"], ln["warehouse_id"]), ZERO) + \
-                    ln["base_qty"]
+        negative = self.can_negative()
+        stock_rows = [(n, ln) for n, ln in enumerate(calc["lines"], start=1) if not ln["is_service"]]
+        # قيمة الخروج: المرحّل = اللي على الحركات · غير كده = الكمية × سعر التكلفة اللي على السطر.
+        if posted:
+            moved = {int(m["line_no"]): -Decimal(m["value"] or 0) for m in self.repository.movements(int(return_id))}
+            values = {n: moved.get(k, ZERO) for k, (n, _ln) in enumerate(stock_rows, start=1)}
+        else:
+            values = {n: _r2(ln["base_qty"] * (ln["unit_cost"] or ZERO)) for n, ln in stock_rows}
+        merged: dict[tuple[int, int, Decimal], dict[str, Any]] = {}
+        for n, ln in stock_rows:
+            if ln["unit_cost"] is None:
+                continue
+            m = merged.setdefault((ln["item_id"], ln["warehouse_id"], ln["unit_cost"]), {
+                "item_id": ln["item_id"], "warehouse_id": ln["warehouse_id"], "stock_kind": kind, "cost": ln["unit_cost"],
+                "item_code": ln["item"]["code"], "item_name": ln["item"]["name"], "unit_name": ln["item"]["unit_name"],
+                "qty": ZERO, "value": ZERO})
+            m["qty"] += ln["base_qty"]
+            m["value"] += values[n]
+        balances: dict[tuple[int, int], dict[Decimal, Decimal]] = {}
+        for (item_id, warehouse_id, cost), m in merged.items():
+            place = (item_id, warehouse_id)
+            if place not in balances:
+                rows = self.ledger.all_costs(item_id, warehouse_id, kind) if posted else self.ledger.layers(
+                    item_id, warehouse_id, kind, header["return_date"])
+                balances[place] = {r["cost"]: r["qty"] for r in rows}
+            before = balances[place].get(cost, ZERO) + (m["qty"] if posted else ZERO)
+            m.update(qty_before=before, qty_after=before - m["qty"])
+            out["stock"].append(m)
         for ln in calc["lines"]:
             item, n = ln["item"], ln["line"]
             src = ln["source"]
@@ -545,14 +586,18 @@ class PurchaseReturnService:
             if src is not None:
                 sp = (src["base_price"] * ln["factor"]).quantize(STEP6, rounding=ROUND_HALF_UP)
                 if _r2(sp) != _r2(Decimal(ln["unit_price"])):
-                    mark = ("warn", f"السعر غير سعر الفاتورة ({fmt(sp)}) — المورد هيتخصم والبضاعة هتطلع بالسعر ده")
+                    mark = ("warn", f"السعر غير سعر الفاتورة ({fmt(sp)}) — المورد هيتخصم بالسعر ده، والفرق "
+                                    "على «فروق تكلفة المخزون»")
             elif Decimal(ln["unit_price"]) == 0:
-                mark = ("warn", "السعر صفر — البضاعة هتطلع من غير تكلفة")
+                mark = ("warn", "السعر صفر — المورد مش هيتخصمله حاجة، والتكلفة على «فروق تكلفة المخزون»")
             if not ln["is_service"] and not posted:
-                have = self.ledger.available(ln["item_id"], ln["warehouse_id"], kind)
-                if have < need[(ln["item_id"], ln["warehouse_id"])]:
-                    text = (f"المتاح في المخزن {fmt_qty(have)} {item['unit_name']} بس — البضاعة اتصرفت")
-                    mark = ("warn", text + " (هيبقى بالسالب — عندك صلاحية «من غير رصيد»)") if allow_negative else \
+                row = merged.get((ln["item_id"], ln["warehouse_id"], ln["unit_cost"]))
+                if row is None:
+                    mark = ("no", NO_COST)
+                elif row["qty_after"] < 0:
+                    text = (f"المتاح بسعر التكلفة {fmt_qty(row['cost'])}: {fmt_qty(row['qty_before'])} "
+                            f"{item['unit_name']} بس — البضاعة اتصرفت")
+                    mark = ("warn", text + " (هيبقى بالسالب — عندك صلاحية «من غير رصيد»)") if negative else \
                         ("no", text + " (محتاج صلاحية «من غير رصيد»)")
             if mark and n not in out["lines"]:
                 out["lines"][n] = mark
@@ -579,34 +624,11 @@ class PurchaseReturnService:
         elif year["status"] == "closed":
             checks.append(("no", f"السنة المالية {year['year_code']} مقفولة."))
 
-        merged: dict[int, dict[str, Any]] = {}
-        for ln in calc["lines"]:
-            if ln["is_service"]:
-                continue
-            m = merged.setdefault(ln["item_id"], {"item_id": ln["item_id"], "item_code": ln["item"]["code"],
-                                                  "item_name": ln["item"]["name"],
-                                                  "unit_name": ln["item"]["unit_name"], "qty": ZERO, "value": ZERO})
-            m["qty"] += ln["base_qty"]
-            m["value"] += ln["net_base"]
-        for m in merged.values():
-            q_now = self.ledger.available(m["item_id"], None, kind)
-            a_now = self.ledger.average_cost(m["item_id"], kind)
-            if posted:
-                q0, a1 = q_now + m["qty"], a_now
-                a0 = (q_now * a_now + m["value"]) / q0 if q0 > 0 else a_now
-            else:
-                q0, a0 = q_now, a_now
-                rest = q0 - m["qty"]
-                a1 = max(ZERO, (q0 * a0 - m["value"]) / rest) if rest > 0 else a0
-            out["stock"].append({**m, "qty_before": q0, "qty_after": q0 - m["qty"],
-                                 "avg_before": Decimal(a0).quantize(STEP6, rounding=ROUND_HALF_UP),
-                                 "avg_after": Decimal(a1).quantize(STEP6, rounding=ROUND_HALF_UP)})
-
-        if calc["lines"] and calc["total_base"]:
+        if calc["lines"] and (calc["total_base"] or any(values.values())):
             try:
-                out["entry"] = self._named(self.posting.build(DOC_TYPE, self._posting_lines(header, calc["lines"]),
+                out["entry"] = self._named(self.posting.build(DOC_TYPE, self._posting_lines(header, calc["lines"], values),
                                                               project_id=header["project_id"]))
-                if header["pay_kind"] == "cash":
+                if header["pay_kind"] == "cash" and calc["total_base"]:
                     out["refund"] = self._named(self.posting.build(REFUND_DOC, self._refund_lines(header, calc["lines"]),
                                                                    project_id=header["project_id"]))
             except BusinessError as exc:
@@ -649,7 +671,11 @@ class PurchaseReturnService:
 
     def _post(self, tx: Executor, return_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """قفل الفواتير الأصلية ← التحقق من الكمية ← مرحّل (الرقم) ← حركات الخروج بسعر الشراء ← القيد (+ القبض)."""
+        """قفل الفواتير الأصلية ← التحقق من الكمية ← مرحّل (الرقم) ← حركات الخروج من سعر تكلفة كل سطر ← القيد
+        (+ القبض)."""
+        for ln in before["lines"]:
+            if not ln["is_service"] and ln["unit_cost"] is None:
+                raise BusinessError(f"سطر {ln['line_no']} ({ln['item_code']} {ln['item_name']}): {NO_COST}.")
         sources = [int(ln["source_line_id"]) for ln in before["lines"] if ln["source_line_id"]]
         self.repository.lock_invoices(sources, tx)
         if sources:                                 # بعد القفل: اللي جهاز تاني رحّله قبلنا بيبان هنا
@@ -679,18 +705,18 @@ class PurchaseReturnService:
             result = self.ledger.post(
                 tx, doc_type=DOC_TYPE, source_id=return_id, source_no=v["return_no"], movement_date=v["return_date"],
                 lines=[StockLine(ln["item_id"], ln["warehouse_id"], -Decimal(ln["base_qty"]), v["stock_kind"],
-                                 unit_cost=Decimal(ln["unit_cost"])) for _n, ln in stock_rows],
-                allow_negative=SESSION.can(f"{PERM}.negative"))
+                                 unit_cost=ln["unit_cost"]) for _n, ln in stock_rows],
+                allow_negative=self.can_negative())
             by_line = {int(m["line_no"]): -Decimal(m["value"] or 0) for m in result}
-            values = {n: by_line.get(k, Decimal(ln["net_base"])) for k, (n, ln) in enumerate(stock_rows, start=1)}
-        if Decimal(v["total_base"]):
+            values = {n: by_line.get(k, ZERO) for k, (n, _ln) in enumerate(stock_rows, start=1)}
+        if Decimal(v["total_base"]) or any(values.values()):
             note = v["description"] or "مرتجع مشتريات"
             ref = v["supplier_note_no"]
             self.posting.post_document(tx, doc_type=DOC_TYPE, source_id=return_id, source_no=v["return_no"],
                                        entry_date=v["return_date"], description=f"{note} — {v['supplier_name']}",
                                        reference=ref, lines=self._posting_lines(v, v["lines"], values),
                                        project_id=v["project_id"])
-            if v["pay_kind"] == "cash":
+            if v["pay_kind"] == "cash" and Decimal(v["total_base"]):
                 self.posting.post_document(tx, doc_type=REFUND_DOC, source_id=return_id, source_no=v["return_no"],
                                            entry_date=v["return_date"],
                                            description=f"قبض نقدي لمرتجع المشتريات {v['return_no']} — {v['supplier_name']}",
@@ -751,7 +777,7 @@ class PurchaseReturnService:
                 self.posting.unpost_document(tx, doc_type=REFUND_DOC, source_id=int(return_id))
                 self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(return_id))
                 self.ledger.remove(tx, doc_type=DOC_TYPE, source_id=int(return_id),
-                                   allow_negative=SESSION.can(f"{PERM}.negative"))
+                                   allow_negative=self.can_negative())
                 updated = self.repository.set_status(int(return_id), "draft", None, ex=tx,
                                                      expected_version=expected_version)
                 self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=return_id)

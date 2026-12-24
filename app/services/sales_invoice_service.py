@@ -226,11 +226,7 @@ class SalesInvoiceService:
         شراء للصنف برصيد صفر."""
         if not SESSION.can(f"{self.PERM}.edit"):
             PermissionService.require(f"{self.PERM}.create")
-        rows = self.ledger.layers(int(item_id), int(warehouse_id), stock_kind, invoice_date)
-        if not rows and self.can_negative():
-            last = self.ledger.last_purchase_cost(int(item_id))
-            rows = [] if last is None else [{"cost": last, "qty": ZERO}]
-        return rows
+        return self.ledger.issue_costs(item_id, warehouse_id, stock_kind, invoice_date, self.can_negative())
 
     def customer_balance(self, customer_id: int) -> dict[str, Any]:
         cid = int(customer_id)

@@ -1,5 +1,5 @@
-"""اختبارات «مرتجع المشتريات» (0049 + purchase_return_service + الشاشة — النموذج 1):
-الخروج بسعر الشراء (given_out) والمتوسط من الباقي · السعر الافتراضي من الفاتورة بعد الخصومات ويتغيّر · الكمية ≤ اللي
+"""اختبارات «مرتجع المشتريات» (0049 + 0084 + purchase_return_service + الشاشة — النموذج 1):
+الخروج من سعر تكلفة سطر الشراء (والحر بسعر مختار عليه رصيد) وفرق سعر المرتجع على 5206 · السعر الافتراضي من الفاتورة بعد الخصومات ويتغيّر · الكمية ≤ اللي
 اتشرى ناقص اللي رجع · أكتر من فاتورة + سطر حر · القيد (المورد / المخزون / ض.ق.م / فروق التكلفة) · نقدي = قيد قبض ·
 الدولار بسعر الفاتورة · البضاعة اللي اتصرفت و«من غير رصيد» · الفاتورة مايتلغيش ترحيلها وعليها مرتجع · جهازين ·
 أسباب المرتجع · قفل السنة · الشاشة."""
@@ -12,6 +12,7 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from dataclasses import replace
 from decimal import Decimal
 
 import psycopg
@@ -19,15 +20,16 @@ import pytest
 from PySide6.QtWidgets import QApplication
 
 from app.database import migrator
+from app.database.db import Database
 from app.security.session import SESSION
 from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
 from app.services.errors import BusinessError
 from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.purchase_invoice_service import PurchaseInvoiceService
 from app.services.purchase_return_service import PurchaseReturnService, calculate
-from app.services.stock_ledger_service import NegativeStockError, StockLedgerService
+from app.services.stock_ledger_service import NegativeStockError, StockLedgerService, StockLine
 from app.ui.common import messages
-from tests.helpers import raw_close_year
+from tests.helpers import raw_close_year, run_two_devices
 
 D1, D2, D3 = dt.date(2026, 3, 1), dt.date(2026, 3, 2), dt.date(2026, 3, 3)
 D_ = Decimal
@@ -160,7 +162,7 @@ def test_calculate():
 
 
 # ---- الخروج بسعر الشراء ---------------------------------------------------------
-def test_return_at_purchase_price_and_avg_from_rest(env):
+def test_return_at_purchase_cost_one_balanced_entry(env):
     s, db = env["service"], env["db"]
     _a, la = buy(env, [(env["item"], "10", "100")])
     _b, lb = buy(env, [(env["item"], "10", "200")], d=D1)
@@ -192,7 +194,7 @@ def test_default_price_after_discounts_and_editable(env):
     review = s.review(ret(env, [rline(li[0], "2", unit_price="80")]), rid)
     assert any("غير سعر الفاتورة" in c[1] for c in review["checks"])
     s.post(rid)
-    assert avg(env) == D_("92.5")                                                       # (900 − 160) ÷ 8
+    assert avg(env) == D_("90")                                                         # السعر مابيغيّرش تكلفة الباقي
 
 
 def test_quantity_limit_and_multi_invoices_and_free_line(env):
@@ -204,7 +206,7 @@ def test_quantity_limit_and_multi_invoices_and_free_line(env):
     with pytest.raises(BusinessError, match="أكتر من اللي فاضل"):                      # سطرين من نفس الفاتورة
         s.save_draft(None, ret(env, [rline(la[0], "6"), rline(la[0], "5")]))
     r1 = s.save_draft(None, ret(env, [rline(la[0], "6"), rline(lb[0], "1"),
-                                      {"item_id": env["item2"], "qty": "1", "unit_price": "40",
+                                      {"item_id": env["item2"], "qty": "1", "unit_price": "40", "unit_cost": "50",
                                        "tax_code_id": env["vat14"]}]), post=True)
     rec = s.get_return(r1)
     assert [ln["source_invoice_no"] for ln in rec["lines"]] == ["PUR-2026-00001", "PUR-2026-00002", None]
@@ -240,8 +242,133 @@ def test_cost_variance_when_return_empties_stock(env):
     assert stock(env) == 0
     lines = entry(db, "purchase_return", rid)
     var = [r for r in lines if r["code"] == "5206"]
-    assert var and var[0]["debit"] == D_("500.00")                                      # 1500 − 2000
+    assert var and var[0]["debit"] == D_("500.00")                                      # اترجّع بـ 1500 وتكلفته 2000
     assert sum(r["debit"] for r in lines) == sum(r["credit"] for r in lines)
+
+
+def layers(env, it=None):
+    return [(r["cost"], r["qty"]) for r in env["ledger"].layers(it or env["item"], env["main"], "invoice")]
+
+
+def free_line(env, qty="1", price="100", **kw):
+    return {"item_id": env["item"], "qty": qty, "unit_price": price, "tax_code_id": env["vat14"], **kw}
+
+
+def by_role(lines):
+    return {r["code"]: r["debit"] - r["credit"] for r in lines}
+
+
+# ---- سعر التكلفة المختار (0084) ------------------------------------------------------
+def test_return_takes_from_purchase_layer(env):
+    s = env["service"]
+    buy(env, [(env["item"], "10", "100")])
+    _b, lb = buy(env, [(env["item"], "10", "200")])
+    data = ret(env, [rline(lb[0], "4", unit_price="180", unit_cost="100")])              # المكتوب بيتساب: من سطر الشراء
+    review = s.review(data)
+    assert review["ready"] and [(r["cost"], r["qty_before"], r["qty_after"]) for r in review["stock"]] == [
+        (D_("200"), 10, 6)]
+    rid = s.save_draft(None, data, post=True)
+    assert layers(env) == [(D_("100"), 10), (D_("200"), 6)]
+    assert s.get_return(rid)["lines"][0]["unit_cost"] == D_("200")
+    assert [(m["unit_cost"], m["value"]) for m in s.movements(rid)] == [(D_("200"), D_("-800.00"))]
+    posted = {r["account_code"]: r["debit"] - r["credit"] for r in s.review(data, rid)["entry"]}
+    assert posted == by_role(entry(env["db"], "purchase_return", rid))                   # المراجعة = القيد المرحّل
+
+
+def test_return_blocked_when_layer_sold(env, monkeypatch):
+    s = env["service"]
+    _i, li = buy(env, [(env["item"], "10", "100")])
+    buy(env, [(env["item"], "10", "200")])                                               # رصيد بسعر تاني مابيغطّيش
+    with env["db"].atomic() as tx:
+        env["ledger"].post(tx, doc_type="sales_invoice", source_id=1, source_no="INV-1", movement_date=D2,
+                           lines=[StockLine(env["item"], env["main"], -8, unit_cost="100")])
+    no_negative(monkeypatch)
+    data = ret(env, [rline(li[0], "3")])
+    assert any(c[0] == "no" and "اتصرفت" in c[1] and "100" in c[1] for c in s.review(data)["checks"])
+    rid = s.save_draft(None, data)
+    with pytest.raises(NegativeStockError):
+        s.post(rid)
+    assert s.get_return(rid)["status"] == "draft" and layers(env) == [(D_("100"), 2), (D_("200"), 10)]
+    s.save_draft(None, ret(env, [rline(li[0], "2")]), post=True)
+    assert layers(env) == [(D_("200"), 10)]
+
+
+@pytest.mark.parametrize(("price", "variance", "supplier"), [("80", "40.00", "182.40"), ("130", "-60.00", "296.40"),
+                                                              ("0", "200.00", "0")])
+def test_return_price_difference_goes_to_5206(env, price, variance, supplier):
+    s = env["service"]
+    _i, li = buy(env, [(env["item"], "10", "100")])
+    data = ret(env, [rline(li[0], "2", unit_price=price)])
+    preview = {r["account_code"]: r["debit"] - r["credit"] for r in s.review(data)["entry"]}
+    rid = s.save_draft(None, data, post=True)
+    lines = entry(env["db"], "purchase_return", rid)
+    codes = by_role(lines)
+    assert codes["5206"] == D_(variance) and sum(codes.values()) == 0 and preview == codes
+    assert sum(r["debit"] for r in lines if r["supplier_id"]) == D_(supplier)
+    assert layers(env) == [(D_("100"), 8)] and avg(env) == 100
+    s.unpost(rid)
+    assert entry(env["db"], "purchase_return", rid) == [] and layers(env) == [(D_("100"), 10)]
+
+
+def test_free_return_requires_cost(env, monkeypatch):
+    s = env["service"]
+    buy(env, [(env["item"], "2", "100")])
+    buy(env, [(env["item"], "5", "115")])
+    data = ret(env, [free_line(env)])
+    review = s.review(data)
+    assert not review["ready"] and review["lines"][1] == ("no", "اختر سعر التكلفة")
+    rid = s.save_draft(None, data)
+    assert s.get_return(rid)["lines"][0]["unit_cost"] is None
+    with pytest.raises(BusinessError, match="اختر سعر التكلفة"):
+        s.post(rid)
+    assert [(r["cost"], r["qty"]) for r in s.cost_layers(env["item"], env["main"], "invoice", D2)] == [
+        (D_("100"), 2), (D_("115"), 5)]
+    s.save_draft(None, ret(env, [free_line(env, "2", unit_cost="100")]), post=True)
+    assert layers(env) == [(D_("115"), 5)] == [
+        (r["cost"], r["qty"]) for r in s.cost_layers(env["item"], env["main"], "invoice", D2)]     # الصفر مابيظهرش
+    no_negative(monkeypatch)
+    with pytest.raises(NegativeStockError):
+        s.save_draft(None, ret(env, [free_line(env, unit_cost="100")]), post=True)
+    # سطرين على نفس السعر بيتجمعوا
+    review = s.review(ret(env, [free_line(env, "3", unit_cost="115"), free_line(env, "3", unit_cost="115")]))
+    assert not review["ready"] and review["lines"][1][0] == review["lines"][2][0] == "no"
+
+
+def test_database_keeps_source_cost(env):
+    s, db = env["service"], env["db"]
+    _i, li = buy(env, [(env["item"], "5", "100"), (env["svc"], "1", "500")])
+    rid = s.save_draft(None, ret(env, [rline(li[0], "1"), rline(li[1], "1")]))
+    first, svc = s.get_return(rid)["lines"]
+    assert (first["unit_cost"], svc["unit_cost"]) == (D_("100"), None)
+    for value in ("90", "NULL"):
+        with pytest.raises(psycopg.errors.RaiseException, match="سطر فاتورة الشراء"):
+            db.execute(f"UPDATE purch.purchase_return_lines SET unit_cost = {value} WHERE id = %s", [first["id"]])
+    with pytest.raises(psycopg.errors.RaiseException, match="خدمي"):
+        db.execute("UPDATE purch.purchase_return_lines SET unit_cost = 1 WHERE id = %s", [svc["id"]])
+    real = s.ledger.post
+    s.ledger.post = lambda tx, **kw: real(tx, **{**kw, "lines": [replace(ln, unit_cost="80") for ln in kw["lines"]]})
+    try:
+        with pytest.raises(BusinessError, match="سعر التكلفة اللي على السطر"):
+            s.post(rid)
+    finally:
+        s.ledger.post = real
+
+
+def test_two_devices_return_last_unit_of_layer(env, base_settings, monkeypatch):
+    s = env["service"]
+    buy(env, [(env["item"], "1", "100")])
+    buy(env, [(env["item"], "5", "200")])
+    no_negative(monkeypatch)
+    other = Database(replace(base_settings, db_name=env["db"].settings.db_name))
+    try:
+        second = PurchaseReturnService(other)
+        results = run_two_devices(*(
+            (lambda svc=svc: svc.save_draft(None, ret(env, [free_line(env, unit_cost="100")]), post=True),
+             svc.repository, "replace_lines") for svc in (s, second)))
+    finally:
+        other.close()
+    assert results.count("ok") == 1 and any(r.startswith("NegativeStockError") for r in results), results
+    assert layers(env) == [(D_("200"), 5)]
 
 
 def test_service_item_and_cash_refund(env):
@@ -276,7 +403,7 @@ def test_usd_return_at_invoice_rate(env):
 def test_sold_out_needs_negative_permission(env, monkeypatch):
     s = env["service"]
     _i, li = buy(env, [(env["item"], "10", "100")])
-    s.save_draft(None, ret(env, [{"item_id": env["item"], "qty": "8", "unit_price": "100",
+    s.save_draft(None, ret(env, [{"item_id": env["item"], "qty": "8", "unit_price": "100", "unit_cost": "100",
                                   "tax_code_id": env["vat14"]}]), post=True)            # 8 خرجوا
     no_negative(monkeypatch)
     rid = s.save_draft(None, ret(env, [rline(li[0], "5")]))
@@ -388,6 +515,7 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     screen.add_price.setText("40")
     screen.add_line()
     screen.note_no_edit.setText("CN-7")
+    screen._lines[1]["unit_cost"] = D_("50")                                             # لحد خانته في المرحلة 8
     screen.save()
     rec = screen.current_record
     assert screen.mode == "view" and rec["status"] == "draft" and len(rec["lines"]) == 2
@@ -396,7 +524,7 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     rec = screen.current_record
     assert rec["status"] == "posted" and rec["return_no"] == "PRT-2026-0001"
     assert not screen.edit_button.isEnabled() and screen.unpost_button.isEnabled()
-    assert stock(env) == 6 and avg(env) == D_("106.666667")                              # (1000 − 360) ÷ 6
+    assert stock(env) == 6 and avg(env) == D_("100")                                     # الـ 4 طلعوا بـ 100 مش بـ 90
     screen.unpost_return()
     assert screen.current_record["status"] == "draft" and stock(env) == 10
     screen.edit_record()
@@ -573,5 +701,21 @@ def test_supplier_searched_on_demand(env, monkeypatch):
     dialog.supplier.editingFinished.emit()
     assert {r["id"] for r in dialog._rows} == {a, b}
     dialog.deleteLater()
+    screen.close()
+    screen.deleteLater()
+
+
+def test_screen_keeps_saved_cost(env):
+    """قبل خانة المرحلة 8: فتح المسودة وحفظها تاني مايضيّعش سعر التكلفة."""
+    s = env["service"]
+    buy(env, [(env["item"], "5", "100")])
+    rid = s.save_draft(None, ret(env, [free_line(env, unit_cost="100")]))
+    screen = _screen(env)
+    screen.load(rid)
+    screen.edit_record()
+    screen.note_no_edit.setText("CN-9")
+    screen.save()
+    rec = s.get_return(rid)
+    assert rec["supplier_note_no"] == "CN-9" and rec["lines"][0]["unit_cost"] == D_("100")
     screen.close()
     screen.deleteLater()

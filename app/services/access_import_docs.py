@@ -6,7 +6,7 @@
 اللي الشاشة بتعملها) في transaction لوحده بيتعلّم بـ ``access_id`` ← لو النقل وقف أو اتشغّل تاني بيكمّل من مكانه.
 
 * **من غير ضريبة**: السطور من غير كود ضريبة و«الأسعار شاملة» مقفولة ← الإجمالي = مجموع الأصناف زي الأكسس.
-* **تكلفة كل سطر بيع ومرتجع بيع من الأكسس نفسه** (``price5``) — زي ما هي؛ مطابقتها مع أسعار الشراء في المرحلة 6 من
+* **تكلفة كل سطر بيع ومرتجع من الأكسس نفسه** (``price5``) — زي ما هي؛ مطابقتها مع أسعار الشراء في المرحلة 6 من
   خطة البيع بسعر التكلفة المختار.
 * **نوع المخزون على السطر في الأكسس** (فاتورة / بيان) ← مستند لكل نوع (``access_id`` + ``stock_kind``).
 * السطر بسعر سالب (خصم) ← «خصم الفاتورة» · السطر بكمية صفر أو سالبة ← بيتشال ويتكتب في التقرير ·
@@ -71,8 +71,8 @@ def read_access_docs(path: str) -> dict[str, list[dict[str, Any]]]:
             "purchase_return": docs("SELECT id, inv_date, REs_id, op_type1, type123, YADNUMBER, notes "
                                     "FROM PurchaseHead2", {"REs_id": "party_id", "type123": "kind",
                                                            "YADNUMBER": "project"},
-                                    "SELECT id, inv_id, item_id, quantity, price, type123 FROM Purchasedata2",
-                                    lines_cols),
+                                    "SELECT id, inv_id, item_id, quantity, price, price5, type123 FROM Purchasedata2",
+                                    {**lines_cols, "price5": "cost"}),
             "sales": docs("SELECT id, inv_date, cus_id, op_type1, type124, YADNUMBER, NumberDak, Empid, notes "
                           "FROM sallesHead", {"cus_id": "party_id", "type124": "kind", "YADNUMBER": "project",
                                               "NumberDak": "e_invoice", "Empid": "employee"},
@@ -205,7 +205,7 @@ class AccessDocsImport:
                 discounts[line_kind] += money(-price * qty)
                 continue
             row = {"item_id": item, "qty": str(qty), "unit_price": str(price)}
-            if ln.get("cost") is not None:                          # المبيعات ومرتجعها (price5)
+            if ln.get("cost") is not None:                          # price5: المبيعات والمرتجعين
                 row["layer_cost" if kind == "sales" else "unit_cost"] = Decimal(str(ln["cost"])).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
             groups[line_kind].append(row)
         if not groups:
