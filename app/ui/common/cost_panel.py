@@ -310,7 +310,9 @@ class CostPanel(QFrame):
     def _on_typed(self, text: str) -> None:
         self._typing = True
         rows = self._matches(text)
-        self.marked = 0 if rows and text.strip() else -1
+        typed = text.translate(_DIGITS).replace(",", "").strip()
+        exact = next((i for i, r in enumerate(rows) if typed in (_plain(r["cost"]), f"{r['cost']:.2f}")), 0)
+        self.marked = exact if rows and typed else -1
         self._fill(rows, f"لا يوجد سعر يبدأ بـ \u200e{text.strip()}\u200e")
 
     def _on_left(self) -> None:
@@ -331,7 +333,7 @@ class CostPanel(QFrame):
             self._reset()
 
     def eventFilter(self, watched, event) -> bool:  # noqa: ANN001, N802 - Qt
-        if watched is not self.cost_edit or event.type() != QEvent.KeyPress:
+        if watched is not getattr(self, "cost_edit", None) or event.type() != QEvent.KeyPress:
             return super().eventFilter(watched, event)
         key = event.key()
         if key in (Qt.Key_Down, Qt.Key_Up) and self._shown:

@@ -545,3 +545,181 @@ def test_fake_dispatch_has_quantities_only(env, make):
     screen.post_invoice()
     assert screen.current_record["status"] == "posted", env["shown"]
     assert screen.current_record["stock_kind"] == "statement"                          # من رصيد نوع الإذن
+
+
+# ---- من مراجعة الكود (2026-12-24) -------------------------------------------------------------------
+def two_lines(env, make, **kw):
+    """فاتورة عليها سطرين لصنف ليه سعرين (100 و200)."""
+    buy(env, qty="10", price="100")
+    buy(env, qty="50", price="200")
+    screen = make(**kw)
+    add(screen, env["item"], cost=100, qty="2")
+    add(screen, env["item"], cost=200, qty="1")
+    return screen
+
+
+def leave(screen, text):
+    """كتب أول أرقام السعر وساب الخانة من غير Enter."""
+    edit = screen.cost_panel.cost_edit
+    edit.setText(text)
+    edit.textEdited.emit(text)
+    edit.editingFinished.emit()
+
+
+def test_table_edit_reaches_the_open_entry(env, make):
+    """السطر مفتوح تحت واتعدّل من الجدول: السعر اللي يتختار بعدها بيتحط عليه، والكمية مابترجعش."""
+    from app.ui.screens.sales_invoices_screen import C_PRICE, C_QTY
+
+    screen = two_lines(env, make)
+    screen._on_row(0, 1)
+    screen.lines_table.item(0, C_QTY).setText("4")
+    screen.lines_table.item(0, C_PRICE).setText("170")
+    assert (screen.add_qty.text(), screen.add_price.text()) == ("4", "170")
+    pick(screen, 200)
+    assert (screen._lines[0]["layer_cost"], screen._lines[0]["qty"]) == (200, 4)
+    screen.post_invoice()
+    cogs = by_role(entry(env["db"], "sales_invoice", screen.current_id))["cogs"]
+    assert sum(debit for debit, _c in cogs) == D("1000.00"), env["shown"]             # 5 × 200
+
+
+def test_price_shown_in_the_panel_is_never_posted_differently(env, make):
+    """كمية تحت لسه مااتأكدتش ومعاها سعر جديد: الحفظ والترحيل يقفوا لحد «تحديث السطر»."""
+    screen = two_lines(env, make)
+    screen._on_row(0, 1)
+    screen.add_qty.setText("3")
+    pick(screen, 200)
+    env["shown"].clear()
+    screen.post_invoice()
+    screen.save()
+    assert screen.mode == "new" and len(env["shown"]) == 2 and all("تحديث السطر" in t for t in env["shown"])
+    screen.add_line()
+    screen.post_invoice()
+    assert screen.current_record["status"] == "posted"
+    assert [ln["layer_cost"] for ln in screen.current_record["lines"]] == [200, 200]
+
+
+def test_leaving_the_cost_field_stays_on_the_same_line(env, make):
+    buy(env, qty="10", price="100")
+    buy(env, qty="50", price="200")
+    screen = make()
+    screen.add_items([env["item"]])
+    screen.add_items([env["item"]])
+    screen._select_row(0)
+    leave(screen, "2")                                   # ساب الخانة ← السعر على السطر الأول، واللي مفتوح هو هو
+    assert [ln["layer_cost"] for ln in screen._lines] == [200, None] and screen._sel == 0
+    screen.remove_line()                                 # والحذف يحذف اللي المستخدم شايفه
+    assert [ln["layer_cost"] for ln in screen._lines] == [None]
+    screen._select_row(0)
+    leave(screen, "2")
+    env["shown"].clear()
+    screen.add_line()                                    # «تحديث السطر» من غير رسالة غلط
+    assert env["shown"] == [] and screen._lines[0]["layer_cost"] == 200
+
+
+def test_panel_balance_follows_the_table(env, make, monkeypatch):
+    from app.ui.screens.sales_invoices_screen import C_QTY
+
+    buy(env, qty="10", price="100")
+    buy(env, qty="5", price="200")
+    deny(monkeypatch, "negative")
+    screen = make()
+    add(screen, env["item"], cost=100, qty="2")
+    screen.item_edit.set_value(env["item"])
+    pick(screen, 100)
+    screen.add_qty.setText("8")
+    assert screen.cost_panel.available() == 8
+    screen.lines_table.item(0, C_QTY).setText("8")       # السطر الأول خد 8 من الـ 10
+    assert screen.cost_panel.available() == 2 and "✖" in screen.info_label.text()
+    screen.add_price.setText("155")
+    screen.add_line()
+    assert len(screen._lines) == 1 and "من غير رصيد" in env["shown"][-1]
+
+
+def test_date_change_keeps_the_open_line_cost(env, make):
+    from PySide6.QtCore import QDate
+
+    buy(env, qty="5", price="100")
+    buy(env, qty="4", price="105", d=dt.date(2026, 6, 1))
+    screen = make()
+    add(screen, env["item"], cost=105, qty="1")
+    screen._on_row(0, 1)
+    screen.date_edit.setDate(QDate(2026, 3, 1))                                       # قبل شراء 105
+    assert screen.cost_panel.cost() == 105 and screen.cost_panel.available() == 0
+    assert screen._lines[0]["layer_cost"] == 105
+
+
+def test_stopped_item_and_warehouse_stay_on_their_line(env, make):
+    db = env["db"]
+    buy(env, qty="5", price="90", wh=env["branch"])
+    buy(env, qty="5", price="95", wh=env["branch"])
+    buy(env, qty="5", price="100")
+    buy(env, env["item2"], qty="5", price="20")
+    buy(env, env["item2"], qty="5", price="21")
+    iid = env["service"].save_draft(None, data(env, [
+        line(env, cost="90", warehouse_id=env["branch"]), line(env, env["item2"], "1", "40", cost=None)]))
+    db.execute("UPDATE inv.warehouses SET is_active = false WHERE id = %s", [env["branch"]])
+    db.execute("UPDATE inv.items SET is_active = false WHERE id = %s", [env["item2"]])
+    screen = make(new=False)
+    screen.load(iid)
+    screen.edit_record()
+    assert screen._sel == 1 and prices(screen) == [(20, 5), (21, 5)]                  # الصنف الموقوف ليه أسعار
+    pick(screen, 21)
+    assert screen._lines[1]["layer_cost"] == 21
+    screen._on_row(0, 1)
+    assert screen.add_wh.currentData() == env["branch"] and prices(screen) == [(90, 5), (95, 5)]
+    pick(screen, 95)
+    assert (screen._lines[0]["layer_cost"], screen._lines[0]["warehouse_id"]) == (95, env["branch"])
+
+
+def test_price_edit_works_while_costs_cannot_load(env, make, monkeypatch):
+    buy(env, qty="5", price="100")
+    buy(env, qty="5", price="200")
+    deny(monkeypatch, "negative")
+    screen = make()
+    add(screen, env["item"], cost=100, qty="2")
+    monkeypatch.setattr(env["service"], "cost_layers", lambda *a: (_ for _ in ()).throw(RuntimeError("انقطع الاتصال")))
+    screen._on_row(0, 1)
+    screen.add_price.setText("170")
+    screen.add_line()
+    assert (screen._lines[0]["unit_price"], screen._lines[0]["layer_cost"]) == (170, 100)
+    screen._on_row(0, 1)
+    screen.add_qty.setText("4")                                                       # زيادة: لازم الرصيد
+    screen.add_line()
+    assert screen._lines[0]["qty"] == 2 and "تعذّر" in env["shown"][-1]
+
+
+def test_last_price_left_goes_on_the_line(env, make):
+    buy(env, qty="1", price="100")
+    buy(env, qty="50", price="200")
+    screen = make()
+    screen.add_items([env["item"]])
+    screen.add_items([env["item"]])
+    screen._select_row(0)
+    pick(screen, 100)                                    # 100 خلص ← السطر التاني مالوش غير 200
+    assert [ln["layer_cost"] for ln in screen._lines] == [100, 200] and screen._sel == -1
+
+
+def test_typed_new_item_survives_a_table_change(env, make):
+    from app.ui.screens.sales_invoices_screen import C_KIND
+
+    screen = two_lines(env, make)
+    screen.item_edit.set_value(env["svc"])
+    screen.add_qty.setText("7")
+    combo = screen.lines_table.cellWidget(0, C_KIND)
+    combo.setCurrentIndex(combo.findData("statement"))
+    assert screen._lines[0]["stock_kind"] == "statement"
+    assert screen.item_edit.currentData() == env["svc"] and screen.add_qty.text() == "7" and screen._sel == -1
+
+
+def test_revoked_user_does_not_read_the_cost_in_messages(env, make, remote_reader):
+    from app.ui.screens.sales_invoices_screen import C_NAME
+
+    buy(env, qty="5", price="137")
+    iid = env["service"].save_draft(None, data(env, [line(env, qty="9", cost="137")]))
+    revoke = remote_reader(f"{PERM}.view", f"{PERM}.edit")
+    screen = make(new=False)
+    screen.load(iid)
+    assert "137" in screen.lines_table.item(0, C_NAME).text()
+    revoke(f"{PERM}.edit")
+    screen._refresh_review()
+    assert "137" not in screen.lines_table.item(0, C_NAME).text() + screen.review_label.toolTip()

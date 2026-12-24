@@ -45,11 +45,16 @@ class LookupEdit(QLineEdit):
                   placeholder: str | None = None) -> None:
         """``rows`` = [(القيمة، الكود، النص)] · قيمة مش في القايمة (موقوفة) بتتضاف للعرض بس."""
         self._rows = list(rows)
-        if value is not None and all(r[0] != value for r in self._rows):
-            self._rows.append((value, "", f"{missing_text or value} (موقوف)"))
+        self.add_missing(value, str(missing_text or value))
         self._model.setStringList([r[2] for r in self._rows])
         self.setPlaceholderText(placeholder or self._placeholder)
         self._set(value, emit=False)
+
+    def add_missing(self, value: Any, text: str) -> None:
+        """قيمة موقوفة على مستند قديم: بتتضاف للاختيارات من غير ما تتختار."""
+        if value is not None and all(r[0] != value for r in self._rows):
+            self._rows.append((value, "", f"{text} (موقوف)"))
+            self._model.setStringList([r[2] for r in self._rows])
 
     def set_value(self, value: Any) -> None:
         self._set(value, emit=True)

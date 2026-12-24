@@ -609,7 +609,7 @@ class SalesInvoiceService:
             layers = self.ledger.layers_many(
                 [(ln["item_id"], ln["warehouse_id"], ln["stock_kind"]) for ln in stock_lines], header["invoice_date"])
             for ln in stock_lines:
-                if ln["layer_cost"] is None:
+                if ln["layer_cost"] is None or not self.can_see_cost_price():
                     if self.can_see_cost_price():               # اللي بيعرض بس مالوش يختار، والسعر مخفي عنه
                         count = len(layers[(ln["item_id"], ln["warehouse_id"], ln["stock_kind"])])
                         out["lines"][ln["line"]] = ("no", f"{NO_COST} (المتاح: {price_count(count)})" if count else

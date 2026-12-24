@@ -121,3 +121,11 @@ def test_read_only_panel_ignores_clicks(panel):
     QTest.mouseClick(panel.list.viewport(), Qt.LeftButton,
                      pos=panel.list.visualItemRect(panel.list.item(0)).center())
     assert panel.cost() is None and panel.chosen == [] and not panel.cost_edit.isEnabled()
+
+
+def test_enter_prefers_the_exact_price(panel):
+    panel.load(rows(("99.999", 5), (100, 5)), "قطعة")
+    panel.cost_edit.setFocus()
+    QTest.keyClicks(panel.cost_edit, "100")
+    QTest.keyClick(panel.cost_edit, Qt.Key_Return)
+    assert panel.chosen == [100]
