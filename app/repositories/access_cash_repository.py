@@ -40,6 +40,13 @@ class AccessCashRepository:
         return int(ex.fetch_value("SELECT id FROM acc.accounts WHERE role_code = 'opening' ORDER BY id LIMIT 1"))
 
     @staticmethod
+    def sales_docs(ex: Executor, access_ids: list[int]) -> list[dict]:
+        """فواتير بيع اتنقلت من الأكسس: رقم الأكسس · التاريخ · العميل · الإجمالي."""
+        return ex.fetch_all("SELECT access_id, invoice_date AS day, customer_id AS party, total_base AS total "
+                            "FROM sales.sales_invoices WHERE access_id = ANY(%s) AND status = 'posted' "
+                            "ORDER BY access_id", [access_ids])
+
+    @staticmethod
     def done_refs(ex: Executor) -> set[str]:
         return {r["access_ref"] for r in ex.fetch_all(
             "SELECT access_ref FROM cash.customer_receipts WHERE access_ref IS NOT NULL UNION ALL "

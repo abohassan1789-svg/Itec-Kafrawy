@@ -18,10 +18,10 @@
     docs     المشتريات · المبيعات · ومرتجعاتهم (بالترتيب الزمني — كل مستند بقيده وحركة مخزونه)
     cash     سندات العملاء والموردين الكاش + الشيكات والتحويلات المدفوعة
     expenses المصروفات (والأنواع اللي اتمسحت من الأكسس بتتعمل) + العهد وتسوياتها
-    cheques  الشيكات / التحويلات غير المدفوعة ← شاشة الشيكات (في الحافظة / مصدرة)
+    cheques  الشيكات / التحويلات غير المدفوعة ← شاشة الشيكات (العملاء مسودة / الموردين مصدرة)
     stock    تسويات الجرد (Gard2 بتاريخ 2026-03-24 + فروق 3hoda بتواريخها)
     cashfix  قيد تصحيح للفواتير النقدي اللي إجمالي رأسها في الأكسس ≠ أصنافها (زي كشف الأكسس والخزينة)
-    suppclose قيد تسوية لسطور «تقفيل حساب» السالبة في فواتير الشراء (رصيد المورد من غير ربح ولا بضاعة)
+    settle   قيود تسوية أرصدة الأطراف زي الأكسس: «تقفيل حساب» السالب في الشراء · البيع من غير نوع دفع
     costdiff قيد «فروق التكلفة» اللي ظهرت من ترتيب النقل (لكل مستند بتاريخه)
     close    إقفال السنين اللي خلصت بالترتيب (2024 ثم 2025)
     all      المراحل من docs لـ close ورا بعض (على قاعدة اتمسحت حركاتها بـ reset_movements)
@@ -54,7 +54,7 @@ from app.services.access_import_service import AccessImportService, read_access,
 from app.repositories.security_repository import AuthorizationReader
 from app.services.permission_service import PermissionService
 
-ALL = ("docs", "cash", "expenses", "cheques", "stock", "cashfix", "suppclose", "costdiff", "close")
+ALL = ("docs", "cash", "expenses", "cheques", "stock", "cashfix", "settle", "costdiff", "close")
 STAGES = ("refresh", "items", "master", *ALL, "all")
 
 
@@ -138,7 +138,7 @@ def _run(db: Database, stage: str, path: str, old_path: str | None = None) -> No
         return
     elif stage == "cashfix":
         report = AccessCashFix(db).run(read_access_cash_heads(path))
-    elif stage == "suppclose":
+    elif stage == "settle":
         report = AccessAccountClose(db).run(read_access_docs(path))
     elif stage == "cheques":
         report = AccessChequesImport(db).run(read_access_cheques(path))

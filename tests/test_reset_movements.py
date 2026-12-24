@@ -12,11 +12,12 @@ import pytest
 
 from app.database import migrator
 from app.security.session import SESSION
+from app.services.access_import_cheques import AccessChequesImport
 from app.services.access_import_docs import AccessDocsImport
 from app.services.access_import_service import AccessImportService
-from app.services.access_import_cheques import AccessChequesImport
 from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
 from app.services.backup_service import pg_environment, pg_tool
+from app.services.cheque_service import ChequeService
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.movement_reset_service import KEEP, WIPE, MovementResetService
 from app.services.permissions_sync_service import PermissionsSyncService
@@ -108,11 +109,8 @@ def test_work_that_will_not_come_back_is_listed(db):
     AccessChequesImport(db).run({"shikatCus": [{"id": n, "sanad_date": day(2026, 1, 1), "datesarf": day(2026, 1, 9), "party": 1,
                                                 "amount1": 50, "type1": "غير مدفوع", "BAnk": 1, "TypeHar": "شيك",
                                                 "NumberSH": str(n)} for n in (1, 2)], "shikatres": []})
-    with db.atomic() as tx:
-        tx.execute("SET LOCAL session_replication_role = replica")
-        tx.execute("INSERT INTO cash.cheque_events OVERRIDING SYSTEM VALUE "
-                   "SELECT * FROM jsonb_populate_record(NULL::cash.cheque_events, "
-                   "(SELECT to_jsonb(e) || '{\"id\": 999999, \"seq\": 999}' FROM cash.cheque_events e ORDER BY id LIMIT 1))")
+    assert "شيكات من الأكسس اتحركت من البرنامج" not in {k for k, n in MovementResetService(db).preview()["local"].items() if n}
+    ChequeService("in", db).post(db.fetch_value("SELECT min(id) FROM cash.cheques"))        # المستخدم رحّل واحد منهم
     assert MovementResetService(db).preview()["local"] == {
         "أرصدة أول المدة لمهندسين المبيعات": 1, "شيكات من الأكسس اتحركت من البرنامج": 1}
 

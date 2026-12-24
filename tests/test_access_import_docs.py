@@ -204,3 +204,12 @@ def test_account_close_line_is_a_supplier_entry_not_a_discount(db):
         "WHERE a.role_code IN ('suppliers', 'opening') GROUP BY 1")}
     assert got == {"suppliers": Decimal("5300.00"), "opening": Decimal("-5500.00")}
     assert AccessAccountClose(db).run(data).skipped_done == 2
+
+
+def test_sale_without_pay_kind_does_not_stay_on_the_customer(db):
+    data = {"purchase": [buy(1, (10, 5.0, 100.0))], "purchase_return": [], "sales_return": [],
+            "sales": [{**sell(1, (10, 2.0, "فاتورة", 100.0)), "op_type1": None}, sell(2, (10, 1.0, "فاتورة", 100.0))]}
+    AccessDocsImport(db).run(data)
+    report = AccessAccountClose(db).run(data)
+    assert report.amounts == {"close_customer": Decimal("400.00")}
+    assert db.fetch_value("SELECT sum(debit - credit) FROM acc.journal_lines WHERE customer_id IS NOT NULL") == Decimal("200.00")

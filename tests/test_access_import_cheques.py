@@ -51,19 +51,20 @@ def fake() -> dict:
 
 
 def test_import_unpaid_cheques(db):
-    report = AccessChequesImport(db).run(fake())
+    report = AccessChequesImport(db).run(fake(), dt.date(2026, 12, 24))
     assert report.done == {"in": 2, "out": 1} and report.not_imported == []
     rows = db.fetch_all("SELECT access_ref, direction, status, cheque_no, cheque_date, due_date, amount "
                         "FROM cash.cheques ORDER BY access_ref")
     got = {r["access_ref"]: (r["status"], r["cheque_no"], r["cheque_date"], r["due_date"]) for r in rows}
-    assert got["shikatCus:1"] == ("portfolio", "55", dt.date(2026, 3, 9), dt.date(2026, 3, 9))
-    assert got["shikatCus:2"][1:] == ("ACC-2", dt.date(2026, 3, 1), dt.date(2026, 3, 1))    # الاستحقاق مش قبل التاريخ
+    assert got["shikatCus:1"] == ("draft", "55", dt.date(2026, 12, 24), dt.date(2026, 12, 24))
+    assert got["shikatCus:2"][1:] == ("ACC-2", dt.date(2026, 12, 24), dt.date(2026, 12, 24))
+    assert "تاريخه في الأكسس 2026-03-09" in db.fetch_value("SELECT description FROM cash.cheques WHERE cheque_no = '55'")
     assert got["shikatres:1"][0] != "draft"
     cust = db.fetch_value("SELECT id FROM party.customers WHERE access_id = 1")
     sup = db.fetch_value("SELECT id FROM party.suppliers WHERE access_id = 5")
     bal = "SELECT coalesce(sum(l.debit - l.credit), 0) FROM acc.journal_lines l JOIN acc.journal_entries e " \
           "ON e.id = l.entry_id WHERE e.status = 'posted' AND l.{} = %s"
-    assert db.fetch_value(bal.format("customer_id"), [cust]) == Decimal("-1200.00")
+    assert db.fetch_value(bal.format("customer_id"), [cust]) == 0      # المسودة مابتخصمش من العميل (زي الأكسس)
     assert db.fetch_value(bal.format("supplier_id"), [sup]) == Decimal("400.00")
     again = AccessChequesImport(db).run(fake())
     assert again.done == {} and again.skipped_done == 3

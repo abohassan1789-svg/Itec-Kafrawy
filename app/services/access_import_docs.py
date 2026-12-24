@@ -43,6 +43,8 @@ CENT = Decimal("0.01")
 Q4 = Decimal("0.0001")
 Q6 = Decimal("0.000001")
 MAIN_STORE = "رئيسى"
+# تاريخ غلط في الأكسس المستخدم حدّد الصح ليه (رد 2026-12-24: قاعدة «نفس اليوم في 2026» كانت هتحطه قبل أول فاتورة للعميل)
+DATE_FIXES = {("sales_return", 193): dt.datetime(2026, 12, 15)}
 ACCOUNT_CLOSE = "تقفيل حساب"        # سطر شراء بسعر سالب على الصنف ده = تسوية رصيد مورد مش خصم (``AccessAccountClose``)
 
 
@@ -94,6 +96,10 @@ def read_access_docs(path: str) -> dict[str, list[dict[str, Any]]]:
                                  "SELECT id, inv_id, item_id, quantity, price, price5, type123, type124 "
                                  "FROM Sallesdata1", {**lines_cols, "price5": "cost", "type124": "bill_kind"}),
         }
+        for (kind, doc_id), day in DATE_FIXES.items():
+            for d in data[kind]:
+                if d["id"] == doc_id and d["inv_date"] and d["inv_date"].year > LAST_YEAR:
+                    d["inv_date"] = day
         for d in data["purchase"]:
             for ln in d["lines"]:
                 ln["account_close"] = ln["item_id"] in closing and (ln["unit_price"] or 0) < 0

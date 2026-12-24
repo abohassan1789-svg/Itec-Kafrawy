@@ -1,7 +1,8 @@
 """نقل الشيكات / التحويلات **غير المدفوعة** من الأكسس (المرحلة 11 — رد المستخدم 2026-12-10: «سجّلها في شاشة الشيكات»).
 
-* ``shikatCus`` «غير مدفوع» ← **شيك وارد** في «شيكات العملاء» مترحّل = **في الحافظة** (مدين أوراق القبض / دائن العميل)
-  · بنك الساحب = البنك اللي كان متسجّل عليه في الأكسس.
+* ``shikatCus`` «غير مدفوع» ← **شيك وارد مسودة** في «شيكات العملاء» (رد المستخدم 2026-12-24: الأكسس مابيخصمهوش من
+  العميل ← الرصيد يطابق، ولما يتدفع: «ترحيل» وبعدين «تم التحصيل») · تاريخه يوم النقل عشان السنين القديمة مقفولة،
+  وتاريخه في الأكسس مكتوب في البيان · بنك الساحب = البنك اللي كان متسجّل عليه في الأكسس.
 * ``shikatres`` «غير مدفوع» ← **شيك صادر** في «شيكات الموردين» مترحّل = **مصدر** (مدين المورد / دائن أوراق الدفع) من
   الحساب البنكي بتاعه (زي كشف المورد في الأكسس اللي كان بيخصمه).
 * التاريخ = تاريخ السند ولو فاضي ← تاريخ الصرف · الاستحقاق = تاريخ الصرف (ومش قبل تاريخ الشيك) · رقم الشيك
@@ -11,6 +12,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -50,7 +52,7 @@ class ChequesReport:
     not_imported: list[str] = field(default_factory=list)
 
     def lines(self) -> list[str]:
-        out = [f"شيكات العملاء (في الحافظة): {self.done.get('in', 0)} ({self.amounts.get('in', 0):,.2f}) · "
+        out = [f"شيكات العملاء (مسودة): {self.done.get('in', 0)} ({self.amounts.get('in', 0):,.2f}) · "
                f"شيكات الموردين (مصدرة): {self.done.get('out', 0)} ({self.amounts.get('out', 0):,.2f})"]
         if self.skipped_done:
             out.append(f"اتعدّوا (اتنقلوا قبل كده): {self.skipped_done}")
@@ -67,7 +69,8 @@ class AccessChequesImport:
         self.repo = repository or AccessChequesRepository()
         self.services = {"in": ChequeService("in", self.db), "out": ChequeService("out", self.db)}
 
-    def run(self, data: dict[str, list[dict]]) -> ChequesReport:
+    def run(self, data: dict[str, list[dict]], today: dt.date | None = None) -> ChequesReport:
+        today = today or dt.date.today()
         report = ChequesReport()
         parties = {"in": self.repo.parties(self.db, "party.customers"),
                    "out": self.repo.parties(self.db, "party.suppliers")}
@@ -101,6 +104,9 @@ class AccessChequesImport:
             desc = f"من الأكسس — {what} غير مدفوع ({ref.replace(':', ' ')})"
             if len(number) > 30:                                # الرقم في الأكسس نص طويل ← أوله والباقي في البيان
                 desc, number = f"{desc} — الرقم في الأكسس: {number}"[:500], number[:30].rstrip()
+            if direction == "in":
+                desc = f"{desc} — تاريخه في الأكسس {day}" + (f" واستحقاقه {due}" if due != day else "")
+                desc, day, due = desc[:500], today, today
             payload = {"cheque_date": day, "due_date": due, "party_id": party, "amount": str(amount),
                        "cheque_no": number, "description": desc}
             payload["drawer_bank_id" if direction == "in" else "bank_account_id"] = \
@@ -110,7 +116,8 @@ class AccessChequesImport:
                 with self.db.atomic() as tx:
                     cid = service.save_draft(None, payload)
                     self.repo.set_ref(tx, cid, ref)
-                    service.post(cid)
+                    if direction == "out":                      # الوارد يفضل مسودة لحد ما يتدفع
+                        service.post(cid)
             except Exception as exc:
                 raise RuntimeError(f"{ref} بتاريخ {day}: {exc}") from exc
             report.done[direction] = report.done.get(direction, 0) + 1

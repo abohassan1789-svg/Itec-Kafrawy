@@ -30,8 +30,10 @@ _LOCAL = {
     "قيود يدوي": "acc.journal_entries WHERE source_type = 'manual' AND access_ref IS NULL",
     "أرصدة افتتاحية (سطور)": "acc.opening_balance_lines",
     "أرصدة أول المدة لمهندسين المبيعات": "acc.journal_entries WHERE source_type = 'engineer_opening'",
+    # شيك العميل بيتنقل مسودة (من غير خطوات) ومكتوب في بيانه «تاريخه في الأكسس» ← أي خطوة عليه من البرنامج
     "شيكات من الأكسس اتحركت من البرنامج": "cash.cheques c WHERE access_ref IS NOT NULL AND "
-                                          "(SELECT count(*) FROM cash.cheque_events e WHERE e.cheque_id = c.id) > 1",
+                                          "(SELECT count(*) FROM cash.cheque_events e WHERE e.cheque_id = c.id) > "
+                                          "CASE WHEN c.description LIKE '%تاريخه في الأكسس%' THEN 0 ELSE 1 END",
     "أصول ثابتة": "acc.fixed_assets",
     "إهلاك (شهور)": "acc.depreciation_runs",
     "استبعاد أصول": "acc.asset_disposals",
