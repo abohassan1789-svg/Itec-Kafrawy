@@ -5,7 +5,7 @@ mockups/phase7/03_purchase_return.html) بشكل الفاتورة السعودي
 ↩ مرتجع المشتريات [مسودة]                                              المستخدم · التاريخ
 [🔍][＋ جديد][💾 حفظ][✎ تعديل][⟳ تحديث][✔✔ ترحيل][↩ إلغاء الترحيل][🗑 حذف][✕ إلغاء][⇩ تصدير][⇥ خروج] ☐ مخزن ☐ وحدة
 ┌ 📅 بيانات المرتجع  [الأساسية][الدفع والعملة][إضافية] ─────────────────────────────────────────────┐
-│  رقم المرتجع · التاريخ · المورد 🔍 · الرقم الضريبي · رقم إشعار المورد · النوع · المخزن · السبب ⚙   │
+│  رقم المرتجع · التاريخ · أمر التوريد 🔍 · المورد 🔍 · رقم إشعار المورد · النوع · المخزن · السبب ⚙   │
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
 ┌ ◔ الإجماليات (340) ┐ ┌ ☰ تفاصيل المرتجع ───────────────────────────────────────────────────────┐
 │ قبل الضريبة · ض.ق.م │ │ رقم الصنف │ اسم الصنف │ المخزن │ الوحدة │ الكمية │ السعر │ الفاتورة │ … │ الإجمالي│
@@ -323,8 +323,9 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
                                        columns=SUPPLIER_COLUMNS)
         self.supplier_edit.value_changed.connect(self._on_supplier)
         self.supplier_button = self._small_button("🔍", self.supplier_edit.open_search)
-        self.tax_no_edit = QLineEdit()
-        self.tax_no_edit.setReadOnly(True)
+        self.project_edit = order_edit(self.service.orders)
+        self.project_edit.value_changed.connect(self._changed)
+        self.project_button = self._small_button("🔍", self.project_edit.open_search)
         self.note_no_edit = QLineEdit()
         self.note_no_edit.setPlaceholderText("Credit Note — اختياري")
         self.note_no_edit.textChanged.connect(self._changed)
@@ -339,8 +340,8 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
         self.reason_combo.currentIndexChanged.connect(self._changed)
         self.reason_button = self._small_button("⚙", self.manage_reasons, "أسباب المرتجع (إضافة · تعديل · إيقاف)")
         page1 = self._grid([self._field("رقم المرتجع", self.number_edit), self._field("التاريخ", self.date_edit),
+                            self._field("أمر التوريد", self.project_edit, self.project_button),
                             self._field("اسم المورد", self.supplier_edit, self.supplier_button),
-                            self._field("الرقم الضريبي للمورد", self.tax_no_edit),
                             self._field("رقم إشعار المورد", self.note_no_edit), self._field("النوع", self.kind_combo),
                             self._field("المخزن الافتراضي", self.wh_combo),
                             self._field("سبب المرتجع", self.reason_combo, self.reason_button)])
@@ -365,12 +366,8 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
         cur_lay.setSpacing(4)
         cur_lay.addWidget(self.currency_combo, 2)
         cur_lay.addWidget(self.rate_edit, 1)
-        self.project_edit = order_edit(self.service.orders)
-        self.project_edit.value_changed.connect(self._changed)
-        self.project_button = self._small_button("🔍", self.project_edit.open_search)
         page2 = self._grid([self._field("نوع المرتجع", self.pay_combo), self.source_box,
-                            self._field("العملة وسعر الصرف", cur_row),
-                            self._field("أمر التوريد", self.project_edit, self.project_button)])
+                            self._field("العملة وسعر الصرف", cur_row)])
         self.note_edit = QLineEdit()
         self.note_edit.textChanged.connect(self._changed)
         page3 = self._grid([self._field("ملاحظات", self.note_edit)])
@@ -634,7 +631,6 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
 
     def _on_supplier(self, supplier_id: Any) -> None:
         sup = self.supplier_edit.row() if supplier_id else None
-        self.tax_no_edit.setText((sup or {}).get("tax_reg_no") or ("—" if sup else ""))
         if self._editing() and sup:
             linked = [ln for ln in self._lines if ln.get("source_line_id")]
             if linked and any(ln.get("supplier_id") != supplier_id for ln in linked):
@@ -1156,7 +1152,7 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
     def new_record(self) -> None:
         super().new_record()
         if self.mode == "new":
-            self.supplier_edit.setFocus()
+            self.project_edit.setFocus()
 
     def _problems(self) -> str:
         review = self._review or {}
@@ -1285,7 +1281,6 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
         try:
             self.date_edit.setDate(_qdate(record["return_date"]))
             self.supplier_edit.set_party(record["supplier_id"])
-            self.tax_no_edit.setText(record.get("supplier_tax_no") or "—")
             self.number_edit.setText(return_label(record))
             self.note_no_edit.setText(record.get("supplier_note_no") or "")
             self._set_combo(self.kind_combo, record.get("stock_kind") or "invoice")
@@ -1320,7 +1315,6 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
             self.number_edit.setText("بيتولّد مع الترحيل")
             self.date_edit.setDate(_qdate(today))
             self.supplier_edit.set_value(None)
-            self.tax_no_edit.clear()
             self.note_no_edit.clear()
             self.kind_combo.setCurrentIndex(0)
             default_wh = next((int(w["id"]) for w in self._choices["warehouses"]

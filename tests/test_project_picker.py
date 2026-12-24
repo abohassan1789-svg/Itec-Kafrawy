@@ -9,7 +9,7 @@ import re
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 
 from app.database import migrator
 from app.security.session import SESSION
@@ -164,6 +164,19 @@ def test_order_field_is_right_before_customer(env, qapp, spec):
               for name in ("project_edit", "customer_edit", "tax_no_edit")}
         assert at["project_edit"] == 2 and at["customer_edit"] == 3
         assert at["tax_no_edit"] in (7, None)                     # مكان أمر التوريد القديم
+    finally:
+        screen.close()
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("spec", SCREENS[3:], ids=IDS[3:])
+def test_purchase_order_field_before_supplier_without_tax_number(env, qapp, spec):
+    screen = _screen(env, spec)
+    try:
+        grid = screen.pages.widget(0).layout()
+        assert grid.itemAtPosition(0, 2).widget().isAncestorOf(screen.project_edit)
+        assert grid.itemAtPosition(0, 3).widget().isAncestorOf(screen.supplier_edit)
+        assert not [w.text() for w in screen.findChildren(QLabel) if "الرقم الضريبي" in w.text()]
     finally:
         screen.close()
         screen.deleteLater()

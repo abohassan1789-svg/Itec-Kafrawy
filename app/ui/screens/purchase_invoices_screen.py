@@ -5,7 +5,7 @@
 🧾 فاتورة الشراء [مسودة]                                              المستخدم · التاريخ
 [🔍][＋ جديد][⧉ تكرار][💾 حفظ][✎ تعديل][⟳ تحديث][✔✔ ترحيل][↩ إلغاء الترحيل][🗑 حذف][✕ إلغاء][⇥ خروج] ☐ مخزن ☐ وحدة ☐ خصم
 ┌ 📅 بيانات الفاتورة  [الأساسية][الدفع والعملة][إضافية] ───────────────────────────────────────────────┐
-│  رقم الفاتورة · التاريخ · المورد 🔍 · الرقم الضريبي · رقم فاتورة المورد · النوع · المخزن · أمر التوريد  │
+│  رقم الفاتورة · التاريخ · أمر التوريد 🔍 · المورد 🔍 · رقم فاتورة المورد · النوع · المخزن                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ┌ ◔ الإجماليات (340) ┐ ┌ ☰ تفاصيل الفاتورة ─────────────────────────────────────────────────────────┐
 │ قبل الضريبة         │ │ رقم الصنف │ اسم الصنف │ المخزن │ الوحدة │ الكمية │ السعر │ الخصم │ … │ الإجمالي │
@@ -426,8 +426,6 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
                                        columns=SUPPLIER_COLUMNS)
         self.supplier_edit.value_changed.connect(self._on_supplier)
         self.supplier_button = self._lookup_button(self.supplier_edit.open_search)
-        self.tax_no_edit = QLineEdit()
-        self.tax_no_edit.setReadOnly(True)
         self.sinv_edit = QLineEdit()
         self.sinv_edit.setPlaceholderText("رقمها عند المورد")
         self.sinv_edit.textChanged.connect(self._changed)
@@ -442,11 +440,10 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.project_edit.value_changed.connect(self._changed)
         self.project_button = self._lookup_button(self.project_edit.open_search)
         page1 = self._grid([self._field("رقم الفاتورة", self.number_edit), self._field("التاريخ", self.date_edit),
+                            self._field("أمر التوريد", self.project_edit, self.project_button),
                             self._field("اسم المورد", self.supplier_edit, self.supplier_button),
-                            self._field("الرقم الضريبي للمورد", self.tax_no_edit),
                             self._field("رقم فاتورة المورد", self.sinv_edit), self._field("النوع", self.kind_combo),
-                            self._field("المخزن الافتراضي", self.wh_combo),
-                            self._field("أمر التوريد", self.project_edit, self.project_button)])
+                            self._field("المخزن الافتراضي", self.wh_combo)])
         # --- الدفع والعملة
         self.pay_combo = QComboBox()
         self.pay_combo.addItem("آجل", "credit")
@@ -750,7 +747,6 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
 
     def _on_supplier(self, supplier_id: Any) -> None:
         sup = self.supplier_edit.row() if supplier_id else None
-        self.tax_no_edit.setText((sup or {}).get("tax_reg_no") or ("—" if sup else ""))
         self._terms = int((sup or {}).get("payment_terms_days") or 0)
         self._supplier_tax = None
         if sup and sup.get("vat_tax_code_id") and Decimal(sup.get("vat_rate") or 0) == 0:
@@ -1151,7 +1147,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
     def new_record(self) -> None:
         super().new_record()
         if self.mode == "new":
-            self.supplier_edit.setFocus()
+            self.project_edit.setFocus()
 
     def duplicate_invoice(self) -> None:
         """«تكرار الفاتورة»: فاتورة جديدة بنفس المورد والأصناف (من غير الأرقام) بتاريخ النهارده."""
@@ -1337,7 +1333,6 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
             self.number_edit.setText("بيتولّد مع الترحيل")
             self.date_edit.setDate(_qdate(today))
             self.supplier_edit.set_value(None)
-            self.tax_no_edit.clear()
             self._terms, self._supplier_tax = 0, None
             self.sinv_edit.clear()
             self.kind_combo.setCurrentIndex(0)
