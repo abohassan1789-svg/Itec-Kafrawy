@@ -7,7 +7,7 @@
   الأكسس للزيادة لو الصنف مالوش متوسط (ولو مفيش ← آخر تكلفة شراء للصنف، ولو مااتشراش خالص ← صفر زي الأكسس) · المخزن الرئيسي · العجز / الزيادة على 5205 بالمتوسط (خدمة الجرد نفسها).
 * الصنف الممسوح من الأكسس مابيتنقلش (زي الفواتير) · الموقوف بيتنشّط جوه transaction المستند بس.
 * **شراء «وهمي»** (``purchaseHead.Raassy`` = وهمى — الأكسس كان بيحطه في المخزن الوهمي): الفاتورة اتنقلت على الرئيسي ←
-  **تحويل للمخزن الوهمي بتاريخ الفاتورة** بنفس الأصناف والكميات (رد المستخدم) — قيد التحويل (محرك الترحيل):
+  **تحويل للمخزن الوهمي بتاريخ الفاتورة** بنفس الأصناف والكميات وتكلفة الشراء (رد المستخدم) — قيد التحويل (محرك الترحيل):
   مدين «بضاعة المخزن الوهمي» / دائن المخزون. التحويلات قبل التسويات.
 """
 
@@ -99,7 +99,8 @@ class AccessStockImport:
                         "transfer_date": day, "from_warehouse_id": main, "to_warehouse_id": virtual,
                         "from_kind": kind, "to_kind": kind,
                         "description": f"من الأكسس — بضاعة شراء «وهمي» (purchaseHead {aid})",
-                        "lines": [{"item_id": int(r["item_id"]), "qty": str(r["qty"])} for r in rows]})
+                        "lines": [{"item_id": int(r["item_id"]), "qty": str(r["qty"]), "layer_cost": r["unit_cost"]}
+                                  for r in rows]})
                     self.repo.set_transfer_ref(tx, tid, ref)
                     self.transfers.post(tid)
                     self.repo.set_items_active(tx, wake, False)

@@ -1,13 +1,16 @@
 """«التحويل بين المخازن» — المرحلة 6، النموذج 8 «لوحة المراجعة قبل الترحيل» (اختيار المستخدم 2026-11-27).
 
 * **خطوة واحدة**: من مخزن + نوع (فاتورة / بيان) ← إلى مخزن + نوع، والنوعين **في الرأس** للتحويل كله · نفس المخزن
-  مسموح لو النوع اتغيّر · السطر = صنف + وحدة من وحداته + كمية (نفس الصنف مرة واحدة — بيتجمّع).
+  مسموح لو النوع اتغيّر · السطر = صنف + سعر تكلفة + وحدة من وحداته + كمية (نفس الصنف بنفس السعر بيتجمّع).
+* **سعر التكلفة المختار زي الأكسس** (0082 — طلب المستخدم 2026-12-24): البضاعة بتطلع من السعر اللي على السطر وبتوصل المخزن أو
+  النوع التاني **بنفس السعر**. من وهمي لحقيقي = المستخدم بيختار تكلفة الرجوع · بين وهميين مالوش سعر. ``cost_choices`` =
+  القايمة · المسودة تتحفظ من غيره والترحيل بيطلبه.
 * **«حفظ مسودة»** · **«ترحيل»** (أو حفظ + ترحيل في نفس الـ transaction) ← القاعدة بتصرف رقم ``TR-2026-00001`` أول
-  مرة بس، و**دفتر المخزون** بيسجّل لكل سطر خارج من «من» بالمتوسط وداخل «إلى» بنفس القيمة (``transfer_of``)، ولو
+  مرة بس، و**دفتر المخزون** بيسجّل لكل سطر خارج من «من» بسعر تكلفته وداخل «إلى» بنفس السعر والقيمة (``transfer_of``)، ولو
   المخزن الوهمي داخل فيه **محرك الترحيل** بيعمل القيد بقيمة الحركات: حقيقي ← وهمي = مدين «بضاعة المخزن الوهمي» /
   دائن المخزون · وهمي ← حقيقي = العكس. بين مخزنين حقيقيين (أو فاتورة ↔ بيان) **مفيش قيد**.
 * الرصيد مش مكفي ← **ممنوع إلا بصلاحية «من غير رصيد»** للشاشة دي (``inv.stock_transfers.negative``) · فاتورة ↔ بيان
-  مايعدّيش رصيد النوع في الشركة حتى بالصلاحية (المحرك).
+  مايعدّيش رصيد السعر ده من النوع في الشركة حتى بالصلاحية (المحرك).
 * **«إلغاء الترحيل»** بالصلاحية في السنة المفتوحة: الحركات والقيد بيتمسحوا والتحويل يرجع مسودة **برقمه** — ولو اللي
   اتصرف بعده هيخلّي «إلى» بالسالب محتاج «من غير رصيد».
 * ``review`` = لوحة المراجعة (النموذج 8): كل الشروط ✔ / ✖ / ⚠ / ℹ + «قبل / بعد» للمخزنين + القيد اللي هيتعمل.
@@ -30,7 +33,8 @@ from app.services.concurrency import ConcurrencyGuard
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
-from app.services.stock_ledger_service import KINDS, StockLedgerService, StockLine, fmt_qty
+from app.services.purchase_invoice_service import parse_number
+from app.services.stock_ledger_service import KINDS, MAX_COST, NO_COST, StockLedgerService, StockLine, fmt_qty
 
 PAGE_SIZE = 50
 ZERO = Decimal("0")
@@ -135,6 +139,23 @@ class StockTransferService:
             units.setdefault(int(u["item_id"]), []).append((int(u["unit_id"]), u["unit_name"], Decimal(u["factor"])))
         return {"warehouses": self.repository.warehouse_choices(), "items": items, "units": units}
 
+    @staticmethod
+    def can_negative() -> bool:
+        return SESSION.can(f"{PERM}.negative")
+
+    def cost_choices(self, item_id: int, *, from_warehouse_id: int, to_warehouse_id: int, from_kind: str, to_kind: str,
+                     transfer_date: dt.date) -> list[dict[str, Any]]:
+        """قايمة «سعر التكلفة» ``[{"cost", "qty"}]`` — لأي حد بيسجّل التحويل. من مخزن حقيقي: الأسعار اللي عليها رصيد في
+        «من» بتاريخه · من وهمي لحقيقي: كل أسعار الصنف ورصيدها في «إلى» (تكلفة الرجوع) · بين وهميين: فاضية."""
+        if not SESSION.can(f"{PERM}.edit"):
+            PermissionService.require(f"{PERM}.create")
+        whs = self.repository.warehouses([from_warehouse_id, to_warehouse_id])
+        if not whs[int(from_warehouse_id)]["is_virtual"]:
+            return self.ledger.issue_costs(item_id, from_warehouse_id, from_kind, transfer_date, self.can_negative())
+        if whs[int(to_warehouse_id)]["is_virtual"]:
+            return []
+        return self.ledger.all_costs(item_id, to_warehouse_id, to_kind)
+
     # ---- التحقق --------------------------------------------------------------
     @staticmethod
     def _id(value: Any) -> int | None:
@@ -162,9 +183,10 @@ class StockTransferService:
         return {"transfer_date": transfer_date, "from_warehouse_id": from_wh, "to_warehouse_id": to_wh,
                 "from_kind": from_kind, "to_kind": to_kind, "description": description}
 
-    def _lines(self, raw: list[dict[str, Any]], *, strict: bool = True) -> list[dict[str, Any]]:
-        """السطور: الصنف + الوحدة (من وحداته) + الكمية · السطر الفاضي بيتشال · **نفس الصنف بيتجمّع** (بنفس الوحدة،
-        ولو الوحدات مختلفة بالوحدة الأساسية). ``strict=False`` (المعاينة) بيتجاهل السطر الناقص بدل الغلط."""
+    def _lines(self, raw: list[dict[str, Any]], *, strict: bool = True, costless: bool = False) -> list[dict[str, Any]]:
+        """السطور: الصنف + سعر التكلفة + الوحدة (من وحداته) + الكمية · السطر الفاضي بيتشال · **نفس الصنف بنفس السعر
+        بيتجمّع** (بنفس الوحدة، ولو الوحدات مختلفة بالوحدة الأساسية). ``strict=False`` (المعاينة) بيتجاهل السطر الناقص بدل
+        الغلط · ``costless`` = بين مخزنين وهميين (السعر المكتوب بيتساب)."""
         rows = [r for r in (raw or []) if self._id(r.get("item_id")) or str(r.get("qty") or "").strip()]
         if len(rows) > MAX_LINES:
             raise BusinessError(f"التحويل الواحد لحد {MAX_LINES:,} صنف.")
@@ -172,7 +194,7 @@ class StockTransferService:
         units: dict[int, dict[int, Decimal]] = {}
         for u in self.repository.item_units(list(items)):
             units.setdefault(int(u["item_id"]), {})[int(u["unit_id"])] = Decimal(u["factor"])
-        merged: dict[int, dict[str, Any]] = {}
+        merged: dict[tuple[int, Decimal | None], dict[str, Any]] = {}
         for n, r in enumerate(rows, start=1):
             item_id = self._id(r.get("item_id"))
             try:
@@ -191,14 +213,17 @@ class StockTransferService:
                     raise BusinessError(f"{label}: اكتب كمية أكبر من صفر.")
                 if (qty * factor).quantize(QTY_STEP, rounding=ROUND_HALF_UP) <= 0:
                     raise BusinessError(f"{label}: الكمية صغيرة أوي.")
+                cost = r.get("layer_cost")
+                cost = None if costless or cost in (None, "") else parse_number(cost, f"{label} — سعر التكلفة",
+                                                                                 maximum=MAX_COST)
             except BusinessError:
                 if strict:
                     raise
                 continue
-            row = merged.get(item_id)
+            row = merged.get((item_id, cost))
             if row is None:
-                merged[item_id] = {"item_id": item_id, "unit_id": unit_id, "factor": factor, "qty": qty,
-                                   "item": item}
+                merged[item_id, cost] = {"item_id": item_id, "layer_cost": cost, "unit_id": unit_id,
+                                         "factor": factor, "qty": qty, "item": item}
             elif row["unit_id"] == unit_id:
                 row["qty"] += qty
             else:                                                   # وحدات مختلفة ← بالوحدة الأساسية
@@ -214,20 +239,26 @@ class StockTransferService:
         return out
 
     def _clean(self, data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        return self._header(data), self._lines(data.get("lines") or [])
+        header = self._header(data)
+        whs = self.repository.warehouses([header["from_warehouse_id"], header["to_warehouse_id"]])
+        return header, self._lines(data.get("lines") or [], costless=self._costless(whs))
+
+    @staticmethod
+    def _costless(whs: dict[int, dict]) -> bool:
+        """بين مخزنين وهميين: كميات بس."""
+        return bool(whs) and all(w["is_virtual"] for w in whs.values())
 
     # ---- المعاينة: لوحة المراجعة (النموذج 8) ---------------------------------------------
     def _value_lines(self, header: dict[str, Any], lines: list[dict[str, Any]], whs: dict[int, dict],
-                     values: dict[int, Decimal]) -> list[PostingLine]:
-        """سطور القيد (لو الوهمي داخل): حقيقي ← وهمي بمبلغ موجب · وهمي ← حقيقي بالسالب (الجنب بيتقلب)."""
+                     values: list[Decimal]) -> list[PostingLine]:
+        """سطور القيد بقيمة كل سطر (``values`` بترتيب ``lines``) (لو الوهمي داخل): حقيقي ← وهمي بمبلغ موجب · وهمي ← حقيقي بالسالب (الجنب بيتقلب)."""
         from_v = bool(whs[header["from_warehouse_id"]]["is_virtual"])
         to_v = bool(whs[header["to_warehouse_id"]]["is_virtual"])
         if from_v == to_v:
             return []
         sign = Decimal(1) if to_v else Decimal(-1)
         out: list[PostingLine] = []
-        for line in lines:
-            value = values.get(line["item_id"], ZERO)
+        for line, value in zip(lines, values):
             if value:
                 out.append(PostingLine("virtual", sign * value))
                 out.append(PostingLine("inventory", sign * value, category_id=line["item"].get("category_id")))
@@ -236,8 +267,8 @@ class StockTransferService:
     def review(self, data: dict[str, Any], transfer_id: int | None = None) -> dict[str, Any]:
         """لوحة المراجعة قبل الترحيل (من غير كتابة):
 
-        ``checks`` = [(الحالة ok / no / warn / info، النص)] · ``lines`` = لكل صنف: المتاح في «من» يوم التحويل وبعده ·
-        رصيد «إلى» وبعده · التكلفة والقيمة التقريبية · غلط السطر · ``entry`` = سطور القيد اللي هيتعمل (أو ``None``) ·
+        ``checks`` = [(الحالة ok / no / warn / info، النص)] · ``lines`` = لكل (صنف + سعر تكلفة): رصيد السعر
+        في «من» يوم التحويل وبعده · رصيده في «إلى» وبعده · القيمة · غلط السطر · ``entry`` = سطور القيد اللي هيتعمل (أو ``None``) ·
         ``ready`` = مفيش ✖ (والرصيد الناقص محسوب بصلاحية «من غير رصيد»).
         """
         checks: list[tuple[str, str]] = []
@@ -249,16 +280,17 @@ class StockTransferService:
             checks.append(("no", str(exc)))
             return out
         line_error = ""
+        whs = self.repository.warehouses([header["from_warehouse_id"], header["to_warehouse_id"]])
+        costless = self._costless(whs)
         try:
-            lines = self._lines(data.get("lines") or [], strict=False)
+            lines = self._lines(data.get("lines") or [], strict=False, costless=costless)
         except BusinessError as exc:
             checks.append(("no", str(exc)))
             return out
         try:
-            self._lines(data.get("lines") or [])
+            self._lines(data.get("lines") or [], costless=costless)
         except BusinessError as exc:
             line_error = str(exc)
-        whs = self.repository.warehouses([header["from_warehouse_id"], header["to_warehouse_id"]])
         fw, tw = whs.get(header["from_warehouse_id"]), whs.get(header["to_warehouse_id"])
         if fw is None or tw is None:
             checks.append(("no", "المخزن مش موجود (ممكن يكون اتمسح)."))
@@ -278,56 +310,60 @@ class StockTransferService:
         else:
             checks.append(("ok", f"{len(lines)} صنف — كل الكميات أكبر من صفر"))
 
-        can_negative = SESSION.can(f"{PERM}.negative")
-        short_rows, kind_rows = [], []
+        can_negative = self.can_negative()
+        short_rows, kind_rows, cost_rows = [], [], []
         posted_values = self._posted_values(transfer_id) if transfer_id else None
-        values: dict[int, Decimal] = {}
+        posted = posted_values is not None
+        cross = fk != tk and not fw["is_virtual"] and not tw["is_virtual"]
+        values: list[Decimal] = []
+        taken: dict[int, Decimal] = {}                      # من الوهمي: الصنف ممكن يتكرر بأسعار رجوع مختلفة
         for line in lines:
-            item_id, qty = line["item_id"], line["base_qty"]
-            if posted_values is not None:
-                available = self.ledger.available(item_id, fw["id"], fk)
-                to_now = self.ledger.available(item_id, tw["id"], tk)
-                after_from, after_to = available, to_now
+            item_id, qty, cost = line["item_id"], line["base_qty"], line["layer_cost"]
+            available = self._balance(item_id, fw, fk, cost, None if posted else day) - taken.get(item_id, ZERO)
+            to_now = self._balance(item_id, tw, tk, cost, None)
+            after_from, after_to = (available, to_now) if posted else (available - qty, to_now + qty)
+            if fw["is_virtual"] and not posted:
+                taken[item_id] = taken.get(item_id, ZERO) + qty
+            if posted and (item_id, cost) in posted_values:
+                value = posted_values[item_id, cost]
             else:
-                available = self.ledger.available(item_id, fw["id"], fk, on_date=day)
-                to_now = self.ledger.available(item_id, tw["id"], tk)
-                after_from, after_to = available - qty, to_now + qty
-            if posted_values is not None and item_id in posted_values:
-                unit_cost, value = posted_values[item_id]
-            elif fw["is_virtual"] and tw["is_virtual"]:
-                unit_cost, value = None, ZERO
-            else:
-                unit_cost = self.ledger.average_cost(item_id, tk if fw["is_virtual"] else fk)
-                value = (qty * unit_cost).quantize(CENT, rounding=ROUND_HALF_UP)
-            values[item_id] = value
+                value = (qty * (cost or ZERO)).quantize(CENT, rounding=ROUND_HALF_UP)
+            values.append(value)
             error = ""
-            if posted_values is None:
-                if fk != tk and not fw["is_virtual"] and not tw["is_virtual"]:
-                    company = self.ledger.available(item_id, None, fk)
+            if not posted and cost is None and not costless:
+                error = NO_COST
+                cost_rows.append(line)
+            elif not posted:
+                if cross:
+                    company = self.ledger.layer_repository.company_qty(item_id, fk, cost)
                     if qty > company:
-                        error = (f"مايعدّيش رصيد «{KINDS[fk]}» في الشركة كلها ({fmt_qty(company)}) — "
-                                 "حتى بصلاحية «من غير رصيد»")
+                        error = (f"مايعدّيش رصيد «{KINDS[fk]}» بسعر التكلفة {fmt_qty(cost)} في الشركة كلها "
+                                 f"({fmt_qty(company)}) — حتى بصلاحية «من غير رصيد»")
                         kind_rows.append(line)
                 if not error and qty > available:
-                    error = f"ناقص {fmt_qty(qty - available)} {line['item']['unit_name']} في «{fw['name_ar']}»"
+                    at = "" if fw["is_virtual"] else f" بسعر التكلفة {fmt_qty(cost)}"
+                    error = f"ناقص {fmt_qty(qty - available)} {line['item']['unit_name']}{at} في «{fw['name_ar']}»"
                     short_rows.append(line)
-            out["lines"].append({"item_id": item_id, "item_code": line["item"]["code"],
+            out["lines"].append({"item_id": item_id, "layer_cost": cost, "item_code": line["item"]["code"],
                                  "item_name": line["item"]["name"], "unit_name": line["item"]["unit_name"],
                                  "qty": qty, "from_before": available, "from_after": after_from,
-                                 "to_before": to_now, "to_after": after_to, "unit_cost": unit_cost, "value": value,
+                                 "to_before": to_now, "to_after": after_to, "unit_cost": cost, "value": value,
                                  "error": error})
-        out["value"] = sum(values.values(), ZERO)
-        if posted_values is None and lines:
+        out["value"] = sum(values, ZERO)
+        if not posted and lines:
+            if cost_rows:
+                checks.append(("no", f"{len(cost_rows)} سطر من غير سعر تكلفة — {NO_COST}"))
             if short_rows:
                 checks.append(("warn" if can_negative else "no",
-                               f"{len(short_rows)} صنف رصيده مش مكفي في «{fw['name_ar']}» يوم {day:%d/%m/%Y} — " +
-                               ("هيتحوّل بصلاحية «من غير رصيد» وتكلفته بآخر متوسط لحد ما شراء يغطّيه"
+                               f"{len(short_rows)} سطر رصيده مش مكفي في «{fw['name_ar']}» يوم {day:%d/%m/%Y} — " +
+                               ("هيتحوّل بصلاحية «من غير رصيد» ورصيد السعر ده هيبقى بالسالب"
                                 if can_negative else "ممنوع من غير صلاحية «من غير رصيد»")))
-            else:
+            elif not cost_rows:
                 checks.append(("ok", f"الرصيد مكفي في «{fw['name_ar']}» يوم {day:%d/%m/%Y}"))
-            if fk != tk and not fw["is_virtual"] and not tw["is_virtual"]:
-                checks.append(("no", f"{len(kind_rows)} صنف التحويل فيه أكبر من رصيد «{KINDS[fk]}» في الشركة"
-                               ) if kind_rows else ("ok", f"{KINDS[fk]} ← {KINDS[tk]}: مايعدّيش رصيد النوع في الشركة"))
+            if kind_rows:
+                checks.append(("no", f"{len(kind_rows)} سطر التحويل فيه أكبر من رصيد «{KINDS[fk]}» في الشركة"))
+            elif cross and not cost_rows:
+                checks.append(("ok", f"{KINDS[fk]} ← {KINDS[tk]}: مايعدّيش رصيد النوع في الشركة"))
         year = self.repository.year_of(day)
         if year is None:
             checks.append(("no", f"مفيش سنة مالية فيها تاريخ {day:%d/%m/%Y}."))
@@ -358,6 +394,15 @@ class StockTransferService:
         out["ready"] = bool(lines) and not any(c[0] == "no" for c in checks)
         return out
 
+    def _balance(self, item_id: int, wh: dict[str, Any], kind: str, cost: Decimal | None,
+                 day: dt.date | None) -> Decimal:
+        """رصيد سعر التكلفة في المخزن (بتاريخ = المتاح من اليوم ده لقدّام) — والوهمي أو اللي لسه من غير سعر: رصيد الصنف."""
+        if cost is None or wh["is_virtual"]:
+            return self.ledger.available(item_id, wh["id"], kind, on_date=day)
+        rows = self.ledger.all_costs(item_id, wh["id"], kind) if day is None else \
+            self.ledger.layers(item_id, wh["id"], kind, day)
+        return next((r["qty"] for r in rows if r["cost"] == cost), ZERO)
+
     def _named(self, built: list[dict[str, Any]]) -> list[dict[str, Any]]:
         names = self.posting_accounts([ln["account_id"] for ln in built])
         return [{"account_code": names.get(ln["account_id"], {}).get("code", ""),
@@ -369,19 +414,20 @@ class StockTransferService:
                                  [sorted(set(ids))])
         return {int(r["id"]): r for r in rows}
 
-    def _posted_values(self, transfer_id: int) -> dict[int, tuple[Decimal | None, Decimal]] | None:
-        """التحويل المرحّل: تكلفة وقيمة كل صنف من حركاته (الخارج الحقيقي، أو الداخل لو «من» وهمي)."""
+    def _posted_values(self, transfer_id: int) -> dict[tuple[int, Decimal | None], Decimal] | None:
+        """التحويل المرحّل: قيمة كل (صنف + سعر تكلفة) من حركاته — ``None`` لو مش مرحّل."""
         rec = self.repository.get_transfer(int(transfer_id))
         if rec is None or rec["status"] != "posted":
             return None
-        out: dict[int, tuple[Decimal | None, Decimal]] = {}
-        for m in self.repository.movements(int(transfer_id)):
-            if m["is_virtual"]:
-                out.setdefault(int(m["item_id"]), (None, ZERO))
-                continue
-            if m["qty"] < 0 or rec["from_virtual"]:
-                out[int(m["item_id"])] = (m["unit_cost"], abs(Decimal(m["value"])))
-        return out
+        lines = self.repository.lines(int(transfer_id))
+        values = self._moved_values(self.repository.movements(int(transfer_id)))
+        return {(int(ln["item_id"]), ln["layer_cost"]): value for ln, value in zip(lines, values)}
+
+    @staticmethod
+    def _moved_values(moves: list[dict[str, Any]]) -> list[Decimal]:
+        """قيمة كل سطر من حركتينه (الخارج ثم الداخل): الحركة الحقيقية منهم — وبين وهميين صفر."""
+        return [next((abs(Decimal(m["booked_value"] or m["value"] or 0)) for m in pair if not m["is_virtual"]), ZERO)
+                for pair in zip(moves[::2], moves[1::2])]
 
     # ---- مساعدات الكتابة ----------------------------------------------------------
     def _lock(self, tx: Executor, transfer_id: int, expected_version: int | None, *, draft_only: bool = False,
@@ -414,6 +460,10 @@ class StockTransferService:
     def _post(self, tx: Executor, transfer_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
         """الحالة ← مرحّل (القاعدة بتصرف الرقم) ← حركات دفتر المخزون ← القيد لو الوهمي داخل — كله في نفس الـ transaction."""
+        from_v, to_v = bool(before["from_virtual"]), bool(before["to_virtual"])
+        for line in before["lines"]:
+            if line["layer_cost"] is None and not (from_v and to_v):
+                raise BusinessError(f"سطر {line['line_no']} ({line['item_code']} {line['item_name']}): {NO_COST}.")
         updated = self.repository.set_status(transfer_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=transfer_id)
@@ -422,21 +472,16 @@ class StockTransferService:
         for line in v["lines"]:
             qty = Decimal(line["base_qty"])
             out_index = len(stock)
-            stock.append(StockLine(line["item_id"], v["from_warehouse_id"], -qty, v["from_kind"]))
-            stock.append(StockLine(line["item_id"], v["to_warehouse_id"], qty, v["to_kind"], transfer_of=out_index))
-        moved = self.ledger.post(tx, doc_type=STOCK_DOC, source_id=transfer_id, source_no=v["transfer_no"],
-                                 movement_date=v["transfer_date"], lines=stock,
-                                 allow_negative=SESSION.can(f"{PERM}.negative"))
-        if bool(v["from_virtual"]) != bool(v["to_virtual"]):
-            values: dict[int, Decimal] = {}
-            for m in moved:
-                if not m["value"]:
-                    continue
-                item_id = int(m["item_id"])
-                values[item_id] = values.get(item_id, ZERO) + abs(Decimal(m["booked_value"] or m["value"]))
-            whs = {v["from_warehouse_id"]: {"is_virtual": v["from_virtual"]},
-                   v["to_warehouse_id"]: {"is_virtual": v["to_virtual"]}}
-            lines = [{"item_id": ln["item_id"], "item": {"category_id": ln["category_id"]}} for ln in v["lines"]]
+            stock.append(StockLine(line["item_id"], v["from_warehouse_id"], -qty, v["from_kind"],
+                                   unit_cost=None if from_v else line["layer_cost"]))
+            stock.append(StockLine(line["item_id"], v["to_warehouse_id"], qty, v["to_kind"], transfer_of=out_index,
+                                   unit_cost=line["layer_cost"] if from_v and not to_v else None))
+        self.ledger.post(tx, doc_type=STOCK_DOC, source_id=transfer_id, source_no=v["transfer_no"],
+                         movement_date=v["transfer_date"], lines=stock, allow_negative=self.can_negative())
+        if from_v != to_v:
+            values = self._moved_values(self.repository.movements(transfer_id, ex=tx))
+            whs = {v["from_warehouse_id"]: {"is_virtual": from_v}, v["to_warehouse_id"]: {"is_virtual": to_v}}
+            lines = [{"item": {"category_id": ln["category_id"]}} for ln in v["lines"]]
             posting = self._value_lines(v, lines, whs, values)
             if posting:
                 note = v["description"] or f"تحويل {v['from_name']} ← {v['to_name']}"
@@ -494,7 +539,7 @@ class StockTransferService:
                 before = self._lock(tx, int(transfer_id), expected_version, posted_only=True)
                 self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(transfer_id))
                 self.ledger.remove(tx, doc_type=STOCK_DOC, source_id=int(transfer_id),
-                                   allow_negative=SESSION.can(f"{PERM}.negative"))
+                                   allow_negative=self.can_negative())
                 updated = self.repository.set_status(int(transfer_id), "draft", None, ex=tx,
                                                      expected_version=expected_version)
                 self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=transfer_id)

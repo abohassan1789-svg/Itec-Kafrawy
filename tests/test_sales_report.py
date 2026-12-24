@@ -88,7 +88,7 @@ def env(qapp, temp_db, monkeypatch):
     transfer = StockTransferService(db)
     tid = transfer.save_draft(None, {"transfer_date": D(2026, 1, 5), "from_warehouse_id": main,
                                      "to_warehouse_id": virtual, "from_kind": "invoice", "to_kind": "invoice",
-                                     "lines": [{"item_id": cable, "qty": "10"}]})
+                                     "lines": [{"item_id": cable, "qty": "10", "layer_cost": "60"}]})
     transfer.post(tid)
     sales = SalesInvoiceService(db)
 

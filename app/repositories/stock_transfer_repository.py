@@ -1,4 +1,4 @@
-"""SQL «التحويل بين المخازن» (``inv.stock_transfers`` + ``inv.stock_transfer_lines`` — سكريبت 0046).
+"""SQL «التحويل بين المخازن» (``inv.stock_transfers`` + ``inv.stock_transfer_lines`` — سكريبت 0046 + 0082).
 
 * القائمة **بفلتر فترة وصفحات** (index على ``transfer_date``) · رقم التحويل الكامل من الـ unique index.
 * الترحيل وإلغاؤه = تغيير ``status`` بس، والقاعدة بتصرف رقم TR جوه قفل العدّاد وبتتأكد من السنة والمخزنين ومن حركات
@@ -151,7 +151,7 @@ class StockTransferRepository:
 
     def lines(self, transfer_id: int, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all(
-            "SELECT l.id, l.line_no, l.item_id, l.unit_id, l.factor, l.qty, l.base_qty, i.code AS item_code, "
+            "SELECT l.id, l.line_no, l.item_id, l.unit_id, l.factor, l.qty, l.base_qty, l.layer_cost, i.code AS item_code, "
             "i.name AS item_name, i.category_id, i.unit_id AS base_unit_id, bu.name_ar AS base_unit_name, "
             "u.name_ar AS unit_name "
             f"FROM {LINES} l JOIN inv.items i ON i.id = l.item_id JOIN inv.units u ON u.id = l.unit_id "
@@ -179,9 +179,9 @@ class StockTransferRepository:
         lock_items(lines, ex)
         ex.execute(f"DELETE FROM {LINES} WHERE transfer_id = %s", [transfer_id])
         for n, line in enumerate(lines, start=1):
-            ex.execute(f"INSERT INTO {LINES} (transfer_id, line_no, item_id, unit_id, factor, qty) "
-                       "VALUES (%s, %s, %s, %s, %s, %s)",
-                       [transfer_id, n, line["item_id"], line["unit_id"], line["factor"], line["qty"]])
+            ex.execute(f"INSERT INTO {LINES} (transfer_id, line_no, item_id, unit_id, factor, qty, layer_cost) "
+                       "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                       [transfer_id, n, line["item_id"], line["unit_id"], line["factor"], line["qty"], line["layer_cost"]])
 
     def set_status(self, transfer_id: int, status: str, user_id: int | None, ex: Executor,
                    expected_version: int | None = None) -> int:

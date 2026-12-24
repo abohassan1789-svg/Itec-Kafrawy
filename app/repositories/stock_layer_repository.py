@@ -51,6 +51,12 @@ class StockLayerRepository:
             "LEFT JOIN inv.stock_layers l ON l.item_id = %s AND l.warehouse_id = %s AND l.stock_kind = %s "
             "  AND l.cost = c.cost ORDER BY c.cost", [item_id, item_id, warehouse_id, stock_kind])
 
+    def company_qty(self, item_id: int, stock_kind: str, cost: Decimal, ex: Executor | None = None) -> Decimal:
+        """رصيد سعر واحد في كل المخازن الحقيقية."""
+        return (ex if ex is not None else self.db).fetch_value(
+            "SELECT coalesce(sum(qty), 0) FROM inv.stock_layers WHERE item_id = %s AND stock_kind = %s AND cost = %s",
+            [item_id, stock_kind, cost])
+
     def last_purchase_cost(self, item_id: int, ex: Executor | None = None) -> Decimal | None:
         """تكلفة آخر شراء للصنف في الشركة كلها (بعد الخصم) — ولو مااتشراش: بضاعة أول المدة."""
         return (ex if ex is not None else self.db).fetch_value(

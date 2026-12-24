@@ -414,6 +414,7 @@ class StockTransfersScreen(BaseScreen):
                        f"{line.get('item_code', '')} — {line.get('item_name', '')}")
         unit = QComboBox()
         self._fill_units(unit, line.get("item_id"), line.get("unit_id"), line.get("unit_name") or "")
+        item.setProperty("layer_cost", line.get("layer_cost"))      # لحد خانة «سعر التكلفة» (المرحلة 8)
         qty = QLineEdit(fmt_qty(Decimal(line["qty"])) if line.get("qty") is not None else "")
         qty.setLayoutDirection(Qt.LeftToRight)
         qty.setAlignment(Qt.AlignLeft | Qt.AlignAbsolute | Qt.AlignVCenter)
@@ -447,6 +448,11 @@ class StockTransfersScreen(BaseScreen):
         r = self._row_of(edit, C_ITEM)
         if r >= 0:
             self._fill_units(self.lines_table.cellWidget(r, C_UNIT), edit.currentData())
+            edit.setProperty("layer_cost", None)
+        self._changed()
+
+    def _set_cost(self, row: int, cost: Any) -> None:
+        self.lines_table.cellWidget(row, C_ITEM).setProperty("layer_cost", cost)
         self._changed()
 
     def _line_rows(self) -> list[dict[str, Any]]:
@@ -454,7 +460,7 @@ class StockTransfersScreen(BaseScreen):
         for r in range(self.lines_table.rowCount()):
             w = self.lines_table.cellWidget
             rows.append({"item_id": w(r, C_ITEM).currentData(), "unit_id": w(r, C_UNIT).currentData(),
-                         "qty": w(r, C_QTY).text()})
+                         "qty": w(r, C_QTY).text(), "layer_cost": w(r, C_ITEM).property("layer_cost")})
         return rows
 
     def _set_lines(self, lines: list[dict]) -> None:
@@ -533,9 +539,12 @@ class StockTransfersScreen(BaseScreen):
             html.append(f"<div style='margin:3px 0'><b style='color:{color}'>{mark}</b>&nbsp; {text}</div>")
         self.checks_label.setText("".join(html))
 
-        by_item = {ln["item_id"]: ln for ln in review["lines"]}
+        by_line = {(ln["item_id"], ln["layer_cost"]): ln for ln in review["lines"]}
         for r in range(self.lines_table.rowCount()):
-            line = by_item.get(self.lines_table.cellWidget(r, C_ITEM).currentData())
+            item = self.lines_table.cellWidget(r, C_ITEM)
+            cost = item.property("layer_cost")
+            cost = None if cost in (None, "") else Decimal(cost)
+            line = by_line.get((item.currentData(), cost)) or by_line.get((item.currentData(), None))   # بين وهميين
             avail = cost = value = ""
             color = None
             if line:

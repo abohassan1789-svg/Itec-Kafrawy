@@ -41,7 +41,8 @@ def document(env, kind):  # noqa: F811
                 "lines": [{"item_id": env["item"], "qty": "1", "unit_price": "100"}]}
     if kind == "transfer":
         return {"transfer_date": D1, "from_warehouse_id": wh, "to_warehouse_id": env["branch"], "from_kind": "invoice",
-                "to_kind": "invoice", "description": "", "lines": [{"item_id": env["item"], "qty": "1", "unit_id": None}]}
+                "to_kind": "invoice", "description": "", "lines": [
+                    {"item_id": env["item"], "qty": "1", "unit_id": None, "layer_cost": "100"}]}
     buying = kind == "purchase_return"
     source = buy(env, qty="5") if buying else env["service"].save_draft(None, data(env, [line(env)]), post=True)
     table = "purch.purchase_invoice_lines" if buying else "sales.sales_invoice_lines"

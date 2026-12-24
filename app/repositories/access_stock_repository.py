@@ -47,14 +47,14 @@ class AccessStockRepository:
 
     @staticmethod
     def purchase_lines(ex: Executor, access_ids: list[int]) -> list[dict]:
-        """سطور فواتير الشراء اللي اتنقلت من الأكسس (بالرقم) — للتحويل للوهمي."""
+        """سطور فواتير الشراء اللي اتنقلت من الأكسس (بالرقم) بتكلفتها — للتحويل للوهمي."""
         if not access_ids:
             return []
         return ex.fetch_all(
-            "SELECT h.access_id, h.stock_kind, h.invoice_date, l.item_id, sum(l.qty * l.factor) AS qty "
+            "SELECT h.access_id, h.stock_kind, h.invoice_date, l.item_id, l.unit_cost, sum(l.qty * l.factor) AS qty "
             "FROM purch.purchase_invoices h JOIN purch.purchase_invoice_lines l ON l.invoice_id = h.id "
             "JOIN inv.items i ON i.id = l.item_id WHERE h.status = 'posted' AND h.access_id = ANY(%s) "
-            "AND NOT i.is_service GROUP BY 1, 2, 3, 4 ORDER BY 3, 1, 2, 4", [access_ids])
+            "AND NOT i.is_service GROUP BY 1, 2, 3, 4, 5 ORDER BY 3, 1, 2, 4, 5", [access_ids])
 
     @staticmethod
     def done_transfers(ex: Executor) -> set[str]:

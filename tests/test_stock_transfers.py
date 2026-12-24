@@ -1,4 +1,5 @@
-"""اختبارات «التحويل بين المخازن» (0046 + stock_transfer_service + الشاشة — النموذج 8):
+"""اختبارات «التحويل بين المخازن» (0046 + 0082 + stock_transfer_service + الشاشة — النموذج 8):
+سعر التكلفة على السطر والبضاعة بتوصل بنفس السعر ·
 الحساب والمفتاح الجديد · مسودة ← ترحيل برقم TR وحركتين في دفتر المخزون لكل سطر · بين مخزنين حقيقيين من غير قيد ·
 فاتورة ↔ بيان ومايعدّيش رصيد الشركة · الوهمي بقيد مصروف في الاتجاهين · الرصيد الناقص وصلاحية «من غير رصيد» ·
 إلغاء الترحيل والرقم الثابت والمسح · الوحدات والتجميع · حماية القاعدة · جهازين · لوحة المراجعة · قفل السنة · الشاشة."""
@@ -11,6 +12,7 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from dataclasses import replace
 from decimal import Decimal
 
 import psycopg
@@ -80,17 +82,31 @@ def buy(env, doc_id, qty, cost, wh=None, kind="invoice", it=None, d=D1):
                                                              unit_cost=cost)])
 
 
-def sell(env, doc_id, qty, wh, kind="invoice", it=None, d=D3):
+def sell(env, doc_id, qty, wh, kind="invoice", it=None, d=D3, cost="10"):
     with env["db"].atomic() as tx:
         env["ledger"].post(tx, doc_type="sales_invoice", source_id=doc_id, source_no=f"SI-{doc_id}",
-                           movement_date=d, lines=[StockLine(it or env["item"], wh, -Decimal(qty), kind)],
+                           movement_date=d, lines=[StockLine(it or env["item"], wh, -Decimal(qty), kind, unit_cost=cost)],
                            allow_negative=True)
 
 
-def data(env, lines, frm=None, to=None, fk="invoice", tk="invoice", d=D2, note=None):
-    return {"transfer_date": d, "from_warehouse_id": frm or env["main"], "to_warehouse_id": to or env["branch"],
-            "from_kind": fk, "to_kind": tk, "description": note,
-            "lines": [{"item_id": ln[0], "qty": ln[1], "unit_id": ln[2] if len(ln) > 2 else None} for ln in lines]}
+def data(env, lines, frm=None, to=None, fk="invoice", tk="invoice", d=D2, note=None, cost="auto"):
+    """``cost`` = سعر التكلفة لكل السطور · ``auto`` = زي المستخدم اللي بيختار من القايمة السعر اللي عليه أكبر رصيد."""
+    head = {"transfer_date": d, "from_warehouse_id": frm or env["main"], "to_warehouse_id": to or env["branch"],
+            "from_kind": fk, "to_kind": tk}
+
+    def picked(it):
+        if cost != "auto":
+            return cost
+        rows = StockTransferService(env["db"]).cost_choices(it, **head)
+        return max(rows, key=lambda r: r["qty"])["cost"] if rows else None
+
+    return {**head, "description": note, "lines": [
+        {"item_id": ln[0], "qty": ln[1], "unit_id": ln[2] if len(ln) > 2 else None, "layer_cost": picked(ln[0])}
+        for ln in lines]}
+
+
+def layers(env, wh, kind="invoice", it=None):
+    return [(r["cost"], r["qty"]) for r in env["ledger"].layers(it or env["item"], wh, kind)]
 
 
 def qty_at(env, wh, kind="invoice", it=None):
@@ -169,6 +185,97 @@ def test_draft_edit_lines_units_and_merge(env):
         s.save_draft(None, data(env, [(item(db, "تركيب", service=True), "1")]))
 
 
+# ---- سعر التكلفة على السطر (0082) -------------------------------------------------------
+def test_transfer_moves_layer_between_warehouses(env):
+    s, ledger = env["service"], env["ledger"]
+    buy(env, 1, 10, "100")
+    buy(env, 2, 5, "115.333333")
+    total = ledger.total_value()
+    both = data(env, [(env["item"], "4")], cost="100")
+    both["lines"] += data(env, [(env["item"], "3"), (env["item"], "2")], cost="115.333333")["lines"]
+    review = s.review(both)
+    assert review["ready"] and [(ln["layer_cost"], ln["qty"], ln["from_before"], ln["to_after"], ln["value"])
+                                for ln in review["lines"]] == [
+        (Decimal("100"), 4, 10, 4, Decimal("400.00")), (Decimal("115.333333"), 5, 5, 5, Decimal("576.67"))]
+    tid = s.save_draft(None, both)                                  # صنف بسعرين = سطرين · نفس السعر اتجمّع
+    assert [(ln["layer_cost"], ln["base_qty"]) for ln in s.get_transfer(tid)["lines"]] == [
+        (Decimal("100"), 4), (Decimal("115.333333"), 5)]
+    s.post(tid)
+    assert layers(env, env["main"]) == [(Decimal("100"), 6)]
+    assert layers(env, env["branch"]) == [(Decimal("100"), 4), (Decimal("115.333333"), 5)]
+    assert ledger.total_value() == total and entry(env, tid) is None
+    lines = [{k: ln[k] for k in ("item_id", "qty", "unit_id", "layer_cost")} for ln in s.get_transfer(tid)["lines"]]
+    assert [ln["value"] for ln in s.review({**both, "lines": lines}, tid)["lines"]] == [Decimal("400"), Decimal("576.67")]
+    s.unpost(tid)
+    assert layers(env, env["main"]) == [(Decimal("100"), 10), (Decimal("115.333333"), 5)]
+
+
+def test_invoice_to_statement_keeps_cost(env):
+    s, ledger = env["service"], env["ledger"]
+    buy(env, 1, 10, "100")
+    buy(env, 2, 10, "130")
+    total = ledger.total_value()
+    s.save_draft(None, data(env, [(env["item"], "4")], to=env["main"], tk="statement", cost="130"), post=True)
+    assert layers(env, env["main"]) == [(Decimal("100"), 10), (Decimal("130"), 6)]
+    assert layers(env, env["main"], "statement") == [(Decimal("130"), 4)] and ledger.total_value() == total
+    # الشركة عليها 16 «فاتورة» بس السعر ده عليه 6 ← ممنوع حتى بالصلاحية
+    over = data(env, [(env["item"], "8")], to=env["main"], tk="statement", cost="130")
+    review = s.review(over)
+    assert not review["ready"] and "الشركة" in review["lines"][0]["error"] and "130" in review["lines"][0]["error"]
+    with pytest.raises(BusinessError, match="الشركة"):
+        s.save_draft(None, over, post=True)
+
+
+def test_transfer_requires_cost(env):
+    s = env["service"]
+    buy(env, 1, 10, "100")
+    bare = data(env, [(env["item"], "4")], cost=None)
+    review = s.review(bare)
+    assert not review["ready"] and review["lines"][0]["error"] == "اختر سعر التكلفة"
+    tid = s.save_draft(None, bare)
+    with pytest.raises(BusinessError, match="اختر سعر التكلفة"):
+        s.post(tid)
+    assert s.get_transfer(tid)["status"] == "draft"
+    with pytest.raises(BusinessError, match="بالسالب|سالب"):
+        s.save_draft(None, data(env, [(env["item"], "4")], cost="-5"))
+
+
+def test_virtual_to_real_requires_cost(env, monkeypatch):
+    s, db = env["service"], env["db"]
+    buy(env, 1, 6, "100")
+    buy(env, 2, 4, "130")
+    second = db.fetch_value("INSERT INTO inv.warehouses (seq, name_ar, is_virtual) VALUES "
+                            "((SELECT max(seq) + 1 FROM inv.warehouses), 'وهمي تاني', true) RETURNING id")
+    s.save_draft(None, data(env, [(env["item"], "6")], to=env["virtual"], cost="100"), post=True)
+    back = data(env, [(env["item"], "2")], frm=env["virtual"], d=D3, cost=None)
+    assert s.review(back)["lines"][0]["error"] == "اختر سعر التكلفة"
+    with pytest.raises(BusinessError, match="اختر سعر التكلفة"):
+        s.save_draft(None, back, post=True)
+    # القايمة: كل أسعار الصنف (حتى اللي خلص) ورصيدها في «إلى»
+    head = {k: back[k] for k in ("from_warehouse_id", "to_warehouse_id", "from_kind", "to_kind", "transfer_date")}
+    assert [(r["cost"], r["qty"]) for r in s.cost_choices(env["item"], **head)] == [(Decimal("100"), 0), (Decimal("130"), 0)]
+    two = data(env, [(env["item"], "2")], frm=env["virtual"], d=D3, cost="100")
+    two["lines"] += data(env, [(env["item"], "3")], frm=env["virtual"], d=D3, cost="130")["lines"]
+    review = s.review(two)
+    assert review["ready"] and review["value"] == Decimal("590.00")
+    tid = s.save_draft(None, two, post=True)
+    assert layers(env, env["branch"]) == [(Decimal("100"), 2), (Decimal("130"), 3)]
+    assert entry(env, tid)["total_debit"] == Decimal("590.00") and qty_at(env, env["virtual"]) == 1
+    # سطرين من نفس الصنف من الوهمي: المتاح بيتحسب على مجموعهم
+    no_negative(monkeypatch)
+    two["lines"][0]["qty"], two["lines"][1]["qty"] = "1", "1"
+    review = s.review(two)
+    assert not review["ready"] and [ln["error"][:6] for ln in review["lines"]] == ["", "ناقص 1"]
+    with pytest.raises(NegativeStockError):
+        s.save_draft(None, two, post=True)
+    # وهمي ← وهمي: كميات بس، والسعر المكتوب بيتساب
+    moved = data(env, [(env["item"], "1")], frm=env["virtual"], to=second, d=D3, cost="100")
+    assert s.cost_choices(env["item"], **{**head, "to_warehouse_id": second}) == []
+    assert s.review(moved)["ready"]
+    tid = s.save_draft(None, moved, post=True)
+    assert s.get_transfer(tid)["lines"][0]["layer_cost"] is None and entry(env, tid) is None
+
+
 # ---- الرصيد الناقص والصلاحية ---------------------------------------------------------
 def test_shortage_needs_permission(env, monkeypatch):
     s = env["service"]
@@ -222,7 +329,7 @@ def test_virtual_entries_both_ways(env):
         ("virtual_stock", Decimal("80.00"), Decimal("0")), ("inventory", Decimal("0"), Decimal("80.00"))]
     assert qty_at(env, env["virtual"]) == 4 and qty_at(env, env["main"]) == 6
     assert s_data["lines"]
-    # وهمي ← حقيقي: دخول بآخر متوسط والقيد بالعكس
+    # وهمي ← حقيقي: دخول بالسعر المختار والقيد بالعكس
     back = s.save_draft(None, data(env, [(env["item"], "3")], frm=env["virtual"], to=env["branch"], d=D3))
     s.post(back)
     e = entry(env, back)
@@ -254,7 +361,7 @@ def test_unpost_keeps_number_and_delete_rules(env, monkeypatch):
     # إلغاء ترحيل هيخلّي «إلى» بالسالب (اتصرف منه بعد التحويل) ← محتاج «من غير رصيد»
     t2 = s.save_draft(None, data(env, [(env["item"], "5")]))
     s.post(t2)
-    sell(env, 9, "5", env["branch"])
+    sell(env, 9, "5", env["branch"], cost="20")
     no_negative(monkeypatch)
     with pytest.raises(NegativeStockError):
         s.unpost(t2)
@@ -281,6 +388,13 @@ def test_database_guards(env):
     unit = db.fetch_value("SELECT id FROM inv.units WHERE NOT is_default ORDER BY id LIMIT 1")
     with pytest.raises(psycopg.errors.RaiseException, match="مش من وحدات"):
         db.execute("UPDATE inv.stock_transfer_lines SET unit_id = %s WHERE transfer_id = %s", [unit, draft])
+    # حركة بسعر غير اللي على السطر (من برّه الخدمة) ← بتترفض
+    real = s.ledger.post
+    s.ledger.post = lambda tx, **kw: real(tx, **{**kw, "lines": [
+        ln if ln.unit_cost is None else replace(ln, unit_cost="9") for ln in kw["lines"]]})
+    with pytest.raises(BusinessError, match="سعر التكلفة اللي على السطر"):
+        s.post(draft)
+    s.ledger.post = real
     # مخزن موقوف
     db.execute("UPDATE inv.warehouses SET is_active = false WHERE id = %s", [env["branch"]])
     with pytest.raises(BusinessError, match="موقوف"):
@@ -303,13 +417,14 @@ def test_concurrent_edit_and_year_close(env):
 
 def test_two_devices_post_same_item(env, base_settings, monkeypatch):
     """جهازين بيحوّلوا آخر 10 من نفس الصنف في نفس اللحظة ← واحد بس يعدّي (التاني رصيده مش مكفي)."""
-    from dataclasses import replace
     import threading
 
     s, db = env["service"], env["db"]
     buy(env, 1, 10, "10")
-    a = s.save_draft(None, data(env, [(env["item"], "10")]))
-    b = s.save_draft(None, data(env, [(env["item"], "10")], to=env["virtual"]))
+    buy(env, 2, 50, "12")                                      # رصيد بسعر تاني مابيغطّيش
+    pick = dict(cost="10")
+    a = s.save_draft(None, data(env, [(env["item"], "10")], **pick))
+    b = s.save_draft(None, data(env, [(env["item"], "10")], to=env["virtual"], **pick))
     no_negative(monkeypatch)
     other = Database(replace(base_settings, db_name=db.settings.db_name))
     results: list[str] = []
@@ -331,7 +446,7 @@ def test_two_devices_post_same_item(env, base_settings, monkeypatch):
     finally:
         other.close()
     assert sorted(results) == ["ok", "short"]
-    assert qty_at(env, env["main"]) == 0
+    assert layers(env, env["main"]) == [(Decimal("12"), 50)]
 
 
 # ---- القائمة واللوحة -----------------------------------------------------------------
@@ -349,7 +464,7 @@ def test_list_count_and_posted_review(env):
     assert len(s.list_transfers(D1, D3, warehouse_id=env["virtual"])) == 1
     rec = s.get_transfer(tid)
     review = s.review({**data(env, [(env["item"], "2")]), "lines": [
-        {"item_id": ln["item_id"], "qty": ln["qty"], "unit_id": ln["unit_id"]} for ln in rec["lines"]]}, tid)
+        {k: ln[k] for k in ("item_id", "qty", "unit_id", "layer_cost")} for ln in rec["lines"]]}, tid)
     assert review["lines"][0]["value"] == Decimal("20.00") and review["lines"][0]["error"] == ""
 
 
@@ -369,6 +484,9 @@ def test_screen_new_review_post_unpost(env, monkeypatch):
     screen.date_edit.setDate(screen.date_edit.date().fromString("02/03/2026", "dd/MM/yyyy"))
     screen.lines_table.cellWidget(0, C_ITEM).set_value(env["item"])
     screen.lines_table.cellWidget(0, C_QTY).setText("12")
+    screen._refresh_review()
+    assert "اختر سعر التكلفة" in screen._review["lines"][0]["error"]
+    screen._set_cost(0, "10")                                              # لحد خانته في المرحلة 8
     screen._refresh_review()
     assert not screen._review["ready"] and "فيه مشاكل" in screen.review_box.title()
     assert screen.lines_table.item(0, C_AVAIL).text() == "10"
@@ -398,11 +516,39 @@ def test_screen_virtual_entry_preview_and_save_draft(env):
     screen.to_wh.setCurrentIndex(screen.to_wh.findData(env["virtual"]))
     screen.lines_table.cellWidget(0, C_ITEM).set_value(env["item"])
     screen.lines_table.cellWidget(0, C_QTY).setText("2")
+    screen._set_cost(0, "20")
     screen._add_line()
     screen._refresh_review()
     assert screen.entry_table.rowCount() == 2 and screen.type_label.text() == "للوهمي / من الوهمي"
     screen.save()
     assert screen.mode == "view" and screen.current_record["status"] == "draft"
     assert len(screen.current_record["lines"]) == 1                         # السطر الفاضي اتشال
+    screen.close()
+    screen.deleteLater()
+
+
+def test_screen_keeps_saved_costs(env):
+    """قبل خانة المرحلة 8: فتح المسودة وحفظها تاني مايضيّعش سعر أي سطر، وتغيير الصنف بيفضّي سعره."""
+    from app.ui.screens.stock_transfers_screen import C_COST, C_ITEM, StockTransfersScreen
+
+    s = env["service"]
+    buy(env, 1, 10, "20")
+    buy(env, 2, 10, "25")
+    payload = data(env, [(env["item"], "2")], cost="20")
+    payload["lines"] += data(env, [(env["item"], "3")], cost="25")["lines"]
+    tid = s.save_draft(None, payload)
+    screen = StockTransfersScreen(service=s)
+    screen.load(tid)
+    screen.edit_record()
+    screen._refresh_review()
+    assert [screen.lines_table.item(r, C_COST).text() for r in (0, 1)] == ["20.00", "25.00"]
+    screen.description.setText("بعد التعديل")
+    screen.save()
+    rec = s.get_transfer(tid)
+    assert rec["description"] == "بعد التعديل" and [ln["layer_cost"] for ln in rec["lines"]] == [20, 25]
+    screen.edit_record()
+    screen.lines_table.cellWidget(1, C_ITEM).set_value(env["item2"])
+    assert [ln["layer_cost"] for ln in screen._line_rows()] == [20, None]
+    screen.cancel()
     screen.close()
     screen.deleteLater()

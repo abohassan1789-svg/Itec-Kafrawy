@@ -96,7 +96,8 @@ def to_virtual(env, it=None, qty="10", price="100"):
                                       "lines": [{"item_id": it, "qty": qty, "unit_price": price}]}, post=True)
     tid = env["transfer"].save_draft(None, {"transfer_date": D0, "from_warehouse_id": env["main"],
                                             "to_warehouse_id": env["virtual"], "from_kind": "invoice",
-                                            "to_kind": "invoice", "lines": [{"item_id": it, "qty": qty}]})
+                                            "to_kind": "invoice",
+                                            "lines": [{"item_id": it, "qty": qty, "layer_cost": price}]})
     env["transfer"].post(tid)
 
 
