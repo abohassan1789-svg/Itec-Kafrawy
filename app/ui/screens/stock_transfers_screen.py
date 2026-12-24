@@ -661,6 +661,8 @@ class StockTransfersScreen(BaseScreen):
         return "\n".join(f"✖ {t}" for t in bad)
 
     def post_transfer(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         try:

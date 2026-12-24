@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from app.printing.statement_job import StatementRequest
 from app.printing.trial_balance import trial_balance_pdf
 from app.ui.common.data_table import DataTable
+from app.services.errors import BusinessError
 from app.services.trial_balance_report_service import TrialBalanceReportService, display
 from app.services.trial_balance_service import TYPES
 from app.services.user_prefs_service import UserPrefsService
@@ -35,6 +36,7 @@ CARDS = (("debit", "حركة مدينة", "#1E3A5F", "#1E3A5F", "#FFFFFF"),
 
 
 class TrialBalanceReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
+    DATE_FILTERS = True
     MODULE = "rep"
     TARGET = "trial_balance_report"
     TITLE = "ميزان المراجعة (تقرير)"
@@ -83,6 +85,8 @@ class TrialBalanceReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
 
     def _make_print_request(self) -> StatementRequest:
         """المستوى والفروع والفلاتر والأعمدة بتتثبت وقت الضغط، والقراءة في الخلفية باتصال مستقل."""
+        if self.invalid_filters() or not self.result:
+            raise BusinessError("راجع فترة الميزان قبل الطباعة.")
         service = type(self.service)
         res = self.result
         return StatementRequest(
@@ -207,20 +211,27 @@ class TrialBalanceReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
         self.find_edit.setFocus()
         self.find_edit.selectAll()
 
+    def _clear_result(self):
+        self.view = {}
+        self.result = None
+        self.update_extra_buttons()
+        self.table.set_rows([])
+        self.count_label.clear()
+        for value, note in self.cards.values():
+            value.setText("—")
+            note.clear()
+
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self._ready:
             return
         try:
             self.result = self.service.report(_pydate(self.from_edit.date()), _pydate(self.to_edit.date()),
                                               include_closing=self.closed.isChecked())
         except Exception as exc:
-            self.result = None
-            self.update_extra_buttons()
-            self.table.set_rows([])
-            self.count_label.clear()
-            for value, note in self.cards.values():
-                value.setText("—")
-                note.clear()
+            self._clear_result()
             messages.show_error(self, "تعذّر عرض الميزان", exc)
             return
         self.update_extra_buttons()
@@ -408,7 +419,7 @@ class TrialBalanceReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
         res = self.result
         title = f"ميزان المراجعة مستوى {self.level} {res['date_from']:%d-%m-%Y} — {res['date_to']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path or owner != self.export_owner() or not self.can("export"):
+        if not path or self.result is not res or owner != self.export_owner() or not self.can("export"):
             return
         try:
             columns = [(k, label.replace("\n", " · ")) for k, label in self.shown_columns()]

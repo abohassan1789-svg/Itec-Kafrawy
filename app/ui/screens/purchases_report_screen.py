@@ -99,6 +99,7 @@ def qty_text(value: Any) -> str:
 
 
 class PurchasesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScreen):
+    DATE_FILTERS = True
     MODULE = "rep"
     TARGET = "purchases_report"
     TITLE = "تقرير المشتريات"
@@ -464,7 +465,7 @@ class PurchasesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScree
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         self.result = None
         self.result = self.service.report(page=self.page, page_size=PAGE_SIZE, **self.filters())

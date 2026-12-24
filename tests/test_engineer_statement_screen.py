@@ -216,6 +216,8 @@ def test_permissions(make):
     try:
         SESSION.start({"id": 1, "username": "x", "is_admin": False}, {"rep.engineer_statement.view"})
         s.run()
+        assert s.result is None  # a replaced login cannot reuse the earlier screen
+        s = make()
         assert s.table.rowCount() == 6 and not s.export_button.isEnabled()
         SESSION.start({"id": 1, "username": "x", "is_admin": False}, set())
         s.refresh_list()
@@ -240,3 +242,20 @@ def test_every_word_on_the_screen_is_formal(make, books):
     words += [w.toolTip() for w in s.findChildren(QPushButton)] + [s.table.toolTip(), s.engineer_edit.placeholderText()]
     words += [a.text() for a in s.column_actions.values()] + [t for _k, t in s.COLUMNS]
     assert not [w for w in words if SLANG.search(w)]
+
+
+def test_bug01_invalid_filter_never_runs(make, monkeypatch):
+    s = make()
+    calls = []
+    original = s.service.report
+    monkeypatch.setattr(s.service, "report", lambda **kw: calls.append(kw) or original(**kw))
+    edit = s.from_edit
+    edit.setCurrentSection(edit.Section.DaySection)
+    QTest.keyClicks(edit, "29/02/2025")
+    s.run()
+    assert not calls and s.result is None and "29/02/2025" in s.count_label.text()
+    assert not s.export_button.isEnabled() and not s.print_button.isEnabled()
+    edit.setCurrentSection(edit.Section.DaySection)
+    QTest.keyClicks(edit, "29/02/2024")
+    assert [r["date_from"] for r in calls] == [dt.date(2024, 2, 29)]
+    assert s.result["date_from"] == edit.date().toPython()

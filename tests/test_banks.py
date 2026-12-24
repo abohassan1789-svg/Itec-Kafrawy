@@ -607,3 +607,48 @@ def test_sec01_bank_choices(env, remote_reader):
                 read()
     finally:
         screen.deleteLater()
+
+
+def test_choice_failure_clears_and_retry_recovers(env, monkeypatch, caplog):
+    from app.ui.common import messages
+    notices = []
+    monkeypatch.setattr(messages, "warn", lambda parent, title, text: notices.append(text))
+    screen = make_screen(env["db"])
+
+    def fail(*args, **kwargs):
+        raise OSError("synthetic-private-marker")
+
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(screen.banks, "account_form", fail)
+            screen.new_record()
+            assert screen.mode == "view" and not screen._free_accounts and not screen._banks and not screen.currency.count() and not screen.bank_combo.count()
+            assert len(notices) == 1 and "الخادم" in notices[0]
+            assert "synthetic-private-marker" not in notices[0] + caplog.text
+            assert "OSError" in caplog.text
+        screen.new_record()
+        assert screen.mode == "new"
+    finally:
+        screen.deleteLater()
+
+
+def test_bug04_bank_defaults_error(env, monkeypatch, caplog):
+    from app.ui.screens.banks_screen import BankListScreen
+    from app.ui.common import messages
+    notices = []
+    monkeypatch.setattr(messages, "warn", lambda parent, title, text: notices.append(text))
+    screen = BankListScreen(env["service"])
+
+    def fail():
+        raise RuntimeError("synthetic-bank-marker")
+
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(screen.banks, "new_bank_defaults", fail)
+            screen.new_record()
+            assert screen.mode == "view" and len(notices) == 1 and "الخادم" in notices[0]
+            assert "synthetic-bank-marker" not in notices[0] + caplog.text
+        screen.new_record()
+        assert screen.mode == "new" and screen.code_edit.text()
+    finally:
+        screen.deleteLater()

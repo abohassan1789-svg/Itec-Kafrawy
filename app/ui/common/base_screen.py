@@ -58,6 +58,7 @@ from app.services import permission_registry as reg
 from app.services.errors import ConcurrentEditError
 from app.services.permission_service import PermissionService, guarded_output
 from app.ui.common import messages
+from app.ui.common.date_edit import DateEdit, valid_input_dates
 from app.ui.common.data_table import Column, DataTable, default_format
 from app.ui.common.theme import BADGE_BG, BADGE_BORDER, BADGE_TEXT, BORDER_CARD, TEXT_MUTED, toolbar_button_style
 
@@ -115,7 +116,12 @@ class BaseScreen(QWidget):
         self.setWindowTitle(f"{self.ICON}  {self.TITLE}".strip())
         self.setMinimumSize(1000, 600)
         self._actions = set(reg.find_target(self.MODULE, self.TARGET).action_codes())
+        self._filter_dates = ()
         self._build_ui()
+        if self.DATE_FILTERS:
+            self._filter_dates = tuple(self.findChildren(DateEdit))
+            for edit in self._filter_dates:
+                edit.rejectedDate.connect(self._reject_filter)
         self.lookup_shortcut = QShortcut(QKeySequence("F1"), self)
         self.lookup_shortcut.setContext(Qt.WidgetWithChildrenShortcut)
         self.lookup_shortcut.activated.connect(self.open_lookup)
@@ -130,10 +136,35 @@ class BaseScreen(QWidget):
         return action in self._actions
 
     EXPORT_ACTION = "export"
+    DATE_FILTERS = False
+    _date_blocked = False
+
+    def valid_document_dates(self) -> bool:
+        """Check the editable form before either save or direct posting collects data."""
+        return valid_input_dates(self)
+
+    def invalid_filters(self) -> bool:
+        return any(edit.date_error for edit in self._filter_dates)
+
+    def prepare_report_dates(self) -> bool:
+        if self.invalid_filters():
+            self._date_blocked = True
+            self.export_button.setEnabled(False)
+            return False
+        if self._date_blocked:
+            # Restore the toolbar default before the report applies its row-specific rules.
+            self._date_blocked = False
+            self.export_button.setEnabled(self.can("export"))
+        return True
+
+    def _reject_filter(self, message):
+        # Run the screen's ordinary empty-state handling, never its data query.
+        self.run()
+        self.count_label.setText(message)
 
     def can(self, action: str) -> bool:
         if action == "export":
-            return self.has_action(self.EXPORT_ACTION) and PermissionService.can_current(
+            return not self.invalid_filters() and self.has_action(self.EXPORT_ACTION) and PermissionService.can_current(
                 self.code("view"), self.code(self.EXPORT_ACTION), owner=self._view_owner)
         return self.has_action(action) and SESSION.can(self.code(action))
 
@@ -330,6 +361,10 @@ class BaseScreen(QWidget):
 
     # ---- القائمة -----------------------------------------------------------
     def refresh_list(self) -> bool:
+        if not self.prepare_report_dates():
+            self.result = None
+            self.table.set_rows([])
+            return False
         loaded = False
         try:
             PermissionService.require(self.code("view"), owner=self._view_owner)
@@ -421,6 +456,8 @@ class BaseScreen(QWidget):
 
     def save(self) -> None:
         if self.mode not in EDITING or not self.save_button.isEnabled():
+            return
+        if not self.valid_document_dates():
             return
         try:
             payload = self.collect()

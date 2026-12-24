@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from contextlib import nullcontext
+from copy import deepcopy
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, field
 
@@ -17,6 +18,16 @@ from app.services.permission_service import PermissionService
 
 def _session():
     return SESSION.identity
+
+
+def displayed_report(result):
+    """Detached, complete screen result. Worker authorization and rendering stay unchanged."""
+    snapshot = deepcopy(result)
+
+    def load(_service, **_filters):
+        return snapshot
+
+    return load
 
 
 def _all_statement_rows(service, **filters):

@@ -700,3 +700,31 @@ def test_sec01_batch_prices(env, monkeypatch):
             assert set(prices.call_args.args[1]) == set(ids)
     finally:
         screen.deleteLater()
+
+
+def test_bug01_invalid_date_blocks_draft_and_post(env):
+    from PySide6.QtCore import QDate
+    from PySide6.QtTest import QTest
+
+    screen = _screen(env)
+    try:
+        screen.new_record()
+        screen.customer_edit.set_value(env["cust"])
+        assert screen.add_items([env["svc"]]) == 1
+        edit = screen.date_edit
+        edit.setDate(QDate(2026, 1, 15))
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/02/2026")
+        assert edit.date_error and edit.date() == QDate(2026, 1, 15)
+        screen.save()
+        screen.post_invoice()
+        assert screen.mode == "new" and not env["db"].fetch_value("SELECT count(*) FROM sales.sales_invoices")
+        assert any("31/02/2026" in msg for msg in env["shown"])
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "28/02/2026")
+        screen.save()
+        assert screen.current_record["status"] == "draft"
+        assert screen.current_record["invoice_date"] == edit.date().toPython() == dt.date(2026, 2, 28)
+        assert not screen.current_record["invoice_no"]
+    finally:
+        screen.deleteLater()

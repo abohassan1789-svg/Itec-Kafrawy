@@ -37,6 +37,7 @@ CARDS = (("opening", "رصيد أول المدة", "#1E3A5F", "#1E3A5F", "#FFFFF
 
 
 class EquityStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
+    DATE_FILTERS = True
     MODULE = "rep"
     TARGET = "equity_statement"
     TITLE = "قائمة التغيرات في حقوق الملكية"
@@ -229,6 +230,9 @@ class EquityStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
         self.refresh_list()
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self._ready or not self.same_viewer():
             return
         try:

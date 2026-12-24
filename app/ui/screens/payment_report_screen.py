@@ -90,6 +90,7 @@ def money(value: Any) -> str:
 
 
 class PaymentReportScreen(VoucherReportPrintMixin, ColumnChooserMixin, BaseScreen):
+    DATE_FILTERS = True
     MODULE = "rep"
     TARGET = "payment_vouchers_report"
     TITLE = "تقرير سندات الصرف"
@@ -453,7 +454,7 @@ class PaymentReportScreen(VoucherReportPrintMixin, ColumnChooserMixin, BaseScree
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         self.result = None
         self.result = self.service.report(page=self.page, page_size=PAGE_SIZE, **self.filters())

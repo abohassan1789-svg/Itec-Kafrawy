@@ -654,3 +654,74 @@ def test_sec01_confirm_after_disable(env, remote_reader, monkeypatch):
                 read(payload)
     finally:
         screen.deleteLater()
+
+
+def test_bug01_direct_post_rejected_date_no_writes(env):
+    from PySide6.QtCore import QDate
+    from PySide6.QtTest import QTest
+
+    db = env["db"]
+    fund(db, "5000")
+    screen = make_screen(db)
+
+    def counts():
+        return db.fetch_one("SELECT (SELECT count(*) FROM exp.expenses) AS docs, "
+                            "(SELECT count(*) FROM acc.journal_entries) AS entries, "
+                            "(SELECT count(*) FROM acc.journal_lines) AS lines, "
+                            "(SELECT count(*) FROM inv.stock_movements) AS stock")
+
+    try:
+        screen.new_record()
+        edit = screen.date_edit
+        edit.setDate(QDate(2026, 3, 10))
+        pick(screen.type_edit, "كهرباء")
+        screen.amount_edit.setText("1000")
+        screen.description.setText("كهرباء")
+        screen._refresh_side()
+        assert screen.post_button.isEnabled()
+        before = counts()
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/02/2026")
+        assert edit.date_error
+        env["asked"].clear()
+        screen.save()
+        screen.post_expense()
+        assert not env["asked"] and screen.mode == "new" and counts() == before
+        assert "31/02/2026" in env["shown"][-1]
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "11/03/2026")
+        screen.post_expense()
+        assert screen.current_record["status"] == "posted"
+        assert screen.current_record["expense_date"] == QDate(2026, 3, 11).toPython()
+        assert counts()["entries"] == before["entries"] + 1
+    finally:
+        screen.deleteLater()
+
+
+def test_bug01_search_modal_only_checks_active_date_filters(env):
+    from PySide6.QtTest import QTest
+    from app.ui.screens.expenses_screen import ExpenseSearchDialog
+
+    db, svc = env["db"], env["svc"]
+    doc = svc.save_draft(None, data(db, amount="90", d=dt.date(2026, 3, 10)))
+    screen = make_screen(db)
+    dialog = ExpenseSearchDialog(svc, screen.format_cell, screen)
+    try:
+        dialog.all_dates.setChecked(False)
+        dialog.date_from.setDate(dialog.date_from.date().fromString("2026-01-01", "yyyy-MM-dd"))
+        edit = dialog.date_to
+        edit.setDate(edit.date().fromString("2026-04-11", "yyyy-MM-dd"))
+        dialog.table.select_index(0)
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/04/2026")
+        dialog._choose()
+        assert edit.date_error and not dialog.result() and not dialog.selected_id
+        dialog._go(1)
+        assert not dialog.table.rows
+        dialog.all_dates.setChecked(True)
+        assert not edit.isEnabled() and dialog.table.rows
+        dialog.table.select_index(0)
+        dialog._choose()
+        assert dialog.result() and dialog.selected_id == doc
+    finally:
+        screen.close()

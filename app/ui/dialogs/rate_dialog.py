@@ -27,7 +27,7 @@ from app.services.errors import ConcurrentEditError
 from app.services.permission_service import PermissionService
 from app.ui.common import messages
 from app.ui.common.base_screen import RIGHT
-from app.ui.common.date_edit import DateEdit
+from app.ui.common.date_edit import DateEdit, valid_input_dates
 from app.ui.common.theme import GREEN_DARK
 
 HINT_STYLE = ("background:#EFF6FF; border:1px solid #BFDBFE; color:#1D4ED8; border-radius:6px; padding:6px 8px; "
@@ -93,6 +93,7 @@ class RateDialog(QDialog):
         layout.addWidget(buttons)
 
         self.rate_date.dateChanged.connect(self._reload_context)
+        self.rate_date.rejectedDate.connect(self._invalid_date)
         self.rate.valueChanged.connect(self._update_hint)
         self._reload_context()
         if self.isEnabled() and currency.get("last_rate"):
@@ -119,8 +120,14 @@ class RateDialog(QDialog):
         self._deny()
         return False
 
+    def _invalid_date(self, message: str) -> None:
+        self._context = {}
+        self.hint.setText(message)
+        self.warning.clear()
+        self.warning.hide()
+
     def _reload_context(self) -> None:
-        if not self.isEnabled():
+        if not self.isEnabled() or self.rate_date.date_error:
             return
         try:
             self._context = self.service.rate_context(int(self.currency["id"]), self._date(), owner=self._owner)
@@ -138,7 +145,7 @@ class RateDialog(QDialog):
         return change_percent(value, previous["rate"])
 
     def _update_hint(self) -> None:
-        if self._allowed():
+        if self._allowed() and not self.rate_date.date_error:
             self._render_hint()
 
     def _render_hint(self) -> None:
@@ -163,28 +170,35 @@ class RateDialog(QDialog):
 
     # ---- الحفظ -------------------------------------------------------------
     def save(self) -> None:
-        if not self._allowed():
+        if not self._allowed() or not valid_input_dates(self):
             return
         if self.rate.value() <= 0:
             messages.warn(self, "تسجيل سعر", "السعر لازم يبقى أكبر من صفر.")
             return
+        # A confirmation runs a nested Qt event loop. Only save the values that were reviewed.
+        day, amount, context = self._date(), self.rate.value(), self._context
+
+        def unchanged() -> bool:
+            return (self._allowed() and valid_input_dates(self) and self._context is context
+                    and self._date() == day and self.rate.value() == amount)
+
         pct = self.percent()
         if pct is not None and abs(pct) > BIG_CHANGE_PERCENT and not messages.ask_yes_no(
                 self, "تأكيد السعر", f"السعر اتغيّر {abs(pct)}% عن آخر سعر. متأكد إنه صح؟"):
             return
-        if pct is not None and abs(pct) > BIG_CHANGE_PERCENT and not self._allowed():
+        if pct is not None and abs(pct) > BIG_CHANGE_PERCENT and not unchanged():
             return
         same_day = self._context.get("same_day")
         if same_day is not None and not messages.ask_yes_no(
                 self, "استبدال السعر",
                 f"فيه سعر متسجل يوم {self._date():%d/%m/%Y} ({fmt_rate(same_day['rate'])}). تستبدله؟"):
             return
-        if same_day is not None and not self._allowed():
+        if same_day is not None and not unchanged():
             return
         try:
             # إصدار سعر اليوم اللي شوفناه (0 = مكانش فيه) — لو جهاز تاني سجّل في الوقت ده ← تعارض.
             self.saved_rate_id = self.service.save_rate(
-                int(self.currency["id"]), self._date(), Decimal(str(self.rate.value())),
+                int(self.currency["id"]), day, Decimal(str(amount)),
                 expected_version=int(same_day["row_version"]) if same_day is not None else 0)
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر تسجيل السعر", exc)

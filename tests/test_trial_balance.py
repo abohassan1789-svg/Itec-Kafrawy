@@ -427,3 +427,32 @@ def test_sec01_tab_clear(env, remote_reader):
         assert screen.result is None and not screen.check_label.text() and not screen.table.rows
     finally:
         screen.deleteLater()
+
+
+def test_bug01_invalid_filter_clears_all_tabs_and_export(env, monkeypatch):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QFileDialog
+    from unittest.mock import Mock
+
+    screen = make_screen(env, [])
+    try:
+        assert screen.result and screen.table.rows
+        query = Mock(wraps=screen.service.trial_balance)
+        monkeypatch.setattr(screen.service, "trial_balance", query)
+        picker = Mock(return_value=("", ""))
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", picker)
+        edit = screen.to_edit
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/02/2026")
+        assert edit.date_error and screen.result is None and not screen.table.rows
+        screen.run()
+        screen.show_type("equity")
+        screen.refresh_screen()
+        screen.export_excel()
+        assert not query.called and not picker.called and not screen.export_button.isEnabled()
+        assert screen.export_rows() == [] and not screen.check_label.text()
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/12/2026")
+        assert query.call_count == 1 and screen.result and screen.export_button.isEnabled()
+    finally:
+        screen.deleteLater()

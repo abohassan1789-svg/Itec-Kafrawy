@@ -1328,6 +1328,8 @@ class VoucherScreen(BaseScreen):
         return messages.ask_yes_no(self, "⚠️ الرصيد مش مكفي", f"{warning}\n\nتكمّل الترحيل؟")
 
     def post_voucher(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         if self.mode in EDITING:

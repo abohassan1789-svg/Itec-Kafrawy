@@ -385,7 +385,7 @@ class CustodyScreen(BaseScreen):
         self._timer.setSingleShot(True)
         self._timer.setInterval(250)
         self._timer.timeout.connect(self._refresh_side)
-        self._load_choices()
+        self._load_choices(initial=True)
         super().__init__(parent)
         self.save_button.setText("حفظ مسودة")
         self.save_button.setMinimumWidth(self.save_button.fontMetrics().horizontalAdvance("حفظ مسودة") + 30)
@@ -702,11 +702,16 @@ class CustodyScreen(BaseScreen):
             self.show_empty()
 
     # ---- الاختيارات -------------------------------------------------------------
-    def _load_choices(self) -> None:
+    def _load_choices(self, *, initial=False) -> bool:
         try:
             self._choices = self.service.choices()
-        except Exception:  # noqa: BLE001 - الرسالة بتطلع مع تحميل القائمة
-            pass
+        except messages.CHOICE_ERRORS as exc:
+            self._choices = {key: [] for key in self._choices}
+            if not initial:
+                self._set_lookups(self.current_record)
+            messages.choice_failure(None if initial else self, "اختيارات العهد", exc)
+            return False
+        return True
 
     def employee_rows(self) -> list[tuple[int, str, str]]:
         return [(e["id"], e["code"], f"{e['code']} — {e['name_ar']}" + (f" ({e['job_title']})" if e.get("job_title")
@@ -1080,7 +1085,8 @@ class CustodyScreen(BaseScreen):
                                       and year_open and rec.get("status") == "posted")
 
     def new_record(self) -> None:
-        self._load_choices()
+        if not self._load_choices():
+            return
         super().new_record()
         if self.mode != "new":
             return
@@ -1097,7 +1103,8 @@ class CustodyScreen(BaseScreen):
     def edit_record(self) -> None:
         if self.current_id is None or not self.can("edit"):
             return
-        self._load_choices()
+        if not self._load_choices():
+            return
         super().edit_record()
         if self.mode == "edit" and not self._is_editable_record():
             self.load(self.current_id)
@@ -1135,6 +1142,8 @@ class CustodyScreen(BaseScreen):
         return True
 
     def post_doc(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         save, post = ((self.service.save_disbursement, self.service.post_disbursement) if self.kind == "disb"

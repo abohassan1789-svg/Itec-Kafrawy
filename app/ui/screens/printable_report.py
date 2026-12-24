@@ -21,11 +21,14 @@ class PrintableReport(StockReportBase):
     def _print_options(self, filters):
         return {}
 
+    def _print_loader(self):
+        return type(self.service).report
+
     def _make_preview(self):
         service = type(self.service)
         filters = self.filters()
         request = StatementRequest(
-            settings=self.service.db.settings, service_type=service, load=service.report,
+            settings=self.service.db.settings, service_type=service, load=self._print_loader(),
             filters=filters, columns=tuple(self.shown_columns()), render=type(self).render_pdf,
             options=self._print_options(filters), scope_permissions=self._print_scope(filters),
         )

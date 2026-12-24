@@ -108,6 +108,7 @@ def _main_window_opener(key: str) -> Any:
 
 
 class AccountStatementScreen(BaseScreen):
+    DATE_FILTERS = True
     MODULE = "acc"
     TARGET = "account_statement"
     TITLE = "كشف الحساب ودفتر الأستاذ"
@@ -382,7 +383,7 @@ class AccountStatementScreen(BaseScreen):
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         f = self.filters()
         if f["target_id"] is None:

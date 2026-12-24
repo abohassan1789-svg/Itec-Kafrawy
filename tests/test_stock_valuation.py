@@ -174,3 +174,30 @@ def test_sec01_cost_during_save(env, remote_reader, monkeypatch, tmp_path):
         assert list(tmp_path.iterdir()) == [path]
     finally:
         screen.deleteLater()
+
+
+def test_bug01_invalid_valuation_filter_clears_breakdown(env, qapp, monkeypatch):
+    from PySide6.QtTest import QTest
+    from unittest.mock import Mock
+    from app.ui.screens.stock_valuation_screen import StockValuationScreen
+
+    svc = service(env)
+    sample(env)
+    screen = StockValuationScreen(svc, today=D2)
+    try:
+        assert screen.result
+        query = Mock(wraps=svc.report)
+        monkeypatch.setattr(svc, "report", query)
+        edit = screen.to_edit
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/02/2026")
+        screen.run()
+        screen.refresh_list()
+        assert not query.called and screen.result is None
+        screen.export_excel()
+        assert not query.called and screen.result is None and not screen.table.rows
+        assert not screen.breakdown.rows and not screen.export_button.isEnabled()
+        edit.setDate(edit.date())
+        assert screen.result and query.called and screen.export_button.isEnabled()
+    finally:
+        screen.deleteLater()

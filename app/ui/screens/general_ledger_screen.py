@@ -109,6 +109,7 @@ def money(value: Any) -> str:
 
 
 class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
+    DATE_FILTERS = True
     MODULE = "rep"
     TARGET = "general_ledger"
     TITLE = "دفتر الأستاذ"
@@ -598,7 +599,7 @@ class GeneralLedgerScreen(ColumnChooserMixin, BaseScreen):
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         self.result = None
         self.result = self.service.statement(page=self.page, page_size=PAGE_SIZE, **self.filters())

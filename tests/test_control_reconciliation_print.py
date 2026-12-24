@@ -65,9 +65,9 @@ def test_button_scope_filters_and_permission_recheck(opened, env, monkeypatch, t
 
     monkeypatch.setattr(ControlReconciliationService, "report", report)
     dlg = launch()
-    assert len(calls) == 1
-    thread, db, result = calls[0]
-    assert thread != get_ident() and db is not env["db"] and db._conn is None
+    assert not calls
+    result = dlg.request.load(None)
+    assert result == s.result and result is not s.result
     assert result["count"] == 4 and result["absolute"] == 150
     assert "side" not in dict(dlg.request.columns)
     full = dlg.document.getAllText(0).text()
@@ -170,7 +170,7 @@ def test_large_report_progressive_preview_and_print(opened, monkeypatch, tmp_pat
     calls.clear()
     dlg = launch()
     doc = dlg.document
-    assert len(calls) == len(first) == 1 and doc.pageCount() > 10
+    assert not calls and len(first) == 1 and doc.pageCount() > 10
     assert not first[0].isNull() and first[0] == doc.render(0, QSize(1060, 750))
     content = " ".join(doc.getAllText(i).text() for i in range(doc.pageCount()))
     assert all(content.count(str(900000+i)) == 1 for i in range(300))
@@ -186,3 +186,65 @@ def test_large_report_progressive_preview_and_print(opened, monkeypatch, tmp_pat
     printed.load(str(path))
     assert printed.pageCount() == doc.pageCount()
     printed.close()
+
+
+def test_bug02_remote_entry_blocks_mixed_workbook(opened, env, tmp_path, monkeypatch):
+    from app.database.db import Database
+    from tests.test_income_statement import entry
+    from openpyxl import load_workbook
+
+    s, launch = opened
+    remote = Database(env["db"].settings)
+    path = tmp_path / "match.xlsx"
+    path.write_bytes(b"prior")
+    monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+    try:
+        before = s.result
+        assert before["absolute"] == 150
+        entry(remote, D2, "تغيير من جهاز آخر", [("1105", 123, 0), ("4101", 0, 123)])
+        assert s.service.report(**s.filters())["absolute"] == 273
+        dlg = launch()
+        text = dlg.document.getAllText(0).text()
+        assert "150.00" in text and "273.00" not in text
+        dlg.reject()
+        prompts = []
+        monkeypatch.setattr(ui.messages, "ask_yes_no", lambda *a: prompts.append(a[-1]))
+        s.export_excel()
+        assert path.read_bytes() == b"prior" and s.result is before
+        assert "أعد العرض" in prompts.pop()
+        monkeypatch.setattr(ui.messages, "ask_yes_no", lambda *a: True)
+        s.export_excel()
+        book = load_workbook(path)
+        assert len(book.worksheets) == 1
+        values = [cell.value for row in book.active for cell in row]
+        assert 150 in values and 273 not in values
+        assert "ملخص العرض فقط" in str(values)
+        book.close()
+        s.run()
+        assert s.result["absolute"] == 273
+        s.export_excel()
+        assert len(load_workbook(path).worksheets) > 1
+        env["shown"].clear()
+        assert "273.00" in launch().document.getAllText(0).text()
+    finally:
+        remote.close()
+
+
+def test_bug02_new_cost_access_requires_refresh(opened, tmp_path, monkeypatch):
+    screen, _ = opened
+    SESSION.reload_permissions(PERMS)
+    screen.run()
+    assert not screen.result["stock"]
+    path = tmp_path / "limited.xlsx"
+
+    def choose(*_):
+        SESSION.reload_permissions(PERMS | {screen.service.SHOW_COST})
+        return str(path), ""
+
+    monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", choose)
+    screen.export_excel()
+    assert not path.exists() and screen.result is None
+    screen.run()
+    assert screen.result["stock"]
+    screen.export_excel()
+    assert path.exists()

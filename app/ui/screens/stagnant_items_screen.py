@@ -19,6 +19,7 @@ from app.ui.screens.stock_report_base import NAVY, StockPrintMixin, qty
 
 
 class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
+    DATE_FILTERS = True
     render_pdf = staticmethod(stagnant_items_pdf)
     TARGET = "stagnant_items"
     TITLE = "الأصناف الراكدة"
@@ -124,6 +125,9 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
         return str(value)
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self.same_viewer():
             self._clear_result()
             return

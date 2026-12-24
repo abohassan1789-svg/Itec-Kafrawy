@@ -63,6 +63,7 @@ from PySide6.QtWidgets import (
 from app.printing.returns import sales_return_pdf
 from app.security.session import SESSION
 from app.services.return_print_service import SalesReturnPrintService
+from app.ui.common.date_edit import valid_input_dates
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.sales_return_service import PAGE_SIZE, SalesReturnService, fmt_rate, return_label
@@ -1177,6 +1178,8 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         return "\n".join(f"✖ {c[1]}" for c in review.get("checks") or [] if c[0] == "no")
 
     def post_return(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         self._refresh_review()
@@ -1515,6 +1518,8 @@ class InvoicePickerDialog(QDialog):
 
     # ---- الفواتير ---------------------------------------------------------------
     def _args(self) -> dict[str, Any]:
+        self.date_from.require_valid()
+        self.date_to.require_valid()
         return {"customer_id": self.customer.currentData(), "stock_kind": self.kind,
                 "currency_code": self.currency, "date_from": _pydate(self.date_from.date()),
                 "date_to": _pydate(self.date_to.date()), "keyword": self.keyword.text().strip(),
@@ -1655,6 +1660,8 @@ class InvoicePickerDialog(QDialog):
         self.add_button.setEnabled(bool(self.picks))
 
     def apply(self) -> None:
+        if not valid_input_dates(self):
+            return
         if not self.picks:
             return
         statement = self.kind == "statement"
@@ -1824,6 +1831,8 @@ class ReturnSearchDialog(QDialog):
         return "" if value is None else str(value)
 
     def _args(self) -> tuple:
+        self.date_from.require_valid()
+        self.date_to.require_valid()
         return (_pydate(self.date_from.date()), _pydate(self.date_to.date()), self.status.currentData(),
                 self.keyword.text().strip())
 
@@ -1847,6 +1856,8 @@ class ReturnSearchDialog(QDialog):
         self.next_button.setEnabled(self.page < pages)
 
     def _choose(self) -> None:
+        if not valid_input_dates(self):
+            return
         record_id = self.table.current_id()
         if record_id is None:
             return

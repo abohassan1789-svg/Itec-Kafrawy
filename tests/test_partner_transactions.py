@@ -415,3 +415,26 @@ def test_sec01_available_after_disable(env, remote_reader):
     income(env["db"], 240000)
     with pytest.raises(PermissionDenied):
         env["ps"].available_profit(D3)
+
+
+def test_choice_failure_clears_and_retry_recovers(env, monkeypatch, caplog):
+    from app.ui.common import messages
+    notices = []
+    monkeypatch.setattr(messages, "warn", lambda parent, title, text: notices.append(text))
+    screen = make_screen(env["db"])
+
+    def fail(*args, **kwargs):
+        raise OSError("synthetic-private-marker")
+
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(screen.service, "choices", fail)
+            screen.new_record()
+            assert screen.mode == "view" and not any(screen._choices.values())
+            assert len(notices) == 1 and "الخادم" in notices[0]
+            assert "synthetic-private-marker" not in notices[0] + caplog.text
+            assert "OSError" in caplog.text
+        screen.new_record()
+        assert screen.mode == "new"
+    finally:
+        screen.deleteLater()

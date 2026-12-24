@@ -103,6 +103,7 @@ def amount(value: Any) -> str:
 class CashStatementScreen(ColumnChooserMixin, BaseScreen):
     """الأساس المشترك — الكلاس اللي بيورث بيحدد كل اللي تحت ده (والـ ``COLUMNS`` بتتبني من ``columns()``)."""
 
+    DATE_FILTERS = True
     MODULE = "rep"
     EXIT_LAST = True
     # COLUMNS = التاريخ · (الخزنة / الحساب) · نوع المستند · رقمه · البيان · الطرف · داخل · خارج · الرصيد
@@ -532,7 +533,7 @@ class CashStatementScreen(ColumnChooserMixin, BaseScreen):
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         self.result = None
         self.result = self.service.statement(page=self.page, page_size=PAGE_SIZE, **self.filters())

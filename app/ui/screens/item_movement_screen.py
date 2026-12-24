@@ -31,6 +31,7 @@ def format_movement(key, value, row):
     return str(value)
 
 class ItemMovementScreen(StockPrintMixin, StockReportBase):
+    DATE_FILTERS = True
     TARGET = "item_movement"
     TITLE = "حركة الصنف"
     ICON = "📋"
@@ -95,6 +96,9 @@ class ItemMovementScreen(StockPrintMixin, StockReportBase):
             self.popup.clear()
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if self._ready:
             self._load(1, 0)
 

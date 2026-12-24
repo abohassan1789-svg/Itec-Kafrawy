@@ -375,9 +375,7 @@ def test_sec01_custom_writer(env, remote_reader, monkeypatch, tmp_path, ext, sto
     revoke = remote_reader(svc.PERM + ".view", svc.PERM + ".export", svc.SHOW_COST)
     screen = ui.ControlReconciliationScreen(svc, today=D2)
     if stock:
-        # الملخص القديم بدون مخزون، لكن استعلام تفاصيل الإكسل الأحدث فيه مخزون.
-        screen.result["stock"] = False
-        screen.result["rows"] = [r for r in screen.result["rows"] if r["kind"] != "inventory"]
+        assert screen.result["stock"]  # revoke after the current workbook is fully prepared
     path = tmp_path / ("control." + ext)
     monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
     name = "write_csv" if ext == "csv" else "write_excel"
@@ -430,4 +428,59 @@ def test_sec01_revoke_in_details(env, qapp, remote_reader, monkeypatch, action):
         screen._details(0, screen.column_keys().index("gap"))
         assert seen and screen.result is None
     finally:
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("single", [True, False])
+def test_bug02_opposite_entries_keep_viewed_lines_until_refresh(env, qapp, monkeypatch, tmp_path, single):
+    from app.database.db import Database
+    from app.ui.screens import control_reconciliation_screen as ui
+
+    prepare(env)
+    service = ControlReconciliationService(env["db"])
+    screen = ui.ControlReconciliationScreen(service, today=D2)
+    other = Database(env["db"].settings)
+    path = tmp_path / "viewed.xlsx"
+    monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+    seen = []
+    monkeypatch.setattr(ui.QDialog, "exec", lambda dlg: seen.append(
+        len(dlg.findChild(ui.QTabWidget).widget(2).records)))
+    prompts = []
+    monkeypatch.setattr(ui.messages, "ask_yes_no", lambda *a: prompts.append(a[-1]) or False)
+
+    def inspect():
+        index = next(i for i, row in enumerate(screen.table.rows) if row.get("kind") == "inventory")
+        screen._details(index, 0)
+
+    try:
+        if single:
+            screen.group_combo.setCurrentIndex(screen.group_combo.findData("inventory"))
+        inspect()
+        assert seen == [3]
+        entry(other, D2, "إضافة", [("1105", 123, 0), ("4101", 0, 123)])
+        entry(other, D2, "عكس", [("4101", 123, 0), ("1105", 0, 123)])
+        assert service.report(**screen.filters()) == screen.result
+        inspect()
+        assert seen == [3, 3]
+        path.write_bytes(b"prior")
+        screen.export_excel()
+        if not single:
+            assert prompts and path.read_bytes() == b"prior"
+            monkeypatch.setattr(ui.messages, "ask_yes_no", lambda *a: True)
+            screen.export_excel()
+        else:
+            assert not prompts
+        book = load_workbook(path)
+        assert book["سطور الأستاذ"].max_row == 4
+        assert "تفاصيل محفوظة" in str(list(book.active.values))
+        book.close()
+        screen.run()
+        inspect()
+        assert seen == [3, 3, 5]
+        screen.export_excel()
+        book = load_workbook(path)
+        assert book["سطور الأستاذ"].max_row >= 6
+        book.close()
+    finally:
+        other.close()
         screen.deleteLater()

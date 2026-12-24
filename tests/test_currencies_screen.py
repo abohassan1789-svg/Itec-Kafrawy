@@ -351,3 +351,74 @@ def test_sec01_rate_confirmation(env, remote_reader, monkeypatch):
             screen.currencies.convert(uid, 1250, D)
     finally:
         screen.deleteLater()
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_bug01_rate_modal_rejects_old_date(env, existing):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QDialogButtonBox
+    from app.ui.dialogs.rate_dialog import RateDialog
+
+    service, uid, db = env["service"], env["ids"]["USD"], env["db"]
+    day = date(2026, 4, 11)
+    service.save_rate(uid, day - timedelta(days=1), "48.00")
+    if existing:
+        service.save_rate(uid, day, "48.25")
+    dialog = RateDialog(service, next(c for c in service.list_currencies() if c["id"] == uid))
+
+    def history():
+        return (db.fetch_all("SELECT * FROM core.exchange_rates ORDER BY id"),
+                db.fetch_value("SELECT count(*) FROM sec.audit_log WHERE entity='core.exchange_rates'"))
+
+    try:
+        edit = dialog.rate_date
+        edit.setDate(QDate(day))
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/04/2026")
+        assert edit.date_error
+        dialog.rate.setValue(48.50)
+        save = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Save)
+        before = history()
+        save.click()
+        assert history() == before and not env["asked"] and not dialog.result() and not dialog.saved_rate_id
+        assert "31/04/2026" in env["shown"][-1]
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "11/04/2026")
+        save.click()
+        assert dialog.result() and dialog.saved_rate_id
+        assert len(env["asked"]) == int(existing)
+        assert history()[1] == before[1] + 1
+        assert db.fetch_value("SELECT rate FROM core.exchange_rates WHERE currency_id=%s AND rate_date=%s",
+                              [uid, day]) == Decimal("48.50")
+    finally:
+        dialog.deleteLater()
+
+
+@pytest.mark.parametrize("replace", [True, False])
+def test_bug01_recheck_rate_date_after_confirmation(env, monkeypatch, replace):
+    from PySide6.QtTest import QTest
+    from app.ui.dialogs.rate_dialog import RateDialog
+
+    service, uid = env["service"], env["ids"]["USD"]
+    day = date(2026, 4, 11)
+    service.save_rate(uid, day - timedelta(days=1), "48.00")
+    if replace:
+        service.save_rate(uid, day, "48.25")
+    dialog = RateDialog(service, next(c for c in service.list_currencies() if c["id"] == uid))
+    edit = dialog.rate_date
+    edit.setDate(QDate(day))
+    dialog.rate.setValue(48.5 if replace else 75)
+
+    def confirm(*args):
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/04/2026")
+        return True
+
+    monkeypatch.setattr(messages, "ask_yes_no", confirm)
+    try:
+        before = service.list_rates(uid)
+        dialog.save()
+        assert edit.date_error and not dialog.saved_rate_id and service.list_rates(uid) == before
+        assert not dialog.result() and not dialog._context and "31/04/2026" in dialog.hint.text()
+    finally:
+        dialog.deleteLater()

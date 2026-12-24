@@ -77,6 +77,7 @@ def write_csv(path, result):
 
 
 class VatReturnScreen(ReportPrintMixin, StockReportBase):
+    DATE_FILTERS = True
     TARGET = "vat_return"
     TITLE = "إقرار ضريبة القيمة المضافة"
     ICON = "🧾"
@@ -182,6 +183,9 @@ class VatReturnScreen(ReportPrintMixin, StockReportBase):
         self.run()
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self.same_viewer():
             self._clear_result()
             return

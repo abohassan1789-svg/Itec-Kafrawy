@@ -9,13 +9,19 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtCore import QDate, Qt
-from PySide6.QtWidgets import QDateEdit
+from PySide6.QtCore import QDate, Qt, QSignalBlocker, Signal
+from PySide6.QtGui import QKeySequence
+from PySide6.QtWidgets import QApplication, QDateEdit, QToolTip, QWidget
+
+from app.services.errors import BusinessError
+from app.ui.common import messages
 
 _FULL_DATE = re.compile(r"(\d\d)/?(\d\d)/?(\d{4})|(\d\d?)/(\d\d?)/(\d{4})")
 
 
 class DateEdit(QDateEdit):
+    rejectedDate = Signal(str)
+
     def __init__(self, *args) -> None:
         super().__init__(*args)
         self.setLayoutDirection(Qt.LeftToRight)
@@ -23,24 +29,107 @@ class DateEdit(QDateEdit):
         self._section = -1                                # الجزء اللي آخر حرف وقّفنا عنده
         self._moved = False                               # Qt نقل للجزء ده لوحده بعد آخر رقم
 
-    def keyPressEvent(self, event) -> None:  # noqa: ANN001, N802 - Qt
-        char, before = event.text(), self.currentSectionIndex()
-        if before != self._section:                       # اتنقل بالماوس أو من الكود
-            self._typed, self._moved = "", False
-        if char == "/" and self._moved:                   # الـ «/» بعد النقل: من غيرها كانت بتنط جزء كمان
-            self._moved = False
-        else:
-            super().keyPressEvent(event)
-            self._moved = char.isdigit() and self.currentSectionIndex() != before
-        self._section = self.currentSectionIndex()
-        if not (char == "/" or char.isdigit()) or not (self._typed or before == 0):
-            self._typed = ""
+        self._origin = None
+        self._error = ""
+        self.dateChanged.connect(self._accepted)
+
+    def _accepted(self, *_):
+        if self._error:
+            self._error = ""
+            self.lineEdit().setStyleSheet(self._old_style)
+            self.setToolTip(self._old_tip)
+            QToolTip.hideText()
+
+    def setDate(self, date):  # noqa: N802
+        self._typed, self._origin, self._moved = "", None, False
+        corrected = bool(self._error) and date == self.date()
+        self._accepted()
+        super().setDate(date)
+        if corrected:
+            self.dateChanged.emit(date)
+
+    @property
+    def date_error(self):
+        return self._error
+
+    def require_valid(self):
+        if self._error:
+            raise BusinessError(self._error)
+
+    def _finish(self, raw=None):
+        origin, self._origin = self._origin, None
+        self._typed, self._moved = "", False
+        if origin is None:
             return
-        self._typed += char
-        full = _FULL_DATE.fullmatch(self._typed)
-        if full and self.displayFormat() == "dd/MM/yyyy":
-            self._typed = ""
+        full = _FULL_DATE.fullmatch(raw or "")
+        date = self.date()
+        if full:
             day, month, year = (int(part) for part in full.groups() if part)
             date = QDate(year, month, day)
-            if date.isValid() and self.minimumDate() <= date <= self.maximumDate():
-                self.setDate(date)                        # Qt بيقيس اليوم على الشهر القديم فبيرفض 31 من غير رسالة
+        if raw and (not full or not date.isValid() or not self.minimumDate() <= date <= self.maximumDate()):
+            with QSignalBlocker(self):
+                super().setDate(origin)
+                self.setCurrentSection(self.Section.DaySection)
+                self.setSelectedSection(self.Section.DaySection)
+            if not self._error:
+                self._old_style, self._old_tip = self.lineEdit().styleSheet(), self.toolTip()
+            self._error = f"التاريخ {raw} غير صالح. أعد إدخال التاريخ أو اختره من التقويم."
+            self.lineEdit().setStyleSheet(self._old_style + " QLineEdit {color:#b91c1c;background:#fee2e2;}")
+            self.setToolTip(self._error)
+            QToolTip.showText(self.mapToGlobal(self.rect().bottomLeft()), self._error, self)
+            self.rejectedDate.emit(self._error)
+            return
+        if full:
+            rejected = bool(self._error)
+            self._accepted()
+            with QSignalBlocker(self):
+                super().setDate(date)
+            if date != origin or rejected:
+                self.dateChanged.emit(date)
+        elif date != origin:
+            self.dateChanged.emit(date)
+
+    def focusOutEvent(self, event):  # noqa: N802
+        self._finish()
+        super().focusOutEvent(event)
+
+    def keyPressEvent(self, event):  # noqa: N802
+        if self.isReadOnly() or self.displayFormat() != "dd/MM/yyyy":
+            return super().keyPressEvent(event)
+        char, before = event.text(), self.currentSectionIndex()
+        if event.matches(QKeySequence.Paste):
+            raw = QApplication.clipboard().text().strip()
+            if len(raw) >= 6 and all(c.isdigit() or c == "/" for c in raw):
+                if self._origin is None:
+                    self._origin = self.date()
+                self._finish(raw)
+                return
+        if before != self._section:
+            self._finish()
+        if not (char == "/" or char.isdigit()) or not (self._typed or before == 0):
+            self._finish()
+            return super().keyPressEvent(event)
+        if not self._typed:
+            self._origin = self.date()
+        # Qt can clamp individual sections before the complete date is known.
+        # Do not run report/filter slots with any of those intermediate dates.
+        with QSignalBlocker(self):
+            if char == "/" and self._moved:
+                self._moved = False
+            else:
+                super().keyPressEvent(event)
+                self._moved = char.isdigit() and self.currentSectionIndex() != before
+        self._section = self.currentSectionIndex()
+        self._typed += char
+        if _FULL_DATE.fullmatch(self._typed):
+            self._finish(self._typed)
+
+
+def valid_input_dates(parent: QWidget) -> bool:
+    """Check active dates in this form, excluding child dialogs and disabled optional filters."""
+    for edit in parent.findChildren(DateEdit):
+        if edit.date_error and edit.isEnabled() and edit.window() is parent.window():
+            messages.warn(parent, "راجع التاريخ", edit.date_error)
+            edit.setFocus()
+            return False
+    return True

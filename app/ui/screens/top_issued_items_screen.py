@@ -27,6 +27,7 @@ def write_excel(path, result, columns):
 
 
 class TopIssuedItemsScreen(StockPrintMixin, RankedStockReportBase):
+    DATE_FILTERS = True
     render_pdf = staticmethod(top_issued_items_pdf)
     TARGET = "top_issued_items"
     TITLE = "أعلى الأصناف صرفاً"
@@ -72,6 +73,9 @@ class TopIssuedItemsScreen(StockPrintMixin, RankedStockReportBase):
         return str(value)
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self._ready:
             return
         scope = self.filters()

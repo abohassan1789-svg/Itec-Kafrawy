@@ -57,6 +57,7 @@ class MovementHeader(QHeaderView):
 
 
 class WarehouseReportScreen(StockPrintMixin, StockReportBase):
+    DATE_FILTERS = True
     MODULE = "rep"
     TARGET = "warehouse_report"
     TITLE = "تقرير المخزن"
@@ -80,6 +81,9 @@ class WarehouseReportScreen(StockPrintMixin, StockReportBase):
         self.table.cellDoubleClicked.connect(self._double_click)
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self.same_viewer():
             self._clear_result()
             return

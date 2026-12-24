@@ -554,3 +554,29 @@ def test_sec01_sales_report_redacts_and_invalidates_cost_preview(env):
         other.close()
         screen.close()
         screen.deleteLater()
+
+
+def test_bug01_invalid_trade_filter_cannot_refresh_or_export(env, monkeypatch):
+    from PySide6.QtTest import QTest
+    from unittest.mock import Mock
+
+    screen = make_screen(env)
+    try:
+        set_year(screen)
+        query = Mock(wraps=screen.service.report)
+        monkeypatch.setattr(screen.service, "report", query)
+        edit = screen.from_edit
+        previous = edit.date()
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/04/2026")
+        screen.run()
+        screen.refresh_list()
+        assert not query.called and screen.result is None
+        screen.preview_report()
+        screen.export_excel()
+        assert not query.called and screen.result is None and not screen.table.rows
+        assert not screen.export_button.isEnabled() and not screen.print_button.isEnabled()
+        edit.setDate(previous)
+        assert screen.result and query.called and screen.export_button.isEnabled()
+    finally:
+        screen.deleteLater()

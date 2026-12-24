@@ -53,6 +53,7 @@ def fill_table(table, rows):
 
 
 class StockTransferReportScreen(StockPrintMixin, StockReportBase):
+    DATE_FILTERS = True
     TARGET = "stock_transfer_report"
     TITLE = "حركة التحويلات بين المخازن"
     ICON = "⇄"
@@ -152,6 +153,9 @@ class StockTransferReportScreen(StockPrintMixin, StockReportBase):
         self.export_button.setEnabled(False)
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if self._ready:
             self._load(1)
 

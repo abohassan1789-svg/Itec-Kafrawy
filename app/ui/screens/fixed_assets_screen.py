@@ -1213,6 +1213,8 @@ class FixedAssetsScreen(BaseScreen):
         return True
 
     def post_asset(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         if self.mode in EDITING:

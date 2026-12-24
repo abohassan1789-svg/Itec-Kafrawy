@@ -1110,6 +1110,8 @@ class StockCountsScreen(BaseScreen):
         return text + "\n\nتكمّل؟"
 
     def post_count(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         if self.mode in EDITING:

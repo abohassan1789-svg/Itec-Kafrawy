@@ -34,6 +34,7 @@ CARDS = (("opening", "رصيد أول المدة", "#1E3A5F", "#1E3A5F", "#FFFFF
 
 
 class CashFlowScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
+    DATE_FILTERS = True
     MODULE = "rep"
     TARGET = "cash_flow"
     TITLE = "قائمة التدفقات النقدية"
@@ -247,7 +248,7 @@ class CashFlowScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         self.result = None
         self._applied = self.filters()

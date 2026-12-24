@@ -74,6 +74,7 @@ def write_excel(path, result, columns):
 
 
 class DebtAgingScreen(PrintableReport):
+    DATE_FILTERS = True
     render_pdf = staticmethod(debt_aging_pdf)
     TARGET = "debt_aging"
     TITLE = "أعمار الديون"
@@ -200,6 +201,9 @@ class DebtAgingScreen(PrintableReport):
                     keyword=self.query.text(), band=next(k for k, b in self.buttons.items() if b.isChecked()))
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self._ready:
             return
         self.timer.stop()

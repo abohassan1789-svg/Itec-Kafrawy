@@ -74,6 +74,7 @@ CARDS = (("ns", "صافي المبيعات", "#2563EB", "#111827", "#FFFFFF"),
 
 
 class IncomeStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
+    DATE_FILTERS = True
     MODULE = "rep"
     TARGET = "income_statement"
     TITLE = "قائمة الدخل"
@@ -412,7 +413,7 @@ class IncomeStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         if self._requery or self.result is None:
             self._requery = False

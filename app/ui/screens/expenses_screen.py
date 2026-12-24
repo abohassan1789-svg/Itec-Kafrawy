@@ -64,7 +64,7 @@ from app.services.expense_service import PAGE_SIZE, ExpenseService, expense_labe
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable, default_format
-from app.ui.common.date_edit import DateEdit
+from app.ui.common.date_edit import DateEdit, valid_input_dates
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
 from app.ui.screens.vouchers_screen import (
@@ -1130,6 +1130,8 @@ class ExpensesScreen(BaseScreen):
         return True
 
     def post_expense(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         if self.mode in EDITING:
@@ -1309,6 +1311,7 @@ class ExpensesScreen(BaseScreen):
             self._clear_side()
 
     def collect(self) -> dict:
+        self.date_edit.require_valid()
         return self._data()
 
     def save_record(self, payload: dict, record_id: Any) -> Any:
@@ -1430,6 +1433,8 @@ class ExpenseSearchDialog(QDialog):
     def _args(self) -> tuple:
         if self.all_dates.isChecked():
             return None, None, self.status.currentData(), self.keyword.text().strip()
+        self.date_from.require_valid()
+        self.date_to.require_valid()
         return (_pydate(self.date_from.date()), _pydate(self.date_to.date()), self.status.currentData(),
                 self.keyword.text().strip())
 
@@ -1459,6 +1464,8 @@ class ExpenseSearchDialog(QDialog):
         self.choose_button.setEnabled(self.table.current_id() is not None and bool(self.table.selectedItems()))
 
     def _choose(self) -> None:
+        if not valid_input_dates(self):
+            return
         if not self.table.selectedItems():
             return
         record_id = self.table.current_id()

@@ -65,7 +65,7 @@ from app.services.errors import BusinessError, ConcurrentEditError
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, RIGHT, BaseScreen
 from app.ui.common.data_table import default_format
-from app.ui.common.date_edit import DateEdit
+from app.ui.common.date_edit import DateEdit, valid_input_dates
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, ltr, money
@@ -174,6 +174,7 @@ class StepDialog(QDialog):
         start = max(dt.date.today(), rec.get("status_date") or rec.get("cheque_date") or dt.date.today())
         self.date_edit = _date_edit(start)
         self.date_edit.dateChanged.connect(self._refresh)
+        self.date_edit.rejectedDate.connect(self._refresh)
         form.addRow("التاريخ *", self.date_edit)
         self.needs_bank = event == "deposit" or (complete and rec.get("status") in ("portfolio", "bounced"))
         self.bank_edit = LookupEdit("اختار الحساب البنكي… *")
@@ -214,13 +215,24 @@ class StepDialog(QDialog):
         layout.addWidget(buttons)
         self._refresh()
 
+    def done(self, result: int) -> None:
+        if result == QDialog.Accepted and not valid_input_dates(self):
+            return
+        super().done(result)
+
     def values(self) -> dict[str, Any]:
+        self.date_edit.require_valid()
         return {"event_date": _pydate(self.date_edit.date()),
                 "bank_account_id": self.bank_edit.currentData() if self.needs_bank else None,
                 "supplier_id": self.supplier_edit.currentData() if self.step == "endorse" else None,
                 "fees": self.fees_edit.text() or "0", "note": self.note_edit.text()}
 
     def _refresh(self, *_args: Any) -> None:
+        if self.date_edit.date_error:
+            self.hint.setText(self.date_edit.date_error)
+            self.hint.setStyleSheet(f"color:{BAD}; font-weight:900;")
+            _fill_entry(self.entry, [])
+            return
         v = self.values()
         rows: list[dict[str, Any]] = []
         try:
@@ -901,6 +913,8 @@ class ChequesScreen(BaseScreen):
         return messages.ask_yes_no(self, "⚠️ تنبيه", "\n".join(warnings) + "\n\nتكمّل؟")
 
     def post_cheque(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         start = self.kind.start_label
@@ -945,7 +959,9 @@ class ChequesScreen(BaseScreen):
         """نافذة الخطوة ← القيم (أو ``None`` لو اتلغت) — نقطة منفصلة عشان الاختبارات."""
         self._load_choices()
         dialog = StepDialog(self, event, title, complete=complete)
-        return dialog.values() if dialog.exec() == QDialog.Accepted else None
+        if dialog.exec() != QDialog.Accepted or not valid_input_dates(dialog):
+            return None
+        return dialog.values()
 
     def run_step(self, event: str, title: str) -> None:
         """زرار خطوة (رجع من البنك · تظهير · رد · إلغاء) أو تشيك بوكس «تم الإيداع»."""

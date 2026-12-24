@@ -79,6 +79,7 @@ class DistributionDelegate(QStyledItemDelegate):
 
 
 class ItemWarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
+    DATE_FILTERS = True
     TARGET = "item_warehouse_balances"
     TITLE = "أرصدة الأصناف في كل المخازن"
     ICON = "📊"
@@ -131,6 +132,9 @@ class ItemWarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
         self.export_button.setEnabled(False)
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self.same_viewer():
             self._clear_result()
             return

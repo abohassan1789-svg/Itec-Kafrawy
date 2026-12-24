@@ -93,6 +93,7 @@ def write_csv(path, result, columns):
 
 
 class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
+    DATE_FILTERS = True
     TARGET = "project_profitability"
     TITLE = "تكلفة وربحية أمر التوريد"
     ICON = "📈"
@@ -249,6 +250,9 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
                     sort=self.sort_combo.currentData())
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self._ready:
             return
         self.timer.stop()

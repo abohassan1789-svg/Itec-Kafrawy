@@ -50,6 +50,7 @@ def write_excel(path, result, columns):
 
 
 class StockValuationScreen(StockPrintMixin, ValuationReportBase):
+    DATE_FILTERS = True
     render_pdf = staticmethod(stock_valuation_pdf)
     SUMMARY = SUMMARY
     CHECKS = CHECKS
@@ -99,6 +100,9 @@ class StockValuationScreen(StockPrintMixin, ValuationReportBase):
         self.run()
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self.same_viewer():
             self._clear_result()
             return

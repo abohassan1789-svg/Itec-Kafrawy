@@ -72,6 +72,7 @@ def ltr(text: Any) -> str:
 
 
 class TrialBalanceScreen(BaseScreen):
+    DATE_FILTERS = True
     MODULE = "acc"
     TARGET = "trial_balance"
     TITLE = "ميزان المراجعة"
@@ -280,7 +281,7 @@ class TrialBalanceScreen(BaseScreen):
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         if self.result is None:
             self.result = self.service.trial_balance(**self.filters())
@@ -449,7 +450,7 @@ class TrialBalanceScreen(BaseScreen):
         res = self.result
         title = f"ميزان المراجعة {res['date_from']:%d-%m-%Y} إلى {res['date_to']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path or owner != self.export_owner() or not self.can("export"):
+        if not path or self.result is not res or owner != self.export_owner() or not self.can("export"):
             return
         columns = [(k, t.replace("\n", " ")) for k, t in self.COLUMNS]
         try:

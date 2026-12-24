@@ -65,6 +65,7 @@ class BalanceHeader(QHeaderView):
 
 
 class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
+    DATE_FILTERS = True
     TARGET = "warehouse_balances"
     TITLE = "أرصدة مخزن"
     ICON = "🏬"
@@ -126,6 +127,9 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
         self._apply_columns()
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self.same_viewer():
             self._clear_result()
             return

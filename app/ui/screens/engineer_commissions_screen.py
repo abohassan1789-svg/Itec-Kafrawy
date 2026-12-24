@@ -432,6 +432,8 @@ class EngineerCommissionsScreen(EngineerDocumentScreen):
                           "", "تكمّل؟"])
 
     def post_document(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         editing = self.mode in EDITING
