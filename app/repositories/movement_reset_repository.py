@@ -36,6 +36,15 @@ _LOCAL = {
 }
 
 
+# مستندات الأكسس اللي ترحيلها اتلغى من البرنامج بعد النقل ← تعديلها هيضيع.
+_FROM_ACCESS = {
+    "sales.sales_invoices": "access_id", "sales.sales_returns": "access_id", "purch.purchase_invoices": "access_id",
+    "purch.purchase_returns": "access_id", "cash.customer_receipts": "access_ref", "cash.supplier_payments": "access_ref",
+    "cash.cheques": "access_ref", "exp.expenses": "access_ref", "inv.stock_transfers": "access_ref",
+    "inv.stock_counts": "access_ref",
+}
+
+
 class MovementResetRepository:
     @staticmethod
     def tables(ex: Executor) -> set[str]:
@@ -49,6 +58,10 @@ class MovementResetRepository:
     @staticmethod
     def local_documents(ex: Executor) -> dict[str, int]:
         found = {name: int(ex.fetch_value(f"SELECT count(*) FROM {source}")) for name, source in _LOCAL.items()}
+        found["مستندات من الأكسس اتعدّلت من البرنامج"] = sum(int(ex.fetch_value(
+            f"SELECT count(*) FROM {table} h WHERE h.{column} IS NOT NULL AND EXISTS (SELECT 1 FROM sec.audit_log a "
+            "WHERE a.entity = %s AND a.entity_id = h.id::text AND a.action = 'unpost')", [table]))
+            for table, column in _FROM_ACCESS.items())
         return {name: n for name, n in found.items() if n}
 
     @staticmethod

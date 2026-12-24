@@ -10,3 +10,4 @@ openpyxl>=3.1
 pytest>=8.2
 pytest-xdist>=3.6     # الاختبارات بالتوازي (pytest.ini)
 pyodbc>=5.0            # نقل بيانات الأكسس بس (app/tools/import_access_items.py)
+pywin32>=306           # مطابقة رصيد الأكسس بس (app/tools/compare_access_stock.py)

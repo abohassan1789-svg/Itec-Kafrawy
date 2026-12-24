@@ -17,6 +17,7 @@ from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USER
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.movement_reset_service import KEEP, WIPE, MovementResetService
 from app.services.permissions_sync_service import PermissionsSyncService
+from app.services.sales_invoice_service import SalesInvoiceService
 from app.services.year_closing_service import YearClosingService
 from app.tools import reset_movements
 
@@ -85,6 +86,15 @@ def test_reset_wipes_documents_and_keeps_master_data(db):
     assert db.fetch_value("SELECT count(*) FROM core.fiscal_years WHERE status = 'open'") == 2
     AccessDocsImport(db).run(DOCS)                                                       # النقل بعد المسح من رقم 1
     assert db.fetch_value("SELECT invoice_no FROM sales.sales_invoices") == "INV-2025-00001"
+
+
+def test_imported_document_edited_in_the_program_is_shown(db):
+    AccessDocsImport(db).run({"sales": [{**DOCS["sales"][0], "id": 2, "inv_date": day(2026, 1, 5)}]})
+    invoice = db.fetch_value("SELECT id FROM sales.sales_invoices WHERE access_id = 2")
+    service = SalesInvoiceService(db)
+    service.unpost(invoice)
+    service.post(invoice)
+    assert MovementResetService(db).preview()["local"] == {"مستندات من الأكسس اتعدّلت من البرنامج": 1}
 
 
 def test_broken_link_rolls_everything_back(db, monkeypatch):

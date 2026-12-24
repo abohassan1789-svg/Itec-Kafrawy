@@ -139,11 +139,14 @@ class AccessStockImport:
         for r in rows:
             aid = as_int(r.get("item")) or 0
             item = items.get(aid)
-            if item is None:
-                report.deleted_items.add(aid)
-                continue
             price, qty = exact(r.get("cost"), Q6), exact(r.get("qty"), Q4)
             kind = kind_of(r.get("kind")) or "invoice"
+            if item is None:
+                report.deleted_items.add(aid)
+                if ref != "Gard2":                       # رصيد الأكسس بيعدّ فروق 3hoda حتى لو الصنف اتمسح
+                    traces.append(StockTrace(ref, int(r["id"]), aid, (kind_of(r.get("kind")), price, qty),
+                                             (kind, price, Decimal(0)), "deleted"))
+                continue
             if price > 0:
                 cost, how = matcher.match(item, kind, price, max(-qty, Decimal(0)))
             else:

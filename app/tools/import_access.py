@@ -17,6 +17,9 @@
     cheques  الشيكات / التحويلات غير المدفوعة ← شاشة الشيكات (في الحافظة / مصدرة)
     stock    تسويات الجرد (Gard2 بتاريخ 2026-03-24 + فروق 3hoda بتواريخها)
     cashfix  قيد تصحيح للفواتير النقدي اللي إجمالي رأسها في الأكسس ≠ أصنافها (زي كشف الأكسس والخزينة)
+    costdiff قيد «فروق التكلفة» اللي ظهرت من ترتيب النقل (لكل مستند بتاريخه)
+    close    إقفال السنين اللي خلصت بالترتيب (2024 ثم 2025)
+    all      المراحل من docs لـ close ورا بعض (على قاعدة اتمسحت حركاتها بـ reset_movements)
 
 ``--db`` = قاعدة تانية بنفس بيانات الاتصال (تجربة على نسخة قبل DBITEC).
 
@@ -39,11 +42,13 @@ from app.services.access_import_cheques import AccessChequesImport, read_access_
 from app.services.access_import_docs import AccessDocsImport, read_access_docs
 from app.services.access_import_expenses import AccessExpensesImport, read_access_expenses
 from app.services.access_import_stock import AccessStockImport, read_access_stock
+from app.services.access_import_finish import AccessImportFinish
 from app.services.access_import_service import AccessImportService, read_access_master
 from app.repositories.security_repository import AuthorizationReader
 from app.services.permission_service import PermissionService
 
-STAGES = ("master", "docs", "cash", "expenses", "cheques", "cashfix", "stock")
+ALL = ("docs", "cash", "expenses", "cheques", "stock", "cashfix", "costdiff", "close")
+STAGES = ("master", *ALL, "all")
 
 
 def start_admin_session(db: Database) -> None:
@@ -76,37 +81,51 @@ def main(argv: list[str]) -> int:
         print("سكريبتات القاعدة اللي اتنفذت:", ", ".join(getattr(m, "name", str(m)) for m in applied))
     start_admin_session(db)
     try:
-        if stage == "master":
-            data = read_access_master(path)
-            print(f"في الأكسس: {len(data['customers'])} عميل · {len(data['suppliers'])} مورد · "
-                  f"{len(data['employees'])} موظف · {len(data['banks'])} بنك · {len(data['projects'])} أمر توريد")
-            report = AccessImportService(db).import_master(data)
-        elif stage == "docs":
-            data = read_access_docs(path)
-            print("في الأكسس: " + " · ".join(f"{k} {len(v)}" for k, v in data.items()))
-            report = AccessDocsImport(db, progress=lambda m: print("  …", m, flush=True)).run(data)
-        elif stage == "cash":
-            data = read_access_cash(path)
-            print("في الأكسس: " + " · ".join(f"{k} {len(v)}" for k, v in data.items()))
-            report = AccessCashImport(db, progress=lambda m: print("  …", m, flush=True)).run(data)
-        elif stage == "expenses":
-            data = read_access_expenses(path)
-            print("في الأكسس: " + " · ".join(f"{k} {len(v)}" for k, v in data.items()))
-            report = AccessExpensesImport(db).run(data)
-        elif stage == "stock":
-            stock = AccessStockImport(db).run(read_access_stock(path))
-            for line in stock.lines_text():
-                print("•", line)
-            return 0
-        elif stage == "cashfix":
-            report = AccessCashFix(db).run(read_access_cash_heads(path))
-        elif stage == "cheques":
-            report = AccessChequesImport(db).run(read_access_cheques(path))
-        for line in report.lines():
-            print("•", line)
+        for step in ALL if stage == "all" else (stage,):
+            print(f"\n== {step}")
+            _run(db, step, path)
     finally:
         SESSION.clear()
     return 0
+
+
+def _run(db: Database, stage: str, path: str) -> None:
+    if stage == "master":
+        data = read_access_master(path)
+        print(f"في الأكسس: {len(data['customers'])} عميل · {len(data['suppliers'])} مورد · "
+              f"{len(data['employees'])} موظف · {len(data['banks'])} بنك · {len(data['projects'])} أمر توريد")
+        report = AccessImportService(db).import_master(data)
+    elif stage == "docs":
+        data = read_access_docs(path)
+        print("في الأكسس: " + " · ".join(f"{k} {len(v)}" for k, v in data.items()))
+        report = AccessDocsImport(db, progress=lambda m: print("  …", m, flush=True)).run(data)
+    elif stage == "cash":
+        data = read_access_cash(path)
+        print("في الأكسس: " + " · ".join(f"{k} {len(v)}" for k, v in data.items()))
+        report = AccessCashImport(db, progress=lambda m: print("  …", m, flush=True)).run(data)
+    elif stage == "expenses":
+        data = read_access_expenses(path)
+        print("في الأكسس: " + " · ".join(f"{k} {len(v)}" for k, v in data.items()))
+        report = AccessExpensesImport(db).run(data)
+    elif stage == "stock":
+        stock = AccessStockImport(db).run(read_access_stock(path))
+        for line in stock.lines_text():
+            print("•", line)
+        return
+    elif stage == "costdiff":
+        made = AccessImportFinish(db).book_cost_differences()
+        print(f"• فروق تكلفة اتقيّدت: {len(made)} مستند (صافي {sum(m['amount'] for m in made):,.2f})")
+        return
+    elif stage == "close":
+        for c in AccessImportFinish(db).close_years():
+            print(f"• {c['year_code']}: {c['closing_no']} · صافي الربح {c['net_profit']:,.2f}")
+        return
+    elif stage == "cashfix":
+        report = AccessCashFix(db).run(read_access_cash_heads(path))
+    elif stage == "cheques":
+        report = AccessChequesImport(db).run(read_access_cheques(path))
+    for line in report.lines():
+        print("•", line)
 
 
 if __name__ == "__main__":
