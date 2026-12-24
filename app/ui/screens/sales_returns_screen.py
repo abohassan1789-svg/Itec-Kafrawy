@@ -7,21 +7,23 @@
 ┌ 📅 بيانات المرتجع  [الأساسية][الدفع والعملة][إضافية] ─────────────────────────────────────────────┐
 │  رقم المرتجع · التاريخ · أمر التوريد 🔍 · العميل 🔍 · رقم مرجع العميل · النوع · المخزن · السبب ⚙   │
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
-┌ ◔ الإجماليات (340) ┐ ┌ ☰ تفاصيل المرتجع ───────────────────────────────────────────────────────┐
-│ قبل الضريبة · ض.ق.م │ │ رقم الصنف │ اسم الصنف │ المخزن │ الوحدة │ الكمية │ السعر │ الفاتورة │ … │ الإجمالي│
+┌ ◔ الإجماليات (320) ┐ ┌ ☰ تفاصيل المرتجع ───────────────────────────────────────────────────────┐
+│ قبل الضريبة · ض.ق.م │ │ اسم الصنف │ نوع البضاعة │ سعر التكلفة │ الكمية │ السعر │ الفاتورة │ … │ الإجمالي│
 │ ■ الإجمالي          │ │                                                                           │
-│ رصيد العميل قبل←بعد │ │ إجمالي المرتجع قبل الضريبة                                      0.00     │
 └────────────────────┘ └──────────────────────────────────────────────────────────────────────────┘
-┌ 🏷 إضافة صنف: [من فاتورة ▾][الصنف من الفاتورة ▾ / الصنف 🔍][المخزن][الوحدة][الكمية][السعر][الضريبة]
-│   [＋ إضافة للمرتجع][تفريغ][🗑 حذف الصنف][⤺ إرجاع كل الفاتورة]                                     │
-│ اتباع · رجع قبل كده · فاضل · المتاح في المخزن · سعر الفاتورة                                        │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ 🏷 إضافة صنف          [📋 فواتير المبيعات][⤺ إرجاع كل الفاتورة] ┐ ┌ 💰 أسعار التكلفة ──────────────┐
+│ [من فاتورة ▾][الصنف من الفاتورة ▾ / الصنف 🔍][المخزن][الوحدة]   │ │ [100.00 بلا رصيد] [115.00 الرصيد 5] │
+│ [نوع البضاعة][سعر التكلفة][الرصيد][السعر][الكمية][الضريبة]       │ │                                  │
+│ المتبقي للإرجاع · يصبح الرصيد      [＋ إضافة][تفريغ][حذف]        │ │                                  │
+└───────────────────────────────────────────────────────────────┘ └──────────────────────────────────┘
 ```
-* «من فاتورة» = فواتير العميل المرحّلة (بنفس النوع والعملة) — أو «من غير فاتورة» (الصنف من كل الأصناف بآخر سعر
+* «من فاتورة» = فواتير العميل المرحّلة (بنفس النوع والعملة) — أو «بدون فاتورة» (الصنف من كل الأصناف بآخر سعر
   للعميل أو سعر البيع). المرتجع الواحد ممكن يبقى من أكتر من فاتورة · «📋 فواتير المبيعات» = الواجهة المنبثقة.
-* السعر بيتملى بسعر الفاتورة (بعد الخصومات — قبل الضريبة) ويتغيّر · البضاعة بترجع المخزن **بتكلفة البيع الأصلية**
-  (والحر بالمتوسط).
-* الضغط على سطر بينزّله تحت ويبقى «تحديث السطر» · المراجعة بتتحسب وانت بتكتب و«ترحيل» بيوقف لو فيه ✖.
+* **نوع البضاعة وسعر التكلفة** (المرحلة 8 — ``CostEntryMixin`` ونفس لوحة شاشة البيع): المربوط بفاتورة بنوع وسعر سطرها
+  ومايتغيّرش (اللوحة سعر واحد مقفول) · الحر بيتختار من كل أسعار الصنف ومنها اللي رصيده صفر، والبضاعة داخلة فمفيش منع
+  برصيد. الرصيد في اللوحة = رصيد المخزن + باقي سطور المرتجع نفسه.
+* السعر بيتملى بسعر الفاتورة (بعد الخصومات — قبل الضريبة) ويتغيّر.
+* الضغط على سطر بينزّله تحت ويبقى «تحديث السطر» (الجدول نفسه للقراية) · المراجعة بتتحسب وانت بتكتب و«ترحيل» بيوقف لو فيه ✖.
 * «⚙» جنب «سبب المرتجع» = نافذة الأسباب (إضافة · تعديل · إيقاف · مسح).
 """
 
@@ -66,17 +68,17 @@ from app.services.return_print_service import SalesReturnPrintService
 from app.ui.common.date_edit import valid_input_dates
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.services.errors import BusinessError, ConcurrentEditError
-from app.services.sales_return_service import PAGE_SIZE, SalesReturnService, fmt_rate, return_label
-from app.services.stock_ledger_service import fmt_qty
+from app.services.sales_return_service import PAGE_SIZE, SHOW_COST, SalesReturnService, fmt_rate, return_label
+from app.services.stock_ledger_service import KINDS, fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
+from app.ui.common.cost_entry import CostEntryMixin, cost_qss
 from app.ui.common.data_table import DataTable
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit, drop_other_order, fill_order_customer, order_edit, order_settled
 from app.ui.screens.purchase_invoices_screen import (
+    MARK_COLORS,
     QSS as INVOICE_QSS,
-)
-from app.ui.screens.purchase_invoices_screen import (
     _cell,
     _date_edit,
     _dec,
@@ -87,17 +89,34 @@ from app.ui.screens.purchase_invoices_screen import (
     num,
 )
 
-QSS = INVOICE_QSS.replace("purchaseInvoiceScreen", "salesReturnScreen")
+QSS = cost_qss(INVOICE_QSS.replace("purchaseInvoiceScreen", "salesReturnScreen"))
 STATUS_STYLE = {"draft": ("مسودة", "#FEF3C7", "#92400E"), "posted": ("مرحّل ✔", "#E7F6EE", "#087443"),
                 "new": ("جديد", "#EFF6FF", "#1D4ED8")}
-(C_CODE, C_NAME, C_WH, C_UNIT, C_QTY, C_PRICE, C_SRC, C_PRE, C_TAXR, C_VAT, C_TOTAL) = range(11)
-HEADERS = ["رقم الصنف", "اسم الصنف", "المخزن", "الوحدة", "الكمية المرتجعة", "السعر", "الفاتورة الأصلية",
-           "إجمالي قبل الضريبة", "نسبة الضريبة", "قيمة الضريبة", "إجمالي شامل الضريبة"]
-MARK_COLORS = {"no": "#B91C1C", "warn": "#B45309"}
+(C_CODE, C_NAME, C_WH, C_KIND, C_COST, C_UNIT, C_QTY, C_PRICE, C_SRC, C_PRE, C_TAXR, C_VAT, C_TOTAL) = range(13)
+# نفس عناوين فاتورة البيع القصيرة عشان «اسم الصنف» ياخد عرض في 1366×768.
+HEADERS = ["رقم الصنف", "اسم الصنف", "المخزن", "نوع البضاعة", "سعر التكلفة", "الوحدة", "الكمية", "السعر",
+           "الفاتورة الأصلية", "قبل الضريبة", "ض %", "الضريبة", "الإجمالي"]
 FREE = "__free__"
 
 
-class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
+def _source_line(src: dict[str, Any], statement: bool) -> dict[str, Any]:
+    """سطر مرتجع من سطر الفاتورة بوحدته ومخزنه وسعره — ونوع بضاعته وسعر تكلفته (من غير الكمية)."""
+    return {"source_line_id": int(src["id"]), "item_id": int(src["item_id"]), "unit_id": int(src["unit_id"]),
+            "warehouse_id": src["warehouse_id"], "unit_price": Decimal(src["source_price"]),
+            "tax_code_id": None if statement else src["tax_code_id"], "invoice_no": src["invoice_no"],
+            "invoice_id": int(src["invoice_id"]), "customer_id": src["customer_id"], "stock_kind": src["stock_kind"],
+            "unit_cost": src.get("source_cost")}
+
+
+class SalesReturnsScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
+    COST_KEY = "unit_cost"
+    GOODS_IN = True
+    NAME_COLUMN, COST_COLUMN = C_NAME, C_COST
+    PICK_ITEM_TEXT = "اختر الفاتورة ثم الصنف، أو «بدون فاتورة» لأي صنف"
+    PICK_ITEM_NOTE = "اختر الصنف لتظهر أسعار تكلفته."
+    NO_COSTS_NOTE = "لا يوجد سعر تكلفة سابق لهذا الصنف — سجّل شراءه أو رصيده الافتتاحي أولًا."
+    NO_COSTS_HINT = ""
+
     PRINT_TARGET = "sales_returns"
     PRINT_SERVICE = SalesReturnPrintService
     PRINT_RENDER = staticmethod(sales_return_pdf)
@@ -118,6 +137,9 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self._filling = False
         self._review: dict[str, Any] | None = None
         self._src_lines: dict[int, dict] = {}            # سطور الفاتورة المختارة في «إضافة صنف» (id ← السطر)
+        self._was_free: bool | None = None               # «بدون فاتورة» كانت مختارة قبل آخر تغيير
+        self._price_info: tuple[Any, dict] = (None, {})  # آخر سعر وسعر البيع للصنف الحر
+        self._init_costs()
         self._timer = QTimer()
         self._timer.setSingleShot(True)
         self._timer.setInterval(300)
@@ -162,7 +184,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         align_form_right(form_box)
         root.addWidget(form_box)
         root.addLayout(self._build_details_row(), 1)
-        root.addWidget(self._build_add_card())
+        root.addLayout(self._build_add_row())
         hidden = self._build_list_box()
         hidden.setParent(self)
         hidden.hide()
@@ -197,7 +219,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         top.addWidget(self.print_button)
         top.addStretch(1)
         left.addLayout(top)
-        sub = QLabel("رجوع بضاعة من العميل — بترجع المخزن بتكلفة البيع الأصلية والقيد بيتعمل لوحده")
+        sub = QLabel("رجوع بضاعة من العميل — تعود إلى المخزن بسعر تكلفتها، ويُنشأ القيد تلقائيًا")
         sub.setObjectName("subtitleLabel")
         left.addWidget(sub)
         row.addLayout(left, 1)
@@ -235,11 +257,11 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self.edit_button = self._tb("✎ تعديل", "blue", self.edit_record)
         self.refresh_button = self._tb("⟳ تحديث", "blue", self.refresh_screen)
         self.post_button = self._tb("✔✔ ترحيل", "blue", self.post_return,
-                                    "البضاعة ترجع المخزن والقيد يتعمل (وانت بتعدّل = حفظ + ترحيل)")
+                                    "تعود البضاعة إلى المخزن ويُنشأ القيد (أثناء التعديل = حفظ + ترحيل)")
         self.unpost_button = self._tb("↩ إلغاء الترحيل", "blue", self.unpost_return)
         self.delete_button = self._tb("🗑 حذف", "red", self.delete)
         self.cancel_button = self._tb("✕ إلغاء", "white", self.cancel)
-        self.export_button = self._tb("⇩ تصدير", "gray", self.export_excel, "أصناف المرتجع المفتوح لإكسل")
+        self.export_button = self._tb("⇩ تصدير", "gray", self.export_excel, "أصناف المرتجع المفتوح إلى إكسل")
         self.exit_button = self._tb("⇥ خروج", "gray", self.close)
         shown = [(self.find_button, True), (self.new_button, self.has_action("create")),
                  (self.save_button, self.has_action("save")), (self.edit_button, self.has_action("edit")),
@@ -257,7 +279,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self.show_wh = QCheckBox("المخزن")
         self.show_unit = QCheckBox("الوحدة")
         for box in (self.show_wh, self.show_unit):
-            box.setChecked(True)
+            box.setToolTip(f"إظهار عمود {box.text()} في الجدول")
             box.toggled.connect(self._apply_columns)
             layout.addWidget(box)
         layout.addStretch(1)
@@ -317,7 +339,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
 
         self.number_edit = QLineEdit()
         self.number_edit.setReadOnly(True)
-        self.number_edit.setToolTip("الرقم الرسمي (SRT-2026-0001) بيتاخد مع أول ترحيل — والمسودة ليها رقم مؤقت")
+        self.number_edit.setToolTip("الرقم الرسمي (SRT-2026-0001) يصدر مع أول ترحيل — وللمسودة رقم مؤقت")
         self.date_edit = _date_edit()
         self.date_edit.dateChanged.connect(self._on_date)
         self.customer_edit = PartyEdit("اكتب كود أو اسم العميل… ثم Enter", self.service.customers,
@@ -337,8 +359,8 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self.kind_combo.addItem("بيان", "statement")
         self.kind_combo.currentIndexChanged.connect(self._on_kind)
         self.wh_combo = QComboBox()
-        self.wh_combo.setToolTip("المخزن للأصناف اللي من غير فاتورة (المربوط بفاتورة بيبدأ بمخزن سطرها)")
-        self.wh_combo.currentIndexChanged.connect(self._changed)
+        self.wh_combo.setToolTip("مخزن الأصناف التي بدون فاتورة (المرتبط بفاتورة يبدأ بمخزن سطرها)")
+        self.wh_combo.currentIndexChanged.connect(self._on_header_wh)
         self.reason_combo = QComboBox()
         self.reason_combo.currentIndexChanged.connect(self._changed)
         self.reason_button = self._small_button("⚙", self.manage_reasons, "أسباب المرتجع (إضافة · تعديل · إيقاف)")
@@ -349,19 +371,19 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
                             self._field("المخزن الافتراضي", self.wh_combo),
                             self._field("سبب المرتجع", self.reason_combo, self.reason_button)])
         self.pay_combo = QComboBox()
-        self.pay_combo.addItem("آجل (رصيد العميل بيقل)", "credit")
-        self.pay_combo.addItem("نقدي (رجّعنا الفلوس للعميل)", "cash")
+        self.pay_combo.addItem("آجل (يقل رصيد العميل)", "credit")
+        self.pay_combo.addItem("نقدي (رُدّ المبلغ إلى العميل)", "cash")
         self.pay_combo.currentIndexChanged.connect(self._on_pay)
         self.source_combo = QComboBox()
-        self.source_combo.setToolTip("«نقدي» = قيد صرف لوحده في الخزنة / البنك بيترحّل مع المرتجع")
+        self.source_combo.setToolTip("«نقدي» = قيد صرف مستقل من الخزينة أو البنك يُرحَّل مع المرتجع")
         self.source_combo.currentIndexChanged.connect(self._changed)
-        self.source_box = self._field("الفلوس طلعت من", self.source_combo)
+        self.source_box = self._field("صُرف المبلغ من", self.source_combo)
         self.currency_combo = QComboBox()
-        self.currency_combo.setToolTip("عملة المرتجع — الأصناف المربوطة بفاتورة بتاخد سعر صرف فاتورتها")
+        self.currency_combo.setToolTip("عملة المرتجع — الأصناف المرتبطة بفاتورة تأخذ سعر صرف فاتورتها")
         self.currency_combo.currentIndexChanged.connect(self._on_currency)
         self.rate_edit = QLineEdit()
         self.rate_edit.setPlaceholderText("سعر الصرف")
-        self.rate_edit.setToolTip("للأصناف اللي من غير فاتورة (1 من العملة = كام جنيه)")
+        self.rate_edit.setToolTip("للأصناف التي بدون فاتورة (قيمة وحدة العملة بالجنيه)")
         self.rate_edit.textChanged.connect(self._changed)
         cur_row = QWidget()
         cur_lay = QHBoxLayout(cur_row)
@@ -397,7 +419,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         row = QHBoxLayout()
         row.setSpacing(12)
         totals, tl, _h = self._card("◔ الإجماليات")
-        totals.setFixedWidth(340)
+        totals.setFixedWidth(320)
         totals.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
         self.pre_value = self._summary(tl, "إجمالي المرتجع قبل الضريبة")
         self.vat_value = self._summary(tl, "قيمة الضريبة (عكس المخرجات)")
@@ -443,9 +465,8 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self.lines_table.verticalHeader().setVisible(False)
         self.lines_table.verticalHeader().setDefaultSectionSize(30)
         header = self.lines_table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(C_NAME, QHeaderView.Stretch)
-        header.setMinimumSectionSize(60)
+        self._fit_columns(True)
+        header.setMinimumSectionSize(48)
         self.lines_table.setMinimumHeight(140)
         self.lines_table.cellClicked.connect(self._on_row)
         dl.addWidget(self.lines_table, 1)
@@ -477,88 +498,90 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         layout.addWidget(frame)
         return value
 
-    def _build_add_card(self) -> QFrame:
-        card, layout, _h = self._card("🏷 إضافة صنف")
-        self.add_title = card.findChild(QLabel, "sectionTitle")
+    def _build_add_row(self) -> QHBoxLayout:
+        self._make_cost_panel().balance_edit.setToolTip("رصيد سعر التكلفة المختار في المخزن مع باقي سطور هذا المرتجع")
         row = QHBoxLayout()
-        row.setSpacing(8)
+        row.setSpacing(10)
+        row.addWidget(self._build_add_card(), 146)
+        row.addWidget(self.cost_panel, 100)
+        self._apply_cost_access()
+        self._apply_columns()
+        self._fill_add_choices()
+        self._load_costs()
+        return row
+
+    def _build_add_card(self) -> QFrame:
+        card, layout, head = self._card("🏷 إضافة صنف")
+        self.add_title = card.findChild(QLabel, "sectionTitle")
         self.inv_combo = QComboBox()
-        self.inv_combo.setToolTip("فواتير العميل المرحّلة (بنفس النوع والعملة) — أو «من غير فاتورة»")
+        self.inv_combo.setToolTip("فواتير العميل المرحّلة (بنفس النوع والعملة) — أو «بدون فاتورة»")
         self.inv_combo.currentIndexChanged.connect(self._on_invoice)
         self.src_combo = QComboBox()
+        self.src_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.src_combo.currentIndexChanged.connect(self._on_source)
-        self.item_edit = LookupEdit("اكتب كود أو اسم الصنف…")
+        self.item_edit = LookupEdit("اكتب كود الصنف أو اسمه…")
         self.item_edit.value_changed.connect(self._on_item)
-        self.item_button = self._small_button("🔍", self._find_item)
+        self.item_edit.returnPressed.connect(self._after_item)
+        self.item_button = self._small_button("🔍", self._find_item, "بحث عن صنف")
         self.add_wh = QComboBox()
-        self.add_wh.currentIndexChanged.connect(self._update_info)
+        self.add_wh.currentIndexChanged.connect(self._load_costs)
         self.add_unit = QComboBox()
         self.add_unit.currentIndexChanged.connect(self._on_unit)
-        self.add_qty = QLineEdit("1")
+        self._make_cost_fields()
+        self.add_kind.setToolTip("رصيد البضاعة الذي يعود إليه الصنف — والضريبة على نوع المرتجع نفسه")
         self.add_price = QLineEdit()
+        self.add_price.returnPressed.connect(self._after_price)
+        self.add_qty = QLineEdit("1")
+        self.add_qty.returnPressed.connect(self.add_line)
+        self.add_qty.textChanged.connect(self._update_info)
         for edit in (self.add_qty, self.add_price):
             edit.setMaximumWidth(95)
-            edit.returnPressed.connect(self.add_line)
         self.add_tax = QComboBox()
-        self.add_button = QPushButton("＋ إضافة للمرتجع")
+        self.add_button = QPushButton("＋ إضافة إلى المرتجع")
         self.add_button.setStyleSheet(button_qss("green"))
-        self.add_button.setFixedHeight(34)
         self.add_button.clicked.connect(self.add_line)
         self.clear_button = QPushButton("✎ تفريغ")
         self.clear_button.setStyleSheet(button_qss("white"))
-        self.clear_button.setFixedHeight(34)
         self.clear_button.clicked.connect(self.clear_entry)
         self.remove_button = QPushButton("🗑 حذف الصنف")
         self.remove_button.setStyleSheet(button_qss("white") + "QPushButton { color:#DC2626; }")
-        self.remove_button.setFixedHeight(34)
         self.remove_button.clicked.connect(self.remove_line)
         self.all_button = QPushButton("⤺ إرجاع كل الفاتورة")
         self.all_button.setStyleSheet(button_qss("white") + "QPushButton { color:#137A38; border-color:#137A38; }")
-        self.all_button.setFixedHeight(34)
-        self.all_button.setToolTip("كل اللي فاضل من الفاتورة المختارة ينزل في المرتجع")
+        self.all_button.setToolTip("ينزل كل المتبقي من الفاتورة المختارة في المرتجع")
         self.all_button.clicked.connect(self.return_all)
         # «📋 فواتير المبيعات» (طلب المستخدم 2026-11-28): واجهة منبثقة — الفواتير فوق وتفاصيل المختارة تحت.
         self.pick_button = QPushButton("📋 فواتير المبيعات")
         self.pick_button.setStyleSheet(button_qss("green"))
-        self.pick_button.setFixedHeight(34)
         self.pick_button.setCursor(Qt.PointingHandCursor)
-        self.pick_button.setToolTip("اختار الأصناف الراجعة من فواتير البيع المرحّلة (الفواتير فوق والتفاصيل تحت)")
+        self.pick_button.setToolTip("اختيار الأصناف المرتجعة من فواتير البيع المرحّلة")
         self.pick_button.clicked.connect(self.pick_from_invoices)
         self.inv_lookup = self._small_button("📋", self.pick_from_invoices, "فواتير المبيعات")
-        inv_box = self._field("من فاتورة", self.inv_combo, self.inv_lookup)
-        inv_box.setMinimumWidth(200)
-        row.addWidget(inv_box, 2)
-        self.src_box = self._field("الصنف من الفاتورة", self.src_combo)
-        self.src_box.setMinimumWidth(240)
-        row.addWidget(self.src_box, 3)
-        self.item_box = self._field("الصنف", self.item_edit, self.item_button)
-        self.item_box.setMinimumWidth(240)
-        row.addWidget(self.item_box, 3)
-        self.add_wh_box = self._field("المخزن", self.add_wh)
-        row.addWidget(self.add_wh_box, 1)
-        self.add_unit_box = self._field("الوحدة", self.add_unit)
-        row.addWidget(self.add_unit_box, 1)
-        row.addWidget(self._field("الكمية المرتجعة", self.add_qty))
-        row.addWidget(self._field("السعر", self.add_price))
-        row.addWidget(self._field("الضريبة", self.add_tax), 1)
-        layout.addLayout(row)
-        # السطر التاني: المعلومات + الأزرار (عشان خانات الصنف تاخد العرض كله على الشاشات الصغيرة)
-        row2 = QHBoxLayout()
-        row2.setSpacing(6)
-        self.info_label = QLabel("")
-        self.info_label.setObjectName("infoLabel")
-        self.info_label.setWordWrap(True)
-        row2.addWidget(self.info_label, 1)
-        for b in (self.pick_button, self.add_button, self.clear_button, self.remove_button, self.all_button):
+        buttons = (self.add_button, self.clear_button, self.remove_button, self.pick_button, self.all_button)
+        for b in buttons:
             font = QFont(b.font())
             font.setPixelSize(12)
             font.setBold(True)
             b.setFont(font)
-            b.setMinimumWidth(QFontMetrics(font).horizontalAdvance("✎ تحديث السطر" if b is self.add_button
-                                                                  else b.text()) + 24)
-            row2.addWidget(b)
-        layout.addLayout(row2)
-        self._fill_add_choices()
+            b.setMinimumWidth(QFontMetrics(font).horizontalAdvance(b.text()) + 24)
+            b.setFixedHeight(34 if b in buttons[:3] else 26)
+        head.addWidget(self.pick_button)                 # مع الفاتورة مش مع السطر، وسطر الأزرار مايتزحمش
+        head.addWidget(self.all_button)
+        inv_box = self._field("من فاتورة", self.inv_combo, self.inv_lookup)
+        inv_box.setMinimumWidth(200)
+        self.src_box = self._field("الصنف من الفاتورة", self.src_combo)
+        self.item_box = self._field("الصنف", self.item_edit, self.item_button)
+        for box in (self.src_box, self.item_box):
+            box.setMinimumWidth(240)
+        layout.addLayout(self._entry_row([(inv_box, 2), (self.src_box, 3), (self.item_box, 3),
+                                          (self._field("المخزن", self.add_wh), 1), (self._field("الوحدة", self.add_unit), 1)]))
+        layout.addLayout(self._entry_row([(self.add_kind_box, 0), *((box, 0) for box in self._cost_boxes),
+                                          (self._field("السعر", self.add_price), 0), (self._field("الكمية", self.add_qty), 0),
+                                          (self._field("الضريبة", self.add_tax), 1)]))
+        self.info_label = QLabel("")
+        self.info_label.setObjectName("infoLabel")
+        self.info_label.setWordWrap(True)
+        layout.addLayout(self._entry_row([(self.info_label, 1), *((b, 0) for b in buttons[:3])]))
         return card
 
     # ---- الاختيارات ---------------------------------------------------------
@@ -592,7 +615,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         current = keep if keep is not None else self.reason_combo.currentData()
         self.reason_combo.blockSignals(True)
         self.reason_combo.clear()
-        self.reason_combo.addItem("— من غير —", None)
+        self.reason_combo.addItem("— بدون —", None)
         for r in self._choices.get("reasons") or []:
             if r["is_active"] or r["id"] == current:
                 self.reason_combo.addItem(r["name_ar"] + ("" if r["is_active"] else " (موقوف)"), int(r["id"]))
@@ -609,7 +632,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
                 self.add_wh.addItem(w["name_ar"], int(w["id"]))
         self.add_wh.blockSignals(False)
         self.add_tax.clear()
-        self.add_tax.addItem("— من غير —", None)
+        self.add_tax.addItem("— بدون —", None)
         for t in self._choices["tax_codes"]:
             if t["is_active"]:
                 self.add_tax.addItem(t["name_ar"], int(t["id"]))
@@ -640,9 +663,13 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         if self._editing() and sup:
             linked = [ln for ln in self._lines if ln.get("source_line_id")]
             if linked and any(ln.get("customer_id") != customer_id for ln in linked):
+                opened = self._lines[self._sel] if 0 <= self._sel < len(self._lines) else None
                 self._lines = [ln for ln in self._lines if not ln.get("source_line_id")]
+                self._sel = next((n for n, ln in enumerate(self._lines) if ln is opened), -1)
+                if opened is not None and self._sel < 0:
+                    self.clear_entry()
                 self._show_lines()
-                messages.info(self, "تغيير العميل", f"اتشال {len(linked)} صنف مربوط بفواتير العميل القديم.")
+                messages.info(self, "تغيير العميل", f"أُزيل {len(linked)} صنف مرتبط بفواتير العميل السابق.")
             self._set_combo(self.currency_combo, sup["currency_code"])
             if sup.get("is_system"):                         # «عميل نقدي» مرتجعه نقدي بس
                 self._set_combo(self.pay_combo, "cash")
@@ -675,13 +702,15 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self._changed()
 
     def _on_kind(self, *_args: Any) -> None:
-        statement = self.kind_combo.currentData() == "statement"
-        self.add_tax.setEnabled(self.mode in EDITING and not statement and self._free())
-        if self._editing():
-            for ln in self._lines:                   # لحد خانة «نوع البضاعة» (المرحلة 8): السطر الحر بنوع المرتجع
-                if not ln.get("source_line_id") and ln.get("stock_kind") not in (None, self.kind_combo.currentData()):
-                    ln["stock_kind"], ln["unit_cost"] = None, None
+        if self._sel < 0 and self._free():           # السطر الجديد بس — السطور الموجودة بنوعها وتكلفتها
+            self._set_combo(self.add_kind, self.kind_combo.currentData())
+        self._entry_access()
         self._fill_invoices()
+        self._changed()
+
+    def _on_header_wh(self, *_args: Any) -> None:
+        if self._editing() and self._sel < 0 and self._free():
+            self._set_combo(self.add_wh, self.wh_combo.currentData())
         self._changed()
 
     def _on_pay(self, *_args: Any) -> None:
@@ -693,7 +722,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         return self.inv_combo.currentData() in (None, FREE)
 
     def _fill_invoices(self) -> None:
-        """فواتير العميل المرحّلة بنفس النوع والعملة (اللي لسه فيها حاجة ترجع) + «من غير فاتورة»."""
+        """فواتير العميل المرحّلة بنفس النوع والعملة (اللي لسه فيها حاجة ترجع) + «بدون فاتورة»."""
         keep = self.inv_combo.currentData()
         self.inv_combo.blockSignals(True)
         self.inv_combo.clear()
@@ -709,13 +738,16 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
                     self.inv_combo.addItem(f"{r['invoice_no']} · {r['invoice_date']:%d-%m-%Y}"
                                            + (f" · {r['customer_ref']}" if r["customer_ref"] else ""),
                                            int(r["id"]))
-        self.inv_combo.addItem("— من غير فاتورة —", FREE)
-        if sid != getattr(self, "_inv_customer", None):      # عميل جديد ← أحدث فاتورة ليه
+        self.inv_combo.addItem("— بدون فاتورة —", FREE)
+        typing = keep == FREE and (self._sel >= 0 or self.item_edit.currentData())   # صنف حر بيتكتب ← يفضل
+        if sid != getattr(self, "_inv_customer", None) and not typing:      # عميل جديد ← أحدث فاتورة ليه
             keep = None
         self._inv_customer = sid
         index = self.inv_combo.findData(keep)
         self.inv_combo.setCurrentIndex(index if index >= 0 else 0)
         self.inv_combo.blockSignals(False)
+        if index < 0 and self._sel >= 0:             # فاتورة السطر المفتوح مابقتش في القايمة ← مايتحدّثش بسطر تاني
+            self.clear_entry()
         self._on_invoice()
 
     def _on_invoice(self, *_args: Any) -> None:
@@ -735,32 +767,73 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
                 self._src_lines[int(r["id"])] = r
                 left = self._left(r)
                 self.src_combo.addItem(
-                    f"{r['item_code']} — {r['item_name']} · اتباع {fmt_qty(Decimal(r['qty']))} {r['unit_name']} · "
-                    f"فاضل {fmt_qty(left / Decimal(r['factor']))}", int(r["id"]))
+                    f"{r['item_code']} — {r['item_name']} · بيع {fmt_qty(Decimal(r['qty']))} {r['unit_name']} · "
+                    f"المتبقي {fmt_qty(left / Decimal(r['factor']))}", int(r["id"]))
         self.src_combo.blockSignals(False)
-        if self.mode in EDITING and self._sel < 0:
-            self._on_source()
+        changed, self._was_free = free != self._was_free, free
         self._entry_buttons()
-        self._update_info()
+        if not free:
+            self._on_source()
+        elif changed:
+            self._start_free()
+        else:
+            self._recount()
+
+    def _start_free(self) -> None:
+        """من سطر فاتورة لـ «بدون فاتورة»: الوحدات من الصنف الحر، والسطر الجديد بالقيم الافتراضية."""
+        was, self._loading_entry = self._loading_entry, True
+        try:
+            item_id = self.item_edit.currentData()
+            self._fill_units(item_id, self.add_unit.currentData())
+            if self.mode in EDITING and self._sel < 0:
+                self._set_combo(self.add_wh, self.wh_combo.currentData())
+                self._set_combo(self.add_kind, self.kind_combo.currentData())
+                self.add_qty.setText("1")
+                self.add_price.clear()
+                self._prefill_price()
+        finally:
+            self._loading_entry = was
+        self._entry_access()
+        self._load_costs()
 
     def _left(self, src: dict[str, Any], skip: int = -1) -> Decimal:
         """الفاضل من سطر الفاتورة بالوحدة الأساسية بعد اللي في المرتجع ده (غير السطر ``skip``)."""
-        used = sum((_dec(ln["qty"]) * self._factor_of(ln["item_id"], ln["unit_id"])
+        used = sum((_dec(ln["qty"]) * self._unit_factor(ln["item_id"], ln["unit_id"])
                     for n, ln in enumerate(self._lines) if n != skip and ln.get("source_line_id") == int(src["id"])),
                    Decimal("0"))
         return max(Decimal("0"), Decimal(src["remaining_base"]) - used)
 
-    def _units(self, item_id: Any) -> list[tuple[int, str, Decimal]]:
-        return self._choices["units"].get(int(item_id), []) if item_id else []
+    def _src(self) -> dict[str, Any] | None:
+        """سطر الفاتورة المختار (``None`` في «بدون فاتورة»)."""
+        return None if self._free() else self._src_lines.get(self.src_combo.currentData() or 0)
 
-    def _factor_of(self, item_id: Any, unit_id: Any) -> Decimal:
-        return next((f for u, _n, f in self._units(item_id) if u == unit_id), Decimal("1"))
-
-    def _current_item(self) -> int | None:
+    def _entry_item_id(self) -> int | None:
         if self._free():
             return self.item_edit.currentData()
-        src = self._src_lines.get(self.src_combo.currentData() or 0)
+        src = self._src()
         return int(src["item_id"]) if src else None
+
+    # ---- سعر التكلفة (الباقي في CostEntryMixin) ----------------------------------------------------
+    def _cost_rows(self, place: tuple[int, int, str]) -> list[dict[str, Any]]:
+        return self.service.cost_choices(*place)
+
+    def _linked_cost(self) -> tuple[bool, Decimal | None]:
+        return not self._free(), (self._src() or {}).get("source_cost")
+
+    def _needs_cost(self, ln: dict[str, Any]) -> bool:
+        return not ln.get("source_line_id") and super()._needs_cost(ln)
+
+    def _panel_caption(self, item: dict[str, Any]) -> str:
+        src = self._src()
+        return (f"سعر {src['invoice_no']} (لا يتغيّر) · " if src else "") + super()._panel_caption(item)
+
+    def _entry_access(self) -> None:
+        """المخزن للمخزني بس · والنوع والضريبة للسطر الحر بس (المربوط من فاتورته)."""
+        editing, free = self.mode in EDITING, self._free()
+        service = bool((self._items.get(int(self._entry_item_id() or 0)) or {}).get("is_service"))
+        self.add_wh.setEnabled(editing and not service)
+        self.add_kind.setEnabled(editing and free and not service)
+        self.add_tax.setEnabled(editing and free and self.kind_combo.currentData() != "statement")
 
     def _fill_units(self, item_id: Any, unit_id: Any = None) -> None:
         self.add_unit.blockSignals(True)
@@ -771,127 +844,151 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self.add_unit.blockSignals(False)
 
     def _on_source(self, *_args: Any) -> None:
-        src = self._src_lines.get(self.src_combo.currentData() or 0)
-        if src is None:
-            self._update_info()
-            return
-        item = self._items.get(int(src["item_id"])) or {}
-        self._fill_units(src["item_id"], int(src["unit_id"]))
-        self.add_wh.setEnabled(self.mode in EDITING and not item.get("is_service"))
-        if self.mode in EDITING and self._sel < 0:
-            if src["warehouse_id"]:
-                self._set_combo(self.add_wh, int(src["warehouse_id"]))
-            self.add_qty.setText(num(self._left(src) / Decimal(src["factor"])))
-            self.add_price.setText(num(Decimal(src["source_price"]).quantize(Decimal("0.01"))))
-            self._set_combo(self.add_tax, src["tax_code_id"])
-        self._update_info()
+        src = self._src()
+        if src is not None:
+            was, self._loading_entry = self._loading_entry, True      # تحميل واحد للأسعار بعد المخزن والنوع
+            try:
+                self._fill_units(src["item_id"], int(src["unit_id"]))
+                self._set_combo(self.add_kind, src["stock_kind"])
+                if self.mode in EDITING and self._sel < 0:
+                    if src["warehouse_id"]:
+                        self._set_combo(self.add_wh, int(src["warehouse_id"]), src["warehouse_name"])
+                    self.add_qty.setText(num(self._left(src) / Decimal(src["factor"])))
+                    self.add_price.setText(num(Decimal(src["source_price"]).quantize(Decimal("0.01"))))
+                    self._set_combo(self.add_tax, src["tax_code_id"])
+            finally:
+                self._loading_entry = was
+        self._entry_access()
+        self._load_costs()
 
     def _on_item(self, item_id: Any) -> None:
+        if not self._free():
+            return
         item = self._items.get(int(item_id)) if item_id else None
         self._fill_units(item_id)
-        self.add_wh.setEnabled(self.mode in EDITING and not (item and item["is_service"]))
+        self._entry_access()
         if item and self._sel < 0 and self.mode in EDITING:
-            self._set_combo(self.add_wh, self.wh_combo.currentData())
+            was, self._loading_entry = self._loading_entry, True      # تحميل واحد للأسعار بعد المخزن والنوع
+            try:
+                self._set_combo(self.add_wh, self.wh_combo.currentData())
+                self._set_combo(self.add_kind, self.kind_combo.currentData())
+            finally:
+                self._loading_entry = was
             self._set_combo(self.add_tax, item.get("tax_code_id"))
             self._prefill_price()
-        self._update_info()
+        self._load_costs()
+        if item and self.item_edit.hasFocus():
+            self._after_item()
 
     def _on_unit(self, *_args: Any) -> None:
         if self.mode in EDITING and self._sel < 0:
+            src = self._src()
             if self._free():
                 self._prefill_price()
-            else:
-                src = self._src_lines.get(self.src_combo.currentData() or 0)
-                if src:
-                    factor = self._factor_of(src["item_id"], self.add_unit.currentData())
-                    self.add_price.setText(num((Decimal(src["base_price"]) * factor).quantize(Decimal("0.01"))))
+            elif src:
+                self.add_price.setText(num((Decimal(src["base_price"]) * self._factor()).quantize(Decimal("0.01"))))
         self._update_info()
 
     def _rate(self) -> Decimal:
         return Decimal("1") if self._currency() == self._base else _dec(self.rate_edit.text())
 
+    def _prices(self, item_id: int) -> dict[str, Any]:
+        """آخر سعر للعميل وسعر البيع — استعلام واحد لكل صنف بيتكتب."""
+        key = (int(item_id), self.customer_edit.currentData())
+        if self._price_info[0] != key:
+            try:
+                self._price_info = (key, self.service.item_prices(*key))
+            except Exception:  # noqa: BLE001 - السعر بيتكتب باليد
+                return {}
+        return self._price_info[1]
+
     def _prefill_price(self) -> None:
         item_id = self.item_edit.currentData()
         if not item_id:
             return
-        try:
-            info = self.service.item_info(int(item_id), self.add_wh.currentData(), self.kind_combo.currentData(),
-                                             self.customer_edit.currentData())
-        except Exception:  # noqa: BLE001
-            return
-        rate = self._rate()
-        factor = self._factor_of(item_id, self.add_unit.currentData())
+        info, rate = self._prices(item_id), self._rate()
         base_price = info.get("last_price") or info.get("sale_price")
         if base_price and rate > 0:
-            self.add_price.setText(num((Decimal(base_price) * factor / rate).quantize(Decimal("0.01"))))
+            self.add_price.setText(num((Decimal(base_price) * self._factor() / rate).quantize(Decimal("0.01"))))
 
-    def _update_info(self, *_args: Any) -> None:
-        item_id = self._current_item()
-        item = self._items.get(int(item_id)) if item_id else None
-        if item is None:
-            self.info_label.setText("اختار الفاتورة والصنف — Enter في الكمية أو السعر = إضافة")
-            return
-        parts: list[str] = []
-        src = None if self._free() else self._src_lines.get(self.src_combo.currentData() or 0)
-        unit = item["unit_name"]
+    def _info_text(self, item: dict[str, Any]) -> tuple[str, str]:
+        """المتبقي من الفاتورة أو آخر سعر، ورصيد سعر التكلفة بعد الكمية المكتوبة ← (النص، درجته)."""
+        src, unit, parts = self._src(), item["unit_name"], []
         if src:
-            parts.append(f"اتباع {fmt_qty(Decimal(src['base_qty']))} · رجع قبل كده "
-                         f"{fmt_qty(Decimal(src['returned_qty'] or 0))} · فاضل {fmt_qty(self._left(src, self._sel))} {unit}")
+            parts.append(f"بيع {fmt_qty(Decimal(src['base_qty']))} · أُرجع سابقًا "
+                         f"{fmt_qty(Decimal(src['returned_qty'] or 0))} · المتبقي {fmt_qty(self._left(src, self._sel))} {unit}")
             parts.append(f"سعر الفاتورة: {money(src['base_price'])} {self._currency()} / {unit}")
-        if item["is_service"]:
-            parts.append("خدمي — مالوش مخزون")
-        else:
-            try:
-                info = self.service.item_info(int(item_id), self.add_wh.currentData(), self.kind_combo.currentData(),
-                                             self.customer_edit.currentData())
-            except Exception:  # noqa: BLE001
-                info = {}
-            if info.get("available") is not None:
-                parts.append(f"المتاح في «{self.add_wh.currentText()}»: {fmt_qty(info['available'])} {unit}")
-            if info.get("avg"):
-                parts.append(f"المتوسط: {money(info['avg'])}")
-            if not src and info.get("last_price"):
+        elif self.mode in EDITING:
+            info = self._prices(int(item["id"]))
+            if info.get("last_price"):
                 parts.append(f"آخر سعر للعميل: {money(info['last_price'])} ج / {unit}")
-            elif not src and info.get("sale_price"):
+            elif info.get("sale_price"):
                 parts.append(f"سعر البيع: {money(info['sale_price'])} ج / {unit}")
-            if src and src.get("source_cost") is not None and info.get("avg") is not None:
-                parts.append(f"تكلفة البيع الأصلية: {money(src['source_cost'])} ج / {unit}")
-        parts.append("البضاعة بترجع بتكلفة البيع الأصلية · Enter في الكمية = إضافة")
-        self.info_label.setText("   ·   ".join(parts))
+        parts += self._factor_text(item)
+        if item["is_service"]:
+            return " · ".join(["صنف خدمي — لا مخزون له ولا تكلفة", *parts]), ""
+        panel = self.cost_panel
+        if self._can_pick and not panel.rows():
+            return "✖ " + panel.note_label.text(), "no"
+        if self._can_pick and self.mode in EDITING:
+            if panel.cost() is None:
+                parts.insert(0, "اختر سعر التكلفة الذي تعود به البضاعة")
+            else:
+                after = panel.available() + _dec(self.add_qty.text()) * self._factor()
+                parts.insert(0, f"يصبح رصيد سعر التكلفة {panel.cost_edit.text()}: {fmt_qty(after)} {unit}")
+        return " · ".join(parts), ""
 
-    def _entry(self) -> dict[str, Any]:
+    def _entry_values(self) -> dict[str, Any]:
+        """اللي مكتوب في «إضافة صنف» — المربوط بنوع وسعر تكلفة سطر الفاتورة، والحر من غير سعر التكلفة."""
         qty = _dec(self.add_qty.text())
         if qty <= 0:
             raise BusinessError("اكتب كمية أكبر من صفر.")
         price = _dec(self.add_price.text())
         if price < 0:
-            raise BusinessError("السعر مايبقاش بالسالب.")
+            raise BusinessError("لا يُقبل سعر بالسالب.")
         statement = self.kind_combo.currentData() == "statement"
         if self._free():
             item_id = self.item_edit.currentData()
             if not item_id:
-                raise BusinessError("اختار الصنف.")
+                raise BusinessError("اختر الصنف.")
             item = self._items[int(item_id)]
             line = {"source_line_id": None, "item_id": int(item_id), "unit_id": self.add_unit.currentData()
                     or int(item["unit_id"]), "tax_code_id": None if statement else self.add_tax.currentData(),
-                    "invoice_no": None, "customer_id": None}
+                    "invoice_no": None, "invoice_id": None, "customer_id": None,
+                    "stock_kind": self.add_kind.currentData(), "unit_cost": None}
         else:
-            src = self._src_lines.get(self.src_combo.currentData() or 0)
+            src = self._src()
             if src is None:
-                raise BusinessError("اختار الصنف من الفاتورة.")
+                raise BusinessError("اختر الصنف من الفاتورة.")
             item = self._items.get(int(src["item_id"])) or {"is_service": src["is_service"]}
-            line = {"source_line_id": int(src["id"]), "item_id": int(src["item_id"]),
-                    "unit_id": self.add_unit.currentData() or int(src["unit_id"]),
-                    "tax_code_id": None if statement else src["tax_code_id"], "invoice_no": src["invoice_no"],
-                    "customer_id": src["customer_id"]}
-            factor = self._factor_of(line["item_id"], line["unit_id"])
+            line = {**_source_line(src, statement), "unit_id": self.add_unit.currentData() or int(src["unit_id"])}
+            factor = self._unit_factor(line["item_id"], line["unit_id"])
             if qty * factor > self._left(src, self._sel):
-                raise BusinessError(f"أكتر من اللي فاضل يرجع من {src['invoice_no']} "
-                                    f"(فاضل {fmt_qty(self._left(src, self._sel) / factor)}).")
+                raise BusinessError(f"الكمية أكثر من المتبقي للإرجاع من {src['invoice_no']} "
+                                    f"(المتبقي {fmt_qty(self._left(src, self._sel) / factor)}).")
         line.update({"warehouse_id": None if item.get("is_service") else self.add_wh.currentData(), "qty": qty,
                      "unit_price": price})
         if not item.get("is_service") and not line["warehouse_id"]:
-            raise BusinessError("اختار المخزن.")
+            raise BusinessError("اختر المخزن.")
+        return line
+
+    def _entry_unchanged(self) -> bool:
+        try:
+            entry = self._entry_values()
+        except BusinessError:
+            return False
+        ln = self._lines[self._sel]
+        same = ["source_line_id", "item_id", "unit_id", "stock_kind", "warehouse_id"]
+        if self.kind_combo.currentData() != "statement":
+            same.append("tax_code_id")
+        return (all(entry[k] == ln.get(k) for k in same)
+                and all(entry[k] == _dec(ln.get(k)) for k in ("qty", "unit_price")))
+
+    def _entry(self) -> dict[str, Any]:
+        """السطر كامل بسعر التكلفة المختار."""
+        line = self._entry_values()
+        if self._can_pick and not line["source_line_id"] and self._has_stock(line):
+            line["unit_cost"] = self._entry_cost(line)
         return line
 
     def add_line(self) -> None:
@@ -901,11 +998,10 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
             line = self._entry()
         except BusinessError as exc:
             messages.warn(self, "إضافة صنف", str(exc))
+            if self.cost_panel.needs_choice() and self._can_pick:
+                self.cost_panel.cost_edit.setFocus()
             return
         if 0 <= self._sel < len(self._lines):
-            old = self._lines[self._sel]            # لحد خانة سعر التكلفة (المرحلة 8): نفس الصنف الحر بيفضل بقيمه
-            if not line["source_line_id"] and (old.get("source_line_id"), old["item_id"]) == (None, line["item_id"]):
-                line.update({k: old.get(k) for k in ("stock_kind", "unit_cost")})
             self._lines[self._sel] = line
         else:
             same = next((ln for ln in self._lines if all(ln.get(k) == line.get(k) for k in (
@@ -918,6 +1014,8 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self.clear_entry()
         self._show_lines()
         self._refresh_review()
+        if self._free():
+            self.item_edit.setFocus()
 
     def return_all(self) -> None:
         """«⤺ إرجاع كل الفاتورة»: كل الفاضل من الفاتورة المختارة (بوحدة الفاتورة وسعرها ومخزنها)."""
@@ -930,14 +1028,10 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
             if left <= 0:
                 continue
             factor = Decimal(src["factor"])
-            self._lines.append({"source_line_id": int(src["id"]), "item_id": int(src["item_id"]),
-                                "unit_id": int(src["unit_id"]), "warehouse_id": src["warehouse_id"],
-                                "qty": (left / factor).normalize(), "unit_price": Decimal(src["source_price"]),
-                                "tax_code_id": None if statement else src["tax_code_id"],
-                                "invoice_no": src["invoice_no"], "customer_id": src["customer_id"]})
+            self._lines.append({**_source_line(src, statement), "qty": (left / factor).normalize()})
             added += 1
         if not added:
-            messages.info(self, "إرجاع كل الفاتورة", "مفيش حاجة فاضلة ترجع من الفاتورة دي.")
+            messages.info(self, "إرجاع كل الفاتورة", "لا توجد كميات متبقية للإرجاع من هذه الفاتورة.")
         self.clear_entry()
         self._show_lines()
         self._refresh_review()
@@ -949,7 +1043,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         used: dict[int, Decimal] = {}
         for ln in self._lines:
             if ln.get("source_line_id"):
-                used[int(ln["source_line_id"])] = used.get(int(ln["source_line_id"]), Decimal("0")) +                     _dec(ln["qty"]) * self._factor_of(ln["item_id"], ln["unit_id"])
+                used[int(ln["source_line_id"])] = used.get(int(ln["source_line_id"]), Decimal("0")) +                     _dec(ln["qty"]) * self._unit_factor(ln["item_id"], ln["unit_id"])
         customer = self.customer_edit.currentData()
         dialog = InvoicePickerDialog(self.service, self, customer_id=customer,
                                      lock_customer=bool(customer and self._lines),
@@ -976,15 +1070,22 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
 
     def clear_entry(self) -> None:
         self._sel = -1
+        self._filled_missing = False
+        self._price_info = (None, {})
         self.lines_table.clearSelection()
-        self.item_edit.set_value(None)
-        self.add_qty.setText("1")
-        self.add_price.clear()
-        self._set_combo(self.add_wh, self.wh_combo.currentData())
-        if not self._free() and self.mode in EDITING:
-            self._on_source()
+        self._loading_entry = True
+        try:
+            self.item_edit.set_value(None)
+            self.add_qty.setText("1")
+            self.add_price.clear()
+            self._set_combo(self.add_wh, self.wh_combo.currentData())
+            self._set_combo(self.add_kind, self.kind_combo.currentData())
+            if not self._free():
+                self._on_source()
+        finally:
+            self._loading_entry = False
         self._entry_buttons()
-        self._update_info()
+        self._load_costs()
 
     def remove_line(self) -> None:
         if self.mode not in EDITING or not 0 <= self._sel < len(self._lines):
@@ -995,46 +1096,46 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self._refresh_review()
 
     def _on_row(self, row: int, _col: int = 0) -> None:
-        if not 0 <= row < len(self._lines):
-            return
+        if 0 <= row < len(self._lines):
+            self._select_row(row)
+
+    def _select_row(self, row: int) -> None:
+        """السطر في «إضافة صنف» (للتعديل) وأسعار صنفه في اللوحة."""
         self._sel = row
+        self._filled_missing = False
         ln = self._lines[row]
-        self._filling = True
+        item, wh = self._items.get(int(ln["item_id"])), ln.get("warehouse_id")
+        self._filling = self._loading_entry = True
         try:
             if ln.get("source_line_id"):
-                inv_id = next((s["invoice_id"] for s in self._src_lines.values() if s["id"] == ln["source_line_id"]),
-                              None) or self._invoice_of(ln["source_line_id"])
-                index = self.inv_combo.findData(inv_id)
-                if index < 0 and inv_id:
-                    self.inv_combo.addItem(ln.get("invoice_no") or "فاتورة", inv_id)
+                index = self.inv_combo.findData(ln["invoice_id"])
+                if index < 0:
+                    self.inv_combo.addItem(ln.get("invoice_no") or "فاتورة", ln["invoice_id"])
                     index = self.inv_combo.count() - 1
-                self.inv_combo.setCurrentIndex(max(index, 0))
+                self.inv_combo.setCurrentIndex(index)
                 self._set_combo(self.src_combo, ln["source_line_id"])
-                self._fill_units(ln["item_id"], ln["unit_id"])
             else:
                 self._set_combo(self.inv_combo, FREE)
+                if item is not None:                     # الموقوف اللي على مستند قديم يفضل على سطره
+                    self.item_edit.add_missing(int(ln["item_id"]), f"{item['code']} — {item['name']}")
                 self.item_edit.set_value(ln["item_id"])
-                self._fill_units(ln["item_id"], ln["unit_id"])
                 self._set_combo(self.add_tax, ln.get("tax_code_id"))
-            self._set_combo(self.add_wh, ln.get("warehouse_id") or self.wh_combo.currentData())
+            self._fill_units(ln["item_id"], ln["unit_id"])
+            self._set_combo(self.add_wh, wh or self.wh_combo.currentData(), (self._whs.get(wh or 0) or {}).get("name_ar"))
+            self._set_combo(self.add_kind, ln.get("stock_kind") or self.kind_combo.currentData())
             self.add_qty.setText(num(ln["qty"]))
             self.add_price.setText(num(ln["unit_price"]))
         finally:
-            self._filling = False
+            self._filling = self._loading_entry = False
+        self._tint_rows()
         self._entry_buttons()
-        self._update_info()
-
-    def _invoice_of(self, source_line_id: int) -> int | None:
-        rec = self.current_record or {}
-        for ln in rec.get("lines") or []:
-            if ln.get("source_line_id") == source_line_id:
-                return ln.get("source_invoice_id")
-        return None
+        cost = ln.get("unit_cost")
+        self._load_costs(cost=None if cost is None else _dec(cost))
 
     def _entry_buttons(self) -> None:
         editing = self.mode in EDITING
         updating = 0 <= self._sel < len(self._lines)
-        self.add_button.setText("✎ تحديث السطر" if updating else "＋ إضافة للمرتجع")
+        self.add_button.setText("✎ تحديث السطر" if updating else "＋ إضافة إلى المرتجع")
         self.add_button.setStyleSheet(button_qss("blue" if updating else "green"))
         self.clear_button.setText("＋ سطر جديد" if updating else "✎ تفريغ")
         self.add_button.setEnabled(editing)
@@ -1043,8 +1144,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self.all_button.setEnabled(editing and not self._free())
         self.pick_button.setEnabled(editing)
         self.inv_lookup.setEnabled(editing)
-        free = self._free()
-        self.add_tax.setEnabled(editing and free and self.kind_combo.currentData() != "statement")
+        self._entry_access()
         self.inv_combo.setEnabled(editing)
         self.src_combo.setEnabled(editing)
         if self.add_title is not None:
@@ -1052,44 +1152,57 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
 
     # ---- الجدول والإجماليات ----------------------------------------------------
     def _apply_columns(self, *_args: Any) -> None:
+        """أعمدة الجدول من علامات «إظهار» — وخانات «إضافة صنف» ظاهرة دايمًا (زي شاشة البيع)."""
         self.lines_table.setColumnHidden(C_WH, not self.show_wh.isChecked())
         self.lines_table.setColumnHidden(C_UNIT, not self.show_unit.isChecked())
-        self.add_wh_box.setVisible(self.show_wh.isChecked())
-        self.add_unit_box.setVisible(self.show_unit.isChecked())
+        for column in (C_CODE, C_TAXR):                      # الكود في التلميح وملف الإكسل · ونسبة الضريبة في التلميح
+            self.lines_table.setColumnHidden(column, True)
+        self.lines_table.setColumnHidden(C_COST, not self._see_cost)
 
     def _show_lines(self) -> None:
         calc = {c["line"]: c for c in ((self._review or {}).get("calc") or {}).get("lines") or []}
         marks = (self._review or {}).get("lines") or {}
+        posted = self._record_status() == "posted"
+        costs = self._line_costs()
         statement = self.kind_combo.currentData() == "statement"
         t = self.lines_table
-        t.setRowCount(len(self._lines))
-        for r, ln in enumerate(self._lines):
-            item = self._items.get(int(ln["item_id"])) or {"code": "", "name": "", "is_service": False}
-            c = calc.get(r + 1)
-            unit = next((n for u, n, _f in self._units(ln["item_id"]) if u == ln["unit_id"]), "")
-            wh = "—" if item["is_service"] else (self._whs.get(ln.get("warehouse_id") or 0) or {}).get("name_ar", "")
-            tax = self._taxes.get(ln.get("tax_code_id") or 0)
-            name = item["name"] + (" (خدمي)" if item["is_service"] else "")
-            mark = marks.get(r + 1)
-            t.setItem(r, C_CODE, _cell(item["code"]))
-            t.setItem(r, C_NAME, _cell(name + (f"\n{'✖' if mark[0] == 'no' else '⚠'} {mark[1]}" if mark else ""),
-                                       color=MARK_COLORS.get(mark[0]) if mark else None))
-            t.setItem(r, C_WH, _cell(wh))
-            t.setItem(r, C_UNIT, _cell(unit))
-            t.setItem(r, C_QTY, _cell(fmt_qty(_dec(ln["qty"])), number=True, bold=True))
-            t.setItem(r, C_PRICE, _cell(money(ln["unit_price"]), number=True))
-            t.setItem(r, C_SRC, _cell(ln.get("invoice_no") or "— من غير —"))
-            t.setItem(r, C_PRE, _cell(money(c["net_amount"]) if c else "", number=True))
-            t.setItem(r, C_TAXR, _cell("—" if statement or not tax else f"{num(tax['rate'])}%"))
-            t.setItem(r, C_VAT, _cell(money(c["vat_amount"]) if c else "", number=True))
-            t.setItem(r, C_TOTAL, _cell(money(c["total_amount"]) if c else "", number=True, bold=True))
-            if mark:
-                t.setRowHeight(r, 44)
-        if 0 <= self._sel < len(self._lines):
-            t.selectRow(self._sel)
+        self._fit_columns(False)
+        try:
+            t.setRowCount(len(self._lines))
+            for r, ln in enumerate(self._lines):
+                item = self._items.get(int(ln["item_id"])) or {"code": "", "name": "", "is_service": False}
+                c = calc.get(r + 1)
+                unit = next((n for u, n, _f in self._units(ln["item_id"]) if u == ln["unit_id"]), "")
+                wh = "—" if item["is_service"] else (self._whs.get(ln.get("warehouse_id") or 0) or {}).get("name_ar", "")
+                tax = self._taxes.get(ln.get("tax_code_id") or 0)
+                name = item["name"] + (" (خدمي)" if item["is_service"] else "")
+                mark = marks.get(r + 1)
+                stock = self._has_stock(ln)
+                t.setItem(r, C_CODE, _cell(item["code"]))
+                name_cell = _cell(name + (f"\n{'✖' if mark[0] == 'no' else '⚠'} {mark[1]}" if mark else ""),
+                                  color=MARK_COLORS.get(mark[0]) if mark else None)
+                name_cell.setToolTip(f"{item['code']} — {name}" + (f"\n{mark[1]}" if mark else ""))
+                t.setItem(r, C_NAME, name_cell)
+                t.setItem(r, C_WH, _cell(wh))
+                t.setItem(r, C_KIND, _cell(KINDS[ln.get("stock_kind") or self.kind_combo.currentData()] if stock else "—"))
+                t.setItem(r, C_COST, self._cost_cell(ln, costs.get(int(ln["item_id"]), ()), stock, posted))
+                t.setItem(r, C_UNIT, _cell(unit))
+                t.setItem(r, C_QTY, _cell(fmt_qty(_dec(ln["qty"])), number=True, bold=True))
+                t.setItem(r, C_PRICE, _cell(money(ln["unit_price"]), number=True))
+                t.setItem(r, C_SRC, _cell(ln.get("invoice_no") or "— بدون —"))
+                t.setItem(r, C_PRE, _cell(money(c["net_amount"]) if c else "", number=True))
+                t.setItem(r, C_TAXR, _cell("—" if statement or not tax else f"{num(tax['rate'])}%"))
+                vat_cell = _cell(money(c["vat_amount"]) if c else "", number=True)
+                vat_cell.setToolTip("بدون ضريبة" if statement or not tax else f"{tax['name_ar']} — {num(tax['rate'])}%")
+                t.setItem(r, C_VAT, vat_cell)
+                t.setItem(r, C_TOTAL, _cell(money(c["total_amount"]) if c else "", number=True, bold=True))
+                t.setRowHeight(r, 44 if mark else 30)
+            self._tint_rows()
+        finally:
+            self._fit_columns(True)
         invoices = sorted({ln["invoice_no"] for ln in self._lines if ln.get("invoice_no")})
-        self.lines_hint.setText(f"{len(self._lines)} صنف" + (f" · من {'، '.join(invoices)}" if invoices else "")
-                                + " · اضغط على سطر عشان تعدّله تحت")
+        self.lines_hint.setText(f"عدد السطور: {len(self._lines)}" + (f" · من {'، '.join(invoices)}" if invoices else "")
+                                + (" · اضغط على سطر لتعديله بالأسفل" if self.mode in EDITING else ""))
 
     def _refresh_review(self) -> None:
         if not self.same_viewer():
@@ -1101,17 +1214,20 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         except Exception as exc:  # noqa: BLE001
             review = {"checks": [("no", messages.error_text(exc))], "calc": None, "lines": {}, "ready": False}
         self._review = review
+        self._sync_cost_visibility()
         self._show_totals(review.get("calc"), review.get("customer"))
         self._show_lines()
         checks = review.get("checks") or []
         problems = [c[1] for c in checks if c[0] == "no"]
         warns = [c[1] for c in checks if c[0] == "warn"]
         if not self._lines:
-            text, color = "اختار الفاتورة والأصناف الراجعة من «إضافة صنف» تحت", "#64748B"
+            text, color = "اختر الفاتورة والأصناف المرتجعة من «إضافة صنف» بالأسفل", "#64748B"
+        elif missing := self._missing_text():
+            text, color = f"✖ {missing}", "#B91C1C"
         elif problems:
             text, color = f"✖ {len(problems)} مشكلة قبل الترحيل — {problems[0]}", "#B91C1C"
         elif self.current_record and self.current_record.get("status") == "posted" and self.mode == "view":
-            text, color = "✔ مرحّل — البضاعة رجعت المخزن والقيد اتعمل", "#087443"
+            text, color = "✔ مرحّل — عادت البضاعة إلى المخزن وأُنشئ القيد", "#087443"
         else:
             text, color = ("✔ جاهز للترحيل" + (f" · ⚠ {len(warns)} تنبيه" if warns else "")), "#087443"
         self.review_label.setText(text)
@@ -1146,13 +1262,14 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         return [self.date_edit, self.customer_edit, self.customer_button, self.note_no_edit, self.kind_combo,
                 self.wh_combo, self.reason_combo, self.pay_combo, self.source_combo, self.currency_combo,
                 self.project_edit, self.project_button, self.note_edit, self.inv_combo, self.src_combo,
-                self.item_edit, self.item_button, self.add_wh, self.add_unit, self.add_qty, self.add_price]
+                self.item_edit, self.item_button, self.add_wh, self.add_unit, self.add_kind, self.add_qty, self.add_price]
 
     def _record_status(self) -> str | None:
         return (self.current_record or {}).get("status") if self.current_id is not None else None
 
     def set_mode(self, mode: str) -> None:
         super().set_mode(mode)
+        self.cost_panel.set_editable(self._panel_editable())
         status = self._record_status()
         if mode == "view" and status == "posted":
             self.edit_button.setEnabled(False)
@@ -1188,7 +1305,13 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         review = self._review or {}
         return "\n".join(f"✖ {c[1]}" for c in review.get("checks") or [] if c[0] == "no")
 
+    def edit_record(self) -> None:
+        super().edit_record()
+        self._fill_missing_costs()                       # مسودة قديمة من غير سعر تكلفة
+
     def save(self) -> None:
+        if not self._cost_settled():
+            return
         if self.mode in EDITING and not order_settled(self, self.project_edit):
             return
         super().save()
@@ -1196,18 +1319,20 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
     def post_return(self) -> None:
         if not self.valid_document_dates():
             return
-        if not self.post_button.isEnabled():
+        if not self.post_button.isEnabled() or not self._cost_settled():
             return
         if self.mode in EDITING and not order_settled(self, self.project_edit):
             return
         self._refresh_review()
         problems = self._problems()
         if problems:
-            messages.warn(self, "الترحيل", f"المرتجع فيه مشاكل لازم تتصلّح قبل الترحيل:\n{problems}")
+            messages.warn(self, "الترحيل", f"لا يمكن ترحيل المرتجع قبل إصلاح ما يلي:\n{problems}")
+            if self._sel >= 0 or not self.item_edit.currentData():       # صنف جديد بيتكتب تحت ← يفضل زي ما هو
+                self._go_missing()
             return
         total = ((self._review or {}).get("calc") or {}).get("total_base")
         if not messages.ask_yes_no(self, "ترحيل المرتجع",
-                                   f"ترحيل المرتجع؟ البضاعة هترجع المخزن والقيد هيتعمل ({money(total)} ج)."):
+                                   f"هل تريد ترحيل المرتجع؟ ستعود البضاعة إلى المخزن ويُنشأ القيد ({money(total)} ج)."):
             return
         try:
             if self.mode in EDITING:
@@ -1228,14 +1353,14 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
             messages.show_error(self, "تعذّر الترحيل", exc)
             return
         self.load(self.current_id)
-        messages.info(self, "الترحيل", f"اترحّل المرتجع {return_label(self.current_record or {})} ✔")
+        messages.info(self, "الترحيل", f"تم ترحيل المرتجع {return_label(self.current_record or {})} ✔")
 
     def unpost_return(self) -> None:
         if not self.unpost_button.isEnabled():
             return
         if not messages.ask_yes_no(self, "إلغاء الترحيل",
-                                   "إلغاء ترحيل المرتجع؟ البضاعة هتطلع من المخزن تاني والقيد هيتمسح "
-                                   "(والمرتجع هيرجع مسودة برقمه)."):
+                                   "هل تريد إلغاء ترحيل المرتجع؟ ستخرج البضاعة من المخزن ويُحذف القيد "
+                                   "(ويعود المرتجع مسودة برقمه)."):
             return
         try:
             self.service.unpost(self.current_id, expected_version=self.current_version)
@@ -1282,6 +1407,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
                               parent=self)
         if dialog.exec() and dialog.selected_id is not None:
             self.item_edit.set_value(dialog.selected_id)
+            self._after_item()
 
     def export_excel(self) -> None:
         owner = self.export_owner()
@@ -1292,16 +1418,18 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
                                               "Excel (*.xlsx)")
         if not path or owner != self.export_owner() or not self.can("export"):
             return
+        self._sync_cost_visibility()
+        visible = [c for c in range(len(HEADERS)) if c == C_CODE or not self.lines_table.isColumnHidden(c)]
         rows = [{str(c): (self.lines_table.item(r, c).text() if self.lines_table.item(r, c) else "")
-                 for c in range(len(HEADERS))} for r in range(self.lines_table.rowCount())]
-        columns = [(str(c), h) for c, h in enumerate(HEADERS) if not self.lines_table.isColumnHidden(c)]
+                 for c in visible} for r in range(self.lines_table.rowCount())]
+        columns = [(str(c), HEADERS[c]) for c in visible]
         try:
             export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
-                                 before_save=self.export_guard(owner))
+                                 before_save=self._cost_guard(owner, C_COST in visible, SHOW_COST))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
-        messages.info(self, "تصدير إكسل", f"اتصدّر {len(rows)} صنف.")
+        messages.info(self, "تصدير إكسل", f"تم تصدير {len(rows)} صنف.")
 
     # ---- الـ Base -------------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
@@ -1334,6 +1462,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
                             "qty": Decimal(ln["qty"]), "unit_price": Decimal(ln["unit_price"]),
                             "tax_code_id": ln["tax_code_id"], "stock_kind": ln.get("stock_kind"),
                             "unit_cost": ln.get("unit_cost"), "invoice_no": ln.get("source_invoice_no"),
+                            "invoice_id": ln.get("source_invoice_id"),
                             "customer_id": record["customer_id"] if ln["source_line_id"] else None}
                            for ln in record.get("lines") or []]
             self._sel = -1
@@ -1348,7 +1477,7 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
         self._filling = True
         try:
             today = dt.date.today()
-            self.number_edit.setText("بيتولّد مع الترحيل")
+            self.number_edit.setText("يتولّد مع الترحيل")
             self.date_edit.setDate(_qdate(today))
             self.customer_edit.set_value(None)
             self.tax_no_edit.clear()
@@ -1405,10 +1534,10 @@ class InvoicePickerDialog(QDialog):
     الاختيار بيفضل محفوظ وانت بتتنقّل بين الفواتير، و«إضافة المختار» بيرجّع كل الأصناف المختارة للمرتجع."""
 
     INV_HEADERS = ["رقم الفاتورة", "التاريخ", "العميل", "رقم أمر العميل", "النوع", "العملة", "الإجمالي",
-                   "أصناف فاضلة"]
+                   "أصناف متبقية"]
     (L_CHECK, L_CODE, L_NAME, L_WH, L_UNIT, L_BOUGHT, L_BEFORE, L_LEFT, L_QTY, L_PRICE) = range(10)
-    LINE_HEADERS = ["✔", "رقم الصنف", "اسم الصنف", "المخزن", "الوحدة", "اتباع", "رجع قبل كده", "فاضل",
-                    "↩ هيرجع", "السعر"]
+    LINE_HEADERS = ["✔", "رقم الصنف", "اسم الصنف", "المخزن", "الوحدة", "بيع", "أُرجع سابقًا", "المتبقي",
+                    "↩ المرتجع", "السعر"]
 
     def __init__(self, service: SalesReturnService, parent: QWidget | None = None, *,
                  customer_id: int | None, lock_customer: bool, stock_kind: str,
@@ -1426,7 +1555,7 @@ class InvoicePickerDialog(QDialog):
         self.result_currency: str | None = None
         self._lines: list[dict] = []
         self._loading = False
-        self.setWindowTitle("📋 فواتير المبيعات — اختار الأصناف الراجعة")
+        self.setWindowTitle("📋 فواتير المبيعات — اختر الأصناف المرتجعة")
         self.setLayoutDirection(Qt.RightToLeft)
         self.setStyleSheet(QSS)
         self.resize(1100, 680)
@@ -1439,7 +1568,7 @@ class InvoicePickerDialog(QDialog):
         for w in (self.customer, customer_find):
             w.setEnabled(not lock_customer)
         if lock_customer:
-            self.customer.setToolTip("المرتجع فيه أصناف من فواتير العميل ده — العميل مايتغيّرش")
+            self.customer.setToolTip("في المرتجع أصناف من فواتير هذا العميل — لا يمكن تغييره")
         today = dt.date.today()
         self.date_from, self.date_to = _date_edit(), _date_edit()
         self.date_from.setDate(_qdate(today.replace(month=1, day=1)))
@@ -1457,7 +1586,7 @@ class InvoicePickerDialog(QDialog):
         upper = QWidget()
         ul = QVBoxLayout(upper)
         ul.setContentsMargins(0, 0, 0, 0)
-        cap = QLabel("🧾 الفواتير (المرحّلة اللي لسه فيها حاجة ترجع) — اضغط على فاتورة تظهر تفاصيلها تحت")
+        cap = QLabel("🧾 الفواتير المرحّلة التي لها متبقٍ للإرجاع — اضغط على فاتورة لعرض تفاصيلها بالأسفل")
         cap.setObjectName("sectionTitle")
         ul.addWidget(cap)
         self.invoices = QTableWidget(0, len(self.INV_HEADERS))
@@ -1488,8 +1617,8 @@ class InvoicePickerDialog(QDialog):
         self.lines.setEditTriggers(QAbstractItemView.AllEditTriggers)
         self.lines.itemChanged.connect(self._on_line_item)
         ll.addWidget(self.lines, 1)
-        self.hint = QLabel("✔ = يرجع الفاضل كله · أو اكتب في «هيرجع» كمية أقل (بوحدة الفاتورة) — الاختيار بيفضل "
-                           "محفوظ لو اتنقلت لفاتورة تانية")
+        self.hint = QLabel("✔ = إرجاع المتبقي كله · أو اكتب في «المرتجع» كمية أقل (بوحدة الفاتورة) — يبقى الاختيار "
+                           "محفوظًا عند الانتقال إلى فاتورة أخرى")
         self.hint.setObjectName("infoLabel")
         self.hint.setWordWrap(True)
         ll.addWidget(self.hint)
@@ -1503,7 +1632,7 @@ class InvoicePickerDialog(QDialog):
         bottom.addWidget(self.picked_label, 1)
         self.all_button = QPushButton("☑ كل أصناف الفاتورة")
         self.all_button.setStyleSheet(button_qss("white"))
-        self.add_button = QPushButton("＋ إضافة المختار للمرتجع")
+        self.add_button = QPushButton("＋ إضافة المختار إلى المرتجع")
         self.add_button.setStyleSheet(button_qss("green"))
         close = QPushButton("إغلاق")
         close.setStyleSheet(button_qss("gray"))
@@ -1577,7 +1706,7 @@ class InvoicePickerDialog(QDialog):
     def _show_invoice(self, row: int) -> None:
         if not 0 <= row < len(self._rows):
             self._lines = []
-            self.detail_title.setText("☰ تفاصيل الفاتورة — مفيش فواتير بالفلتر ده")
+            self.detail_title.setText("☰ تفاصيل الفاتورة — لا توجد فواتير بهذه الشروط")
             self.lines.setRowCount(0)
             return
         inv = self._rows[row]
@@ -1613,11 +1742,11 @@ class InvoicePickerDialog(QDialog):
             qty.setTextAlignment(Qt.AlignLeft | Qt.AlignAbsolute | Qt.AlignVCenter)
             qty.setFlags((Qt.ItemIsEditable | Qt.ItemIsEnabled | Qt.ItemIsSelectable) if ok else Qt.ItemIsSelectable)
             qty.setBackground(QColor("#FFF7ED"))
-            qty.setToolTip("الكمية بوحدة الفاتورة — الفاضي مع ✔ = الفاضل كله")
+            qty.setToolTip("الكمية بوحدة الفاتورة — الخانة الفارغة مع ✔ = المتبقي كله")
             t.setItem(r, self.L_QTY, qty)
             if not ok:
-                t.item(r, self.L_NAME).setToolTip("مفيش حاجة فاضلة ترجع" if left <= 0 else
-                                                  f"عملة السطر {ln['currency_code']} غير عملة المرتجع {self.currency}")
+                t.item(r, self.L_NAME).setToolTip("لا توجد كمية متبقية للإرجاع" if left <= 0 else
+                                                  f"عملة السطر {ln['currency_code']} تختلف عن عملة المرتجع {self.currency}")
         self._loading = False
 
     def _left(self, ln: dict) -> Decimal:
@@ -1635,13 +1764,13 @@ class InvoicePickerDialog(QDialog):
             self.picks.pop(lid, None)
             return None
         if qty > left:
-            return f"{ln['item_code']}: الفاضل {fmt_qty(left)} {ln['unit_name']} بس."
+            return f"{ln['item_code']}: المتبقي {fmt_qty(left)} {ln['unit_name']} فقط."
         others = {p[0]["customer_id"] for p in self.picks.values() if int(p[0]["id"]) != lid}
         if others and ln["customer_id"] not in others:
-            return "المرتجع الواحد لعميل واحد — الأصناف المختارة من عميل تاني (شيلها الأول)."
+            return "المرتجع الواحد لعميل واحد — الأصناف المختارة من عميل آخر (أزلها أولًا)."
         currencies = {p[0]["currency_code"] for p in self.picks.values() if int(p[0]["id"]) != lid}
         if currencies and ln["currency_code"] not in currencies:
-            return "المرتجع الواحد بعملة واحدة — الأصناف المختارة بعملة تانية."
+            return "المرتجع الواحد بعملة واحدة — الأصناف المختارة بعملة أخرى."
         self.picks[lid] = (ln, qty)
         return None
 
@@ -1674,9 +1803,9 @@ class InvoicePickerDialog(QDialog):
     def _update_picked(self) -> None:
         invoices = sorted({p[0]["invoice_no"] for p in self.picks.values()})
         self.picked_label.setText(f"المختار: {len(self.picks)} صنف" + (f" من {'، '.join(invoices)}" if invoices else "")
-                                  if self.picks else "ماختارتش أصناف لسه")
-        self.add_button.setText(f"＋ إضافة المختار للمرتجع ({len(self.picks)})" if self.picks
-                                else "＋ إضافة المختار للمرتجع")
+                                  if self.picks else "لم تُختر أصناف بعد")
+        self.add_button.setText(f"＋ إضافة المختار إلى المرتجع ({len(self.picks)})" if self.picks
+                                else "＋ إضافة المختار إلى المرتجع")
         self.add_button.setEnabled(bool(self.picks))
 
     def apply(self) -> None:
@@ -1685,10 +1814,7 @@ class InvoicePickerDialog(QDialog):
         if not self.picks:
             return
         statement = self.kind == "statement"
-        self.result = [{"source_line_id": int(ln["id"]), "item_id": int(ln["item_id"]), "unit_id": int(ln["unit_id"]),
-                        "warehouse_id": ln["warehouse_id"], "qty": qty, "unit_price": Decimal(ln["source_price"]),
-                        "tax_code_id": None if statement else ln["tax_code_id"], "invoice_no": ln["invoice_no"],
-                        "customer_id": ln["customer_id"]} for ln, qty in self.picks.values()]
+        self.result = [{**_source_line(ln, statement), "qty": qty} for ln, qty in self.picks.values()]
         first = next(iter(self.picks.values()))[0]
         self.result_customer = int(first["customer_id"])
         self.result_currency = first["currency_code"]

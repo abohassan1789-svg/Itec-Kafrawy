@@ -595,7 +595,7 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     assert screen.lines_table.item(0, C_TOTAL).text() == "513.00" and screen.net_value.text() == "513.00"
     screen.add_qty.setText("8")
     screen.add_line()                                                                    # أكتر من الفاضل (7)
-    assert len(screen._lines) == 1 and "فاضل" in env["shown"][-1]
+    assert len(screen._lines) == 1 and "المتبقي" in env["shown"][-1]
     screen._on_row(0)
     assert screen.add_button.text().endswith("تحديث السطر") and screen.add_qty.text() == "3"
     screen.add_qty.setText("4")
@@ -610,7 +610,7 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     screen.add_qty.setText("1")
     screen.add_line()
     screen.note_no_edit.setText("RMA-7")
-    screen._lines[1]["unit_cost"] = D_("20")                                             # لحد خانته في المرحلة 8
+    assert screen._lines[1]["unit_cost"] == 20                                           # السعر الوحيد للصنف
     screen.save()
     rec = screen.current_record
     assert screen.mode == "view" and rec["status"] == "draft" and len(rec["lines"]) == 2
@@ -722,11 +722,13 @@ def test_screen_return_all_cash_and_picker_dialog(env, monkeypatch):
 
 
 def test_screen_keeps_saved_kind_and_cost(env):
-    """قبل خانات المرحلة 8: فتح المسودة وحفظها تاني مايضيّعش نوع البضاعة ولا سعر التكلفة."""
+    """فتح المسودة وحفظها تاني مايضيّعش نوع البضاعة ولا سعر التكلفة."""
     from app.ui.screens.sales_returns_screen import SalesReturnsScreen
 
     s = env["service"]
     buy(env, qty="5", price="100")
+    buy(env, env["item2"], qty="5", price="20")
+    buy(env, env["item2"], qty="5", price="21")
     rid = s.save_draft(None, ret(env, [free_line(env, unit_cost="100", stock_kind="statement")]))
     screen = SalesReturnsScreen(service=s)
     screen.load(rid)
@@ -745,7 +747,10 @@ def test_screen_keeps_saved_kind_and_cost(env):
     screen._on_row(0)
     screen.item_edit.set_value(env["item2"])                         # صنف تاني ← تكلفته بتتختار من الأول
     screen.add_line()
-    assert screen._lines[0]["item_id"] == env["item2"] and screen._lines[0].get("unit_cost") is None
+    assert screen._lines[0]["item_id"] == env["item"] and "اختر سعر التكلفة" in env["shown"][-1]
+    screen.cost_panel._choose(D_("21"), accept=False)
+    screen.add_line()
+    assert (screen._lines[0]["item_id"], screen._lines[0]["unit_cost"]) == (env["item2"], 21)
     screen.cancel()
     screen.close()
     screen.deleteLater()

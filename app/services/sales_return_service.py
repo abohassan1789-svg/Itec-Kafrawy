@@ -96,10 +96,15 @@ class SalesReturnService:
         return SESSION.can(SHOW_COST)
 
     @staticmethod
-    def can_see_cost_price() -> bool:
+    def can_pick_cost() -> bool:
+        """بيسجّل أو بيعدّل المرتجع ← قايمة أسعار التكلفة (قرار ق3)."""
+        return SESSION.can_any([f"{PERM}.create", f"{PERM}.edit"])
+
+    @classmethod
+    def can_see_cost_price(cls) -> bool:
         """سعر التكلفة على السطر: اللي بيسجّل المرتجع بيشوفه وبيختاره (قرار ق3) · اللي بيعرض بس لازم «إظهار التكلفة
         والربح» — وإجمالي التكلفة بالصلاحية دي للكل."""
-        return SESSION.can_any([SHOW_COST, f"{PERM}.create", f"{PERM}.edit"])
+        return cls.can_show_cost() or cls.can_pick_cost()
 
     @staticmethod
     def can_negative() -> bool:
@@ -217,16 +222,12 @@ class SalesReturnService:
         r["source_price"] = (r["base_price"] * Decimal(r["factor"])).quantize(STEP6, rounding=ROUND_HALF_UP)
         return r
 
-    def item_info(self, item_id: int, warehouse_id: int | None, stock_kind: str = "invoice",
-                  customer_id: int | None = None) -> dict[str, Any]:
-        """لخانة «إضافة صنف»: المتاح · آخر سعر للعميل (بالجنيه للوحدة الأساسية) · سعر البيع · المتوسط (بالصلاحية)."""
+    def item_prices(self, item_id: int, customer_id: int | None = None) -> dict[str, Any]:
+        """للسطر الحر: آخر سعر للعميل (بالجنيه للوحدة الأساسية) · سعر البيع."""
         PermissionService.require(f"{PERM}.view")
-        kind = stock_kind if stock_kind in KINDS else "invoice"
         item = self.invoices.items([int(item_id)]).get(int(item_id)) or {}
         last = self.repository.last_prices(int(customer_id), [int(item_id)]).get(int(item_id)) if customer_id else None
-        return {"available": self.ledger.available(int(item_id), warehouse_id, kind) if warehouse_id else None,
-                "last_price": last, "sale_price": item.get("sale_price"),
-                "avg": self.ledger.average_cost(int(item_id), kind) if self.can_show_cost() else None}
+        return {"last_price": last, "sale_price": item.get("sale_price")}
 
     def cost_choices(self, item_id: int, warehouse_id: int, stock_kind: str) -> list[dict[str, Any]]:
         """قايمة «سعر التكلفة» للسطر الحر ``[{"cost", "qty"}]``: كل أسعار الصنف (ومنها اللي رصيدها صفر) — لأي حد بيسجّل
@@ -629,7 +630,7 @@ class SalesReturnService:
             elif Decimal(ln["unit_price"]) == 0:
                 mark = ("warn", "السعر صفر — العميل مش هيتخصمله حاجة")
             if not ln["is_service"] and not posted:
-                if ln["unit_cost"] is None:
+                if ln["unit_cost"] is None or not self.can_see_cost_price():
                     if self.can_see_cost_price():               # اللي بيعرض بس مالوش يختار، والسعر مخفي عنه
                         mark = ("no", NO_COST)
                 elif src is None and not mark:
@@ -637,7 +638,7 @@ class SalesReturnService:
                         known[ln["item_id"]] = {r["cost"] for r in self.ledger.all_costs(
                             ln["item_id"], ln["warehouse_id"], ln["stock_kind"])}
                     if ln["unit_cost"] not in known[ln["item_id"]]:
-                        mark = ("warn", f"سعر التكلفة {fmt_qty(ln['unit_cost'])} مش من أسعار الصنف ده قبل كده")
+                        mark = ("warn", f"سعر التكلفة {fmt_qty(ln['unit_cost'])} ليس من أسعار هذا الصنف السابقة")
             if mark and n not in out["lines"]:
                 out["lines"][n] = mark
                 checks.append((mark[0], f"سطر {n} ({item['code']}): {mark[1]}"))
