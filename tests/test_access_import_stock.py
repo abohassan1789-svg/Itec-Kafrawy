@@ -89,3 +89,43 @@ def test_adjustment_keeps_every_cost_as_it_is(db):
     left = db.fetch_all("SELECT s.cost, s.qty FROM inv.stock_layers s JOIN inv.items i ON i.id = s.item_id "
                         "WHERE i.access_id = 10 ORDER BY s.cost")
     assert [(r["cost"], r["qty"]) for r in left] == [(Decimal("33.333333"), 2), (Decimal(100), 12)]
+
+
+def test_zero_total_adjustment_moves_between_costs(db):
+    """+5 بـ 120 و−5 بـ 100 (مجموعهم صفر) كانت بتتشال ساكتة ← مستندين في نفس اليوم: الزيادة وبعدها العجز."""
+    report = AccessStockImport(db).run({"Gard2": [
+        {"id": 1, "item": 10, "qty": 5.0, "kind": "فاتورة", "cost": 120.0},
+        {"id": 2, "item": 10, "qty": -5.0, "kind": "فاتورة", "cost": 100.0},
+        {"id": 3, "item": 11, "qty": 2.0, "kind": "بيان", "cost": 30.0},
+        {"id": 4, "item": 11, "qty": -2.0, "kind": "بيان", "cost": 30.0}]})
+    left = {(r["access_id"], r["cost"]): r["qty"] for r in db.fetch_all(
+        "SELECT i.access_id, s.cost, s.qty FROM inv.stock_layers s JOIN inv.items i ON i.id = s.item_id")}
+    assert left == {(10, Decimal(100)): 9, (10, Decimal(120)): 5}
+    assert [r["access_ref"] for r in db.fetch_all("SELECT access_ref FROM inv.stock_counts ORDER BY id")] == \
+        ["Gard2", "Gard2:-"]
+    assert report.cancelled == ["Gard2 صنف 11 (30)"]                       # نفس السعر وعكس بعض ← مالهاش أثر، بس مكتوبة
+    assert any("Gard2 صنف 11" in line for line in report.lines_text())
+    assert AccessStockImport(db).run({"Gard2": [{"id": 1, "item": 10, "qty": 5.0, "kind": "فاتورة", "cost": 120.0},
+                                                {"id": 2, "item": 10, "qty": -5.0, "kind": "فاتورة", "cost": 100.0}]}
+                                     ).counts == 0
+
+
+def test_adjustment_cost_is_matched_like_documents(db):
+    AccessDocsImport(db).run({"purchase": [
+        {"id": 3, "inv_date": dt.datetime(2026, 1, 7), "party_id": 5, "op_type1": "أجل", "kind": "بيان",
+         "lines": [{"id": 3, "item_id": 11, "qty": 10, "unit_price": 50}, {"id": 4, "item_id": 11, "qty": 1,
+                                                                          "unit_price": -20}]}]})
+    service = AccessStockImport(db)
+    data = {"Gard2": [{"id": 1, "item": 11, "qty": -4.0, "kind": "بيان", "cost": 50.0}],
+            "3hoda": [{"id": 7, "d": dt.datetime(2026, 4, 6), "item": 10, "qty": -1.0, "kind": None, "cost": 0.0},
+                      {"id": 8, "d": None, "item": 10, "qty": -1.0, "kind": None, "cost": 0.0}]}
+    report = service.run(data)
+    assert db.fetch_value("SELECT s.qty FROM inv.stock_layers s JOIN inv.items i ON i.id = s.item_id "
+                          "WHERE i.access_id = 11 AND s.cost = 48") == 6             # 50 بعد الخصم
+    assert dict(report.costs) == {"discount": 1, "no_cost": 1}
+    assert report.unmatched == ["3hoda:2026-04-06 صنف 10 (100)"] and report.not_imported == ["3hoda 8 (من غير تاريخ)"]
+    traces = {(t.ref, t.line): t for t in service.plan(data)[1]}                    # نفس النتيجة بعد النقل
+    assert traces["Gard2", 1].access == ("statement", 50, -4) and traces["Gard2", 1].program == ("statement", 48, -4)
+    assert traces["3hoda:2026-04-06", 7].access == (None, 0, -1)
+    assert traces["3hoda:2026-04-06", 7].program == ("invoice", 100, -1)
+    assert traces["3hoda", 8].program[2] == 0

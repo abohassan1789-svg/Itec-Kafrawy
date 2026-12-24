@@ -42,6 +42,21 @@ class AccessStockRepository:
             "ORDER BY l.item_id, h.invoice_date DESC, h.id DESC")}
 
     @staticmethod
+    def purchase_prices(ex: Executor) -> list[dict]:
+        """سعر كل سطر شراء مرحّل (للوحدة الأساسية) وتكلفته بعد الخصم."""
+        return ex.fetch_all(
+            "SELECT DISTINCT l.item_id, h.stock_kind, round(l.unit_price / l.factor, 6) AS price, l.unit_cost "
+            "FROM purch.purchase_invoice_lines l JOIN purch.purchase_invoices h ON h.id = l.invoice_id "
+            "WHERE h.status = 'posted'")
+
+    @staticmethod
+    def layers_without_counts(ex: Executor) -> list[dict]:
+        """رصيد كل سعر تكلفة في المخازن الحقيقية من غير تسويات الجرد."""
+        return ex.fetch_all(
+            "SELECT item_id, stock_kind, layer_cost AS cost, sum(qty) AS qty FROM inv.stock_movements "
+            "WHERE layer_cost IS NOT NULL AND source_type <> 'stock_adjustment' GROUP BY 1, 2, 3")
+
+    @staticmethod
     def virtual_warehouse(ex: Executor) -> int:
         return int(ex.fetch_value("SELECT id FROM inv.warehouses WHERE is_virtual AND is_active ORDER BY seq LIMIT 1"))
 
