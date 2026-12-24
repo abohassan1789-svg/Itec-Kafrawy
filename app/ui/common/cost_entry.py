@@ -270,7 +270,7 @@ class CostEntryMixin:
     def _show_costs(self, cost: Decimal | None) -> None:
         """اللوحة من آخر أسعار اتحمّلت بعد سطور المستند دلوقتي (من غير استعلام)."""
         place = self._entry_place()
-        rows = self._balances(place, self._found, self._sel, cost) if self._found and place else []
+        rows = self._balances(place, self._found, self._sel, cost) if place and self._found is not None else []
         self.cost_panel.editable = self._panel_editable()
         self.cost_panel.load(rows, cost=cost, **self._panel_args)
 

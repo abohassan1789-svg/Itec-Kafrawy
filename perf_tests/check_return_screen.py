@@ -1,6 +1,6 @@
-"""شاشة «مرتجع المبيعات» بلوحة أسعار التكلفة (المرحلة 8) قصاد الشاشة قبلها (``51806f3``) — بالتبادل على نفس البيانات.
+"""شاشتي المرتجعات بلوحة أسعار التكلفة (المرحلة 8) قصاد الشاشة قبلها (``567d982``) — بالتبادل على نفس البيانات.
 
-    py -3.11 perf_tests/check_return_screen.py [عدد الأسعار لكل صنف = 100] [ref = 51806f3]
+    py -3.11 perf_tests/check_return_screen.py [sales | purchase] [عدد الأسعار لكل صنف = 100] [ref = 567d982]
 
 زي ``check_sale_screen.py``: السكريبتات والطبقات الوهمية وفاتورة الـ 50 سطر جوه transaction بترجع، والقديمة بخدمتها القديمة.
 """
@@ -29,21 +29,30 @@ ROUNDS = 6
 
 def main() -> None:
     from app.database.db import Tx
+    from app.services.purchase_invoice_service import PurchaseInvoiceService
+    from app.services.purchase_return_service import PurchaseReturnService
     from app.services.sales_invoice_service import SalesInvoiceService
     from app.services.sales_return_service import SalesReturnService
+    from app.ui.common.return_screen import FREE
     from app.ui.common.theme import apply_app_theme
-    from app.ui.screens.sales_returns_screen import FREE, SalesReturnsScreen
+    from app.ui.screens.purchase_returns_screen import PurchaseReturnsScreen
+    from app.ui.screens.sales_returns_screen import SalesReturnsScreen
 
-    costs = int(next((a for a in sys.argv[1:] if a.isdigit()), 100))
-    ref = next((a for a in sys.argv[1:] if not a.isdigit()), "51806f3")
+    purchase = "purchase" in sys.argv
+    args = [a for a in sys.argv[1:] if a not in ("sales", "purchase")]
+    costs = int(next((a for a in args if a.isdigit()), 100))
+    ref = next((a for a in args if not a.isdigit()), "567d982")
+    doc, party, new = ("purchase", "supplier", (PurchaseReturnsScreen, PurchaseReturnService)) if purchase else (
+        "sales", "customer", (SalesReturnsScreen, SalesReturnService))
     app = QApplication.instance() or QApplication([])
     apply_app_theme(app)
     common.banner()
     db = common.open_db()
     common.login_admin(db)
-    kinds = {"قبل": (base.original("app/ui/screens/sales_returns_screen.py", "SalesReturnsScreen", ref),
-                     base.original("app/services/sales_return_service.py", "SalesReturnService", ref)),
-             "بعد": (SalesReturnsScreen, SalesReturnService)}
+    old_repository = base.original(f"app/repositories/{doc}_return_repository.py", f"{doc.title()}ReturnRepository", ref)
+    old_service = base.original(f"app/services/{doc}_return_service.py", f"{doc.title()}ReturnService", ref)
+    kinds = {"قبل": (base.original(f"app/ui/screens/{doc}_returns_screen.py", f"{doc.title()}ReturnsScreen", ref),
+                     lambda db: old_service(db, repository=old_repository(db))), "بعد": new}
     times: dict[str, dict[str, list[tuple[float, int]]]] = {}
 
     def timed(label: str, side: str, action) -> None:
@@ -66,10 +75,10 @@ def main() -> None:
         best: dict[int, Decimal] = {}
         sales = SalesInvoiceService(db)
         engine.prepare(tx, sales.ledger, sorted({top, *many}), costs, wh, best)
-        customer = tx.fetch_value("SELECT id FROM party.customers WHERE NOT is_system AND is_active ORDER BY id LIMIT 1")
+        party_id = tx.fetch_value(f"SELECT id FROM party.{party}s WHERE is_active AND seq > 0 ORDER BY id LIMIT 1")
         day = tx.fetch_value("SELECT max(movement_date) FROM inv.stock_movements")
-        invoice = sales.save_draft(None, {
-            "invoice_date": day, "customer_id": customer, "warehouse_id": wh, "currency_code": "EGP", "due_date": day,
+        invoice = (PurchaseInvoiceService(db) if purchase else sales).save_draft(None, {
+            "invoice_date": day, f"{party}_id": party_id, "warehouse_id": wh, "currency_code": "EGP", "due_date": day,
             "lines": [{"item_id": i, "qty": "1", "unit_price": "150", "layer_cost": best[i]} for i in many]}, post=True)
 
         def run(side: str) -> None:
@@ -84,7 +93,7 @@ def main() -> None:
             timed("فتح الشاشة", side, open_screen)
             screen = made["s"]
             screen.new_record()
-            timed("اختيار العميل وفواتيره", side, lambda: screen.customer_edit.set_value(customer))
+            timed("اختيار الطرف وفواتيره", side, lambda: getattr(screen, f"{party}_edit").set_value(party_id))
             timed("اختيار فاتورة 50 سطر", side, lambda: (screen._set_combo(screen.inv_combo, FREE),
                                                           screen._set_combo(screen.inv_combo, invoice)))
             assert screen.src_combo.count() == 50
@@ -97,7 +106,7 @@ def main() -> None:
             screen._lines = []
             screen._set_combo(screen.inv_combo, FREE)
             timed(f"اختيار صنف حر عليه {costs} سعر", side, lambda: screen.item_edit.set_value(top))
-            if side == "بعد":
+            if hasattr(screen, "cost_panel"):
                 assert len(screen.cost_panel.rows()) > 1, "اللوحة فاضية"
             screen._timer.stop()
             screen.mode = "view"

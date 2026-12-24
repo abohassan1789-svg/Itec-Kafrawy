@@ -256,15 +256,12 @@ class InvoicePickerDialog(QDialog):
                       money(row["total_amount"]), f"{row['remaining_lines']} من {row['line_count']}"]
             for c, value in enumerate(values):
                 t.setItem(r, c, _cell(str(value), number=c == 6, bold=c == 0))
+        t.setCurrentCell(0 if self._rows else -1, 0)       # selectRow مابيغيّرش الصف الحالي
         t.blockSignals(False)
         self.count.setText(f"{total} فاتورة · صفحة {self.page} من {pages}")
         self.prev_button.setEnabled(self.page > 1)
         self.next_button.setEnabled(self.page < pages)
-        if self._rows:
-            t.selectRow(0)
-            self._show_invoice(0)
-        else:
-            self._show_invoice(-1)
+        self._show_invoice(t.currentRow())
 
     def _show_invoice(self, row: int) -> None:
         if not 0 <= row < len(self._rows):

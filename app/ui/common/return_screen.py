@@ -91,8 +91,8 @@ HEADERS = ["رقم الصنف", "اسم الصنف", "المخزن", "نوع ا�
 FREE = "__free__"
 
 
-class _LeftDelegate(QStyledItemDelegate):
-    """المباع والمتبقي في القايمة المفتوحة بس: في الخانة المقفولة كانوا بيتقصّوا («63» تبان «3»)، وهما في سطر المعلومات."""
+class _DetailsDelegate(QStyledItemDelegate):
+    """تفاصيل الاختيار في القايمة المفتوحة بس: في الخانة المقفولة كانت بتقص المهم («63» تبان «3»، ورقم الفاتورة من غير أوله)."""
 
     ROLE = Qt.UserRole + 1
 
@@ -533,10 +533,12 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.add_title = card.findChild(QLabel, "sectionTitle")
         self.inv_combo = QComboBox()
         self.inv_combo.setToolTip(f"فواتير {self.PARTY.name} المرحّلة (بنفس النوع والعملة) — أو «بدون فاتورة»")
+        self.inv_combo.setItemDelegate(_DetailsDelegate(self.inv_combo))
+        self.inv_combo.view().setMinimumWidth(340)
         self.inv_combo.currentIndexChanged.connect(self._on_invoice)
         self.src_combo = QComboBox()
         self.src_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.src_combo.setItemDelegate(_LeftDelegate(self.src_combo))
+        self.src_combo.setItemDelegate(_DetailsDelegate(self.src_combo))
         self.src_combo.view().setMinimumWidth(460)
         self.src_combo.currentIndexChanged.connect(self._on_source)
         self.item_edit = LookupEdit("اكتب كود الصنف أو اسمه…")
@@ -756,9 +758,9 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                 rows = []
             for r in rows:
                 if r["remaining_lines"]:
-                    self.inv_combo.addItem(f"{r['invoice_no']} · {r['invoice_date']:%d-%m-%Y}"
-                                           + (f" · {ref}" if (ref := r[self.PARTY.invoice_ref_key]) else ""),
-                                           int(r["id"]))
+                    self.inv_combo.addItem(f"{r['invoice_no']} · {r['invoice_date']:%d-%m-%Y}", int(r["id"]))
+                    if ref := r[self.PARTY.invoice_ref_key]:
+                        self.inv_combo.setItemData(self.inv_combo.count() - 1, f" · {ref}", _DetailsDelegate.ROLE)
         self.inv_combo.addItem("— بدون فاتورة —", FREE)
         typing = self._editing() and keep == FREE and (self._sel >= 0 or self.item_edit.currentData())   # صنف حر بيتكتب ← يفضل
         if sid != getattr(self, "_inv_party", None) and not typing:      # طرف جديد ← أحدث فاتورة ليه
@@ -790,7 +792,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                 self.src_combo.addItem(f"{r['item_code']} — {r['item_name']}", int(r["id"]))
                 self.src_combo.setItemData(self.src_combo.count() - 1,
                                            f" · {self.PARTY.moved} {fmt_qty(Decimal(r['qty']))} {r['unit_name']} · "
-                                           f"المتبقي {fmt_qty(left / Decimal(r['factor']))}", _LeftDelegate.ROLE)
+                                           f"المتبقي {fmt_qty(left / Decimal(r['factor']))}", _DetailsDelegate.ROLE)
         self.src_combo.blockSignals(False)
         changed, self._was_free = free != self._was_free, free
         self._entry_buttons()

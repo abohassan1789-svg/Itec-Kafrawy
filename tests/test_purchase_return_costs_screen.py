@@ -10,7 +10,7 @@ from decimal import Decimal as D
 import pytest
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QHeaderView
+from PySide6.QtWidgets import QApplication, QHeaderView, QStyleOptionViewItem
 
 from app.services.errors import PermissionDenied
 from app.services.stock_ledger_service import NO_COST, StockLine
@@ -724,3 +724,35 @@ def test_outage_leaves_the_header_and_reopens_the_line(env, make, monkeypatch):
     monkeypatch.undo()
     screen._on_row(0)
     assert screen._src() and screen.cost_panel.cost() == 100
+
+
+# ---- من تجربة القاعدة المنقولة (2026-12-24) -----------------------------------------------------------------
+def test_invoice_number_is_never_cut_by_the_supplier_reference(env, make):
+    """«PUR-2026-00348 · التاريخ · مرجع المورد» كان أولها بيتقص ← المرجع في القايمة المفتوحة بس."""
+    buy(env, [(env["item"], "5", "100")], supplier_invoice_no="SUP-778")
+    combo = make().inv_combo
+    assert combo.currentText() == "PUR-2026-00001 · 01-03-2026"
+    option = QStyleOptionViewItem()
+    combo.itemDelegate().initStyleOption(option, combo.model().index(0, 0))
+    assert option.text.endswith("SUP-778")
+
+
+def test_picker_keeps_the_invoice_open_after_picking(env):
+    from app.ui.screens.purchase_returns_screen import SUPPLIER, InvoicePickerDialog
+
+    buy(env, [(env["item"], "5", "100"), (env["item2"], "2", "50")])
+    dialog = InvoicePickerDialog(env["service"], SUPPLIER, party_id=env["sup"], lock_party=True, stock_kind="invoice",
+                                 currency_code="EGP", exclude_return_id=None, used={})
+    dialog.pick_all()                                                                 # من غير الضغط على الفاتورة الأول
+    assert dialog.lines.rowCount() == 2 and "PUR-2026-00001" in dialog.detail_title.text()
+    dialog.deleteLater()
+
+
+def test_posted_line_shows_its_cost_when_nothing_is_left(env, make, monkeypatch):
+    stocked(env, ("5", "100"))
+    rid = env["service"].save_draft(None, ret(env, [free_line(env, "5", unit_cost="100")]), post=True)
+    no_negative(monkeypatch)
+    screen = make(new=False)
+    screen.load(rid)
+    screen._on_row(0)
+    assert prices(screen) == [(100, 0)] and "✖" not in screen.info_label.text()
