@@ -1,8 +1,9 @@
-"""SQL «الجرد والتسويات» (``inv.stock_counts`` + ``inv.stock_count_lines`` — سكريبت 0047).
+"""SQL «الجرد والتسويات» (``inv.stock_counts`` + ``inv.stock_count_lines`` + ``inv.stock_count_line_costs`` — سكريبت
+0047 + 0083).
 
 * القائمة **بفلتر فترة وصفحات** (index على ``count_date``) · رقم الجرد الكامل من الـ unique index.
-* **الرصيد الدفتري** = مجموع حركات دفتر المخزون للمخزن لحد آخر يوم الجرد (لكل صنف + نوع) · المتوسط = آخر
-  ``avg_cost_after`` لحد اليوم ده.
+* **الرصيد الدفتري** = مجموع حركات دفتر المخزون للمخزن لحد آخر يوم الجرد (لكل صنف + نوع + سعر تكلفة) · المتوسط = آخر
+  ``avg_cost_after`` لحد اليوم ده (للتقارير).
 * **كل سطر بإصداره** (``row_version``): السطر بيتضاف / يتعدّل / يتمسح لوحده، والرأس بيتعدّل بس لو بياناته اتغيّرت —
   عشان 2–3 أجهزة يعدّوا نفس المخزن في نفس الجرد.
 * الترحيل وإلغاؤه = تغيير ``status`` بس، والقاعدة بتصرف رقم SC جوه قفل العدّاد وبتتأكد من الحركات والقيد.
@@ -103,17 +104,17 @@ class StockCountRepository:
             "SELECT year_code, status FROM core.fiscal_years WHERE %s BETWEEN start_date AND end_date", [day])
 
     # ---- الرصيد الدفتري والمتوسط -----------------------------------------------------
-    def book_balances(self, warehouse_id: int, day: date, exclude_count: int | None = None,
-                      ex: Executor | None = None) -> dict[tuple[int, str], Decimal]:
-        """رصيد المخزن آخر يوم ``day`` لكل (صنف + نوع) — اللي مش صفر بس · ``exclude_count`` = من غير حركات الجرد ده."""
-        sql = ("SELECT item_id, stock_kind, sum(qty) AS qty FROM inv.stock_movements "
-               "WHERE warehouse_id = %s AND movement_date <= %s")
-        params: list[Any] = [warehouse_id, day]
-        if exclude_count:
-            sql += " AND NOT (source_type = %s AND source_id = %s)"
-            params += [STOCK_DOC, exclude_count]
-        rows = self._x(ex).fetch_all(sql + " GROUP BY item_id, stock_kind HAVING sum(qty) <> 0", params)
-        return {(int(r["item_id"]), r["stock_kind"]): Decimal(r["qty"]) for r in rows}
+    def book_layers(self, warehouse_id: int, day: date, ex: Executor | None = None
+                    ) -> dict[tuple[int, str], list[dict[str, Any]]]:
+        """رصيد كل سعر تكلفة في المخزن آخر يوم ``day`` لكل (صنف + نوع): ``[{"cost", "qty"}]`` من الأرخص للأغلى (ومنه
+        السالب، والصفر بيتشال) — الدفتري = مجموعهم · الوهمي: صف واحد و``cost`` = ``None``."""
+        out: dict[tuple[int, str], list[dict[str, Any]]] = {}
+        for r in self._x(ex).fetch_all(
+                "SELECT item_id, stock_kind, layer_cost AS cost, sum(qty) AS qty FROM inv.stock_movements "
+                "WHERE warehouse_id = %s AND movement_date <= %s GROUP BY item_id, stock_kind, layer_cost "
+                "HAVING sum(qty) <> 0 ORDER BY item_id, stock_kind, layer_cost", [warehouse_id, day]):
+            out.setdefault((int(r["item_id"]), r["stock_kind"]), []).append({"cost": r["cost"], "qty": r["qty"]})
+        return out
 
     def average_costs(self, item_ids: list[int], day: date, ex: Executor | None = None
                       ) -> dict[tuple[int, str], Decimal]:
@@ -207,13 +208,31 @@ class StockCountRepository:
 
     # ---- السطور ---------------------------------------------------------------------
     def lines(self, count_id: int, ex: Executor | None = None) -> list[dict]:
-        return self._x(ex).fetch_all(_LINE + " WHERE l.count_id = %s ORDER BY i.seq, l.stock_kind", [count_id])
+        """السطور، و``costs`` = توزيع الفرق ``[{"cost", "qty", "is_auto"}]`` من الأرخص للأغلى."""
+        rows = self._x(ex).fetch_all(_LINE + " WHERE l.count_id = %s ORDER BY i.seq, l.stock_kind", [count_id])
+        return self._with_costs(rows, "SELECT id FROM inv.stock_count_lines WHERE count_id = %s", count_id, ex)
 
     def find_line(self, count_id: int, item_id: int, stock_kind: str, ex: Executor,
                   for_update: bool = False) -> dict | None:
-        return ex.fetch_one(
+        rows = ex.fetch_all(
             _LINE + " WHERE l.count_id = %s AND l.item_id = %s AND l.stock_kind = %s"
             + (" FOR UPDATE OF l" if for_update else ""), [count_id, item_id, stock_kind])
+        return self._with_costs(rows, "SELECT %s::int", rows[0]["id"], ex)[0] if rows else None
+
+    def _with_costs(self, rows: list[dict], ids_sql: str, param: int, ex: Executor | None) -> list[dict]:
+        costs: dict[int, list[dict]] = {}
+        for r in self._x(ex).fetch_all("SELECT line_id, cost, qty, is_auto FROM inv.stock_count_line_costs "
+                                       f"WHERE line_id IN ({ids_sql}) ORDER BY line_id, cost", [param]):
+            costs.setdefault(int(r["line_id"]), []).append({k: r[k] for k in ("cost", "qty", "is_auto")})
+        for row in rows:
+            row["costs"] = costs.get(int(row["id"]), [])
+        return rows
+
+    def replace_costs(self, line_id: int, costs: list[dict[str, Any]], ex: Executor, is_auto: bool = False) -> None:
+        ex.execute("DELETE FROM inv.stock_count_line_costs WHERE line_id = %s", [line_id])
+        for c in costs:
+            ex.execute("INSERT INTO inv.stock_count_line_costs (line_id, cost, qty, is_auto) VALUES (%s, %s, %s, %s)",
+                       [line_id, c["cost"], c["qty"], is_auto])
 
     def insert_line(self, count_id: int, data: dict[str, Any], user_id: int | None, ex: Executor) -> int:
         return int(ex.fetch_value(
@@ -228,7 +247,7 @@ class StockCountRepository:
         clause, extra = version_clause(expected_version)
         return ex.execute(
             f"UPDATE {LINES} SET counted_qty = %s, adjust_qty = %s, reason = %s, unit_cost = %s, "
-            "seen_book_qty = %s, updated_by = %s WHERE id = %s" + clause,
+            "seen_book_qty = %s, updated_by = %s, row_version = row_version + 1 WHERE id = %s" + clause,
             [data.get("counted_qty"), data.get("adjust_qty"), data.get("reason"), data.get("unit_cost"),
              data.get("seen_book_qty"), user_id, line_id, *extra])
 
@@ -243,7 +262,9 @@ class StockCountRepository:
         ex.execute(f"UPDATE {LINES} SET book_qty = %s, diff_qty = %s WHERE id = %s", [book_qty, diff_qty, line_id])
 
     def clear_posted_values(self, count_id: int, ex: Executor) -> None:
-        """إلغاء الترحيل: السطور اللي اتعملت لوحدها بتتمسح، والباقي يرجع من غير الدفتري والفرق."""
+        """إلغاء الترحيل: السطور والتوزيع اللي اتعملوا لوحدهم بيتمسحوا، والباقي يرجع من غير الدفتري والفرق."""
+        ex.execute(f"DELETE FROM inv.stock_count_line_costs WHERE is_auto AND line_id IN (SELECT id FROM {LINES} "
+                   "WHERE count_id = %s)", [count_id])
         ex.execute(f"DELETE FROM {LINES} WHERE count_id = %s AND auto_zero", [count_id])
         ex.execute(f"UPDATE {LINES} SET seen_book_qty = book_qty, book_qty = NULL, diff_qty = NULL "
                    "WHERE count_id = %s", [count_id])

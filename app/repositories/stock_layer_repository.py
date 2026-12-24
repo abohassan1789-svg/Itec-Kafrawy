@@ -51,6 +51,16 @@ class StockLayerRepository:
             "LEFT JOIN inv.stock_layers l ON l.item_id = %s AND l.warehouse_id = %s AND l.stock_kind = %s "
             "  AND l.cost = c.cost ORDER BY c.cost", [item_id, item_id, warehouse_id, stock_kind])
 
+    def known_costs(self, item_ids: list[int], ex: Executor | None = None) -> dict[int, list[Decimal]]:
+        """كل أسعار التكلفة اللي كل صنف اتحرّك بيها في الشركة — من الأرخص للأغلى."""
+        out: dict[int, list[Decimal]] = {}
+        if item_ids:
+            for r in (ex if ex is not None else self.db).fetch_all(
+                    "SELECT DISTINCT item_id, layer_cost FROM inv.stock_movements WHERE item_id = ANY(%s) "
+                    "AND layer_cost IS NOT NULL ORDER BY item_id, layer_cost", [sorted({int(i) for i in item_ids})]):
+                out.setdefault(int(r["item_id"]), []).append(r["layer_cost"])
+        return out
+
     def company_qty(self, item_id: int, stock_kind: str, cost: Decimal, ex: Executor | None = None) -> Decimal:
         """رصيد سعر واحد في كل المخازن الحقيقية."""
         return (ex if ex is not None else self.db).fetch_value(

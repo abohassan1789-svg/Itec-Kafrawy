@@ -1,8 +1,11 @@
 """«الجرد والتسويات» — المرحلة 6، النموذج 1 «الكلاسيك» (اختيار المستخدم 2026-11-27).
 
 * **الجرد مستند لمخزن واحد**: لكل (صنف + نوع فاتورة / بيان) «الفعلي» بالوحدة الأساسية قصاد **الرصيد الدفتري**
-  (من دفتر المخزون آخر يوم الجرد). الفرق = الفعلي − الدفتري: **عجز** خروج بالمتوسط · **زيادة** دخول بالمتوسط
-  (ولو الصنف مالوش متوسط التكلفة بتتكتب على السطر) · المطابق مالوش حركة.
+  (من دفتر المخزون آخر يوم الجرد). الفرق = الفعلي − الدفتري: **عجز** خروج · **زيادة** دخول · المطابق مالوش حركة.
+* **الفرق بيتوزّع على أسعار التكلفة** (0083 — قرار المستخدم ق4 2026-12-24): العدّ للصنف كله زي ما هو، ومجموع التوزيع لازم
+  = الفرق. لوحده لو الصنف ليه سعر واحد أو الفعلي صفر (كل الأسعار بتتصفّر)؛ وإلا المستخدم بيكتب سعر واحد للفرق كله
+  (``unit_cost``) أو بيقسّمه (``costs``) — ومنه سعر جديد للزيادة، وقفل سعر رصيده بالسالب من سعر تاني. المسودة بتتحفظ من
+  غيره والترحيل بيطلبه.
 * **اللي مااتعدّش بيفضل برصيده** — إلا لو «اللي مااتعدّش = صفر» (الجرد الشامل): الترحيل بيعمله سطر بصفر لوحده.
 * **«تسوية مباشرة»** (نوع من أنواع المستند، من غير جرد): السطر = صنف + نوع + كمية ± + السبب (تالف · كسر · عينات ·
   فرق عد · منتهي).
@@ -13,7 +16,7 @@
   الحركات: الزيادة مدين المخزون / دائن «تسوية جرد المخزون» والعجز العكس. **المخزن الوهمي كميات بس من غير قيد.**
 * الرصيد هيبقى بالسالب (جرد بتاريخ قديم واتصرف بعده) ← **ممنوع إلا بصلاحية «من غير رصيد»** للشاشة دي.
 * **«إلغاء الترحيل»** بالصلاحية في السنة المفتوحة: الحركات والقيد بيتمسحوا والجرد يرجع مسودة **برقمه**.
-* **«إظهار الدفتري»** (صلاحية): اللي مالوش الصلاحية بيعدّ «أعمى» — الخدمة مابترجّعلوش الدفتري ولا المتوسط.
+* **«إظهار الدفتري»** (صلاحية): اللي مالوش الصلاحية بيعدّ «أعمى» — الخدمة مابترجّعلوش الدفتري ولا أسعار التكلفة.
 * كل حاجة في ``sec.audit_log`` (الرأس + السطور اللي اتغيّرت).
 """
 
@@ -22,7 +25,7 @@ from __future__ import annotations
 import datetime as dt
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import psycopg
 
@@ -124,16 +127,31 @@ def parse_cost(value: Any, label: str = "التكلفة") -> Decimal | None:
     return cost
 
 
+def _distribute(diff: Decimal, after: Decimal, layers: Sequence[dict[str, Any]],
+                known: Sequence[Decimal]) -> list[tuple[Decimal, Decimal]] | None:
+    """توزيع الفرق لوحده: الرصيد هيبقى صفر ← كل سعر بيتصفّر · سعر واحد (في المخزن، ولو مش فيه: في الشركة) ← الفرق
+    كله عليه · غير كده ``None`` (المستخدم بيختار)."""
+    if after == 0 and layers:
+        return [(r["cost"], -r["qty"]) for r in layers]
+    options = [r["cost"] for r in layers] or list(known)
+    return [(options[0], diff)] if len(options) == 1 else None
+
+
 def line_state(*, direct: bool, book: Decimal, counted: Decimal | None = None, adjust: Decimal | None = None,
-               avg_cost: Decimal = ZERO, typed_cost: Decimal | None = None, seen: Decimal | None = None,
-               is_virtual: bool = False, zero_uncounted: bool = False) -> dict[str, Any]:
+               layers: Sequence[dict[str, Any]] = (), known: Sequence[Decimal] = (), typed_cost: Decimal | None = None,
+               split: Sequence[dict[str, Any]] = (), seen: Decimal | None = None, is_virtual: bool = False,
+               zero_uncounted: bool = False) -> dict[str, Any]:
     """حالة سطر (للشاشة والمعاينة والترحيل — نفس الحسبة):
 
+    ``layers`` = رصيد كل سعر تكلفة في المخزن · ``known`` = أسعار الصنف في الشركة (لو مالوش رصيد في المخزن) ·
+    ``split`` = توزيع المستخدم · ``typed_cost`` = سعر واحد مكتوب للفرق كله.
+
     ``state`` = none (مااتعدّش) · match (مطابق) · short (عجز) · over (زيادة) · ``diff`` · ``after`` (الرصيد بعد
-    الترحيل) · ``cost`` و ``value`` (القيمة بالإشارة — تقريبية للعجز لحد الترحيل) · ``need_cost`` = زيادة لصنف مالوش
-    متوسط (خانة التكلفة بتتفتح) · ``error`` (بيمنع الترحيل) · ``warning`` · ``auto`` = اتحسب صفر من «اللي مااتعدّش».
+    الترحيل) · ``costs`` = توزيع الفرق ``[{"cost", "qty", "value"}]`` · ``cost`` (لو سعر واحد) و ``value`` (القيمة
+    بالإشارة) · ``need_cost`` = المستخدم لازم يختار السعر (خانة التكلفة بتتفتح) · ``error`` (بيمنع الترحيل) ·
+    ``warning`` · ``auto`` = اتحسب صفر من «اللي مااتعدّش».
     """
-    out: dict[str, Any] = {"state": "none", "diff": None, "after": book, "cost": None, "value": ZERO,
+    out: dict[str, Any] = {"state": "none", "diff": None, "after": book, "costs": [], "cost": None, "value": ZERO,
                            "need_cost": False, "error": "", "warning": "", "auto": False}
     if direct:
         if adjust is None:
@@ -147,23 +165,38 @@ def line_state(*, direct: bool, book: Decimal, counted: Decimal | None = None, a
         diff = counted - book
     out["diff"], out["after"] = diff, book + diff
     out["state"] = "match" if diff == 0 else ("short" if diff < 0 else "over")
-    if diff and not is_virtual:
-        if diff > 0 and not avg_cost:
-            out["need_cost"] = True
-            if typed_cost is None:
-                out["error"] = "زيادة لصنف مالوش متوسط تكلفة — اكتب تكلفة الوحدة"
-            cost = typed_cost
+    if not is_virtual and (diff or split):
+        pairs: list[tuple[Decimal, Decimal]] | None
+        if split:
+            pairs = [(c["cost"], c["qty"]) for c in split]
+            total = sum((q for _c, q in pairs), ZERO)
+            if total != diff:
+                out["error"] = (f"مجموع التوزيع على أسعار التكلفة ({fmt_qty(total)}) لازم يساوي الفرق "
+                                f"({fmt_qty(diff)})")
         else:
-            cost = avg_cost
-        out["cost"] = cost
-        if cost is not None:
-            out["value"] = (diff * cost).quantize(CENT, rounding=ROUND_HALF_UP)
+            pairs = _distribute(diff, out["after"], layers, known)
+            out["need_cost"] = pairs is None
+            if typed_cost is not None:
+                pairs = [(typed_cost, diff)]
+            if pairs is None:
+                options = len(layers) or len(known)
+                out["error"] = (f"الصنف ليه {options} أسعار تكلفة — اختر سعر الفرق أو وزّعه عليها" if options else
+                                f"{'زيادة' if diff > 0 else 'عجز'} لصنف مالوش سعر تكلفة — اكتب تكلفة الوحدة")
+        out["costs"] = [{"cost": c, "qty": q, "value": (q * c).quantize(CENT, rounding=ROUND_HALF_UP)}
+                        for c, q in pairs or []]
+        out["cost"] = out["costs"][0]["cost"] if len(out["costs"]) == 1 else None
+        out["value"] = sum((c["value"] for c in out["costs"]), ZERO)
     if not out["auto"] and not direct:
         if seen is not None and seen != book:
             out["warning"] = f"الدفتري اتغيّر بعد ما اتعدّ (كان {fmt_qty(seen)} بقى {fmt_qty(book)}) — راجع العدّ"
         elif diff and book > 0 and abs(diff) > book * BIG_DIFF:
             out["warning"] = "فرق أكبر من 20% من الرصيد — راجع العدّ"
     return out
+
+
+def book_of(layers: Sequence[dict[str, Any]]) -> Decimal:
+    """الرصيد الدفتري = مجموع أرصدة أسعار التكلفة."""
+    return sum((r["qty"] for r in layers), ZERO)
 
 
 def _key(text: Any) -> str:
@@ -221,24 +254,20 @@ class StockCountService:
         saved = self.repository.lines(int(count_id)) if count_id else []
         show = self.can_show_book()
         if rec is not None and rec["status"] == "posted":
-            moves = {(int(m["item_id"]), m["stock_kind"]): m for m in self.repository.movements(int(count_id))}
-            rows = []
-            for line in saved:
-                m = moves.get((int(line["item_id"]), line["stock_kind"]))
-                rows.append(self._row(line, line, line["book_qty"], None, show, posted={
-                    "diff_qty": line["diff_qty"], "cost": m["unit_cost"] if m and not m["is_virtual"] else None,
-                    "value": Decimal(m["value"]) if m and not m["is_virtual"] else ZERO}))
-            return rows
+            moves = self._posted_costs(int(count_id))
+            return [self._row(line, line, None, (), show, posted={
+                "diff_qty": line["diff_qty"], "book_qty": line["book_qty"],
+                **moves.get((int(line["item_id"]), line["stock_kind"]), self._sum_costs([]))}) for line in saved]
         if not warehouse_id:
             return []
         direct = count_type == "direct"
         usable = rec is not None and int(rec["warehouse_id"]) == int(warehouse_id) and \
             (rec["count_type"] == "direct") == direct
         lines = {(int(l["item_id"]), l["stock_kind"]): l for l in saved} if usable else {}
-        book = self.repository.book_balances(int(warehouse_id), count_date)
+        book = self.repository.book_layers(int(warehouse_id), count_date)
         keys = set(lines) | (set() if direct else set(book))
         items = self.repository.items([k[0] for k in keys])
-        avgs = self.repository.average_costs(list(items), count_date)
+        known = self._known(keys, book)
         rows = []
         for key in keys:
             item = items.get(key[0])
@@ -247,19 +276,40 @@ class StockCountService:
             base = {"item_id": key[0], "stock_kind": key[1], "item_code": item["code"], "item_name": item["name"],
                     "item_active": item["is_active"], "unit_name": item["unit_name"],
                     "category_name": item["category_name"]}
-            rows.append(self._row(base, lines.get(key), book.get(key, ZERO), avgs.get(key, ZERO), show))
+            rows.append(self._row(base, lines.get(key), book.get(key, []), known.get(key[0], ()), show))
         rows.sort(key=lambda r: (str(r["item_code"]), r["stock_kind"]))
         return rows
 
+    def _known(self, keys: Any, book: dict[tuple[int, str], list[dict[str, Any]]],
+               ex: Executor | None = None) -> dict[int, list[Decimal]]:
+        """أسعار الأصناف اللي مالهاش رصيد في المخزن (سعر الزيادة بيتاخد منها لو واحد بس)."""
+        return self.ledger.layer_repository.known_costs([k[0] for k in keys if k not in book], ex=ex)
+
     @staticmethod
-    def _row(base: dict[str, Any], line: dict[str, Any] | None, book: Any, avg: Any, show: bool,
+    def _sum_costs(moves: list[dict[str, Any]]) -> dict[str, Any]:
+        costs = [{"cost": m["unit_cost"], "qty": m["qty"], "value": Decimal(m["value"])} for m in moves
+                 if not m["is_virtual"]]
+        return {"costs": costs, "cost": costs[0]["cost"] if len(costs) == 1 else None,
+                "value": sum((c["value"] for c in costs), ZERO)}
+
+    def _posted_costs(self, count_id: int) -> dict[tuple[int, str], dict[str, Any]]:
+        """الجرد المرحّل: ``costs`` · ``cost`` · ``value`` لكل (صنف + نوع) من حركاته."""
+        moves: dict[tuple[int, str], list[dict[str, Any]]] = {}
+        for m in self.repository.movements(count_id):
+            moves.setdefault((int(m["item_id"]), m["stock_kind"]), []).append(m)
+        return {key: self._sum_costs(rows) for key, rows in moves.items()}
+
+    @staticmethod
+    def _row(base: dict[str, Any], line: dict[str, Any] | None, layers: Any, known: Sequence[Decimal], show: bool,
              posted: dict[str, Any] | None = None) -> dict[str, Any]:
         line = line or {}
+        book = posted["book_qty"] if posted is not None else book_of(layers)
         row = {"item_id": int(base["item_id"]), "stock_kind": base["stock_kind"], "item_code": base["item_code"],
                "item_name": base["item_name"], "item_active": base.get("item_active", True),
                "unit_name": base.get("unit_name") or "", "category_name": base.get("category_name") or "",
                "book_qty": Decimal(book or 0) if show else None,
-               "avg_cost": Decimal(avg or 0) if show and avg is not None else None,
+               "layers": layers if show and posted is None else None, "known_costs": known if show else (),
+               "costs": [{"cost": c["cost"], "qty": c["qty"]} for c in (line.get("costs") or [] if show else [])],
                "line_id": line.get("id"), "row_version": line.get("row_version"),
                "counted_qty": line.get("counted_qty"), "adjust_qty": line.get("adjust_qty"),
                "reason": line.get("reason"), "unit_cost": line.get("unit_cost"),
@@ -267,12 +317,13 @@ class StockCountService:
                "auto_zero": bool(line.get("auto_zero")), "posted": posted is not None}
         if posted is not None:
             row["diff_qty"] = posted["diff_qty"] if show else None
+            row["costs"] = posted["costs"] if show else []
             row["cost"] = posted["cost"] if show else None
             row["value"] = posted["value"] if show else None
         return row
 
     def item_state(self, item_id: int, stock_kind: str, warehouse_id: int, count_date: dt.date) -> dict[str, Any]:
-        """صف جديد في جدول العدّ (صنف مش في الدفتر / سطر تسوية مباشرة): بيانات الصنف + الدفتري والمتوسط."""
+        """صف جديد في جدول العدّ (صنف مش في الدفتر / سطر تسوية مباشرة): بيانات الصنف + الدفتري وأسعار التكلفة."""
         item = self.repository.items([int(item_id)]).get(int(item_id))
         if item is None:
             raise BusinessError("الصنف مش موجود (ممكن يكون اتمسح).")
@@ -281,12 +332,20 @@ class StockCountService:
         if stock_kind not in KINDS:
             raise BusinessError("نوع المخزون لازم «فاتورة» أو «بيان».")
         key = (int(item_id), stock_kind)
-        book = self.repository.book_balances(int(warehouse_id), count_date).get(key, ZERO)
-        avg = self.repository.average_costs([int(item_id)], count_date).get(key, ZERO)
+        book = self.repository.book_layers(int(warehouse_id), count_date)
         base = {"item_id": int(item_id), "stock_kind": stock_kind, "item_code": item["code"],
                 "item_name": item["name"], "item_active": item["is_active"], "unit_name": item["unit_name"],
                 "category_name": item["category_name"]}
-        return self._row(base, None, book, avg, self.can_show_book())
+        return self._row(base, None, book.get(key, []), self._known([key], book).get(key[0], ()), self.can_show_book())
+
+    def cost_choices(self, item_id: int, stock_kind: str, warehouse_id: int, count_date: dt.date) -> list[dict[str, Any]]:
+        """أسعار التكلفة اللي الفرق ممكن يتوزّع عليها ``[{"cost", "qty"}]``: رصيد كل سعر في المخزن آخر يوم الجرد (ومنه
+        السالب عشان يتقفل)، وباقي أسعار الصنف برصيد صفر — للي بيشوف الدفتري بس."""
+        PermissionService.require(f"{PERM}.show_book")
+        rows = self.repository.book_layers(int(warehouse_id), count_date).get((int(item_id), stock_kind), [])
+        have = {r["cost"] for r in rows}
+        rest = self.ledger.layer_repository.known_costs([int(item_id)]).get(int(item_id), [])
+        return sorted([*rows, *({"cost": c, "qty": ZERO} for c in rest if c not in have)], key=lambda r: r["cost"])
 
     # ---- التحقق --------------------------------------------------------------
     @staticmethod
@@ -324,6 +383,7 @@ class StockCountService:
         out: dict[str, Any] = {"item_id": item_id, "stock_kind": kind, "label": label, "counted_qty": None,
                                "adjust_qty": None, "reason": None,
                                "unit_cost": parse_cost(raw.get("unit_cost"), f"تكلفة {label}"),
+                               "costs": self._costs(raw.get("costs"), label),
                                "row_version": self._id(raw.get("row_version"))}
         if direct:
             out["adjust_qty"] = parse_adjust(raw.get("adjust_qty"), f"تسوية {label}")
@@ -336,8 +396,22 @@ class StockCountService:
             out["counted_qty"] = parse_counted(raw.get("counted_qty"), f"فعلي {label}")
         out["delete"] = out["counted_qty"] is None and out["adjust_qty"] is None
         if out["delete"]:
-            out["unit_cost"] = None
+            out["unit_cost"], out["costs"] = None, []
         return out
+
+    @staticmethod
+    def _costs(raw: Any, label: str) -> list[dict[str, Decimal]]:
+        """توزيع الفرق من الشاشة: السعر المتكرر بيتجمّع والصفر بيتشال — من الأرخص للأغلى."""
+        merged: dict[Decimal, Decimal] = {}
+        for c in raw or []:
+            cost = parse_cost(c.get("cost"), f"تكلفة {label}")
+            qty = parse_adjust(c.get("qty"), f"توزيع {label}")
+            if qty is None:
+                continue
+            if cost is None:
+                raise BusinessError(f"{label}: اختر سعر التكلفة لكل كمية في التوزيع.")
+            merged[cost] = merged.get(cost, ZERO) + qty
+        return [{"cost": c, "qty": q} for c, q in sorted(merged.items()) if q]
 
     def _lines(self, raw: list[dict[str, Any]], direct: bool, *, strict: bool = True) -> list[dict[str, Any]]:
         rows = list(raw or [])
@@ -398,10 +472,10 @@ class StockCountService:
         day = header["count_date"]
         virtual = bool(wh["is_virtual"])
         entered = {(l["item_id"], l["stock_kind"]): l for l in lines if not l["delete"]}
-        book = self.repository.book_balances(header["warehouse_id"], day)
+        book = self.repository.book_layers(header["warehouse_id"], day)
         keys = set(entered) | (set() if direct else set(book))
         items = self.repository.items([k[0] for k in keys])
-        avgs = self.repository.average_costs(list(items), day)
+        known = self._known(entered, book)
         saved = {(int(l["item_id"]), l["stock_kind"]): l for l in self.repository.lines(int(count_id))} \
             if count_id else {}
         errors, changed, big = [], 0, 0
@@ -413,9 +487,9 @@ class StockCountService:
             line = entered.get(key)
             old = saved.get(key)
             state = line_state(
-                direct=direct, book=book.get(key, ZERO), counted=line["counted_qty"] if line else None,
-                adjust=line["adjust_qty"] if line else None, avg_cost=avgs.get(key, ZERO),
-                typed_cost=line["unit_cost"] if line else None,
+                direct=direct, book=book_of(book.get(key, [])), counted=line["counted_qty"] if line else None,
+                adjust=line["adjust_qty"] if line else None, layers=book.get(key, []), known=known.get(key[0], ()),
+                typed_cost=line["unit_cost"] if line else None, split=line["costs"] if line else (),
                 seen=old["seen_book_qty"] if old is not None and line is not None
                 and old["counted_qty"] is not None and Decimal(old["counted_qty"]) == line["counted_qty"]
                 else None,                                      # اتعدّ تاني دلوقتي ← مفيش تنبيه قديم
@@ -442,9 +516,8 @@ class StockCountService:
                 changed += 1
             elif state["warning"]:
                 big += 1
-            if state["value"]:
-                values.append((state["value"], item["category_id"]))
-        totals["net"] = totals["over_value"] - totals["short_value"]
+            values += [(c["value"], item["category_id"]) for c in state["costs"] if c["value"]]
+        totals["net"] = sum((v for v, _c in values), ZERO)
 
         what = "تسوية" if direct else "اتعدّ"
         if line_error:
@@ -474,7 +547,7 @@ class StockCountService:
             checks.append(("ok", f"{totals['match']} سطر مطابق — من غير حركة"))
         if totals["short_n"]:
             checks.append(("info", f"عجز: {totals['short_n']} سطر" +
-                           ("" if virtual else f" بقيمة {fmt(totals['short_value'])} (بالمتوسط)")))
+                           ("" if virtual else f" بقيمة {fmt(totals['short_value'])}")))
         if totals["over_n"]:
             checks.append(("info", f"زيادة: {totals['over_n']} سطر" +
                            ("" if virtual else f" بقيمة {fmt(totals['over_value'])}")))
@@ -520,13 +593,20 @@ class StockCountService:
     def _negative_check(self, checks: list[tuple[str, str]], states: dict[tuple[int, str], dict[str, Any]],
                         header: dict[str, Any], wh: dict[str, Any], count_id: int | None) -> None:
         """العجز بتاريخ الجرد هيخلّي يوم بعده بالسالب؟ (اتصرف من الصنف بعد يوم الجرد)."""
-        shorts = [(k, s) for k, s in states.items() if s["state"] == "short"]
+        virtual = bool(wh["is_virtual"])
+        shorts = [(k, s) for k, s in states.items()
+                  if (s["state"] == "short" if virtual else any(c["qty"] < 0 for c in s["costs"]))]
         if not shorts or len(shorts) > NEGATIVE_CHECK_LIMIT:
             return
         bad = []
         for key, state in shorts:
-            available = self.ledger.available(key[0], header["warehouse_id"], key[1], on_date=header["count_date"])
-            if -state["diff"] > available:
+            place = (key[0], header["warehouse_id"], key[1])
+            if virtual:
+                short = -state["diff"] > self.ledger.available(*place, on_date=header["count_date"])
+            else:
+                have = {r["cost"]: r["qty"] for r in self.ledger.layers(*place, on_date=header["count_date"])}
+                short = any(-c["qty"] > have.get(c["cost"], ZERO) for c in state["costs"] if c["qty"] < 0)
+            if short:
                 bad.append(state["label"])
         if not bad:
             return
@@ -539,12 +619,13 @@ class StockCountService:
     def _posted_review(self, rec: dict[str, Any], out: dict[str, Any]) -> dict[str, Any]:
         totals, checks = out["totals"], out["checks"]
         lines = self.repository.lines(int(rec["id"]))
-        moves = {(int(m["item_id"]), m["stock_kind"]): m for m in self.repository.movements(int(rec["id"]))}
+        moves = self._posted_costs(int(rec["id"]))
         for line in lines:
             key = (int(line["item_id"]), line["stock_kind"])
             diff = Decimal(line["diff_qty"] or 0)
-            m = moves.get(key)
-            value = Decimal(m["value"]) if m and not m["is_virtual"] else ZERO
+            moved = moves.get(key) or self._sum_costs([])
+            value = moved["value"]
+            totals["net"] += value
             totals["rows"] += 1
             totals["counted"] += 1
             if diff == 0:
@@ -557,9 +638,7 @@ class StockCountService:
                 totals["over_value"] += value
             out["lines"][key] = {"state": "match" if diff == 0 else ("short" if diff < 0 else "over"),
                                  "diff": diff, "after": Decimal(line["book_qty"] or 0) + diff,
-                                 "cost": m["unit_cost"] if m and not m["is_virtual"] else None, "value": value,
-                                 "need_cost": False, "error": "", "warning": "", "auto": bool(line["auto_zero"])}
-        totals["net"] = totals["over_value"] - totals["short_value"]
+                                 **moved, "need_cost": False, "error": "", "warning": "", "auto": bool(line["auto_zero"])}
         entry = self.posting.entry_for(DOC_TYPE, int(rec["id"]))
         if entry:
             out["entry"] = [{"account_code": ln["account_code"], "account_name": ln["account_name"],
@@ -607,7 +686,7 @@ class StockCountService:
         if line is None:
             return None
         return {k: line.get(k) for k in ("id", "item_id", "item_code", "item_name", "stock_kind", "counted_qty",
-                                         "adjust_qty", "reason", "unit_cost", "book_qty", "diff_qty", "auto_zero")}
+                                         "adjust_qty", "reason", "unit_cost", "costs", "book_qty", "diff_qty", "auto_zero")}
 
     def _record(self, tx: Executor, action: str, count_id: int, before: dict | None, after: dict | None,
                 changes: list[tuple[dict | None, dict | None]] | None = None) -> None:
@@ -630,7 +709,7 @@ class StockCountService:
                                    "«تحديث» وشوف العدّ الجديد.")
 
     def _apply_line(self, tx: Executor, count_id: int, change: dict[str, Any],
-                    book: dict[tuple[int, str], Decimal]) -> tuple[dict | None, dict | None] | None:
+                    book: dict[tuple[int, str], list[dict[str, Any]]]) -> tuple[dict | None, dict | None] | None:
         """تغيير سطر واحد بالإصدار اللي الشاشة شافته ← (قبل، بعد) أو ``None`` لو مفيش حاجة اتغيّرت."""
         key = (change["item_id"], change["stock_kind"])
         label = change["label"]
@@ -638,19 +717,22 @@ class StockCountService:
         version = change["row_version"]
         values = {"counted_qty": change["counted_qty"], "adjust_qty": change["adjust_qty"],
                   "reason": change["reason"], "unit_cost": change["unit_cost"]}
+        seen = book_of(book.get(key, []))
         if existing is None:
             if change["delete"]:
                 return None                                       # الشاشة شايفاه فاضي (أو اتمسح خلاص)
             if version:
                 raise self._line_conflict(label, deleted=True)
             new_id = self.repository.insert_line(
-                count_id, {**values, "item_id": key[0], "stock_kind": key[1], "seen_book_qty": book.get(key, ZERO)},
+                count_id, {**values, "item_id": key[0], "stock_kind": key[1], "seen_book_qty": seen},
                 SESSION.user_id, tx)
+            self.repository.replace_costs(new_id, change["costs"], tx)
             return None, self.repository.find_line(count_id, key[0], key[1], tx) or {"id": new_id}
         same = not change["delete"] and all(
             (existing[k] is None) == (v is None) and (v is None or (
                 Decimal(existing[k]) == v if isinstance(v, Decimal) else existing[k] == v))
-            for k, v in values.items())
+            for k, v in values.items()) and change["costs"] == [
+                {"cost": c["cost"], "qty": c["qty"]} for c in existing["costs"]]
         if not version or int(version) != int(existing["row_version"]):
             if same:
                 return None                                       # الجهاز التاني كتب نفس القيمة — مفيش تعارض
@@ -661,59 +743,61 @@ class StockCountService:
             return existing, None
         if same:
             return None
-        if not self.repository.update_line(int(existing["id"]), {**values, "seen_book_qty": book.get(key, ZERO)},
+        if not self.repository.update_line(int(existing["id"]), {**values, "seen_book_qty": seen},
                                            SESSION.user_id, tx, expected_version=existing["row_version"]):
             raise self._line_conflict(label)
+        self.repository.replace_costs(int(existing["id"]), change["costs"], tx)
         return existing, self.repository.find_line(count_id, key[0], key[1], tx)
 
     def _post(self, tx: Executor, count_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """قفل الأصناف ← الدفتري والفرق على السطور ← الحالة مرحّل (القاعدة بتصرف الرقم) ← حركات «تسوية جرد» ←
+        """قفل الأصناف ← الدفتري والفرق وتوزيعه على السطور ← الحالة مرحّل (القاعدة بتصرف الرقم) ← حركات «تسوية جرد» ←
         القيد بقيمتها — كله في نفس الـ transaction."""
         v = self.repository.get_count(count_id, ex=tx)
         direct = v["count_type"] == "direct"
         wh, day, virtual = int(v["warehouse_id"]), v["count_date"], bool(v["is_virtual"])
         lines = self.repository.lines(count_id, ex=tx)
         item_ids = {int(l["item_id"]) for l in lines}
-        book: dict[tuple[int, str], Decimal] = {}
+        book: dict[tuple[int, str], list[dict[str, Any]]] = {}
         for _ in range(4):                 # الأصناف بتتقفل وبعدين الدفتري يتقرا — محدش يحرّكها وإحنا بنحسب
             if item_ids:
                 self.ledger.repository.lock_items(sorted(item_ids), tx)
-            book = self.repository.book_balances(wh, day, ex=tx)
+            book = self.repository.book_layers(wh, day, ex=tx)
             extra = {k[0] for k in book} - item_ids if v["zero_uncounted"] else set()
             if not extra:
                 break
             item_ids |= extra
         if v["zero_uncounted"]:
             have = {(int(l["item_id"]), l["stock_kind"]) for l in lines}
-            for key in sorted(set(book) - have):
+            for key in sorted(k for k in set(book) - have if book_of(book[k])):
                 self.repository.insert_line(count_id, {"item_id": key[0], "stock_kind": key[1], "counted_qty": ZERO,
-                                                       "seen_book_qty": book[key], "auto_zero": True},
+                                                       "seen_book_qty": book_of(book[key]), "auto_zero": True},
                                             SESSION.user_id, tx)
             lines = self.repository.lines(count_id, ex=tx)
         if not lines:
             raise BusinessError("مفيش ولا صنف اتعدّ — اكتب الفعلي لصنف واحد على الأقل قبل الترحيل.")
         if len(lines) > MAX_LINES:
             raise BusinessError(f"الجرد الواحد لحد {MAX_LINES:,} سطر.")
-        avgs = self.repository.average_costs(sorted(item_ids), day, ex=tx)
+        known = self._known([(int(l["item_id"]), l["stock_kind"]) for l in lines], book, ex=tx)
         stock: list[StockLine] = []
         categories: list[Any] = []
         for line in lines:
             key = (int(line["item_id"]), line["stock_kind"])
-            b = book.get(key, ZERO)
-            diff = Decimal(line["adjust_qty"]) if direct else Decimal(line["counted_qty"]) - b
-            self.repository.set_posted_values(int(line["id"]), b, diff, tx)
-            if diff == 0:
-                continue
-            cost = None
-            if diff > 0 and not virtual:
-                cost = avgs.get(key) or line["unit_cost"]
-                if cost is None:
-                    raise BusinessError(f"الصنف {line['item_code']} «{line['item_name']}» "
-                                        f"({KINDS[line['stock_kind']]}): زيادة لصنف مالوش متوسط تكلفة — "
-                                        "اكتب تكلفة الوحدة.")
-            stock.append(StockLine(key[0], wh, diff, key[1], unit_cost=cost))
-            categories.append(line["category_id"])
+            state = line_state(direct=direct, book=book_of(book.get(key, [])), counted=line["counted_qty"],
+                               adjust=line["adjust_qty"], layers=book.get(key, []), known=known.get(key[0], ()),
+                               typed_cost=line["unit_cost"], split=line["costs"], is_virtual=virtual)
+            if state["error"]:
+                raise BusinessError(f"الصنف {line['item_code']} «{line['item_name']}» ({KINDS[line['stock_kind']]}): "
+                                    f"{state['error']}.")
+            self.repository.set_posted_values(int(line["id"]), state["after"] - state["diff"], state["diff"], tx)
+            if virtual:
+                moves = [(None, state["diff"])] if state["diff"] else []
+            else:
+                moves = [(c["cost"], c["qty"]) for c in state["costs"]]
+                if not line["costs"]:
+                    self.repository.replace_costs(int(line["id"]), state["costs"], tx, is_auto=True)
+            stock += [StockLine(key[0], wh, qty, key[1], unit_cost=cost) for cost, qty in moves]
+            categories += [line["category_id"]] * len(moves)
         updated = self.repository.set_status(count_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=count_id)
@@ -767,7 +851,7 @@ class StockCountService:
                         updated = self.repository.update_count(count_id, header, ex=tx,
                                                                expected_version=expected_version)
                         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=count_id)
-                book = self.repository.book_balances(header["warehouse_id"], header["count_date"], ex=tx) \
+                book = self.repository.book_layers(header["warehouse_id"], header["count_date"], ex=tx) \
                     if any(not c["delete"] for c in changes) else {}
                 applied = [r for r in (self._apply_line(tx, count_id, c, book) for c in changes) if r is not None]
                 after = self.repository.get_count(count_id, ex=tx)

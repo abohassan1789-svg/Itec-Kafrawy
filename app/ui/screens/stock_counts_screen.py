@@ -577,9 +577,10 @@ class StockCountsScreen(BaseScreen):
 
     def _reload_sheet(self, keep: bool) -> None:
         """يجيب صفوف الجدول من جديد (مخزن / تاريخ / نوع اتغيّر) — ``keep`` = اللي اتكتب يفضل."""
-        edits: dict[tuple[int, str], dict[str, str]] = {}
+        edits: dict[tuple[int, str], dict[str, Any]] = {}
         if keep:
-            edits = {self._key(self.rows[r]): self._inputs(r) for r in range(len(self.rows))
+            edits = {self._key(self.rows[r]): {**self._inputs(r), "costs": self.rows[r].get("costs") or []}
+                     for r in range(len(self.rows))
                      if self._key(self.rows[r]) in self._dirty}
         wid, day = self.warehouse.currentData(), _pydate(self.date_edit.date())
         ctype = self.type_combo.currentData() or "periodic"
@@ -605,7 +606,7 @@ class StockCountsScreen(BaseScreen):
                     continue
                 self.grid.item(r, C_DIFF if self._direct_grid else C_COUNT).setText(
                     e["adjust"] if self._direct_grid else e["count"])
-                row["_cost"] = e["cost"]
+                row["_cost"], row["costs"] = e["cost"], e["costs"]
                 combo = self.grid.cellWidget(r, C_REASON)
                 if combo is not None and e["reason"]:
                     combo.setCurrentIndex(max(0, combo.findData(e["reason"])))
@@ -736,7 +737,8 @@ class StockCountsScreen(BaseScreen):
             else:
                 same = inp["count"] == row["_orig"]["count"] and row.get("line_id")
                 state = line_state(direct=direct, book=book, counted=counted, adjust=adjust,
-                                   avg_cost=row.get("avg_cost") or ZERO, typed_cost=cost,
+                                   layers=row.get("layers") or (), known=row.get("known_costs") or (),
+                                   typed_cost=cost, split=row.get("costs") or (),
                                    seen=row.get("seen_book_qty") if same else None, is_virtual=self._virtual(),
                                    zero_uncounted=self.zero_check.isChecked() and not direct)
             state["entered"] = entered
@@ -755,7 +757,7 @@ class StockCountsScreen(BaseScreen):
                                    (f"▼ {fmt_qty(diff)}", BAD) if diff < 0 else (f"▲ +{fmt_qty(diff)}", OK_COLOR))
                 grid.item(r, C_DIFF).setText(text)
                 grid.item(r, C_DIFF).setForeground(QColor(color))
-            need = bool(state.get("need_cost"))
+            need = bool(state.get("need_cost") or (cost is not None and not row.get("posted") and not self._virtual()))
             self._set_input(cost_cell, editing and need and not blind)
             if need:
                 cost_cell.setText(inp["cost"])
@@ -842,6 +844,7 @@ class StockCountsScreen(BaseScreen):
             self.rows[r]["_cost"] = item.text().strip()
         elif c != (C_DIFF if self._direct_grid else C_COUNT):
             return
+        self.rows[r]["costs"] = []                  # التوزيع القديم كان على فرق تاني (نافذته في المرحلة 8)
         self._mark(r)
         self._update_row(r)
         self._update_totals()
@@ -866,7 +869,7 @@ class StockCountsScreen(BaseScreen):
             self.grid.item(r, C_DIFF).setText(adjust)
         if cost is not None:
             self.grid.item(r, C_COST).setText(cost)
-            if self.rows[r].get("_cost", "") != cost.strip():      # الخانة مقفولة (فيه متوسط) — القيمة بتتسجّل برضه
+            if self.rows[r].get("_cost", "") != cost.strip():      # الخانة مقفولة (سعر واحد) — القيمة بتتسجّل برضه
                 self.rows[r]["_cost"] = cost.strip()
                 self._mark(r)
                 self._update_row(r)
@@ -938,9 +941,8 @@ class StockCountsScreen(BaseScreen):
 
     def _line_data(self, r: int) -> dict[str, Any]:
         row, inp = self.rows[r], self._inputs(r)
-        need = bool(self._states[r].get("need_cost")) or (row.get("book_qty") is None and inp["cost"])
         return {"item_id": row["item_id"], "stock_kind": row["stock_kind"], "counted_qty": inp["count"],
-                "adjust_qty": inp["adjust"], "reason": inp["reason"], "unit_cost": inp["cost"] if need else "",
+                "adjust_qty": inp["adjust"], "reason": inp["reason"], "unit_cost": inp["cost"], "costs": row.get("costs") or [],
                 "row_version": row.get("row_version"),
                 "label": f"{row['item_code']} «{row['item_name']}» ({KINDS[row['stock_kind']]})"}
 

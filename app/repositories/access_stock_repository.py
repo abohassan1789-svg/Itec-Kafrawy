@@ -35,7 +35,7 @@ class AccessStockRepository:
 
     @staticmethod
     def last_purchase_costs(ex: Executor) -> dict[int, str]:
-        """آخر سعر شراء لكل صنف (للزيادة في صنف مالوش متوسط ولا تكلفة في الأكسس)."""
+        """آخر سعر شراء لكل صنف (لتسوية صنف مالوش تكلفة في الأكسس)."""
         return {int(r["item_id"]): str(r["cost"]) for r in ex.fetch_all(
             "SELECT DISTINCT ON (l.item_id) l.item_id, l.unit_cost AS cost FROM purch.purchase_invoice_lines l "
             "JOIN purch.purchase_invoices h ON h.id = l.invoice_id WHERE h.status = 'posted' AND l.unit_cost > 0 "

@@ -3,8 +3,9 @@
 * ``Gard2`` (عجز / زيادة بنوع فاتورة / بيان وتكلفة — **من غير تاريخ**) ← **تسوية مباشرة واحدة بتاريخ 2026-03-24**
   (اليوم اللي قبل أول جرد متسجّل بتاريخ) · ``GARD`` نسخة قديمة منه والأكسس ماكانش بيحسبه ← مابيتنقلش.
 * ``3hoda`` (الجرد بالتاريخ — السطور اللي فيها فرق بس) ← **تسوية مباشرة لكل تاريخ** بالفرق ±.
-* السطر = الصنف + النوع (الفاضي = فاتورة) + الكمية (الصنف المتكرر بنفس النوع بيتجمع) · السبب «فرق عد» · التكلفة من
-  الأكسس للزيادة لو الصنف مالوش متوسط (ولو مفيش ← آخر تكلفة شراء للصنف، ولو مااتشراش خالص ← صفر زي الأكسس) · المخزن الرئيسي · العجز / الزيادة على 5205 بالمتوسط (خدمة الجرد نفسها).
+* السطر = الصنف + النوع (الفاضي = فاتورة) + الكمية (الصنف المتكرر بنفس النوع بيتجمع، وكل سعر
+  تكلفة لوحده في توزيع الفرق) · السبب «فرق عد» · التكلفة من الأكسس (ولو مفيش ← آخر تكلفة شراء للصنف، ولو مااتشراش خالص ←
+  صفر زي الأكسس) · المخزن الرئيسي · العجز / الزيادة على 5205 بتكلفتهم (خدمة الجرد نفسها).
 * الصنف الممسوح من الأكسس مابيتنقلش (زي الفواتير) · الموقوف بيتنشّط جوه transaction المستند بس.
 * **شراء «وهمي»** (``purchaseHead.Raassy`` = وهمى — الأكسس كان بيحطه في المخزن الوهمي): الفاتورة اتنقلت على الرئيسي ←
   **تحويل للمخزن الوهمي بتاريخ الفاتورة** بنفس الأصناف والكميات وتكلفة الشراء (رد المستخدم) — قيد التحويل (محرك الترحيل):
@@ -110,21 +111,20 @@ class AccessStockImport:
 
     def _group(self, rows: list[dict], items: dict[int, int], report: StockReport,
                fallback: dict[int, str]) -> list[dict[str, Any]]:
-        qty: dict[tuple[int, str], Decimal] = defaultdict(Decimal)
-        cost: dict[tuple[int, str], Decimal] = {}
+        split: dict[tuple[int, str], dict[Decimal, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
         for r in rows:
             item = items.get(as_int(r.get("item")) or 0)
             if item is None:
                 report.deleted_items.add(as_int(r.get("item")) or 0)
                 continue
+            cost = Decimal(str(r.get("cost") or 0)).quantize(Q4, rounding=ROUND_HALF_UP)
+            if cost <= 0:
+                cost = Decimal(fallback.get(item, "0"))
             key = (item, KIND.get(clean_name(r.get("kind")), "invoice"))
-            qty[key] += Decimal(str(r.get("qty") or 0))
-            c = Decimal(str(r.get("cost") or 0))
-            if c > 0:
-                cost[key] = c.quantize(Q4, rounding=ROUND_HALF_UP)
-        return [{"item_id": k[0], "stock_kind": k[1], "adjust_qty": str(q.quantize(Q4, rounding=ROUND_HALF_UP)),
-                 "reason": "count_diff", "unit_cost": str(cost[k]) if k in cost else fallback.get(k[0], "0")}
-                for k, q in sorted(qty.items()) if q.quantize(Q4, rounding=ROUND_HALF_UP) != 0]
+            split[key][cost] += Decimal(str(r.get("qty") or 0)).quantize(Q4, rounding=ROUND_HALF_UP)
+        return [{"item_id": k[0], "stock_kind": k[1], "adjust_qty": str(sum(costs.values())), "reason": "count_diff",
+                 "costs": [{"cost": c, "qty": q} for c, q in costs.items() if q]}
+                for k, costs in sorted(split.items()) if sum(costs.values()) != 0]
 
     def run(self, data: dict[str, list[dict]]) -> StockReport:
         report = StockReport()

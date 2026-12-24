@@ -1,6 +1,7 @@
-"""اختبارات «الجرد والتسويات» (0047 + stock_count_service + الشاشة — النموذج 1):
+"""اختبارات «الجرد والتسويات» (0047 + 0083 + stock_count_service + الشاشة — النموذج 1):
+توزيع الفرق على أسعار التكلفة (لوحده لو سعر واحد، والمستخدم بيقسّمه لو أكتر) ·
 الترقيم والصلاحيات · عجز / زيادة / مطابق بحركات «تسوية جرد» وقيد على 5205 · اللي مااتعدّش بيفضل برصيده و«= صفر» ·
-زيادة لصنف مالوش متوسط · التسوية المباشرة بسبب · المخزن الوهمي من غير قيد · جرد بتاريخ قديم وصلاحية «من غير رصيد» ·
+زيادة لصنف مالوش سعر تكلفة · التسوية المباشرة بسبب · المخزن الوهمي من غير قيد · جرد بتاريخ قديم وصلاحية «من غير رصيد» ·
 إلغاء الترحيل والرقم الثابت والمسح · **كل سطر بإصداره** (جهازين في نفس الجرد) · حماية القاعدة · قفل السنة ·
 جهازين في نفس اللحظة · المعاينة والتنبيهات · الجرد الأعمى · الإكسل · الشاشة."""
 
@@ -12,6 +13,7 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from dataclasses import replace
 from decimal import Decimal
 
 import psycopg
@@ -28,7 +30,7 @@ from app.services.permissions_sync_service import PermissionsSyncService
 from app.services.stock_count_service import StockCountService, line_state
 from app.services.stock_ledger_service import NegativeStockError, StockLedgerService, StockLine
 from app.ui.common import messages
-from tests.helpers import raw_close_year
+from tests.helpers import raw_close_year, run_two_devices
 
 D1, D2, D3 = dt.date(2026, 3, 1), dt.date(2026, 3, 2), dt.date(2026, 3, 3)
 
@@ -59,6 +61,8 @@ def env(qapp, temp_db, monkeypatch):
            "main": db.fetch_value("SELECT id FROM inv.warehouses WHERE is_default"),
            "virtual": db.fetch_value("SELECT id FROM inv.warehouses WHERE is_virtual ORDER BY seq LIMIT 1"),
            "item": item(db, "كابل نحاس"), "item2": item(db, "مفتاح"), "item3": item(db, "حساس حرارة")}
+    env["branch"] = db.fetch_value("INSERT INTO inv.warehouses (seq, name_ar) VALUES "
+                                   "((SELECT max(seq) + 1 FROM inv.warehouses), 'مخزن الفرع') RETURNING id")
     yield env
     SESSION.clear()
     gc.collect()
@@ -79,11 +83,12 @@ def buy(env, doc_id, qty, cost, wh=None, kind="invoice", it=None, d=D1):
                                                              unit_cost=None if wh == env["virtual"] else cost)])
 
 
-def sell(env, doc_id, qty, kind="invoice", it=None, d=D3, service=None):
+def sell(env, doc_id, qty, kind="invoice", it=None, d=D3, service=None, cost="10", allow=False):
     ledger = service or env["ledger"]
     with ledger.db.atomic() as tx:
         ledger.post(tx, doc_type="sales_invoice", source_id=doc_id, source_no=f"SI-{doc_id}", movement_date=d,
-                    lines=[StockLine(it or env["item"], env["main"], -Decimal(qty), kind)])
+                    lines=[StockLine(it or env["item"], env["main"], -Decimal(qty), kind, unit_cost=cost)],
+                    allow_negative=allow)
 
 
 def line(item_id, counted=None, kind="invoice", **extra):
@@ -139,25 +144,54 @@ def test_migration_numbering_and_permissions(env):
 
 
 # ---- الحسبة --------------------------------------------------------------------
+def layer(*pairs):
+    return [{"cost": Decimal(c), "qty": Decimal(q)} for c, q in pairs]
+
+
+def split(state):
+    return [(c["cost"], c["qty"], c["value"]) for c in state["costs"]]
+
+
 def test_line_state_math():
     z = Decimal("0")
-    s = line_state(direct=False, book=Decimal(10), counted=Decimal(7), avg_cost=Decimal(5))
-    assert (s["state"], s["diff"], s["value"], s["warning"]) == ("short", Decimal(-3), Decimal("-15.00"),
-                                                                 "فرق أكبر من 20% من الرصيد — راجع العدّ")
-    s = line_state(direct=False, book=Decimal(100), counted=Decimal(102), avg_cost=Decimal(5), seen=Decimal(100))
+    s = line_state(direct=False, book=Decimal(10), counted=Decimal(7), layers=layer((5, 10)))
+    assert (s["state"], s["diff"], s["value"], s["cost"], s["warning"]) == (
+        "short", Decimal(-3), Decimal("-15.00"), Decimal(5), "فرق أكبر من 20% من الرصيد — راجع العدّ")
+    s = line_state(direct=False, book=Decimal(100), counted=Decimal(102), layers=layer((5, 100)), seen=Decimal(100))
     assert (s["state"], s["value"], s["warning"]) == ("over", Decimal("10.00"), "")
     assert "اتغيّر" in line_state(direct=False, book=Decimal(95), counted=Decimal(95), seen=Decimal(100))["warning"]
     s = line_state(direct=False, book=z, counted=Decimal(3))
     assert s["need_cost"] and "اكتب تكلفة" in s["error"]
     s = line_state(direct=False, book=z, counted=Decimal(3), typed_cost=Decimal(7))
     assert s["error"] == "" and s["value"] == Decimal("21.00")
+    s = line_state(direct=False, book=z, counted=Decimal(3), known=[Decimal(8)])          # مش في المخزن وليه سعر واحد
+    assert not s["need_cost"] and split(s) == [(8, 3, Decimal("24.00"))]
     assert line_state(direct=False, book=Decimal(5), counted=None)["state"] == "none"
-    s = line_state(direct=False, book=Decimal(5), counted=None, avg_cost=Decimal(2), zero_uncounted=True)
+    s = line_state(direct=False, book=Decimal(5), counted=None, layers=layer((2, 5)), zero_uncounted=True)
     assert s["auto"] and s["diff"] == Decimal(-5) and s["value"] == Decimal("-10.00")
-    s = line_state(direct=True, book=Decimal(5), adjust=Decimal(-2), avg_cost=Decimal(4))
+    s = line_state(direct=True, book=Decimal(5), adjust=Decimal(-2), layers=layer((4, 5)))
     assert (s["state"], s["after"], s["value"]) == ("short", Decimal(3), Decimal("-8.00"))
     s = line_state(direct=False, book=Decimal(5), counted=Decimal(9), is_virtual=True)
-    assert s["state"] == "over" and s["value"] == z and s["error"] == ""
+    assert s["state"] == "over" and s["value"] == z and s["error"] == "" and s["costs"] == []
+
+
+def test_line_state_split():
+    two = layer((100, 6), (115, 4))
+    s = line_state(direct=False, book=Decimal(10), counted=Decimal(7), layers=two)
+    assert s["need_cost"] and "2 أسعار تكلفة" in s["error"] and s["costs"] == []
+    s = line_state(direct=False, book=Decimal(10), counted=Decimal(7), layers=two, split=layer((100, -1), (115, -2)))
+    assert s["error"] == "" and not s["need_cost"] and s["cost"] is None and s["value"] == Decimal("-330.00")
+    s = line_state(direct=False, book=Decimal(10), counted=Decimal(7), layers=two, split=layer((100, -1), (115, -1)))
+    assert "-2" in s["error"] and "-3" in s["error"]
+    s = line_state(direct=False, book=Decimal(10), counted=Decimal(7), layers=two, typed_cost=Decimal(115))
+    assert split(s) == [(115, -3, Decimal("-345.00"))] and s["error"] == ""
+    # الفعلي صفر: كل الأسعار بتتصفّر لوحدها (ومنها السالب)
+    s = line_state(direct=False, book=Decimal(7), counted=Decimal(0), layers=layer((100, -3), (115, 10)))
+    assert split(s) == [(100, 3, Decimal("300.00")), (115, -10, Decimal("-1150.00"))] and s["error"] == ""
+    # مطابق والتوزيع بيقفل سعر بالسالب من سعر تاني
+    s = line_state(direct=False, book=Decimal(7), counted=Decimal(7), layers=layer((100, -3), (115, 10)),
+                   split=layer((100, 3), (115, -3)))
+    assert (s["state"], s["value"], s["error"]) == ("match", Decimal("-45.00"), "")
 
 
 # ---- الجرد: عجز / زيادة / مطابق ------------------------------------------------------
@@ -186,7 +220,7 @@ def test_count_post_shortage_surplus_match(env):
     by = {(r["code"], "dr" if r["debit"] else "cr"): r["debit"] or r["credit"] for r in entry_lines(env, cid)}
     assert by == {("1105", "dr"): Decimal("40.00"), ("5205", "cr"): Decimal("40.00"),
                   ("5205", "dr"): Decimal("30.00"), ("1105", "cr"): Decimal("30.00")}
-    assert env["ledger"].average_cost(env["item2"]) == Decimal("20")                   # الزيادة بالمتوسط
+    assert env["ledger"].average_cost(env["item2"]) == Decimal("20")                   # الزيادة بسعرها
     sheet = {r["item_id"]: r for r in s.sheet(env["main"], D2, cid)}
     assert sheet[env["item"]]["posted"] and sheet[env["item"]]["value"] == Decimal("-30.00")
     review = s.review({}, cid)
@@ -214,7 +248,7 @@ def test_uncounted_stays_and_zero_uncounted(env):
     assert saved(env, cid2)[(env["item"], "invoice")]["book_qty"] is None
 
 
-def test_surplus_without_average_needs_cost(env):
+def test_surplus_without_any_cost_needs_one(env):
     s = env["service"]
     review = s.review(data(env, [line(env["item3"], "3")]))
     assert not review["ready"] and any("اكتب تكلفة الوحدة" in c[1] for c in review["checks"] if c[0] == "no")
@@ -236,6 +270,138 @@ def test_statement_kind_counted_separately(env):
     assert rows[(env["item"], "invoice")]["book_qty"] == 10 and rows[(env["item"], "statement")]["book_qty"] == 6
     s.save_draft(None, data(env, [line(env["item"], "10"), line(env["item"], "5", kind="statement")]), post=True)
     assert (qty_at(env), qty_at(env, kind="statement")) == (10, 5)
+
+
+# ---- توزيع الفرق على أسعار التكلفة (0083) ------------------------------------------------
+def layers(env, it=None, kind="invoice"):
+    return [(r["cost"], r["qty"]) for r in env["db"].fetch_all(
+        "SELECT cost, qty FROM inv.stock_layers WHERE item_id = %s AND warehouse_id = %s AND stock_kind = %s ORDER BY cost",
+        [it or env["item"], env["main"], kind])]
+
+
+def costs(*pairs):
+    return [{"cost": c, "qty": q} for c, q in pairs]
+
+
+def test_shortage_split_over_two_costs(env):
+    s = env["service"]
+    buy(env, 1, 6, "100")
+    buy(env, 2, 4, "115")
+    assert [(r["cost"], r["qty"]) for r in s.cost_choices(env["item"], "invoice", env["main"], D2)] == [(100, 6), (115, 4)]
+    chosen = data(env, [line(env["item"], "7", costs=costs(("100", "-1"), ("115", "-2")))])
+    review = s.review(chosen)
+    assert review["ready"] and review["totals"]["short_value"] == Decimal("330.00")
+    assert sorted(str(r["debit"] or r["credit"]) for r in review["entry"]) == ["330.00", "330.00"]
+    cid = s.save_draft(None, chosen)
+    assert [(c["cost"], c["qty"]) for c in s.sheet(env["main"], D2, cid)[0]["costs"]] == [(100, -1), (115, -2)]
+    s.post(cid)
+    assert layers(env) == [(100, 5), (115, 2)] and entry(env, cid)["total_debit"] == Decimal("330.00")
+    row, = s.sheet(env["main"], D2, cid)
+    assert (row["value"], row["cost"], len(row["costs"])) == (Decimal("-330.00"), None, 2)
+    assert s.review({}, cid)["totals"]["short_value"] == Decimal("330.00")
+    s.unpost(cid)                                                    # التوزيع اللي المستخدم كتبه بيفضل على المسودة
+    assert layers(env) == [(100, 6), (115, 4)]
+    assert [(c["cost"], c["qty"]) for c in saved(env, cid)[(env["item"], "invoice")]["costs"]] == [(100, -1), (115, -2)]
+
+
+def test_split_must_equal_difference(env):
+    s, db = env["service"], env["db"]
+    buy(env, 1, 6, "100")
+    buy(env, 2, 4, "115")
+    bare = data(env, [line(env["item"], "7")])
+    review = s.review(bare)
+    assert not review["ready"] and any("2 أسعار تكلفة" in c[1] for c in review["checks"] if c[0] == "no")
+    cid = s.save_draft(None, bare)                                   # العدّ بيتحفظ والتوزيع بعدين
+    with pytest.raises(BusinessError, match="أسعار تكلفة"):
+        s.post(cid)
+    wrong = data(env, [line(env["item"], "7", costs=costs(("100", "-1"), ("115", "-1")))])
+    assert not s.review(wrong)["ready"]
+    cid = s.save_draft(None, wrong)
+    with pytest.raises(BusinessError, match="لازم يساوي الفرق"):
+        s.post(cid)
+    assert s.get_count(cid)["status"] == "draft" and layers(env) == [(100, 6), (115, 4)]
+    for bad, text in ((("", "-3"), "سعر التكلفة"), (("-5", "-3"), "بالسالب"), (("100", "س"), "مش رقم")):
+        with pytest.raises(BusinessError, match=text):
+            s.save_draft(None, data(env, [line(env["item"], "7", costs=costs(bad))]))
+    # جهاز تاني باع بعد التوزيع: الفرق اتغيّر ← الترحيل يترفض والمسودة تفضل
+    cid = s.save_draft(None, data(env, [line(env["item"], "7", costs=costs(("100", "-1"), ("115", "-2")))]))
+    sell(env, 9, 1, d=D2, cost="100")
+    with pytest.raises(BusinessError, match="لازم يساوي الفرق"):
+        s.post(cid)
+    # القاعدة نفسها: حركات غير التوزيع
+    v = saved(env, cid)[(env["item"], "invoice")]["row_version"]
+    s.save_draft(cid, data(env, [line(env["item"], "7", costs=costs(("100", "-2")), row_version=v)]))
+    real = s.ledger.post
+    s.ledger.post = lambda tx, **kw: real(tx, **{**kw, "lines": [replace(ln, unit_cost="115") for ln in kw["lines"]]})
+    with pytest.raises(BusinessError, match="توزيع"):
+        s.post(cid)
+    s.ledger.post = real
+    s.post(cid)
+    assert layers(env) == [(100, 3), (115, 4)]
+    with pytest.raises(psycopg.errors.RaiseException, match="مرحّل"):
+        db.execute("UPDATE inv.stock_count_line_costs SET qty = -1")
+
+
+def test_single_cost_is_automatic(env):
+    s = env["service"]
+    buy(env, 1, 10, "100")
+    buy(env, 2, 5, "20", it=env["item2"])
+    buy(env, 3, 4, "30", it=env["item2"])
+    buy(env, 4, 6, "50", it=env["item3"], wh=env["branch"])          # سعره معروف بس مش في المخزن ده
+    cid = s.save_draft(None, data(env, [line(env["item"], "8"), line(env["item2"], "0"), line(env["item3"], "2")]),
+                       post=True)
+    assert layers(env) == [(100, 8)] and layers(env, env["item2"]) == [] and layers(env, env["item3"]) == [(50, 2)]
+    assert entry(env, cid)["total_debit"] == Decimal("520.00")       # 200 + 100 + 120 + 100
+    s.unpost(cid)                                                    # التوزيع اللي اتعمل لوحده بيتمسح
+    assert all(ln["costs"] == [] for ln in saved(env, cid).values())
+    buy(env, 5, 5, "110", d=D1)                                      # بقى ليه سعرين ← لازم يختار
+    with pytest.raises(BusinessError, match="أسعار تكلفة"):
+        s.post(cid)
+
+
+def test_surplus_accepts_new_cost(env):
+    s = env["service"]
+    buy(env, 1, 10, "100")
+    cid = s.save_draft(None, data(env, [line(env["item"], "13", costs=costs(("100", "1"), ("120", "2")))]), post=True)
+    assert layers(env) == [(100, 11), (120, 2)] and entry(env, cid)["total_debit"] == Decimal("340.00")
+
+
+def test_count_closes_negative_cost_balance(env):
+    """بيع من غير رصيد ساب سعر بالسالب: الصنف مطابق، والتوزيع بيقفل السعر السالب من السعر التاني."""
+    s = env["service"]
+    buy(env, 1, 10, "115")
+    sell(env, 9, 3, d=D1, cost="100", allow=True)
+    assert layers(env) == [(100, -3), (115, 10)]
+    assert [(r["cost"], r["qty"]) for r in s.cost_choices(env["item"], "invoice", env["main"], D2)] == [(100, -3), (115, 10)]
+    assert s.sheet(env["main"], D2)[0]["layers"] == layer((100, -3), (115, 10))
+    chosen = data(env, [line(env["item"], "7", costs=costs(("100", "3"), ("115", "-3")))])
+    review = s.review(chosen)
+    assert review["ready"] and review["totals"]["match"] == 1 and review["totals"]["net"] == Decimal("-45.00")
+    cid = s.save_draft(None, chosen, post=True)
+    assert layers(env) == [(115, 7)] and entry(env, cid)["total_debit"] == Decimal("645.00")
+    # صنف رصيده صفر وأسعاره بتعادل بعض لسه بيظهر في الورقة عشان يتقفل
+    buy(env, 2, 2, "30", it=env["item2"])
+    sell(env, 10, 2, it=env["item2"], d=D1, cost="25", allow=True)
+    row = next(r for r in s.sheet(env["main"], D2) if r["item_id"] == env["item2"])
+    assert row["book_qty"] == 0 and row["layers"] == layer((25, -2), (30, 2))
+
+
+def test_two_devices_count_and_sale_of_same_cost(env, base_settings):
+    """الجرد وزّع العجز على سعر، وجهاز تاني بيبيع آخر الرصيد منه في نفس اللحظة: مفيش تعليق ولا رصيد بالسالب."""
+    s = env["service"]
+    buy(env, 1, 2, "100")
+    buy(env, 2, 9, "115")
+    cid = s.save_draft(None, data(env, [line(env["item"], "9", costs=costs(("100", "-2")))]))
+    other = Database(replace(base_settings, db_name=env["db"].settings.db_name))
+    try:
+        ledger = StockLedgerService(other)
+        results = run_two_devices((lambda: s.post(cid), s.ledger.repository, "lock_items"),
+                                  (lambda: sell(env, 9, 2, d=D2, service=ledger, cost="100"), ledger.repository,
+                                   "lock_items"))
+    finally:
+        other.close()
+    assert results.count("ok") == 1 and "Deadlock" not in "".join(results), results
+    assert layers(env) == [(115, 9)]
 
 
 # ---- التسوية المباشرة ---------------------------------------------------------------
@@ -310,7 +476,7 @@ def test_backdated_shortage_needs_negative_permission(env, monkeypatch):
 def test_unpost_surplus_already_sold_needs_permission(env, monkeypatch):
     s = env["service"]
     cid = s.save_draft(None, data(env, [line(env["item3"], "3", unit_cost="7")]), post=True)
-    sell(env, 9, 2, it=env["item3"], d=D3)
+    sell(env, 9, 2, it=env["item3"], d=D3, cost="7")
     deny(monkeypatch, "negative")
     with pytest.raises(NegativeStockError):
         s.unpost(cid)
@@ -385,7 +551,6 @@ def test_line_versions_two_devices_same_count(env):
 
 
 def test_two_devices_save_different_lines_at_once(env, base_settings):
-    from dataclasses import replace
     import threading
 
     s, db = env["service"], env["db"]
@@ -417,7 +582,6 @@ def test_two_devices_save_different_lines_at_once(env, base_settings):
 def test_two_devices_post_count_and_sale_at_once(env, base_settings):
     """جهاز بيرحّل الجرد وجهاز بيصرف من نفس الصنف في نفس اللحظة ونفس اليوم: مفيش تعليق، والدفتري اللي اتسجّل على
     السطر + الفرق = الفعلي، ورصيد المخزن = مجموع الحركات (الجرد قبل الصرف ← 3 · بعده ← 7)."""
-    from dataclasses import replace
     import threading
 
     s, db = env["service"], env["db"]
@@ -509,10 +673,13 @@ def test_review_warnings_book_changed_and_big_diff(env):
 def test_blind_user_gets_no_book(env, monkeypatch):
     s = env["service"]
     buy(env, 1, 100, "10")
-    cid = s.save_draft(None, data(env, [line(env["item"], "97")]))
+    cid = s.save_draft(None, data(env, [line(env["item"], "97", costs=[{"cost": "10", "qty": "-3"}])]))
     deny(monkeypatch, "show_book")
     row = s.sheet(env["main"], D2, cid)[0]
-    assert row["book_qty"] is None and row["avg_cost"] is None and row["counted_qty"] == 97
+    assert row["costs"] == [] and row["known_costs"] == ()
+    assert row["book_qty"] is None and row["layers"] is None and row["counted_qty"] == 97
+    with pytest.raises(BusinessError):
+        s.cost_choices(env["item"], "invoice", env["main"], D2)
     review = s.review(data(env, [line(env["item"], "97")]), cid)
     assert review["lines"] == {} and review["entry"] is None and review["totals"]["short_n"] == 0
     assert review["totals"]["counted"] == 1 and review["ready"]
@@ -581,7 +748,7 @@ def test_screen_count_post_unpost(env):
     assert screen.grid.item(0, C_DIFF).text() == "▼ -3" and screen.grid.item(0, C_VALUE).text() == "-30.00"
     assert screen.grid.item(0, C_COST).text() == "10.00" and screen.grid.item(0, C_NOTE).text() == "عجز"
     assert "اتعدّ 1 من 2" in screen.total_label.text() and "عجز 1" in screen.total_label.text()
-    # صنف مش في الدفتر: زيادة من غير متوسط ← لازم تكلفة
+    # صنف مش في الدفتر ومالوش أي سعر: زيادة ← لازم تكلفة
     assert screen.add_row(env["item3"], "invoice") and len(screen.rows) == 3
     screen.set_cell(env["item3"], count="3")
     assert "اكتب تكلفة الوحدة" in screen.grid.item(2, C_NOTE).text()
@@ -665,3 +832,35 @@ def test_screen_direct_adjustment_and_blind(env, monkeypatch, tmp_path):
     assert not blind.blind_check.isVisibleTo(blind)
     blind.close()
     blind.deleteLater()
+
+
+def test_screen_keeps_split_and_drops_it_when_count_changes(env):
+    """قبل نافذة التوزيع (المرحلة 8): المسودة الموزّعة بتتعرض وتتحفظ زي ما هي، وتغيير الفعلي بيلغي توزيعها."""
+    from app.ui.screens.stock_counts_screen import C_NOTE, C_VALUE, StockCountsScreen
+
+    s = env["service"]
+    buy(env, 1, 6, "100")
+    buy(env, 2, 4, "115")
+    cid = s.save_draft(None, data(env, [line(env["item"], "7", costs=costs(("100", "-1"), ("115", "-2")))]))
+    screen = StockCountsScreen(service=s)
+    screen.load(cid)
+    screen.edit_record()
+    assert screen.grid.item(0, C_VALUE).text() == "-330.00" and screen.grid.item(0, C_NOTE).text() == "⚠ فرق أكبر من 20% من الرصيد — راجع العدّ"
+    screen._refresh_review()
+    assert screen._review["ready"]
+    screen.description.setText("راجعته")
+    screen.save()
+    assert len(saved(env, cid)[(env["item"], "invoice")]["costs"]) == 2
+    screen.edit_record()
+    screen.set_cell(env["item"], count="6")
+    screen._reload_sheet(keep=True)                                  # تاريخ أو مخزن اتغيّر: التوزيع الملغي مايرجعش
+    assert "أسعار تكلفة" in screen.grid.item(0, C_NOTE).text()
+    screen.set_cell(env["item"], cost="100")                         # سعر واحد للفرق كله
+    assert screen.grid.item(0, C_VALUE).text() == "-400.00"
+    screen.save()
+    rec = saved(env, cid)[(env["item"], "invoice")]
+    assert (rec["counted_qty"], rec["unit_cost"], rec["costs"]) == (6, 100, [])
+    screen.post_count()
+    assert layers(env) == [(100, 2), (115, 4)]
+    screen.close()
+    screen.deleteLater()
