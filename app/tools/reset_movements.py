@@ -5,6 +5,7 @@
     py -3.11 -m app.tools.reset_movements --db <القاعدة> --apply [--backup <ملف>]    يمسح
 
 ``--db`` إجباري. قاعدة الشغل نفسها لازم معاها ``--backup`` (نسخة pg_dump -Fc منها من نفس اليوم).
+``--drop-local-parties`` = امسح كمان العملاء والموردين اللي اتضافوا من البرنامج ومش في الأكسس (من غيره بيفضلوا).
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", required=True)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--backup", type=Path)
+    parser.add_argument("--drop-local-parties", action="store_true")
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
@@ -34,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     start_admin_session(db)
     try:
         service = MovementResetService(db)
-        view = service.reset(args.backup) if args.apply else service.preview()
+        view = service.reset(args.backup, args.drop_local_parties) if args.apply else service.preview()
     except BusinessError as exc:
         print("وقف:", exc)
         return 1
@@ -50,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     print("\nسنين مقفولة بتتفتح:", " · ".join(view["closed_years"]) or "مفيش")
     print("⚠ بيتمسح ومش في الأكسس (مش هيرجع مع النقل):",
           " · ".join(f"{name} {n}" for name, n in view["local"].items()) or "مفيش")
+    print("عملاء وموردين مش في الأكسس", "(بيتمسحوا):" if args.drop_local_parties else "(بيفضلوا — --drop-local-parties يمسحهم):",
+          " · ".join(view["parties"]) or "مفيش")
     return 0
 
 

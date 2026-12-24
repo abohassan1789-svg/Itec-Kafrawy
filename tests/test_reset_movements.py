@@ -117,6 +117,23 @@ def test_work_that_will_not_come_back_is_listed(db):
         "أرصدة أول المدة لمهندسين المبيعات": 1, "شيكات من الأكسس اتحركت من البرنامج": 1}
 
 
+def test_trial_parties_are_deleted_only_when_asked(db):
+    AccessImportService(db).import_master({"customers": [{"id": 90, "name": "تجريبي"}], "employees": [], "banks": [],
+                                           "suppliers": [{"id": 90, "name": "تجريبي"}], "projects": []})
+    for table in ("party.customers", "party.suppliers"):
+        db.execute(f"UPDATE {table} SET access_id = NULL WHERE access_id = 90")
+    parties = "SELECT (SELECT count(*) FROM party.customers) AS c, (SELECT count(*) FROM party.suppliers) AS s"
+    before = db.fetch_one(parties)
+    service = MovementResetService(db)
+    assert [p.split(" ")[0] + p.split(" ")[-1] for p in service.preview()["parties"]] == ["عميل«تجريبي»", "مورد«تجريبي»"]
+    service.reset()
+    assert db.fetch_one(parties) == before
+    service.reset(drop_local_parties=True)
+    assert db.fetch_one(parties) == {k: n - 1 for k, n in before.items()}        # والنقديين والمنقولين فضلوا
+    assert db.fetch_value("SELECT count(*) FROM party.customers WHERE is_system") == 1
+    assert service.preview()["parties"] == []
+
+
 def test_broken_link_rolls_everything_back(db, monkeypatch):
     before = counts(db, WIPE)
     monkeypatch.setattr("app.services.movement_reset_service.WIPE", tuple(t for t in WIPE if t != "acc.journal_lines"))

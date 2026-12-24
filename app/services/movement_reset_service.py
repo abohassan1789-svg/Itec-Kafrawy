@@ -77,8 +77,9 @@ class MovementResetService:
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             return self._view(tx)
 
-    def reset(self, backup: Path | None = None) -> dict[str, Any]:
-        """المسح نفسه ← نفس بيانات ``preview`` (اللي كان موجود)."""
+    def reset(self, backup: Path | None = None, drop_local_parties: bool = False) -> dict[str, Any]:
+        """المسح نفسه ← نفس بيانات ``preview`` (اللي كان موجود). ``drop_local_parties`` = ومعاه العملاء والموردين اللي اتضافوا
+        من البرنامج (بطلب صريح بس: بعد التشغيل الفعلي ممكن يكونوا حقيقيين)."""
         self._admin()
         name = self.db.settings.db_name
         if name.lower() in self.protected:
@@ -86,13 +87,14 @@ class MovementResetService:
         with self.db.atomic() as tx:
             tx.execute("SET LOCAL statement_timeout = 0")
             view = self._view(tx)
-            self.repo.wipe(tx, list(view["wipe"]))
+            self.repo.wipe(tx, list(view["wipe"]), drop_local_parties)
             broken = self.repo.orphans(tx)
             if broken:
                 raise BusinessError("المسح اترجع كله: فيه سطور بتشاور على سجلات اتمسحت — " + " · ".join(broken[:10]))
             self.audit.record(tx, action="delete", entity="core.fiscal_years", entity_id=0, entity_label="مسح الحركات",
                               record_label="مسح كل الحركات قبل نقل الأكسس من جديد",
-                              extra={"wiped": view["wipe"], "local": view["local"], "reopened": view["closed_years"]})
+                              extra={"wiped": view["wipe"], "local": view["local"], "reopened": view["closed_years"],
+                                     "parties": view["parties"] if drop_local_parties else []})
         return view
 
     @staticmethod
@@ -107,7 +109,8 @@ class MovementResetService:
             raise BusinessError("جداول مش مكتوب بتفضل ولا بتتمسح: " + " · ".join(unknown))
         return {"keep": {t: self.repo.count(ex, t) for t in KEEP if t in tables},
                 "wipe": {t: self.repo.count(ex, t) for t in WIPE if t in tables},       # قبل 0080 مفيش stock_layers
-                "local": self.repo.local_documents(ex), "closed_years": self.repo.closed_years(ex)}
+                "local": self.repo.local_documents(ex), "parties": self.repo.local_parties(ex),
+                "closed_years": self.repo.closed_years(ex)}
 
     @staticmethod
     def _check_backup(backup: Path | None, db_name: str) -> None:

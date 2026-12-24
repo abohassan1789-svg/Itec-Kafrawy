@@ -69,17 +69,28 @@ class MovementResetRepository:
         return {name: n for name, n in found.items() if n}
 
     @staticmethod
+    def local_parties(ex: Executor) -> list[str]:
+        """العملاء والموردين اللي اتضافوا من البرنامج (من غير «عميل نقدي» و«مورد نقدي» الأساسيين)."""
+        return [r["label"] for r in ex.fetch_all(
+            "SELECT 'عميل ' || code || ' «' || name_ar || '»' AS label, 1 AS n, id FROM party.customers "
+            "WHERE access_id IS NULL AND NOT is_system UNION ALL "
+            "SELECT 'مورد ' || code || ' «' || name_ar || '»', 2, id FROM party.suppliers "
+            "WHERE access_id IS NULL AND NOT is_system ORDER BY n, id")]
+
+    @staticmethod
     def closed_years(ex: Executor) -> list[str]:
         return [r["year_code"] for r in ex.fetch_all(
             "SELECT year_code FROM core.fiscal_years WHERE status = 'closed' ORDER BY start_date")]
 
     @staticmethod
-    def wipe(ex: Executor, tables: list[str]) -> None:
+    def wipe(ex: Executor, tables: list[str], drop_local_parties: bool = False) -> None:
         """يقفل الجداول ويفضّيها ويفتح السنين. الحماية (triggers والـ FK) متعطّلة جوه الـ transaction دي بس."""
         ex.execute(f"LOCK TABLE {', '.join(tables)} IN ACCESS EXCLUSIVE MODE")
         ex.execute("SET LOCAL session_replication_role = replica")
         for table in tables:
             ex.execute(f"DELETE FROM {table}")
+        for table in ("party.customers", "party.suppliers") if drop_local_parties else ():
+            ex.execute(f"DELETE FROM {table} WHERE access_id IS NULL AND NOT is_system")
         ex.execute("UPDATE core.fiscal_years SET status = 'open', closed_at = NULL, closed_by = NULL "
                    "WHERE status = 'closed'")
         ex.execute("SET LOCAL session_replication_role = origin")
