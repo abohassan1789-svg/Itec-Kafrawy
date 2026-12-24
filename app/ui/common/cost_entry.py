@@ -225,7 +225,7 @@ class CostEntryMixin(LineEntryMixin):
             note, unit, caption = self.PICK_ITEM_NOTE, "", ""
             self._found = []
             linked, fixed = self._linked_cost()
-            if item is not None and item["is_service"]:
+            if item is not None and item.get("is_service"):
                 note = "صنف خدمي — لا مخزون له ولا تكلفة."
             elif item is not None and self._entry_place():
                 unit = item["unit_name"]

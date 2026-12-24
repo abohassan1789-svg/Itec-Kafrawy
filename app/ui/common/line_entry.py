@@ -152,15 +152,17 @@ class LineEntryMixin:
         self.add_unit.blockSignals(False)
 
     def _learn_item(self, src: dict[str, Any]) -> None:
-        """صنف اتسجّل على جهاز تاني بعد فتح الشاشة ← بياناته من سطرها لحد «تحديث»."""
+        """صنف (أو وحدة) على سطر محفوظ مش في الاختيارات المتحمّلة — اتسجّل على جهاز تاني أو الوحدة اتشالت من الصنف ←
+        بياناته من السطر لحد «تحديث»."""
         item_id = int(src["item_id"])
         if item_id not in self._items:
             self._items[item_id] = {"id": item_id, "code": src["item_code"], "name": src["item_name"],
                                     "unit_id": src["base_unit_id"], "unit_name": src["base_unit_name"],
                                     "is_service": src.get("is_service", False)}
-            units = {int(src["base_unit_id"]): (src["base_unit_name"], Decimal("1"))}
-            units.setdefault(int(src["unit_id"]), (src["unit_name"], Decimal(src["factor"])))
-            self._choices["units"][item_id] = [(unit_id, *unit) for unit_id, unit in units.items()]
+            self._choices["units"][item_id] = [(int(src["base_unit_id"]), src["base_unit_name"], Decimal("1"))]
+        units = self._choices["units"].setdefault(item_id, [])
+        if all(unit_id != int(src["unit_id"]) for unit_id, _name, _factor in units):
+            units.append((int(src["unit_id"]), src["unit_name"], Decimal(src["factor"])))
 
     def _find_item(self) -> None:
         from app.ui.dialogs.lookup_dialog import LookupDialog
@@ -236,7 +238,8 @@ class LineEntryMixin:
         self.remove_button.setEnabled(editing and updating)
         self.add_title.setText(f"🏷 تعديل السطر {self._sel + 1}" if updating else "🏷 إضافة صنف")
 
-    def refresh_screen(self) -> None:
+    def _reload_choices(self) -> None:
+        """الاختيارات من جديد في الخانات (اللي اتضاف من جهاز تاني) — ولو السيرفر واقع اللي متحمّل بيفضل."""
         if self._load_choices():
             self._filling = True
             try:
@@ -244,6 +247,9 @@ class LineEntryMixin:
                 self._fill_add_choices()
             finally:
                 self._filling = False
+
+    def refresh_screen(self) -> None:
+        self._reload_choices()
         super().refresh_screen()
         if self.current_id is None:
             self._refresh_review()

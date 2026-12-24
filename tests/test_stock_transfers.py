@@ -173,13 +173,13 @@ def test_draft_edit_lines_units_and_merge(env):
     s.save_draft(tid, data(env, [(env["item"], "1", carton), (env["item"], "6")]), expected_version=rec["row_version"])
     lines = s.get_transfer(tid)["lines"]
     assert len(lines) == 1 and lines[0]["base_qty"] == 30 and lines[0]["factor"] == 1   # وحدات مختلفة ← بالأساسية
-    with pytest.raises(BusinessError, match="مش من وحدات"):
+    with pytest.raises(BusinessError, match="ليست من وحدات"):
         s.save_draft(None, data(env, [(env["item2"], "1", carton)]))
     with pytest.raises(BusinessError, match="أكبر من صفر"):
         s.save_draft(None, data(env, [(env["item"], "0")]))
     with pytest.raises(BusinessError, match="نفس المخزن ونفس النوع"):
         s.save_draft(None, data(env, [(env["item"], "1")], to=env["main"]))
-    with pytest.raises(BusinessError, match="ضيف صنف"):
+    with pytest.raises(BusinessError, match="أضف صنفًا"):
         s.save_draft(None, data(env, []))
     with pytest.raises(BusinessError, match="خدمي"):
         s.save_draft(None, data(env, [(item(db, "تركيب", service=True), "1")]))
@@ -195,7 +195,7 @@ def test_transfer_moves_layer_between_warehouses(env):
     both["lines"] += data(env, [(env["item"], "3"), (env["item"], "2")], cost="115.333333")["lines"]
     review = s.review(both)
     assert review["ready"] and [(ln["layer_cost"], ln["qty"], ln["from_before"], ln["to_after"], ln["value"])
-                                for ln in review["lines"]] == [
+                                for ln in review["stock"]] == [
         (Decimal("100"), 4, 10, 4, Decimal("400.00")), (Decimal("115.333333"), 5, 5, 5, Decimal("576.67"))]
     tid = s.save_draft(None, both)                                  # صنف بسعرين = سطرين · نفس السعر اتجمّع
     assert [(ln["layer_cost"], ln["base_qty"]) for ln in s.get_transfer(tid)["lines"]] == [
@@ -205,7 +205,7 @@ def test_transfer_moves_layer_between_warehouses(env):
     assert layers(env, env["branch"]) == [(Decimal("100"), 4), (Decimal("115.333333"), 5)]
     assert ledger.total_value() == total and entry(env, tid) is None
     lines = [{k: ln[k] for k in ("item_id", "qty", "unit_id", "layer_cost")} for ln in s.get_transfer(tid)["lines"]]
-    assert [ln["value"] for ln in s.review({**both, "lines": lines}, tid)["lines"]] == [Decimal("400"), Decimal("576.67")]
+    assert [ln["value"] for ln in s.review({**both, "lines": lines}, tid)["stock"]] == [Decimal("400"), Decimal("576.67")]
     s.unpost(tid)
     assert layers(env, env["main"]) == [(Decimal("100"), 10), (Decimal("115.333333"), 5)]
 
@@ -221,7 +221,7 @@ def test_invoice_to_statement_keeps_cost(env):
     # الشركة عليها 16 «فاتورة» بس السعر ده عليه 6 ← ممنوع حتى بالصلاحية
     over = data(env, [(env["item"], "8")], to=env["main"], tk="statement", cost="130")
     review = s.review(over)
-    assert not review["ready"] and "الشركة" in review["lines"][0]["error"] and "130" in review["lines"][0]["error"]
+    assert not review["ready"] and "الشركة" in review["lines"][1][1] and "130" in review["lines"][1][1]
     with pytest.raises(BusinessError, match="الشركة"):
         s.save_draft(None, over, post=True)
 
@@ -231,7 +231,7 @@ def test_transfer_requires_cost(env):
     buy(env, 1, 10, "100")
     bare = data(env, [(env["item"], "4")], cost=None)
     review = s.review(bare)
-    assert not review["ready"] and review["lines"][0]["error"] == "اختر سعر التكلفة"
+    assert not review["ready"] and review["lines"] == {1: ("no", "اختر سعر التكلفة")}
     tid = s.save_draft(None, bare)
     with pytest.raises(BusinessError, match="اختر سعر التكلفة"):
         s.post(tid)
@@ -248,7 +248,7 @@ def test_virtual_to_real_requires_cost(env, monkeypatch):
                             "((SELECT max(seq) + 1 FROM inv.warehouses), 'وهمي تاني', true) RETURNING id")
     s.save_draft(None, data(env, [(env["item"], "6")], to=env["virtual"], cost="100"), post=True)
     back = data(env, [(env["item"], "2")], frm=env["virtual"], d=D3, cost=None)
-    assert s.review(back)["lines"][0]["error"] == "اختر سعر التكلفة"
+    assert s.review(back)["lines"] == {1: ("no", "اختر سعر التكلفة")}
     with pytest.raises(BusinessError, match="اختر سعر التكلفة"):
         s.save_draft(None, back, post=True)
     # القايمة: كل أسعار الصنف (حتى اللي خلص) ورصيدها في «إلى»
@@ -265,7 +265,7 @@ def test_virtual_to_real_requires_cost(env, monkeypatch):
     no_negative(monkeypatch)
     two["lines"][0]["qty"], two["lines"][1]["qty"] = "1", "1"
     review = s.review(two)
-    assert not review["ready"] and [ln["error"][:6] for ln in review["lines"]] == ["", "ناقص 1"]
+    assert not review["ready"] and list(review["lines"]) == [2] and "هو 0" in review["lines"][2][1]
     with pytest.raises(NegativeStockError):
         s.save_draft(None, two, post=True)
     # وهمي ← وهمي: كميات بس، والسعر المكتوب بيتساب
@@ -283,7 +283,7 @@ def test_shortage_needs_permission(env, monkeypatch):
     tid = s.save_draft(None, data(env, [(env["item"], "15")]))
     no_negative(monkeypatch)
     review = s.review(data(env, [(env["item"], "15")]))
-    assert not review["ready"] and review["lines"][0]["error"].startswith("ناقص 5")
+    assert not review["ready"] and "هو 10" in review["lines"][1][1]
     assert any(c[0] == "no" and "من غير رصيد" in c[1] for c in review["checks"])
     with pytest.raises(NegativeStockError):
         s.post(tid)
@@ -306,7 +306,7 @@ def test_kind_change_cannot_exceed_company(env):
     assert entry(env, tid) is None
     # أكبر من رصيد «فاتورة» في الشركة (56) ← ممنوع حتى بالصلاحية (الأدمن)
     review = s.review(data(env, [(env["item"], "60")], to=env["main"], tk="statement"))
-    assert not review["ready"] and "الشركة" in review["lines"][0]["error"]
+    assert not review["ready"] and "الشركة" in review["lines"][1][1]
     tid2 = s.save_draft(None, data(env, [(env["item"], "60")], to=env["main"], tk="statement"))
     with pytest.raises(BusinessError, match="الشركة"):
         s.post(tid2)
@@ -465,12 +465,12 @@ def test_list_count_and_posted_review(env):
     rec = s.get_transfer(tid)
     review = s.review({**data(env, [(env["item"], "2")]), "lines": [
         {k: ln[k] for k in ("item_id", "qty", "unit_id", "layer_cost")} for ln in rec["lines"]]}, tid)
-    assert review["lines"][0]["value"] == Decimal("20.00") and review["lines"][0]["error"] == ""
+    assert review["stock"][0]["value"] == Decimal("20.00") and review["lines"] == {}
 
 
 # ---- الشاشة ------------------------------------------------------------------
 def test_screen_new_review_post_unpost(env, monkeypatch):
-    from app.ui.screens.stock_transfers_screen import C_AVAIL, C_ITEM, C_QTY, StockTransfersScreen
+    from app.ui.screens.stock_transfers_screen import C_AVAIL, StockTransfersScreen
 
     s = env["service"]
     no_negative(monkeypatch)
@@ -482,24 +482,22 @@ def test_screen_new_review_post_unpost(env, monkeypatch):
     assert screen.to_wh.currentData() not in (None, env["main"])
     screen.to_wh.setCurrentIndex(screen.to_wh.findData(env["branch"]))
     screen.date_edit.setDate(screen.date_edit.date().fromString("02/03/2026", "dd/MM/yyyy"))
-    screen.lines_table.cellWidget(0, C_ITEM).set_value(env["item"])
-    screen.lines_table.cellWidget(0, C_QTY).setText("12")
+    screen.item_edit.set_value(env["item"])
+    screen.add_line()
+    screen._lines[0]["qty"] = Decimal("12")
     screen._refresh_review()
-    assert "اختر سعر التكلفة" in screen._review["lines"][0]["error"]
-    screen._set_cost(0, "10")                                              # لحد خانته في المرحلة 8
-    screen._refresh_review()
-    assert not screen._review["ready"] and "فيه مشاكل" in screen.review_box.title()
+    assert not screen._review["ready"] and "توجد مشاكل" in screen.review_box.title()
     assert screen.lines_table.item(0, C_AVAIL).text() == "10"
-    screen.lines_table.cellWidget(0, C_QTY).setText("4")
-    screen._refresh_review()
+    screen._on_row(0)
+    screen.add_qty.setText("4")
+    screen.add_line()
     assert screen._review["ready"] and "جاهز" in screen.review_box.title()
-    assert "مفيش قيد" in screen.entry_label.text()
+    assert "لا يُنشأ قيد" in screen.entry_label.text()
     screen.post_transfer()
     rec = screen.current_record
     assert rec["status"] == "posted" and rec["transfer_no"].startswith("TR-")
     assert qty_at(env, env["branch"]) == 4
-    screen._refresh_review()
-    assert screen.effect_box.title() == "الرصيد دلوقتي" and screen.unpost_button.isEnabled()
+    assert screen.effect_box.title() == "الرصيد الآن" and screen.unpost_button.isEnabled()
     screen.unpost_transfer()
     assert screen.current_record["status"] == "draft" and qty_at(env, env["branch"]) == 0
     assert len(screen.table.rows) == 1
@@ -508,47 +506,18 @@ def test_screen_new_review_post_unpost(env, monkeypatch):
 
 
 def test_screen_virtual_entry_preview_and_save_draft(env):
-    from app.ui.screens.stock_transfers_screen import C_ITEM, C_QTY, StockTransfersScreen
+    from app.ui.screens.stock_transfers_screen import StockTransfersScreen
 
     buy(env, 1, 10, "20")
     screen = StockTransfersScreen(service=env["service"])
     screen.new_record()
     screen.to_wh.setCurrentIndex(screen.to_wh.findData(env["virtual"]))
-    screen.lines_table.cellWidget(0, C_ITEM).set_value(env["item"])
-    screen.lines_table.cellWidget(0, C_QTY).setText("2")
-    screen._set_cost(0, "20")
-    screen._add_line()
-    screen._refresh_review()
+    screen.item_edit.set_value(env["item"])
+    screen.add_qty.setText("2")
+    screen.add_line()
     assert screen.entry_table.rowCount() == 2 and screen.type_label.text() == "للوهمي / من الوهمي"
     screen.save()
     assert screen.mode == "view" and screen.current_record["status"] == "draft"
-    assert len(screen.current_record["lines"]) == 1                         # السطر الفاضي اتشال
-    screen.close()
-    screen.deleteLater()
-
-
-def test_screen_keeps_saved_costs(env):
-    """قبل خانة المرحلة 8: فتح المسودة وحفظها تاني مايضيّعش سعر أي سطر، وتغيير الصنف بيفضّي سعره."""
-    from app.ui.screens.stock_transfers_screen import C_COST, C_ITEM, StockTransfersScreen
-
-    s = env["service"]
-    buy(env, 1, 10, "20")
-    buy(env, 2, 10, "25")
-    payload = data(env, [(env["item"], "2")], cost="20")
-    payload["lines"] += data(env, [(env["item"], "3")], cost="25")["lines"]
-    tid = s.save_draft(None, payload)
-    screen = StockTransfersScreen(service=s)
-    screen.load(tid)
-    screen.edit_record()
-    screen._refresh_review()
-    assert [screen.lines_table.item(r, C_COST).text() for r in (0, 1)] == ["20.00", "25.00"]
-    screen.description.setText("بعد التعديل")
-    screen.save()
-    rec = s.get_transfer(tid)
-    assert rec["description"] == "بعد التعديل" and [ln["layer_cost"] for ln in rec["lines"]] == [20, 25]
-    screen.edit_record()
-    screen.lines_table.cellWidget(1, C_ITEM).set_value(env["item2"])
-    assert [ln["layer_cost"] for ln in screen._line_rows()] == [20, None]
-    screen.cancel()
+    assert len(screen.current_record["lines"]) == 1
     screen.close()
     screen.deleteLater()

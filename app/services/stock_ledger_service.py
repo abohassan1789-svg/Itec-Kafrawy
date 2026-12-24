@@ -522,6 +522,14 @@ class StockLedgerService:
         """``layers`` لكل (صنف، مخزن، نوع) باستعلام واحد — لسطور المستند كلها."""
         return self.layer_repository.layers_many(sorted(set(places)), on_date) if places else {}
 
+    def balances_many(self, places: list[tuple[int, int, str]]) -> dict[tuple, dict[Decimal, Decimal]]:
+        """رصيد كل سعر دلوقتي ``{(صنف، مخزن، نوع): {السعر: الرصيد}}`` — ومنه السالب."""
+        return self.layer_repository.balances_many(sorted(set(places)))
+
+    def company_layers(self, item_ids: list[int], stock_kind: str, on_date: dt.date) -> dict[tuple[int, Decimal], Decimal]:
+        """رصيد كل (صنف، سعر) من النوع في الشركة آخر اليوم ده — حد التحويل من نوع لنوع."""
+        return self.layer_repository.company_layers(sorted(set(item_ids)), stock_kind, on_date)
+
     def issue_costs_many(self, places: list[tuple[int, int, str]], on_date: dt.date,
                          allow_negative: bool = False) -> dict[tuple, list[dict[str, Any]]]:
         """``issue_costs`` لكل (صنف، مخزن، نوع)."""

@@ -84,11 +84,28 @@ class StockLayerRepository:
                 out.setdefault(int(r["item_id"]), []).append(r["layer_cost"])
         return out
 
-    def company_qty(self, item_id: int, stock_kind: str, cost: Decimal, ex: Executor | None = None) -> Decimal:
-        """رصيد سعر واحد في كل المخازن الحقيقية."""
-        return (ex if ex is not None else self.db).fetch_value(
-            "SELECT coalesce(sum(qty), 0) FROM inv.stock_layers WHERE item_id = %s AND stock_kind = %s AND cost = %s",
-            [item_id, stock_kind, cost])
+    def balances_many(self, places: list[tuple[int, int, str]],
+                      ex: Executor | None = None) -> dict[tuple, dict[Decimal, Decimal]]:
+        """رصيد كل سعر دلوقتي لكل (صنف، مخزن، نوع) — ومنه السالب، باستعلام واحد."""
+        out: dict[tuple, dict[Decimal, Decimal]] = {place: {} for place in places}
+        if places:
+            for r in (ex if ex is not None else self.db).fetch_all(
+                    "SELECT l.item_id, l.warehouse_id, l.stock_kind, l.cost, l.qty FROM inv.stock_layers l "
+                    "JOIN unnest(%s::bigint[], %s::bigint[], %s::text[]) AS p(item_id, warehouse_id, stock_kind) "
+                    "  ON l.item_id = p.item_id AND l.warehouse_id = p.warehouse_id AND l.stock_kind = p.stock_kind",
+                    [list(column) for column in zip(*out)]):
+                out[int(r["item_id"]), int(r["warehouse_id"]), r["stock_kind"]][r["cost"]] = r["qty"]
+        return out
+
+    def company_layers(self, item_ids: list[int], stock_kind: str, on_date: date,
+                       ex: Executor | None = None) -> dict[tuple[int, Decimal], Decimal]:
+        """رصيد كل (صنف، سعر) في كل المخازن الحقيقية آخر يوم ``on_date`` = الرصيد دلوقتي − اللي اتحرّك بعده."""
+        return {(int(r["item_id"]), r["cost"]): r["qty"] for r in (ex if ex is not None else self.db).fetch_all(
+            "SELECT item_id, cost, sum(qty) AS qty FROM ("
+            "  SELECT item_id, cost, qty FROM inv.stock_layers WHERE item_id = ANY(%s) AND stock_kind = %s "
+            "  UNION ALL SELECT item_id, layer_cost, -qty FROM inv.stock_movements WHERE item_id = ANY(%s) "
+            "    AND stock_kind = %s AND movement_date > %s AND layer_cost IS NOT NULL) q GROUP BY item_id, cost",
+            [item_ids, stock_kind, item_ids, stock_kind, on_date])}
 
     def last_purchase_cost(self, item_id: int, ex: Executor | None = None) -> Decimal | None:
         """تكلفة آخر شراء للصنف في الشركة كلها (بعد الخصم) — ولو مااتشراش: بضاعة أول المدة."""

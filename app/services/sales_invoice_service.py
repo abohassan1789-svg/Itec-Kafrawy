@@ -154,10 +154,7 @@ class SalesInvoiceService(CostAccess):
         row = self.repository.get_invoice(int(invoice_id))
         if row is not None:
             row["label"] = invoice_label(row)
-            row["lines"] = self.repository.lines(int(invoice_id))
-            if not self.can_see_cost_price():
-                for line in row["lines"]:
-                    line.pop("layer_cost", None)
+            row["lines"] = self._hide_costs(self.repository.lines(int(invoice_id)), "layer_cost")
         return row
 
     def choices(self) -> dict[str, Any]:

@@ -115,10 +115,7 @@ class SalesReturnService(CostAccess):
         row = self.repository.get_return(int(return_id))
         if row is not None:
             row["label"] = return_label(row)
-            row["lines"] = self.repository.lines(int(return_id))
-            if not self.can_see_cost_price():
-                for line in row["lines"]:
-                    line.pop("unit_cost", None)
+            row["lines"] = self._hide_costs(self.repository.lines(int(return_id)), "unit_cost")
         return row
 
     def choices(self) -> dict[str, Any]:
@@ -184,10 +181,7 @@ class SalesReturnService(CostAccess):
         ``source_cost`` = سعر التكلفة اللي على سطر البيع · ``stock_kind`` = نوع بضاعته."""
         PermissionService.require(f"{PERM}.view")
         rows = self.repository.invoice_lines_for(invoice_id=int(invoice_id), exclude_return_id=exclude_return_id)
-        if not self.can_see_cost_price():
-            for row in rows:
-                row.pop("source_cost", None)
-        return [self._source_info(r) for r in rows]
+        return [self._source_info(r) for r in self._hide_costs(rows, "source_cost")]
 
     @staticmethod
     def _source_info(r: dict[str, Any]) -> dict[str, Any]:

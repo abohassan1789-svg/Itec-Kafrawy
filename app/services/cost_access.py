@@ -1,4 +1,4 @@
-"""مين يشوف سعر التكلفة ومين يختاره في المستندات اللي سطورها بسعر تكلفة مختار (قرار ق3): البيع والمرتجعات."""
+"""مين يشوف سعر التكلفة ومين يختاره في المستندات اللي سطورها بسعر تكلفة مختار (قرار ق3): البيع والمرتجعات والتحويلات."""
 
 from __future__ import annotations
 
@@ -29,12 +29,15 @@ class CostAccess:
     def can_negative(cls) -> bool:
         return SESSION.can(f"{cls.PERM}.negative")
 
+    def _hide_costs(self, rows: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
+        """الصفوف من غير ``keys`` (سعر التكلفة وقيمتها) للي مالوش يشوفها."""
+        return rows if self.can_see_cost_price() else [{k: v for k, v in row.items() if k not in keys} for row in rows]
+
     def _visible_calc(self, calc: dict[str, Any]) -> dict[str, Any]:
         """حسبة المستند من غير سعر التكلفة للي مالوش يشوفه."""
         if self.can_see_cost_price():
             return calc
-        return {**calc, "lines": [{k: v for k, v in line.items() if k not in ("source", "unit_cost")}
-                                  for line in calc["lines"]]}
+        return {**calc, "lines": self._hide_costs(calc["lines"], "source", "unit_cost")}
 
 
 __all__ = ["CostAccess"]
