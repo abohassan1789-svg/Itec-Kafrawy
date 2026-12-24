@@ -585,3 +585,35 @@ def test_screen_return_all_cash_and_picker_dialog(env, monkeypatch):
     assert screen.current_record["total_base"] == D_("912.00")                          # 5 × 160 × 1.14
     screen.close()
     screen.deleteLater()
+
+
+def test_sec01_return_cost_redacted_after_revocation(env):
+    from app.repositories.security_repository import SecurityRepository
+    from app.services.errors import PermissionDenied
+    from app.services.user_service import UserService
+
+    db, service = env["db"], env["service"]
+    buy(env)
+    iid, rows = sell(env, [(env["item"], "5", "150")])
+    data = ret(env, [rline(rows[0], "2")])
+    rid = service.save_draft(None, data, post=True)
+    uid = UserService(db).create_user({"username": "returns"}, "pw")
+    repo = SecurityRepository(db)
+    ids = {p["permission_code"]: p["id"] for p in repo.list_permissions()}
+    cost = ids["sales.sales_invoices.show_cost"]
+    for pid in (ids["sales.sales_returns.view"], cost):
+        repo.set_user_permission(uid, pid, True)
+    assert AuthService(db).login("returns", "pw").ok
+    assert service.get_return(rid)["lines"][0]["unit_cost"]
+    other = Database(db.settings)
+    try:
+        SecurityRepository(other).set_user_permission(uid, cost, False)
+        assert "unit_cost" not in service.get_return(rid)["lines"][0]
+        assert "source_cost" not in service.invoice_lines(iid)[0]
+        assert "booked_value" not in service.movements(rid)[0]
+        review = service.review(data, rid)
+        assert "source" not in review["calc"]["lines"][0] and "value" not in review["stock"][0]
+        with pytest.raises(PermissionDenied):
+            service.entry_for(rid)
+    finally:
+        other.close()

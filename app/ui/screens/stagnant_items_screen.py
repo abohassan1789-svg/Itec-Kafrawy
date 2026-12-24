@@ -124,6 +124,9 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
         return str(value)
 
     def run(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         if not self._ready:
             return
         try:
@@ -138,7 +141,7 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
     def _access(self):
         if not self.result:
             return False
-        if not self.can("view"):
+        if not self.can_view_now():
             self._clear_result()
             return False
         if self.result["show_cost"] and not self.service.can_show_cost():
@@ -230,12 +233,13 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self._access() or not self.can("export") or not self.result["rows"]:
             return
         scope = self.result["scope"]
         title = f"{self.TITLE} {scope['date_to']:%d-%m-%Y} - {scope['days']} يوم"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", title + ".xlsx", "Excel (*.xlsx)")
-        if not path or not self._access() or not self.can("export") or not self.result["rows"]:
+        if not path or owner != self.export_owner() or not self._access() or not self.can("export") or not self.result["rows"]:
             return
         columns = self.shown_columns()
         columns.insert(2, ("unit", "الوحدة"))
@@ -250,7 +254,8 @@ class StagnantItemsScreen(StockPrintMixin, RankedStockReportBase):
                         share=g["shown"]["share"], date_to=scope["date_to"], days=scope["days"])
 
         try:
-            write_ranking(path, self.result, columns, self.TITLE, summary, summary_row)
+            with self.export_file(path, owner, needs_cost=self.result["show_cost"]) as staged:
+                write_ranking(str(staged), self.result, columns, self.TITLE, summary, summary_row)
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

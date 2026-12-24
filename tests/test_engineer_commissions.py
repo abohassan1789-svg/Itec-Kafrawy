@@ -474,3 +474,13 @@ def test_permissions(job):
     SESSION.start({"id": 1}, set())
     with pytest.raises(PermissionDenied):
         s.calculate(pid, *JAN)
+
+
+def test_sec01_commission_preview(env, remote_reader):
+    svc = service(env["db"])
+    revoke = remote_reader(svc.PERM + ".view")
+    row = {"shares": []}
+    assert svc.preview(row) == []
+    revoke()
+    with pytest.raises(PermissionDenied):
+        svc.preview(row)

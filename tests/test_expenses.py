@@ -564,7 +564,9 @@ def test_screen(env):
         screen.post_expense()
         assert any("الرصيد" in a and "تكمّل الترحيل" in a for a in asked)
         assert screen.current_record["expense_no"] == "EXP-2026-00003"
+        screen.close()
         clerk(db, "view", "create", "edit", "save", "post")
+        screen = make_screen(db)
         screen.new_record()
         pick(screen.type_edit, "مياه")
         screen.amount_edit.setText("50")
@@ -632,3 +634,23 @@ def test_menu_and_registry():
     t = reg.find_target("acc", "expenses")
     assert t.name_ar == "المصروفات" and t.actions == ALL
     assert "expenses" in SCREEN_FACTORIES
+
+
+def test_sec01_confirm_after_disable(env, remote_reader, monkeypatch):
+    from app.services.errors import PermissionDenied
+
+    payload = data(env["db"])
+    revoke = remote_reader("acc.expenses.view", "acc.expenses.create", "acc.expenses.post")
+    screen = make_screen(env["db"])
+    try:
+        assert screen.service.funds_state(payload)
+        revoke()
+        env["shown"].clear()
+        monkeypatch.setattr(screen.service, "_funds", lambda *a: pytest.fail("new balance"))
+        assert not screen._confirm_post(payload)
+        assert not any("2,350" in message for message in env["shown"])
+        for read in (screen.service.funds_state, screen.service.warnings):
+            with pytest.raises(PermissionDenied):
+                read(payload)
+    finally:
+        screen.deleteLater()

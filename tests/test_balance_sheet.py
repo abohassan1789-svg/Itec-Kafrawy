@@ -424,3 +424,30 @@ def test_menu_and_registry(env):
     group = next(g for g in reg.section("rep").groups if any(t.code == "balance_sheet" for t in g.targets))
     assert group.title == "القوائم المالية" and [t.code for t in group.targets] == [
         "income_statement", "balance_sheet", "cash_flow", "equity_statement", "trial_balance_report"]
+
+
+@pytest.mark.parametrize("loss", ["revoke", "disable", "relogin"])
+def test_sec01_both_sides(env, remote_reader, loss):
+    db = env["db"]
+    account(db, "2202", "قروض", "22", "liability", "cr", "noncurrent", leaf=False)
+    account(db, "220201", "قرض فرعي", "2202", "liability", "cr", "noncurrent")
+    entry(db, "2026-08-02", "قرض", [("110201", 3210, 0), ("220201", 0, 3210)])
+    view = "rep.balance_sheet.view"
+    revoke = remote_reader(view)
+    screen = make_screen(env)
+    try:
+        screen.set_level(3)
+        assert any(row.get("code") == "220201" for row in screen.le_table.rows)
+        screen.set_level(2)
+        assert all(row.get("code") != "220201" for row in screen.le_table.rows)
+        if loss == "relogin":
+            assert AuthService(db).login("reader4", "pw").ok
+        else:
+            revoke(view if loss == "revoke" else None)
+        screen.set_level(3)
+        assert not screen.table.rows and not screen.le_table.rows and screen.result is None
+        assert not screen.balance_label.text() and not screen.summary_label.text()
+        assert all(value.text() == "—" for _, value, _, _ in screen.cards.values())
+        assert all(value.text() == "—" for _, value in screen.ratio_labels.values())
+    finally:
+        screen.deleteLater()

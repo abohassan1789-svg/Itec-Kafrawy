@@ -80,6 +80,9 @@ class WarehouseReportScreen(StockPrintMixin, StockReportBase):
         self.table.cellDoubleClicked.connect(self._double_click)
 
     def run(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         if not self._ready:
             return
         try:
@@ -106,7 +109,7 @@ class WarehouseReportScreen(StockPrintMixin, StockReportBase):
         return qty(value) if value else "—"
 
     def refresh_list(self):
-        if not self._ready or not self.result:
+        if not self._ready or not self.result or not self._stock_access():
             return
         res = self.result
         count = len(res["rows"])
@@ -165,6 +168,8 @@ class WarehouseReportScreen(StockPrintMixin, StockReportBase):
             self._click(i, 0)
 
     def open_details(self, row):
+        if not self.result or not self._stock_access():
+            return
         dlg = QDialog(self)
         dlg.resize(990, 530)
         dlg.setWindowTitle(f"مستندات الحركة · {row['code']} — {row['name']} · {row['unit']}")
@@ -195,6 +200,10 @@ class WarehouseReportScreen(StockPrintMixin, StockReportBase):
 
         def show_page(n):
             nonlocal page
+            if not self._stock_access():
+                table.set_rows([])
+                dlg.reject()
+                return False
             try:
                 lines, more = self.service.details(self.result, row["id"], n)
             except Exception as exc:
@@ -214,16 +223,18 @@ class WarehouseReportScreen(StockPrintMixin, StockReportBase):
         dlg.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self.can("export") or not self.result:
             return
         scope = self.result["scope"]
         title = f"{self.TITLE} {scope['start']:%d-%m-%Y} — {scope['end']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             rows = self.result["rows"] + self.result["totals"]
-            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), rows, self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), rows, self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

@@ -523,6 +523,9 @@ class PartnerTransactionsScreen(BaseScreen):
                 "bank_account_id": value if source == "bank" else None, "amount": self.amount_edit.text()}
 
     def _refresh_side(self) -> None:
+        if not self.can_view_now():
+            self._clear_side()
+            return
         self._timer.stop()
         rec = self.current_record or {}
         editing = self.mode in EDITING
@@ -741,6 +744,8 @@ class PartnerTransactionsScreen(BaseScreen):
     # ---- الترحيل / إلغاء الترحيل ------------------------------------------------------
     def _confirm(self, data: dict[str, Any]) -> bool:
         """التحذيرات (السحب أكبر من الجاري · الخزنة مش مكفية · المدفوع أكبر من المكتتب · خسارة والفترة كسبانة)."""
+        if not self.can_view_now():
+            return False
         try:
             warnings = self._warnings(data)
         except Exception:  # noqa: BLE001 - الحفظ نفسه هيطلّع الغلط

@@ -1071,6 +1071,8 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
                                 + " · اضغط على سطر عشان تعدّله تحت")
 
     def _refresh_review(self) -> None:
+        if not self.same_viewer():
+            return
         self._timer.stop()
         try:
             data = self.collect()
@@ -1252,18 +1254,20 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
             self.item_edit.set_value(dialog.selected_id)
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or not self._lines:
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل",
                                               f"{return_label(self.current_record or {'draft_no': ''})}.xlsx",
                                               "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         rows = [{str(c): (self.lines_table.item(r, c).text() if self.lines_table.item(r, c) else "")
                  for c in range(len(HEADERS))} for r in range(self.lines_table.rowCount())]
         columns = [(str(c), h) for c, h in enumerate(HEADERS) if not self.lines_table.isColumnHidden(c)]
         try:
-            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v)
+            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
@@ -1814,10 +1818,16 @@ class ReturnSearchDialog(QDialog):
                 self.keyword.text().strip())
 
     def _go(self, page: int) -> None:
-        counts = self.service.count_returns(*self._args())
-        pages = max(1, -(-counts["total"] // PAGE_SIZE))
-        self.page = min(max(1, page), pages)
-        rows = self.service.list_returns(*self._args(), page=self.page)
+        try:
+            counts = self.service.count_returns(*self._args())
+            pages = max(1, -(-counts["total"] // PAGE_SIZE))
+            self.page = min(max(1, page), pages)
+            rows = self.service.list_returns(*self._args(), page=self.page)
+        except Exception as exc:  # noqa: BLE001
+            self.table.set_rows([])
+            self.count.clear()
+            messages.show_error(self, "تعذّر البحث", exc)
+            return
         self.table.set_rows(rows)
         if rows:
             self.table.select_index(0)

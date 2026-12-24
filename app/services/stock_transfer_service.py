@@ -102,6 +102,7 @@ class StockTransferService:
     def list_transfers(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                        keyword: str = "", warehouse_id: int | None = None, page: int = 1,
                        page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         rows = self.repository.list_transfers(date_from, date_to, status, keyword.strip(), warehouse_id,
@@ -113,11 +114,13 @@ class StockTransferService:
 
     def count_transfers(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                         keyword: str = "", warehouse_id: int | None = None) -> dict[str, int]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_transfers(date_from, date_to, status, keyword.strip(), warehouse_id)
         return {k: int(row[k]) for k in ("total", "drafts", "posted")}
 
     def get_transfer(self, transfer_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_transfer(int(transfer_id))
         if row is not None:
             row["label"] = transfer_label(row)
@@ -128,6 +131,7 @@ class StockTransferService:
 
     def choices(self) -> dict[str, Any]:
         """المخازن والأصناف (مش الخدمية) بوحداتها: ``units[item_id]`` = [(unit_id, الاسم، المعامل)] — الأساسية الأول."""
+        PermissionService.require(f"{PERM}.view")
         items = self.repository.item_choices()
         units: dict[int, list[tuple[int, str, Decimal]]] = {
             int(i["id"]): [(int(i["unit_id"]), i["unit_name"], Decimal(1))] for i in items}
@@ -240,6 +244,7 @@ class StockTransferService:
         رصيد «إلى» وبعده · التكلفة والقيمة التقريبية · غلط السطر · ``entry`` = سطور القيد اللي هيتعمل (أو ``None``) ·
         ``ready`` = مفيش ✖ (والرصيد الناقص محسوب بصلاحية «من غير رصيد»).
         """
+        PermissionService.require(f"{PERM}.view")
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": [], "entry": None, "entry_error": "", "ready": False,
                                "value": ZERO, "route_type": "wh"}
@@ -518,4 +523,5 @@ class StockTransferService:
 
     def entry_for(self, transfer_id: int) -> dict[str, Any] | None:
         """قيد التحويل المرحّل بسطوره (للوهمي بس)."""
+        PermissionService.require(f"{PERM}.view")
         return self.posting.entry_for(DOC_TYPE, int(transfer_id))

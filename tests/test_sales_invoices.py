@@ -671,3 +671,32 @@ def test_screen_unit_combo_currency_and_cash_customer(env):
     assert rec["lines"][0]["base_qty"] == 10
     screen.close()
     screen.deleteLater()
+
+
+def test_sec01_batch_prices(env, monkeypatch):
+    from unittest.mock import patch
+    from app.repositories.security_repository import SecurityRepository
+
+    ids = [item(env["db"], f"بدون سعر {i}") for i in range(20)]
+    screen = _screen(env)
+    screen.new_record()
+    screen.customer_edit.set_value(env["cust"])
+    repo = env["service"].repository
+    original = SecurityRepository.session_authorization
+    calls = []
+
+    def capture(self, *args, **kw):
+        calls.append(True)
+        return original(self, *args, **kw)
+
+    monkeypatch.setattr(SecurityRepository, "session_authorization", capture)
+    try:
+        with patch.object(repo, "last_prices", wraps=repo.last_prices) as prices:
+            assert screen.add_items(ids) == len(ids)
+            assert [line["item_id"] for line in screen._lines] == ids
+            assert all(line["unit_price"] == 0 for line in screen._lines)
+            assert len(calls) <= 2
+            assert prices.call_count == 1
+            assert set(prices.call_args.args[1]) == set(ids)
+    finally:
+        screen.deleteLater()

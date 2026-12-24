@@ -522,3 +522,35 @@ def test_menu_and_registry(env):
     assert "sales_report" in SCREEN_FACTORIES
     item = nav.find_item(nav.menu_tree(SESSION.can), "sales_report")
     assert item is not None and item["module"] == "rep" and item["title"] == "تقرير المبيعات"
+
+
+def test_sec01_sales_report_redacts_and_invalidates_cost_preview(env):
+    from app.database.db import Database
+    from app.repositories.security_repository import SecurityRepository
+    from app.services.user_service import UserService
+
+    db = env["db"]
+    uid = UserService(db).create_user({"username": "reporter"}, "pw")
+    repo = SecurityRepository(db)
+    ids = {p["permission_code"]: p["id"] for p in repo.list_permissions()}
+    cost = ids["sales.sales_invoices.show_cost"]
+    for pid in (ids["rep.sales_report.view"], ids["rep.sales_report.export"], cost):
+        repo.set_user_permission(uid, pid, True)
+    assert AuthService(db).login("reporter", "pw").ok
+    screen = make_screen(env)
+    other = Database(db.settings)
+    try:
+        screen.set_column_visible("profit", True)
+        request = screen._make_print_request()
+        request.authorize()
+        SecurityRepository(other).set_user_permission(uid, cost, False)
+        with pytest.raises(PermissionDenied):
+            request.authorize()
+        report = env["service"].report(Y0, Y1)
+        assert report["rows"] and report["cost"] is report["profit"] is None
+        assert all(row["cost"] is row["profit"] is None for row in report["rows"])
+        assert "profit" not in screen.shown_keys()
+    finally:
+        other.close()
+        screen.close()
+        screen.deleteLater()

@@ -462,3 +462,72 @@ def test_unfinished_opening_blocks_year_end(env):
         close.close_year(year)
     ob.post()
     assert close.review(year)["ready"]
+
+
+@pytest.mark.parametrize("action", ["close", "reopen"])
+@pytest.mark.parametrize("change", ["move", "disabled"])
+def test_sec01_password_after_group_change(env, action, change):
+    db, svc, year = env["db"], env["service"], env["years"][2024]
+    if action == "reopen":
+        svc.close_year(year)
+    perms = PermissionService(db)
+    ids = {p["permission_code"]: p["id"] for p in perms.repository.list_permissions()}
+    view, pid = ids["acc.year_closing.view"], ids["acc.year_closing." + action]
+    old = perms.save_role(None, {"role_code": "OLD", "role_name_ar": "قديم"},
+                          {view: True, pid: True}, {pid: "challenge"})
+    new = perms.save_role(None, {"role_code": "NEW", "role_name_ar": "جديد"}, {view: True})
+    uid = UserService(db, hasher=FAST).create_user({"username": "clerk", "role_id": old}, "pw")
+    perms.repository.set_user_permission(uid, pid, True)
+    perms.repository.set_user_permission(uid, view, True)
+    assert AuthService(db).login("clerk", "pw").ok and svc.needs_password(action)
+    other = Database(db.settings)
+    try:
+        if change == "move":
+            other.execute("UPDATE sec.app_users SET role_id=%s WHERE id=%s", [new, uid])
+        else:
+            other.execute("UPDATE sec.roles SET is_active=false WHERE id=%s", [old])
+    finally:
+        other.close()
+
+    def execute(password=None):
+        if action == "close":
+            svc.close_year(year, action_password=password)
+        else:
+            svc.reopen_year(year, "سبب", action_password=password)
+
+    with pytest.raises(PermissionDenied):
+        execute()
+    assert AuthService(db).login("clerk", "pw").ok
+    with pytest.raises(PermissionDenied):
+        execute()
+    with pytest.raises(PermissionDenied):
+        execute("challenge")
+    assert db.fetch_value("SELECT count(*) FROM acc.year_end_closings WHERE status='closed'") == int(action == "reopen")
+    perms.repository.set_user_permission_password(uid, pid, FAST.hash("personal"))
+    assert svc.needs_password(action)
+    with pytest.raises(BusinessError, match="غلط"):
+        execute("challenge")
+    execute("personal")
+    assert db.fetch_value("SELECT count(*) FROM acc.year_end_closings WHERE status='closed'") == int(action == "close")
+
+
+def test_sec01_challenge_removed_without_changing_role(env):
+    db, svc, year = env["db"], env["service"], env["years"][2024]
+    perms = PermissionService(db)
+    ids = {p["permission_code"]: p["id"] for p in perms.repository.list_permissions()}
+    pid = ids["acc.year_closing.close"]
+    role = perms.save_role(None, {"role_code": "LOCK", "role_name_ar": "إقفال"},
+                           {ids["acc.year_closing.view"]: True, pid: True}, {pid: "secret"})
+    uid = UserService(db, hasher=FAST).create_user({"username": "closer", "role_id": role}, "pw")
+    perms.repository.set_user_permission(uid, pid, True)
+    assert AuthService(db).login("closer", "pw").ok
+    other = Database(db.settings)
+    try:
+        other.execute("UPDATE sec.role_permissions SET allowed=false, action_password_hash=NULL "
+                      "WHERE role_id=%s AND permission_id=%s", [role, pid])
+    finally:
+        other.close()
+    with pytest.raises(PermissionDenied):
+        svc.close_year(year)
+    assert not SESSION.is_authenticated
+    assert not db.fetch_value("SELECT count(*) FROM acc.year_end_closings")

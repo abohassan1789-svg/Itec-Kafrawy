@@ -18,7 +18,7 @@ from app.ui.common.data_table import DataTable
 from app.ui.common.date_edit import DateEdit
 from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, _pydate, _qdate, ltr
-from app.ui.screens.control_reconciliation_screen import DetailPage, format_cell
+from app.ui.screens.control_reconciliation_screen import DetailPage, detail_guard, format_cell
 from app.ui.screens.stock_report_base import NAVY, RED, StockReportBase
 from app.ui.screens.trade_report_print import ReportPrintMixin
 from app.ui.screens.valuation_report_base import fill_sheet, fill_table
@@ -182,6 +182,9 @@ class VatReturnScreen(ReportPrintMixin, StockReportBase):
         self.run()
 
     def run(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         if not self._ready:
             return
         try:
@@ -208,6 +211,9 @@ class VatReturnScreen(ReportPrintMixin, StockReportBase):
 
     def _allowed(self, export=False):
         if not self.result:
+            return False
+        if not self.same_viewer():
+            self._clear_result()
             return False
         try:
             self.service.require_access(export=export)
@@ -331,12 +337,14 @@ class VatReturnScreen(ReportPrintMixin, StockReportBase):
         summary.setStyleSheet(f"color:{NAVY};background:#EFF5FC;padding:8px;font-weight:bold;")
         layout.addWidget(summary)
         tabs = QTabWidget()
+        check_access = detail_guard(self, tabs, dialog, summary)
         if review:
-            tabs.addTab(DetailPage(REVIEW[:6], records), "أسباب المراجعة")
+            tabs.addTab(DetailPage(REVIEW[:6], records, check_access), "أسباب المراجعة")
         else:
-            tabs.addTab(DetailPage([*REFERENCE, ("codes", "الأكواد"), *BASES, ("vat", "ض.ق.م")], records),
+            tabs.addTab(DetailPage([*REFERENCE, ("codes", "الأكواد"), *BASES, ("vat", "ض.ق.م")], records, check_access),
                         "المستندات")
-        tabs.addTab(DetailPage([*REFERENCE, *LEDGER], records), "حركة حسابات الضريبة")
+        tabs.addTab(DetailPage([*REFERENCE, *LEDGER], records, check_access), "حركة حسابات الضريبة")
+        tabs.currentChanged.connect(lambda _index: check_access())
         layout.addWidget(tabs, 1)
         close = QPushButton("إغلاق")
         close.setStyleSheet(CHIP_STYLE)
@@ -346,19 +354,22 @@ class VatReturnScreen(ReportPrintMixin, StockReportBase):
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self._allowed() or not self.can("export"):
             return
         r = self.result
         formats = "Excel (*.xlsx);;CSV (*.csv)" if r["count"] else "Excel (*.xlsx)"
         path, selected = QFileDialog.getSaveFileName(
             self, "تصدير الإقرار", f"{self.TITLE} {r['month']:%Y-%m}", formats)
-        if not path or self.result is not r or not self._allowed(export=True):
+        if not path or owner != self.export_owner() or self.result is not r or not self._allowed(export=True):
             return
         try:
             if path.lower().endswith(".csv") or (selected.startswith("CSV") and not path.lower().endswith(".xlsx")):
-                write_csv(path if path.lower().endswith(".csv") else path+".csv", r)
+                with self.export_file(path if path.lower().endswith('.csv') else path + '.csv', owner) as staged:
+                    write_csv(str(staged), r)
             else:
-                write_excel(path if path.lower().endswith(".xlsx") else path+".xlsx", r, self.shown_columns())
+                with self.export_file(path if path.lower().endswith('.xlsx') else path + '.xlsx', owner) as staged:
+                    write_excel(str(staged), r, self.shown_columns())
         except Exception as exc:
             messages.show_error(self, "تعذّر تصدير الإقرار", exc)
             return

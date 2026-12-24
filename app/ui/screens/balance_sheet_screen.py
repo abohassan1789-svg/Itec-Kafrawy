@@ -387,10 +387,28 @@ class BalanceSheetScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
             return percent(value)
         return "" if value is None else str(value)
 
+    def _clear_statement(self) -> None:
+        self.result = None
+        self.open_groups.clear()
+        if not getattr(self, "_ready", False):
+            return
+        for table in (self.table, self.le_table):
+            table.clearSpans()
+            table.set_rows([])
+        self.update_extra_buttons()
+        self._update_header()
+        self._update_cards()
+        self._update_balance()
+        for _, value in self.ratio_labels.values():
+            value.setText("—")
+            value.parentWidget().setToolTip("")
+
     def refresh_list(self) -> None:
         self.table.clearSpans()
         self._apply_columns()
-        super().refresh_list()
+        if not super().refresh_list():
+            self._clear_statement()
+            return
         self.update_extra_buttons()
         if not getattr(self, "_ready", False):
             return
@@ -570,6 +588,9 @@ class BalanceSheetScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
         res = self.result
         if res is None:
             return
+        if not self.can_view_now():
+            self._clear_statement()
+            return
         if row.get("kind") == "profit":
             key, method, args = INCOME_SCREEN, "show_period", (res["year_start"], res["as_of"])
         elif row.get("kind") in ("group", "account") and row.get("account_id"):
@@ -605,15 +626,17 @@ class BalanceSheetScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
         return rows
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or self.result is None:
             return
         title = f"{self.TITLE} في {self.result['as_of']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         self._exporting = True                       # الإكسل من غير علامات ▸ / ▾
         try:
-            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), self.export_rows(), self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), self.export_rows(), self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

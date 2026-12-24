@@ -322,7 +322,7 @@ class EngineerCommissionsScreen(EngineerDocumentScreen):
         except BusinessError as exc:
             return None, f"⚠️ {exc}"
 
-    def _refresh_side(self) -> None:
+    def _update_side(self) -> None:
         """الكروت والتوضيح والقيد والرصيد من نفس النتيجة."""
         self._timer.stop()
         balances, entry = {}, ([], "")

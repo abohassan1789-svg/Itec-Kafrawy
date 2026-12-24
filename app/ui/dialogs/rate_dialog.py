@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import QDate, QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -22,7 +22,9 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.currency_service import BIG_CHANGE_PERCENT, CurrencyService, change_percent, fmt_rate
+from app.security.session import SESSION
 from app.services.errors import ConcurrentEditError
+from app.services.permission_service import PermissionService
 from app.ui.common import messages
 from app.ui.common.base_screen import RIGHT
 from app.ui.common.date_edit import DateEdit
@@ -37,6 +39,7 @@ WARN_STYLE = ("background:#FFF7ED; border:1px solid #FED7AA; color:#9A3412; bord
 class RateDialog(QDialog):
     def __init__(self, service: CurrencyService, currency: dict, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._owner = getattr(parent, "_view_owner", SESSION.identity)
         self.service = service
         self.currency = currency
         self.saved_rate_id: int | None = None
@@ -92,7 +95,7 @@ class RateDialog(QDialog):
         self.rate_date.dateChanged.connect(self._reload_context)
         self.rate.valueChanged.connect(self._update_hint)
         self._reload_context()
-        if currency.get("last_rate"):
+        if self.isEnabled() and currency.get("last_rate"):
             self.rate.setValue(float(currency["last_rate"]))
         self.rate.setFocus()
         self.rate.selectAll()
@@ -101,12 +104,31 @@ class RateDialog(QDialog):
     def _date(self) -> date:
         return self.rate_date.date().toPython()
 
+    def _deny(self) -> None:
+        self._context = {}
+        self.hint.clear()
+        self.warning.clear()
+        with QSignalBlocker(self.rate):
+            self.rate.setValue(0)
+        self.setEnabled(False)
+        self.reject()
+
+    def _allowed(self) -> bool:
+        if self.isEnabled() and PermissionService.can_current("sys.currencies.view", owner=self._owner):
+            return True
+        self._deny()
+        return False
+
     def _reload_context(self) -> None:
+        if not self.isEnabled():
+            return
         try:
-            self._context = self.service.rate_context(int(self.currency["id"]), self._date())
-        except Exception:  # noqa: BLE001 — المعلومة مش لازم توقف التسجيل
-            self._context = {"previous": None, "same_day": None}
-        self._update_hint()
+            self._context = self.service.rate_context(int(self.currency["id"]), self._date(), owner=self._owner)
+        except Exception as exc:  # noqa: BLE001
+            self._deny()
+            messages.show_error(self.parentWidget(), "تعذّر تحميل السعر", exc)
+            return
+        self._render_hint()
 
     def percent(self) -> Decimal | None:
         previous = self._context.get("previous")
@@ -116,6 +138,10 @@ class RateDialog(QDialog):
         return change_percent(value, previous["rate"])
 
     def _update_hint(self) -> None:
+        if self._allowed():
+            self._render_hint()
+
+    def _render_hint(self) -> None:
         previous, same_day = self._context.get("previous"), self._context.get("same_day")
         value = Decimal(str(self.rate.value()))
         if previous is None:
@@ -137,6 +163,8 @@ class RateDialog(QDialog):
 
     # ---- الحفظ -------------------------------------------------------------
     def save(self) -> None:
+        if not self._allowed():
+            return
         if self.rate.value() <= 0:
             messages.warn(self, "تسجيل سعر", "السعر لازم يبقى أكبر من صفر.")
             return
@@ -144,10 +172,14 @@ class RateDialog(QDialog):
         if pct is not None and abs(pct) > BIG_CHANGE_PERCENT and not messages.ask_yes_no(
                 self, "تأكيد السعر", f"السعر اتغيّر {abs(pct)}% عن آخر سعر. متأكد إنه صح؟"):
             return
+        if pct is not None and abs(pct) > BIG_CHANGE_PERCENT and not self._allowed():
+            return
         same_day = self._context.get("same_day")
         if same_day is not None and not messages.ask_yes_no(
                 self, "استبدال السعر",
                 f"فيه سعر متسجل يوم {self._date():%d/%m/%Y} ({fmt_rate(same_day['rate'])}). تستبدله؟"):
+            return
+        if same_day is not None and not self._allowed():
             return
         try:
             # إصدار سعر اليوم اللي شوفناه (0 = مكانش فيه) — لو جهاز تاني سجّل في الوقت ده ← تعارض.

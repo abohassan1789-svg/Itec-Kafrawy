@@ -28,10 +28,11 @@ import psycopg
 
 from app.database.db import Database, Executor, get_db
 from app.repositories.year_closing_repository import CHEQUE_OPEN, YearClosingRepository
+from app.security.password_hasher import PasswordHasher
 from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
-from app.services.errors import BusinessError
+from app.services.errors import BusinessError, PermissionDenied
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
 
@@ -274,15 +275,15 @@ class YearClosingService:
     # ---- كلمة سر الإجراء -----------------------------------------------------------------
     def needs_password(self, action: str) -> bool:
         """المستخدم الحالي محتاج كلمة سر للإجراء ده (``close`` / ``reopen``)؟ (المدير لأ)."""
-        if SESSION.user is None or SESSION.is_admin:
+        try:
+            return self.permissions.action_challenge(f"{PERM}.{action}") is not None
+        except PermissionDenied:
             return False
-        return self.permissions.verify_action_password(SESSION.user, f"{PERM}.{action}", "") is not None
 
     def _check_password(self, action: str, password: str | None) -> None:
-        if SESSION.user is not None and not SESSION.is_admin:
-            ok = self.permissions.verify_action_password(SESSION.user, f"{PERM}.{action}", password or "")
-            if ok is False:
-                raise BusinessError(f"كلمة سر «{ACTION_NAMES[action]}» غلط.")
+        stored = self.permissions.action_challenge(f"{PERM}.{action}")
+        if stored and not PasswordHasher().verify(password or "", stored):
+            raise BusinessError(f"كلمة سر «{ACTION_NAMES[action]}» غلط.")
 
     # ---- الإقفال ---------------------------------------------------------------------
     def close_year(self, year_id: int, expected: dict[str, Any] | None = None,
@@ -291,7 +292,6 @@ class YearClosingService:
 
         ``expected`` = ``fingerprint`` من ``review`` (الأرقام اللي الشاشة عرضتها) — لو اتغيّرت جوه القفل ← رسالة «تحديث».
         """
-        PermissionService.require(f"{PERM}.close")
         self._check_password("close", action_password)
         try:
             with self.db.atomic() as tx:
@@ -363,7 +363,6 @@ class YearClosingService:
     def reopen_year(self, year_id: int, reason: str, action_password: str | None = None,
                     expected_version: int | None = None) -> str:
         """يلغي إقفال السنة: الإقفال «ملغي» بالسبب ← السنة «مفتوحة» ← قيد الإقفال بيتمسح. بيرجّع رقم الإقفال."""
-        PermissionService.require(f"{PERM}.reopen")
         reason = " ".join(str(reason or "").split())
         if not reason:
             raise BusinessError("اكتب سبب إلغاء الإقفال (بيتسجل في سجل العمليات).")
@@ -407,7 +406,7 @@ class YearClosingService:
     # ---- تنبيه الواجهة الرئيسية -----------------------------------------------------------
     def home_alert(self) -> dict[str, Any] | None:
         """السنة اللي خلصت ولسه ماتقفلتش (أقدم واحدة) — للي عنده صلاحية «عرض» إقفال السنة بس."""
-        if not SESSION.can(f"{PERM}.view"):
+        if not PermissionService.can_current(f"{PERM}.view"):
             return None
         rows = self.repository.years()
         today = self.repository.today()

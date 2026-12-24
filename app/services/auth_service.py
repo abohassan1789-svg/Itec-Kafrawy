@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.database.db import Database, get_db
-from app.repositories.security_repository import SecurityRepository
+from app.repositories.security_repository import AuthorizationReader, SecurityRepository
 from app.security.password_hasher import PasswordHasher
 from app.security.session import SESSION
 from app.services.audit_service import device_name
@@ -83,28 +83,39 @@ class AuthService:
                                                  device_name=device, notes=error)
             return LoginResult(False, error or "تعذّر الدخول")
         with self.db.atomic() as tx:
+            locked = self.repository.get_user(user["id"], ex=tx, for_update=True)
+            if (not locked or not locked["is_active"] or locked["username"] != user["username"]
+                    or locked["password_hash"] != user["password_hash"]):
+                error = "بيانات الدخول اتغيّرت أو الحساب موقوف. سجّل الدخول من جديد."
+                self.repository.insert_login_log(None, user["username"], "failed", device_name=device,
+                                                 notes=error, ex=tx)
+                return LoginResult(False, error)
             self.repository.update_last_login(user["id"], ex=tx)
             log_id = self.repository.insert_login_log(user["id"], user["username"], "success",
                                                       device_name=device, ex=tx)
-        user = self.repository.get_user(user["id"]) or user
-        SESSION.start(user, self.permissions.effective_codes(user), log_id)
+            user = self.repository.get_user(user["id"], ex=tx)
+            snapshot = self.repository.session_authorization(user["id"], login_id=log_id, ex=tx)
+        SESSION.start(user, set(snapshot["codes"] or ()), log_id, protected=snapshot["protected"] or (),
+                      load_authorization=AuthorizationReader(self.db, log_id))
         logger.info("دخول المستخدم %s", user["username"])
         return LoginResult(True, "", user)
 
     def logout(self) -> None:
-        if SESSION.login_log_id is not None:
+        log_id, name = SESSION.end()
+        if log_id is not None:
             try:
-                self.repository.set_logout(SESSION.login_log_id)
+                self.repository.set_logout(log_id)
             except Exception:  # noqa: BLE001 — الخروج مايتوقفش على السجل
                 logger.exception("تعذّر تسجيل وقت الخروج")
-        logger.info("خروج المستخدم %s", SESSION.username)
-        SESSION.clear()
+        logger.info("خروج المستخدم %s", name)
 
     def reload_session_permissions(self) -> None:
         """بعد تعديل الصلاحيات: المستخدم الحالي ياخد صلاحياته الجديدة على طول."""
         if SESSION.user_id is None:
             return
         user = self.repository.get_user(SESSION.user_id)
-        if user is not None:
+        if user is None or not user["is_active"]:
+            self.logout()
+        else:
             SESSION.refresh_user(user)
             SESSION.reload_permissions(self.permissions.effective_codes(user))

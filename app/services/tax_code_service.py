@@ -61,9 +61,11 @@ class TaxCodeService:
 
     # ---- قراية -------------------------------------------------------------
     def list_codes(self, keyword: str = "") -> list[dict[str, Any]]:
+        PermissionService.require("sys.tax_codes.view")
         return self.repository.list_codes(keyword.strip())
 
     def get_code(self, tax_id: int) -> dict[str, Any] | None:
+        PermissionService.require("sys.tax_codes.view")
         return self.repository.get_code(int(tax_id))
 
     def account_choices(self) -> list[dict[str, Any]]:

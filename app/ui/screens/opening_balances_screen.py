@@ -708,15 +708,17 @@ class OpeningBalancesScreen(BaseScreen):
         self.load(1)
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export"):
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self.TITLE}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             rows = [{**l, "section_name": SECTIONS[l["section"]][0]} for l in self.service.lines()]
             export_rows_to_excel(Path(path), self.TITLE, EXPORT_COLUMNS, rows,
-                                 lambda k, v, _r: money(v) if k in ("debit", "credit") else (v or ""))
+                                 lambda k, v, _r: money(v) if k in ("debit", "credit") else (v or ""),
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

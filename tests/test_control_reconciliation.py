@@ -173,12 +173,14 @@ def test_access_menu_and_stock_scope(env, monkeypatch):
     monkeypatch.setattr(StockValuationRepository, "valuation_in", lambda *a, **kw: pytest.fail("stock access"))
     assert [r["kind"] for r in svc.report(D1)["rows"]] == ["suppliers"]
 
-def test_screen_details_pages_filters_and_export(env, qapp, monkeypatch, tmp_path):
+def test_screen_details_pages_filters_and_export(remote_reader, env, qapp, monkeypatch, tmp_path):
     from app.ui.screens import control_reconciliation_screen as ui
 
     prepare(env)
     monkeypatch.setattr(ui, "PAGE_SIZE", 2)
-    s = ui.ControlReconciliationScreen(ControlReconciliationService(env["db"]), today=D2)
+    svc = ControlReconciliationService(env["db"])
+    revoke = remote_reader(svc.PERM + ".view", svc.PERM + ".export", svc.SHOW_COST)
+    s = ui.ControlReconciliationScreen(svc, today=D2)
     s.setAttribute(ui.Qt.WA_DontShowOnScreen)
     s.resize(1024, 620)
     s.show()
@@ -240,7 +242,7 @@ def test_screen_details_pages_filters_and_export(env, qapp, monkeypatch, tmp_pat
         s.date_edit.setDate(ui._qdate(D1))
         assert s.result["matched"] == 1
         s.reset()
-        SESSION.start({"id": 1}, {s.service.PERM + ".view", s.service.PERM + ".export"})
+        revoke(svc.SHOW_COST)
         s._details(0, 0)
         assert not s.result and not s.table.rows
         s.refresh_screen()
@@ -251,7 +253,7 @@ def test_screen_details_pages_filters_and_export(env, qapp, monkeypatch, tmp_pat
         book = load_workbook(path)
         assert "تقييم المخزون" not in book.sheetnames and "حركة الفرق اليومية" not in book.sheetnames
         book.close()
-        SESSION.reload_permissions({s.service.PERM + ".view"})
+        revoke(svc.PERM + ".export")
         s.refresh_list()
         assert not s.export_button.isEnabled()
     finally:
@@ -362,3 +364,70 @@ def test_average_cost_is_the_last_movement_of_each_kind(env):
                 "ORDER BY item_id, stock_kind, movement_date DESC, day_seq DESC, id DESC", [ids, day])
             assert StockCountRepository(db).average_costs(ids, day) == {
                 (r["item_id"], r["stock_kind"]): Decimal(r["avg_cost_after"] or 0) for r in expected}
+
+
+@pytest.mark.parametrize("ext,stock", [("csv", False), ("xlsx", False), ("xlsx", True)])
+def test_sec01_custom_writer(env, remote_reader, monkeypatch, tmp_path, ext, stock):
+    from app.ui.screens import control_reconciliation_screen as ui
+
+    prepare(env)
+    svc = ControlReconciliationService(env["db"])
+    revoke = remote_reader(svc.PERM + ".view", svc.PERM + ".export", svc.SHOW_COST)
+    screen = ui.ControlReconciliationScreen(svc, today=D2)
+    if stock:
+        # الملخص القديم بدون مخزون، لكن استعلام تفاصيل الإكسل الأحدث فيه مخزون.
+        screen.result["stock"] = False
+        screen.result["rows"] = [r for r in screen.result["rows"] if r["kind"] != "inventory"]
+    path = tmp_path / ("control." + ext)
+    monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+    name = "write_csv" if ext == "csv" else "write_excel"
+    writer = getattr(ui, name)
+    calls = []
+
+    def intercept(*args):
+        writer(*args)
+        calls.append(True)
+        if stock:
+            assert args[1]["stock"]
+        revoke(svc.SHOW_COST if stock else svc.PERM + ".export")
+
+    try:
+        monkeypatch.setattr(ui, name, intercept)
+        screen.export_excel()
+        assert calls and not list(tmp_path.iterdir())
+    finally:
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("action", ["page", "tab", "filter"])
+def test_sec01_revoke_in_details(env, qapp, remote_reader, monkeypatch, action):
+    from app.ui.screens import control_reconciliation_screen as ui
+
+    prepare(env)
+    svc = ControlReconciliationService(env["db"])
+    revoke = remote_reader(svc.PERM + ".view", svc.SHOW_COST)
+    monkeypatch.setattr(ui, "PAGE_SIZE", 2)
+    screen = ui.ControlReconciliationScreen(svc, today=D2)
+    seen = []
+
+    def inspect(dialog):
+        tabs = dialog.findChild(ui.QTabWidget)
+        page = tabs.widget(0)
+        assert page.table.rows and page.next.isEnabled()
+        revoke(svc.SHOW_COST)
+        if action == "tab":
+            tabs.setCurrentIndex(1)
+        elif action == "filter":
+            page.only.click()
+        else:
+            page.next.click()
+        assert all(not tabs.widget(i).records and not tabs.widget(i).table.rows for i in range(tabs.count()))
+        seen.append(True)
+
+    try:
+        screen.next_button.click()
+        monkeypatch.setattr(ui.QDialog, "exec", inspect)
+        screen._details(0, screen.column_keys().index("gap"))
+        assert seen and screen.result is None
+    finally:
+        screen.deleteLater()

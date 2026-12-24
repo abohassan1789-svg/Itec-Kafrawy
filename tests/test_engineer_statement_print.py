@@ -220,7 +220,7 @@ def test_wrong_period_disables_the_button(screen):
     assert not screen.print_button.isEnabled()
 
 
-def test_printing_needs_the_export_permission(screen):
+def test_printing_needs_the_export_permission(screen, make):
     view = "rep.engineer_statement.view"
     request = screen._make_print_request()
     try:
@@ -230,6 +230,7 @@ def test_printing_needs_the_export_permission(screen):
         with pytest.raises(PermissionDenied):
             request.build(None, lambda: False)
         SESSION.start({"id": SESSION.user_id, "username": "x", "is_admin": False}, {view, "rep.engineer_statement.export"})
+        screen = make()
         screen.run()
         assert screen.print_button.isEnabled()
     finally:

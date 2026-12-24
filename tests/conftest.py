@@ -214,3 +214,36 @@ def temp_db(request, base_settings, _worker_db):
         yield db
     finally:
         db.close()
+
+
+@pytest.fixture
+def remote_reader(env):
+    """مستخدم اختبار واتصال مستقل لسحب الصلاحية وسط الإجراء."""
+    from app.database.db import Database
+    from app.repositories.security_repository import SecurityRepository
+    from app.services.auth_service import AuthService
+    from app.services.user_service import UserService
+
+    db = env["db"]
+    other = Database(db.settings)
+    repo = SecurityRepository(other)
+    ids = {p["permission_code"]: p["id"] for p in repo.list_permissions()}
+
+    def login(*codes):
+        uid = UserService(db).create_user({"username": "reader4"}, "pw")
+        for code in codes:
+            repo.set_user_permission(uid, ids[code], True)
+        assert AuthService(db).login("reader4", "pw").ok
+
+        def revoke(code=None):
+            if code:
+                repo.set_user_permission(uid, ids[code], False)
+            else:
+                other.execute("UPDATE sec.app_users SET is_active=false WHERE id=%s", [uid])
+
+        return revoke
+
+    try:
+        yield login
+    finally:
+        other.close()

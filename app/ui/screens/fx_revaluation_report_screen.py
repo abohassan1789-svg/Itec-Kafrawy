@@ -154,6 +154,9 @@ class FxRevaluationReportScreen(ReportPrintMixin, ValuationReportBase):
         self.match_title.parentWidget().layout().addWidget(self.entries_button)
 
     def refresh_screen(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         current = self.month_combo.currentData()
         self.timer.stop()
         self._clear_result()
@@ -206,6 +209,9 @@ class FxRevaluationReportScreen(ReportPrintMixin, ValuationReportBase):
         if not self._ready:
             return
         self.timer.stop()
+        if not self.same_viewer():
+            self._clear_result()
+            return
         scope = self.filters()
         if scope["run_id"] is None:
             self._clear_result()
@@ -353,12 +359,13 @@ class FxRevaluationReportScreen(ReportPrintMixin, ValuationReportBase):
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self.result or not self._allowed() or not self.can("export") or not self.result["rows"]:
             return
         result = self.result
         name = f"{self.TITLE} {result['run']['period']:%m-%Y}.xlsx"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", name, "Excel (*.xlsx)")
-        if not path or self.result is not result or not self._allowed():
+        if not path or owner != self.export_owner() or not self.can("export") or self.result is not result or not self._allowed():
             return
         try:
             self.service.check_current(result, export=True)
@@ -367,7 +374,8 @@ class FxRevaluationReportScreen(ReportPrintMixin, ValuationReportBase):
             messages.show_error(self, "تعذّر التحقق من التقييم", exc)
             return
         try:
-            write_excel(path, result, self.shown_columns())
+            with self.export_file(path, owner) as staged:
+                write_excel(str(staged), result, self.shown_columns())
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

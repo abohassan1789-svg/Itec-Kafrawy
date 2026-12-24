@@ -233,6 +233,9 @@ class DepreciationReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
         return box
 
     def refresh_screen(self):
+        if not self.same_viewer():
+            self._clear()
+            return
         initial = not self._ready
         old = self.category_combo.currentData()
         try:
@@ -292,6 +295,9 @@ class DepreciationReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
         if not self._ready:
             return
         self.timer.stop()
+        if not self.same_viewer():
+            self._clear()
+            return
         start, end = [month_start(_pydate(edit.date())) for edit in (self.from_edit, self.to_edit)]
         for key, button in self.shortcuts.items():
             button.setChecked(button.isEnabled() and (start, end) == self._range(key))
@@ -311,7 +317,7 @@ class DepreciationReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
         self.refresh_list()
 
     def _access(self):
-        if not self.can("view"):
+        if not self.can_view_now():
             self._clear()
         return bool(self.result and self.result["rows"])
 
@@ -354,7 +360,7 @@ class DepreciationReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
     def refresh_list(self):
         if not self._ready or self.result is None:
             return
-        if not self.can("view"):
+        if not self.can_view_now():
             self._clear()
             return
         count = len(self.result["rows"])
@@ -431,6 +437,8 @@ class DepreciationReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
             self._details(row)
 
     def _details(self, row):
+        if not self._access():
+            return
         dialog = QDialog(self)
         dialog.setWindowTitle(row["description"])
         dialog.resize(970, 480)
@@ -466,12 +474,13 @@ class DepreciationReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self._access() or not self.can("export"):
             return
         report = self.result
         name = f"{self.TITLE} {report['first']:%Y-%m} - {report['last']:%Y-%m}"
         path, selected = QFileDialog.getSaveFileName(self, "تصدير تقرير الإهلاك", name, "Excel (*.xlsx);;CSV (*.csv)")
-        if not path or not self._access() or not self.can("export") or report is not self.result:
+        if not path or owner != self.export_owner() or not self._access() or not self.can("export") or report is not self.result:
             return
         try:
             as_csv = path.lower().endswith(".csv") or (selected.startswith("CSV") and not path.lower().endswith(".xlsx"))
@@ -479,7 +488,8 @@ class DepreciationReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
             if not path.lower().endswith(extension):
                 path += extension
             writer = write_csv if as_csv else write_excel
-            writer(path, report, self.shown_columns())
+            with self.export_file(path, owner) as staged:
+                writer(str(staged), report, self.shown_columns())
         except Exception as exc:
             messages.show_error(self, "تعذّر تصدير تقرير الإهلاك", exc)
             return

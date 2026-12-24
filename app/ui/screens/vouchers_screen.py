@@ -1100,6 +1100,9 @@ class VoucherScreen(BaseScreen):
 
     def _refresh_side(self) -> None:
         """الكروت (المبلغ · رصيد العميل / المورد · رصيد الخزنة / البنك قبل وبعد) + تحذير الخزنة + القيد."""
+        if not self.can_view_now():
+            self._clear_side()
+            return
         self._timer.stop()
         rec = self.current_record or {}
         editing = self.mode in EDITING
@@ -1314,6 +1317,8 @@ class VoucherScreen(BaseScreen):
     # ---- الترحيل / إلغاء الترحيل --------------------------------------------------
     def _confirm_funds(self, data: dict[str, Any]) -> bool:
         """الخزنة مش مكفية (سند الصرف) ← تحذير بس والمستخدم يكمّل (رد المستخدم)."""
+        if not self.can_view_now():
+            return False
         try:
             warning = self.service.funds_warning(data)
         except Exception:  # noqa: BLE001 - الحفظ نفسه هيطلّع الغلط

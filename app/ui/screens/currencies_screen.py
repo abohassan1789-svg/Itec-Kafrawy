@@ -276,7 +276,9 @@ class CurrenciesScreen(BaseScreen):
         return default_format(key, value, row)
 
     def refresh_list(self) -> None:
-        super().refresh_list()
+        if not super().refresh_list():
+            self._clear_rates()
+            return
         col = [k for k, _t in self.COLUMNS].index("status")
         for r, row in enumerate(self.table.rows):
             item = self.table.item(r, col)
@@ -371,11 +373,17 @@ class CurrenciesScreen(BaseScreen):
         """زي الـ Base بس بيقول إن أسعار العملة هتتمسح معاها."""
         if self.current_id is None or not self.can("delete") or self._record_is_base():
             return
+        if not self.can_view_now(self.code("delete")):
+            self._clear_rates()
+            return
         record = self.current_record or {}
         question = f"هل تريد حذف العملة {record.get('code', '')}؟"
         if record.get("rates_count"):
             question += f"\nهيتمسح معاها {record['rates_count']} سعر صرف."
         if not messages.ask_yes_no(self, "تأكيد الحذف", question):
+            return
+        if not self.can_view_now(self.code("delete")):
+            self._clear_rates()
             return
         try:
             self.currencies.delete_currency(int(self.current_id), expected_version=self.current_version)
@@ -386,6 +394,12 @@ class CurrenciesScreen(BaseScreen):
         self.refresh_list()
 
     # ---- المحوّل -----------------------------------------------------------
+    def _clear_rates(self) -> None:
+        self.convert_code.clear()
+        self.convert_result.setText("—")
+        self.convert_note.clear()
+        self._show_rates(None)
+
     def update_converter(self) -> None:
         record = self.current_record if self.current_id is not None else None
         if record is None or self.mode == "new":
@@ -399,9 +413,10 @@ class CurrenciesScreen(BaseScreen):
         self.convert_code.setText(record["code"])
         on_date = self.convert_date.date().toPython()
         try:
-            result = self.currencies.convert(int(record["id"]), Decimal(str(self.convert_amount.value())), on_date)
+            result = self.currencies.convert(int(record["id"]), Decimal(str(self.convert_amount.value())),
+                                             on_date, owner=self._view_owner)
         except Exception as exc:  # noqa: BLE001
-            self.convert_result.setText("—")
+            self._clear_rates()
             self.convert_note.setText(messages.error_text(exc))
             return
         if result["is_base"]:
@@ -425,8 +440,11 @@ class CurrenciesScreen(BaseScreen):
     def register_rate(self) -> None:
         if not self.rate_button.isEnabled() or self.current_record is None:
             return
+        if not self.can_view_now(self.code("create")):
+            self._clear_rates()
+            return
         dialog = self.make_rate_dialog()
-        if dialog.exec() != QDialog.Accepted:
+        if not dialog.isEnabled() or dialog.exec() != QDialog.Accepted:
             return
         self.refresh_list()
         self.load(self.current_id)
@@ -436,8 +454,14 @@ class CurrenciesScreen(BaseScreen):
         row = self.rates_table.current_row_data()
         if row is None or not self.can("delete") or self.mode != "view":
             return
+        if not self.can_view_now(self.code("delete")):
+            self._clear_rates()
+            return
         if not messages.ask_yes_no(self, "حذف سعر", f"هل تريد حذف سعر يوم {row['rate_date']:%d/%m/%Y} "
                                                    f"({fmt_rate(row['rate'])})؟"):
+            return
+        if not self.can_view_now(self.code("delete")):
+            self._clear_rates()
             return
         try:
             self.currencies.delete_rate(int(row["id"]), expected_version=row.get("row_version"))

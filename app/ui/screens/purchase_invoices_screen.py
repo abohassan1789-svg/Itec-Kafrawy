@@ -1063,6 +1063,8 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.lines_hint.setText(f"{len(self._lines)} صنف · اضغط على سطر عشان تعدّله تحت")
 
     def _refresh_review(self) -> None:
+        if not self.same_viewer():
+            return
         self._timer.stop()
         try:
             data = self.collect()
@@ -1261,12 +1263,13 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
             self.item_edit.set_value(dialog.selected_id)
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or not self._lines:
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل",
                                               f"{invoice_label(self.current_record or {'draft_no': ''})}.xlsx",
                                               "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         rows = []
         for r in range(self.lines_table.rowCount()):
@@ -1274,7 +1277,8 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
                          for c in range(len(HEADERS))})
         columns = [(str(c), h) for c, h in enumerate(HEADERS) if not self.lines_table.isColumnHidden(c)]
         try:
-            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v)
+            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
@@ -1460,10 +1464,16 @@ class InvoiceSearchDialog(QDialog):
                 self.keyword.text().strip())
 
     def _go(self, page: int) -> None:
-        counts = self.service.count_invoices(*self._args())
-        pages = max(1, -(-counts["total"] // PAGE_SIZE))
-        self.page = min(max(1, page), pages)
-        rows = self.service.list_invoices(*self._args(), page=self.page)
+        try:
+            counts = self.service.count_invoices(*self._args())
+            pages = max(1, -(-counts["total"] // PAGE_SIZE))
+            self.page = min(max(1, page), pages)
+            rows = self.service.list_invoices(*self._args(), page=self.page)
+        except Exception as exc:  # noqa: BLE001
+            self.table.set_rows([])
+            self.count.clear()
+            messages.show_error(self, "تعذّر البحث", exc)
+            return
         self.table.set_rows(rows)
         if rows:
             self.table.select_index(0)

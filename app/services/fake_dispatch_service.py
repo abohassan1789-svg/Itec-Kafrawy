@@ -112,6 +112,7 @@ class FakeDispatchService(SalesInvoiceService):
     def review(self, data: dict[str, Any], invoice_id: int | None = None) -> dict[str, Any]:
         """زي فاتورة البيع: ``checks`` · ``lines`` · ``stock`` (رصيد الوهمي قبل / بعد) · ``calc`` · ``ready`` —
         ومفيش تكلفة · القيد (``entry`` / ``receipt``) وحد الائتمان (``customer``) للإذن المأثّر على الحسابات بس."""
+        PermissionService.require(f"{self.PERM}.view")
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": {}, "stock": [], "entry": None, "receipt": None,
                                "customer": None, "profit": None, "calc": None, "ready": False}
@@ -301,6 +302,7 @@ class FakeDispatchService(SalesInvoiceService):
 
     def receipt_entry_for(self, invoice_id: int) -> dict[str, Any] | None:
         """قيد القبض النقدي (للإذن المأثّر على الحسابات — غير كده ``None`` زي ``entry_for``)."""
+        PermissionService.require(f"{self.PERM}.view")
         return self.posting.entry_for(RECEIPT_DOC, int(invoice_id))
 
     # ---- «حوّل لفاتورة بيع» ------------------------------------------------------------
@@ -332,8 +334,7 @@ class FakeDispatchService(SalesInvoiceService):
 
     def convert_to_invoice(self, dispatch_id: int, expected_version: int | None = None) -> dict[str, Any]:
         """مسودة فاتورة بيع من الإذن المرحّل + علامة «اتحوّل» — في transaction واحدة ← ``{"invoice_id", "draft_no"}``."""
-        PermissionService.require(f"{SALES_PERM}.create")
-        PermissionService.require(f"{SALES_PERM}.save")
+        PermissionService.require(f"{PERM}.view", f"{SALES_PERM}.create", f"{SALES_PERM}.save")
         try:
             with self.db.atomic() as tx:
                 before = self._lock(tx, int(dispatch_id), expected_version, posted_only=True)

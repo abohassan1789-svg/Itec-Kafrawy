@@ -5,6 +5,7 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QDialog, QFileDialog, QHeaderView, QLabel, QPushButton, QVBoxLayout
 
+from dataclasses import replace
 from app.printing.warehouse_balances import warehouse_balances_pdf
 from app.services.warehouse_balances_service import WarehouseBalancesService
 from app.services.warehouse_report_service import KINDS, PAGE_SIZE, ZERO
@@ -125,6 +126,9 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
         self._apply_columns()
 
     def run(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         if not self._ready:
             return
         try:
@@ -139,7 +143,7 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
 
     def auto_hidden_columns(self):
         hidden = set()
-        if not self.result or not self.result["show_cost"]:
+        if not self.result or not self.result["show_cost"] or not self.service.can_show_cost():
             hidden.update(COST_KEYS)
         if self.result and len(self.result["kinds"]) == 1:
             hidden.update(("ending", "value"))
@@ -170,6 +174,12 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
 
     def refresh_list(self):
         if not self._ready or not self.result:
+            return
+        if not self.can_view_now():
+            self._clear_result()
+            return
+        if self.result["show_cost"] and not self.service.can_show_cost():
+            self.run()
             return
         res = self.result
         count = len(res["rows"])
@@ -254,7 +264,7 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
 
     def _click(self, i, column):
         row = self.table.rows[i]
-        if row.get("total") or not self.can("view"):
+        if row.get("total") or not self.can_view_now():
             return
         res = self.result
         dialog = QDialog(self)
@@ -292,13 +302,20 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
         dialog.exec()
         dialog.deleteLater()
 
+    def _make_print_request(self):
+        request = super()._make_print_request()
+        if any(key in COST_KEYS for key, _ in request.columns):
+            return replace(request, scope_permissions=((self.service.SHOW_COST, True),))
+        return request
+
     def export_excel(self):
+        owner = self.export_owner()
         if not self.can("view") or not self.can("export") or not self.result or not self.result["rows"]:
             return
         res = self.result
         title = f"{self.TITLE} {res['warehouse']['code']} {res['scope']['end']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         columns = [(key, label) for key, label in self.shown_columns()
                    if key not in COST_KEYS or self.service.can_show_cost()]
@@ -307,7 +324,8 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
             return self.format_cell(key, value, row) if key == "name" else value
 
         try:
-            export_rows_to_excel(Path(path), self.TITLE, columns, res["rows"] + res["totals"], excel_value)
+            export_rows_to_excel(Path(path), self.TITLE, columns, res["rows"] + res["totals"], excel_value,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

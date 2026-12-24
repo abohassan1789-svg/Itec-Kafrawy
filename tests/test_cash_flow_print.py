@@ -124,9 +124,11 @@ def test_split_unknown_and_mixed_activities_are_not_dropped(screen, env):
     assert "1,620.00" in txt and "245.00" in txt
 
 
-def test_permission_recheck_and_stale_results(screen, env, tmp_path, monkeypatch):
+def test_permission_recheck_and_stale_results(screen, env, tmp_path, monkeypatch, request):
     view, export = "rep.cash_flow.view", "rep.cash_flow.export"
     SESSION.start({"id": SESSION.user_id}, {view, export})
+    screen = ui.CashFlowScreen(env.svc, today=END)
+    request.addfinalizer(screen.deleteLater)
     dlg = screen._make_preview()
     try:
         wait_for(lambda: not dlg.is_building or env.notes)

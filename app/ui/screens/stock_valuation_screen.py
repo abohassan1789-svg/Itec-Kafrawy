@@ -57,6 +57,7 @@ class StockValuationScreen(StockPrintMixin, ValuationReportBase):
     ALL_TEXT = "النتائج مفلترة · اعرض إجمالي الشركة للمطابقة في نفس التاريخ"
     FOOT_HINT = "اضغط على اسم الصنف للتفاصيل"
     TARGET = "stock_valuation"
+    STOCK_PERMISSIONS = (StockValuationService.SHOW_COST,)
     TITLE = "تقييم المخزون"
     ICON = "📦"
     LIST_TITLE = "تفاصيل التقييم بالجنيه · المخازن الحقيقية فقط · الكمية × متوسط تكلفة النوع"
@@ -98,6 +99,9 @@ class StockValuationScreen(StockPrintMixin, ValuationReportBase):
         self.run()
 
     def run(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         if not self._ready:
             return
         try:
@@ -172,15 +176,17 @@ class StockValuationScreen(StockPrintMixin, ValuationReportBase):
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self.result or not self._allowed() or not self.can("export"):
             return
         day = self.result["scope"]["date_to"]
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self.TITLE} {day:%d-%m-%Y}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             self.service.require_access(export=True)
-            write_excel(Path(path), self.result, self.shown_columns())
+            with self.export_file(Path(path), owner, needs_cost=True) as staged:
+                write_excel(str(staged), self.result, self.shown_columns())
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

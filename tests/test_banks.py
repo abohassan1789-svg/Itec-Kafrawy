@@ -589,3 +589,21 @@ def test_menu_and_registry():
     assert group.title == "الخزائن والبنوك" and [t.code for t in group.targets] == ["treasuries", "banks", "cash_transfers"]
     assert reg.find_target("cash", "banks").name_ar == "البنوك"
     assert "banks" in SCREEN_FACTORIES
+
+
+def test_sec01_bank_choices(env, remote_reader):
+    from app.services.errors import PermissionDenied
+
+    svc = env["service"]
+    revoke = remote_reader("cash.banks.view", "cash.banks.create")
+    screen = make_screen(env["db"])
+    try:
+        revoke()
+        account = new_account(env["db"], "110203", "بعد الإيقاف")
+        screen.new_record()
+        assert account not in screen._free_accounts
+        for read in (svc.new_defaults, svc.free_accounts, svc.currencies, svc.active_banks, svc.chart_rows):
+            with pytest.raises(PermissionDenied):
+                read()
+    finally:
+        screen.deleteLater()

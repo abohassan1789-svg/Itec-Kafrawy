@@ -870,17 +870,10 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
             wh = self.wh_combo.currentData()
         return wh
 
-    def _new_line(self, item_id: int) -> dict[str, Any]:
-        """سطر جديد للصنف بالقيم الافتراضية (الاختيار المتعدد): كمية 1 · الوحدة الأساسية · سعر البيع · المخزن."""
-        item = self._items[int(item_id)]
-        multi = self._mode() == "multi"
-        currency = (self.add_cur.currentData() or self._base) if multi else self._currency()
-        if multi:
-            rate = Decimal("1") if currency == self._base else (
-                self.service.rate_on(currency, _pydate(self.date_edit.date())) or Decimal("0"))
-        else:
-            rate = self._header_rate()
-        price = self._price_for(int(item_id), Decimal("1"), rate)
+    def _new_line(self, item_id: int, currency: str, rate: Decimal, prices: dict[int, Decimal]) -> dict[str, Any]:
+        item = self._items[item_id]
+        price = (prices.get(item_id) if item.get("sale_price") is None
+                 else self._price_for(item_id, Decimal("1"), rate))
         return {"item_id": int(item_id), "warehouse_id": self._default_wh(item), "unit_id": int(item["unit_id"]),
                 "qty": Decimal("1"), "unit_price": price if price is not None else Decimal("0"),
                 "discount_pct": Decimal("0"), "tax_code_id": self._default_tax(item),
@@ -1023,17 +1016,25 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         """الاختيار المتعدد: كل صنف سطر جديد بالقيم الافتراضية في الجدول (ويتعدّل هناك) ← عدد اللي اتضاف."""
         if self.mode not in EDITING:
             return 0
-        added = 0
-        for item_id in item_ids:
-            if item_id and int(item_id) in self._items and self._item_allowed(self._items[int(item_id)]):
-                self._lines.append(self._new_line(int(item_id)))
-                added += 1
-        if added:
-            self.clear_entry()
-            self._refresh_review()
-            self.lines_table.setFocus()
-            row = len(self._lines) - added
-            self.lines_table.setCurrentCell(row, C_QTY)
+        ids = [int(i) for i in item_ids if i and int(i) in self._items and self._item_allowed(self._items[int(i)])]
+        if not ids:
+            return 0
+        multi = self._mode() == "multi"
+        currency = (self.add_cur.currentData() or self._base) if multi else self._currency()
+        if multi:
+            rate = Decimal("1") if currency == self._base else (
+                self.service.rate_on(currency, _pydate(self.date_edit.date())) or Decimal("0"))
+        else:
+            rate = self._header_rate()
+        missing = [i for i in ids if self._items[i].get("sale_price") is None]
+        prices = self.service.default_prices(missing, Decimal("1"), rate, self.customer_edit.currentData()) if missing else {}
+        self._lines.extend(self._new_line(i, currency, rate, prices) for i in ids)
+        added = len(ids)
+        self.clear_entry()
+        self._refresh_review()
+        self.lines_table.setFocus()
+        row = len(self._lines) - added
+        self.lines_table.setCurrentCell(row, C_QTY)
         return added
 
     def clear_entry(self) -> None:
@@ -1229,7 +1230,20 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.lines_hint.setText(f"{len(self._lines)} صنف" + (
             " · الكمية والسعر والخصم والوحدة بتتعدّل في الجدول · اضغط على الاسم عشان تعدّله تحت" if editing else ""))
 
+    def _sync_cost_visibility(self) -> None:
+        self._show_cost = self.service.can_show_cost()
+        self.profit_row.setVisible(self._show_cost)
+        for column in (C_COST, C_PROFIT):
+            self.lines_table.setColumnHidden(column, not self._show_cost)
+        if not self._show_cost:
+            self.profit_value.clear()
+            self.review_label.setToolTip("")
+            if self._review:
+                self._review["profit"] = None
+
     def _refresh_review(self) -> None:
+        if not self.same_viewer():
+            return
         self._timer.stop()
         if self._table_editing():
             self._timer.start()                      # لسه بيكتب في خانة في الجدول — استنى
@@ -1240,6 +1254,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         except Exception as exc:  # noqa: BLE001
             review = {"checks": [("no", messages.error_text(exc))], "calc": None, "lines": {}, "ready": False}
         self._review = review
+        self._sync_cost_visibility()
         self._show_totals(review.get("calc"))
         self._show_lines()
         checks = review.get("checks") or []
@@ -1475,20 +1490,23 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
             self.add_items(list(dialog.selected_ids))
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or not self._lines:
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل",
                                               f"{invoice_label(self.current_record or {'draft_no': ''})}.xlsx",
                                               "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
-        rows = []
-        for r in range(self.lines_table.rowCount()):
-            rows.append({str(c): (self.lines_table.item(r, c).text() if self.lines_table.item(r, c) else "")
-                         for c in range(len(HEADERS))})
-        columns = [(str(c), h) for c, h in enumerate(HEADERS) if not self.lines_table.isColumnHidden(c)]
+        self._sync_cost_visibility()
+        visible = [c for c in range(len(HEADERS)) if not self.lines_table.isColumnHidden(c)
+                   and (self._show_cost or c not in (C_COST, C_PROFIT))]
+        columns = [(str(c), HEADERS[c]) for c in visible]
+        rows = [{str(c): (self.lines_table.item(r, c).text() if self.lines_table.item(r, c) else "")
+                 for c in visible} for r in range(self.lines_table.rowCount())]
         try:
-            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v)
+            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
@@ -1680,10 +1698,16 @@ class SalesInvoiceSearchDialog(QDialog):
                 self.keyword.text().strip())
 
     def _go(self, page: int) -> None:
-        counts = self.service.count_invoices(*self._args())
-        pages = max(1, -(-counts["total"] // PAGE_SIZE))
-        self.page = min(max(1, page), pages)
-        rows = self.service.list_invoices(*self._args(), page=self.page)
+        try:
+            counts = self.service.count_invoices(*self._args())
+            pages = max(1, -(-counts["total"] // PAGE_SIZE))
+            self.page = min(max(1, page), pages)
+            rows = self.service.list_invoices(*self._args(), page=self.page)
+        except Exception as exc:  # noqa: BLE001
+            self.table.set_rows([])
+            self.count.clear()
+            messages.show_error(self, "تعذّر البحث", exc)
+            return
         self.table.set_rows(rows)
         if rows:
             self.table.select_index(0)

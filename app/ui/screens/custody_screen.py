@@ -916,6 +916,8 @@ class CustodyScreen(BaseScreen):
                 "custody_ids": list(self.custody_ids)}
 
     def _refresh_side(self) -> None:
+        if not self.can_view_now():
+            return
         self._timer.stop()
         rec = self.current_record or {}
         editing = self.mode in EDITING
@@ -1110,6 +1112,8 @@ class CustodyScreen(BaseScreen):
 
     def _confirm(self, data: dict[str, Any]) -> bool:
         """صرف: الرصيد مش مكفي ← تحذير · تسوية: الزيادة «ليه» / مفيش عهدة متعلّم عليها ← تنبيه."""
+        if not self.can_view_now():
+            return False
         try:
             if self.kind == "disb":
                 warning = self.service.funds_warning(data)

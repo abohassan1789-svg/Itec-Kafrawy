@@ -81,10 +81,12 @@ class FiscalYearService:
         return row
 
     def list_years(self, keyword: str = "") -> list[dict[str, Any]]:
+        PermissionService.require("sys.fiscal_years.view")
         today = date.today()
         return [self._decorate(r, today) for r in self.repository.list_years(keyword.strip())]
 
     def get_year(self, year_id: int) -> dict[str, Any] | None:
+        PermissionService.require("sys.fiscal_years.view")
         row = self.repository.get_year(int(year_id))
         if row is None:
             return None

@@ -404,3 +404,14 @@ def test_menu_and_registry():
     t = reg.find_target("acc", "partner_transactions")
     assert t.name_ar == "حركات الشركاء" and "partner_transactions" in SCREEN_FACTORIES
     assert set(t.action_codes()) == {"view", "create", "edit", "save", "delete", "export", "post", "unpost"}
+
+
+def test_sec01_available_after_disable(env, remote_reader):
+    from app.services.errors import PermissionDenied
+
+    revoke = remote_reader("acc.partner_transactions.view")
+    assert env["ps"].available_profit(D3)
+    revoke()
+    income(env["db"], 240000)
+    with pytest.raises(PermissionDenied):
+        env["ps"].available_profit(D3)

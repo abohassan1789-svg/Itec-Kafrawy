@@ -236,7 +236,7 @@ class EngineerPaymentsScreen(EngineerDocumentScreen):
             self.amount_edit.setText(money(value))
 
     # ---- الأرقام -------------------------------------------------------------------
-    def _refresh_side(self) -> None:
+    def _update_side(self) -> None:
         """الكروت والتنبيه وحساب المهندس والقيد من نفس الأرقام."""
         self._timer.stop()
         record = self.current_record if self.mode not in EDITING else None

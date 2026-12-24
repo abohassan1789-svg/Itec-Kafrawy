@@ -56,6 +56,7 @@ from PySide6.QtWidgets import (
 from app.security.session import SESSION
 from app.services import permission_registry as reg
 from app.services.errors import ConcurrentEditError
+from app.services.permission_service import PermissionService, guarded_output
 from app.ui.common import messages
 from app.ui.common.data_table import Column, DataTable, default_format
 from app.ui.common.theme import BADGE_BG, BADGE_BORDER, BADGE_TEXT, BORDER_CARD, TEXT_MUTED, toolbar_button_style
@@ -102,6 +103,7 @@ class BaseScreen(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._view_owner = SESSION.identity
         # Subclasses create their debounce timer before QWidget is initialized.
         if self._timer is not None and self._timer.parent() is None:
             self._timer.setParent(self)
@@ -127,8 +129,38 @@ class BaseScreen(QWidget):
     def has_action(self, action: str) -> bool:
         return action in self._actions
 
+    EXPORT_ACTION = "export"
+
     def can(self, action: str) -> bool:
+        if action == "export":
+            return self.has_action(self.EXPORT_ACTION) and PermissionService.can_current(
+                self.code("view"), self.code(self.EXPORT_ACTION), owner=self._view_owner)
         return self.has_action(action) and SESSION.can(self.code(action))
+
+    def can_view_now(self, *required: str) -> bool:
+        """فحص عند الإجراء للجلسة اللي فتحت الشاشة، مش عند رسم كل صف."""
+        return PermissionService.can_current(self.code("view"), *required, owner=self._view_owner)
+
+    def same_viewer(self) -> bool:
+        """للعمليات اللي بتفحص صلاحية العرض في الخدمة نفسها."""
+        return self._view_owner == SESSION.identity
+
+    @staticmethod
+    def export_owner():
+        return SESSION.identity
+
+    def export_guard(self, owner, *, needs_cost=False):
+        """إعادة فحص الجلسة وصلاحيات البيانات الحساسة بعد تجهيز الملف وقبل الكتابة."""
+        from functools import partial
+
+        cost = "sales.sales_invoices.show_cost"
+        if self.TARGET in ("sales_invoices", "sales_returns", "sales_report", "warehouse_balances", "fake_dispatches"):
+            needs_cost = SESSION.can(cost)
+        return partial(PermissionService.require, self.code("view"), self.code(self.EXPORT_ACTION),
+                       owner=owner, scope=((cost, True),) if needs_cost else ())
+
+    def export_file(self, path, owner, *, needs_cost=False):
+        return guarded_output(path, self.export_guard(owner, needs_cost=needs_cost))
 
     # ---- البناء ------------------------------------------------------------
     def _build_ui(self) -> None:
@@ -289,17 +321,24 @@ class BaseScreen(QWidget):
         self.delete_button.setEnabled(not editing and has_record and self.can("delete"))
         self.cancel_button.setEnabled(editing)
         self.refresh_button.setEnabled(not editing)
-        self.export_button.setEnabled(not editing and self.can("export"))
+        self.export_button.setEnabled(not editing and self.has_action(self.EXPORT_ACTION)
+                                      and SESSION.can(self.code(self.EXPORT_ACTION)))
         self.search.setEnabled(not editing)
         self.table.setEnabled(not editing)
         self.mode_badge.setText(MODE_NAMES.get(mode, mode))
         self.update_extra_buttons()
 
     # ---- القائمة -----------------------------------------------------------
-    def refresh_list(self) -> None:
+    def refresh_list(self) -> bool:
+        loaded = False
         try:
+            PermissionService.require(self.code("view"), owner=self._view_owner)
             rows = self.fetch_rows(self.search.text().strip())
+            loaded = True
         except Exception as exc:  # noqa: BLE001
+            if not SESSION.is_authenticated or not self.can("view"):
+                self.current_id = self.current_record = self.current_version = None
+                self.setEnabled(False)
             messages.show_error(self, "تعذّر تحميل البيانات", exc)
             rows = []
         self.table.blockSignals(True)
@@ -311,8 +350,11 @@ class BaseScreen(QWidget):
             self.table.select_id(self.current_id)
             self.table.blockSignals(False)
 
+        return loaded
+
     def refresh_screen(self) -> None:
-        self.refresh_list()
+        if self.refresh_list() is False:
+            return
         if self.current_id is not None and self.mode == "view":
             self.load(self.current_id)
 
@@ -325,6 +367,7 @@ class BaseScreen(QWidget):
 
     def load(self, record_id: Any) -> bool:
         try:
+            PermissionService.require(self.code("view"), owner=self._view_owner)
             record = self.fetch_record(record_id)
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر تحميل السجل", exc)
@@ -350,7 +393,7 @@ class BaseScreen(QWidget):
 
     # ---- الأزرار -----------------------------------------------------------
     def new_record(self) -> None:
-        if not self.can("create"):
+        if not self.has_action("create") or not PermissionService.can_current(self.code("view"), self.code("create")):
             return
         self.current_id = None
         self.current_record = None
@@ -387,6 +430,7 @@ class BaseScreen(QWidget):
         if not messages.ask_save(self):
             return
         try:
+            PermissionService.require(self.code("create" if self.mode == "new" else "edit"), self.code("save"))
             saved_id = self.save_record(payload, None if self.mode == "new" else self.current_id)
         except ConcurrentEditError as exc:
             self.on_conflict(exc)                      # الفورم زي ما هو (مفيش حاجة اتحفظت ولا اتمسحت)
@@ -442,6 +486,7 @@ class BaseScreen(QWidget):
         from app.ui.dialogs.lookup_dialog import LookupDialog
 
         try:
+            PermissionService.require(self.code("view"), owner=self._view_owner)
             rows = self.lookup_rows()
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر البحث", exc)
@@ -453,14 +498,16 @@ class BaseScreen(QWidget):
                 self.table.clearSelection()
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export"):
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self.TITLE}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             export_rows_to_excel(Path(path), self.TITLE, self.EXPORT_COLUMNS or self.COLUMNS, self.table.rows,
-                                 self.format_cell)
+                                 self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
@@ -475,7 +522,8 @@ class BaseScreen(QWidget):
         super().closeEvent(event)
 
 
-def export_rows_to_excel(path: Path, title: str, columns: list[Column], rows: list[dict], formatter) -> None:
+def export_rows_to_excel(path: Path, title: str, columns: list[Column], rows: list[dict], formatter, *,
+                         before_save=None) -> None:
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
 
@@ -493,4 +541,8 @@ def export_rows_to_excel(path: Path, title: str, columns: list[Column], rows: li
     for index, (key, t) in enumerate(columns, start=1):
         width = max([len(t)] + [len(str(formatter(key, r.get(key), r))) for r in rows])
         ws.column_dimensions[ws.cell(1, index).column_letter].width = min(max(10, width + 2), 50)
-    wb.save(path)
+    if before_save is None:
+        wb.save(path)
+    else:
+        with guarded_output(path, before_save) as staged:
+            wb.save(staged)

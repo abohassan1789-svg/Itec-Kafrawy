@@ -277,3 +277,19 @@ def test_sales_engineer_search(env, qapp, monkeypatch, tmp_path):
         s.close()
         s.deleteLater()
         qapp.processEvents()
+
+
+def test_sec01_profit_page(env, qapp, remote_reader):
+    from app.ui.screens.project_profitability_screen import ProjectProfitabilityScreen
+
+    setup_orders(env)
+    svc = ProjectProfitabilityService(env["db"])
+    revoke = remote_reader(svc.PERM + ".view")
+    screen = ProjectProfitabilityScreen(svc, today=Y1)
+    try:
+        assert screen.table.rows
+        revoke(svc.PERM + ".view")
+        screen.refresh_list()
+        assert screen.result is None and not screen.table.rows
+    finally:
+        screen.deleteLater()

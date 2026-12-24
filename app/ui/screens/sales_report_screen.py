@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from dataclasses import replace
 from app.printing.sales import sales_pdf
 from app.services.sales_report_service import (
     DOC_KINDS,
@@ -144,7 +145,10 @@ class SalesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScreen):
     def auto_hidden_columns(self) -> set[str]:
         """عمود «العميل» في «كل العملاء» بس."""
         edit = getattr(self, "customer_edit", None)
-        return {"customer"} if edit is not None and edit.currentData() not in (None, ALL_ID) else set()
+        hidden = {"customer"} if edit is not None and edit.currentData() not in (None, ALL_ID) else set()
+        if not self.service.can_show_cost():
+            hidden.update(("cost", "profit"))
+        return hidden
 
     def column_note(self, key: str) -> str:
         if key == "customer":
@@ -520,7 +524,8 @@ class SalesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScreen):
     def refresh_list(self) -> None:
         self.table.clearSpans()
         self._apply_columns()
-        super().refresh_list()
+        if not super().refresh_list():
+            self.result = None
         self.update_extra_buttons()
         if not self._ready:
             return
@@ -707,7 +712,14 @@ class SalesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScreen):
                 window.table.clearSelection()
 
     # ---- تصدير إكسل (التقرير كله بالأعمدة اللي ظاهرة) ----------------------------------
+    def _make_print_request(self):
+        request = super()._make_print_request()
+        if any(key in ("cost", "profit") for key, _ in request.columns):
+            return replace(request, scope_permissions=((self.service.SHOW_COST, True),))
+        return request
+
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or self.result is None:
             return
         res = self.result
@@ -715,11 +727,12 @@ class SalesReportScreen(TradeReportPrintMixin, ColumnChooserMixin, BaseScreen):
         title = f"{self.TITLE} {name} {res['date_from']:%d-%m-%Y} — {res['date_to']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx".replace("/", "-"),
                                               "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             full = self.service.report(page=1, page_size=None, **self.filters())
-            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"], self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"], self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

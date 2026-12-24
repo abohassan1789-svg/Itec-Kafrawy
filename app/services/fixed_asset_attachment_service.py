@@ -29,7 +29,7 @@ from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.errors import BusinessError
-from app.services.permission_service import PermissionService
+from app.services.permission_service import PermissionService, guarded_output
 
 PERM = "acc.fixed_assets"
 ENTITY, ENTITY_LABEL = "acc.fixed_asset_attachments", "مرفق أصل ثابت"
@@ -152,9 +152,11 @@ class FixedAssetAttachmentService:
 
     def save_copy(self, attachment_id: int, target: str | Path) -> Path:
         """«💾 حفظ نسخة»: الملف من القاعدة للمكان اللي اتختار."""
+        owner = SESSION.identity
         row = self.payload(attachment_id)
         target = Path(target)
-        target.write_bytes(row["file_data"])
+        with guarded_output(target, lambda: PermissionService.require(f"{PERM}.view", owner=owner)) as staged:
+            staged.write_bytes(row["file_data"])
         return target
 
     def temp_copy(self, attachment_id: int) -> Path:

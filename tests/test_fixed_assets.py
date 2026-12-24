@@ -857,3 +857,24 @@ def test_attachments_tab(ui, tmp_path, monkeypatch):
     assert not panel.add_button.isVisibleTo(panel) and not panel.delete_button.isVisibleTo(panel)
     assert panel.open_button.isEnabled()
     screen.deleteLater()
+
+
+def test_sec01_cash_warning_disabled(ui, remote_reader, monkeypatch):
+    from app.services.errors import PermissionDenied
+
+    payload = data(ui, "cash")
+    revoke = remote_reader("acc.fixed_assets.view", "acc.fixed_assets.create")
+    screen = make_screen(ui["db"])
+    try:
+        screen.new_record()
+        screen._refresh_alerts(payload, True)
+        assert not screen.alert_label.isHidden()
+        revoke()
+        monkeypatch.setattr(screen.service, "_funds", lambda *a: pytest.fail("new balance"))
+        screen._refresh_alerts(payload, True)
+        assert screen.alert_label.isHidden()
+        for read in (screen.service.funds_state, screen.service.warnings):
+            with pytest.raises(PermissionDenied):
+                read(payload)
+    finally:
+        screen.deleteLater()

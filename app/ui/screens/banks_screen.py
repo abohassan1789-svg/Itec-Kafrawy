@@ -360,12 +360,11 @@ class BanksScreen(BaseScreen):
         layout.addWidget(self.banks_button)
 
     # ---- الاختيارات -----------------------------------------------------------
-    def _load_choices(self, keep_currency: str | None = None, keep_bank: dict | None = None) -> None:
+    def _load_choices(self, keep_currency: str | None = None, keep_bank: dict | None = None, *,
+                      choices=None) -> None:
         """بتتحمّل من جديد مع «جديد» و«تعديل» ورجوع شباك البنوك (عشان اللي اتضاف من جهاز تاني يظهر)."""
         try:
-            currencies = self.banks.currencies()
-            banks = self.banks.active_banks()
-            accounts = self.banks.free_accounts()
+            currencies, banks, accounts = choices or self.banks.account_form()[0]
         except Exception:  # noqa: BLE001 - الرسالة بتطلع مع تحميل الشجرة
             currencies, banks, accounts = [], [], []
         self.currency.blockSignals(True)
@@ -680,15 +679,16 @@ class BanksScreen(BaseScreen):
         """``*_signal``: زرار «جديد» بيبعت ``checked`` — مش رقم حساب."""
         if not self.can("create"):
             return
+        try:
+            choices, defaults = self.banks.account_form(new=True)
+        except Exception as exc:  # noqa: BLE001
+            messages.show_error(self, "تعذّر تحميل الحسابات", exc)
+            return
         super().new_record()
         if self.mode != "new":
             return
         self.unlinked_frame.hide()
-        self._load_choices()
-        try:
-            defaults = self.banks.new_defaults()
-        except Exception:  # noqa: BLE001
-            return
+        self._load_choices(choices=choices)
         self._suggested = defaults.get("suggested_account")
         self.is_active.setChecked(True)
         self.currency.setCurrentIndex(max(0, self.currency.findData(defaults["currency_code"])))

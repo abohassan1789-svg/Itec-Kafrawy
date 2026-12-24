@@ -586,9 +586,9 @@ class StockCountsScreen(BaseScreen):
         try:
             rows = self.service.sheet(wid, day, self._doc_id(), ctype)
             have = {self._key(r) for r in rows}
-            for key in edits:
-                if key not in have and wid:
-                    rows.append(self.service.item_state(key[0], key[1], wid, day))
+            missing = [key for key in edits if key not in have]
+            if wid and missing:
+                rows.extend(self.service.item_states(missing, wid, day))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر تحميل الأصناف", exc)
             rows = []
@@ -956,6 +956,8 @@ class StockCountsScreen(BaseScreen):
         return {**self._header_data(), "lines": lines}
 
     def _refresh_review(self) -> None:
+        if not self.same_viewer():
+            return
         self._timer.stop()
         rec = self.current_record or {}
         editing = self.mode in EDITING
@@ -1172,11 +1174,12 @@ class StockCountsScreen(BaseScreen):
     # ---- إكسل ---------------------------------------------------------------------
     def export_excel(self, path: str | None = None) -> None:
         """«ورقة العدّ»: أصناف الجدول في ملف إكسل (بالدفتري لو مش أعمى) — يتعدّ عليه ويتستورد تاني."""
+        owner = self.export_owner()
         if not self.can("export") or not self.rows:
             return
         if not path:                                              # الزرار بيبعت False
             path, _ = QFileDialog.getSaveFileName(self, "ورقة العدّ", "ورقة_العدّ.xlsx", "Excel (*.xlsx)")
-            if not path:
+            if not path or owner != self.export_owner() or not self.can("export"):
                 return
         rows = []
         for r, row in enumerate(self.rows):

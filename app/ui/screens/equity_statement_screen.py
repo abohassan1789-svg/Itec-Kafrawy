@@ -197,7 +197,27 @@ class EquityStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
     def open_lookup(self):
         self.from_edit.setFocus()
 
+    def _clear_result(self):
+        self.result = None
+        self.update_extra_buttons()
+        self.table.set_rows([])
+        self.count_label.clear()
+        self.hint.clear()
+        for label, note in self.cards.values():
+            label.setText("—")
+            note.clear()
+
+    def _allowed(self):
+        if not self.result:
+            return False
+        if not self.can_view_now():
+            self._clear_result()
+            return False
+        return True
+
     def _switch(self, index):
+        if self.result and not self._allowed():
+            return
         self.summary.setVisible(index == 0)
         self.expand.setVisible(index == 1)
         self.COLUMNS = self.PARTNER_COLUMNS if index else type(self).COLUMNS
@@ -209,20 +229,13 @@ class EquityStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
         self.refresh_list()
 
     def run(self):
-        if not self._ready:
+        if not self._ready or not self.same_viewer():
             return
         try:
             res = self.service.report(_pydate(self.from_edit.date()), _pydate(self.to_edit.date()),
                                       include_closing=self.closed.isChecked())
         except Exception as exc:
-            self.result = None
-            self.update_extra_buttons()
-            self.table.set_rows([])
-            self.count_label.clear()
-            self.hint.clear()
-            for label, note in self.cards.values():
-                label.setText("—")
-                note.clear()
+            self._clear_result()
             messages.show_error(self, "تعذّر عرض التقرير", exc)
             return
         self.result = res
@@ -294,7 +307,7 @@ class EquityStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
                          change=sum(res["changes"].values()), ending=sum(res["ending"].values())), "closing"
 
     def refresh_list(self):
-        if not self._ready or not self.result:
+        if not self._ready or not self._allowed():
             return
         t = self.table
         t.clearSpans()
@@ -373,6 +386,8 @@ class EquityStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
             self.open_details(data)
 
     def open_details(self, data):
+        if not self._allowed():
+            return
         res = self.result
         pid, col = data.get("partner_id"), data.get("column")
         try:
@@ -405,6 +420,7 @@ class EquityStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
         dlg.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self.can("export") or not self.result:
             return
         res = self.result
@@ -412,7 +428,7 @@ class EquityStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
         state = "بعد الإقفال" if res["include_closing"] else "قبل الإقفال"
         title = f"{tab} {res['date_from']:%d-%m-%Y} — {res['date_to']:%d-%m-%Y} {state}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             if self.tabs.currentIndex():
@@ -424,7 +440,8 @@ class EquityStatementScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
                 rows = rows[1:]
             else:
                 columns, rows = self.shown_columns(), self.table.rows
-            export_rows_to_excel(Path(path), tab, columns, rows, self.format_cell)
+            export_rows_to_excel(Path(path), tab, columns, rows, self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

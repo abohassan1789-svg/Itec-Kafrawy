@@ -718,6 +718,9 @@ class ChequesScreen(BaseScreen):
 
     def _refresh_side(self) -> None:
         """التحذيرات · الاستحقاق · الخطوات · القيد."""
+        if not self.can_view_now():
+            self.warn_label.clear()
+            return
         self._timer.stop()
         rec = self.current_record or {}
         editing = self.mode in EDITING
@@ -887,6 +890,8 @@ class ChequesScreen(BaseScreen):
 
     # ---- الترحيل / الخطوات / التراجع --------------------------------------------------
     def _confirm_warnings(self, data: dict[str, Any], cheque_id: int | None) -> bool:
+        if not self.can_view_now():
+            return False
         try:
             warnings = self.service.warnings(data, cheque_id)
         except Exception:  # noqa: BLE001 - الحفظ نفسه هيطلّع الغلط
@@ -971,7 +976,13 @@ class ChequesScreen(BaseScreen):
             return
         if self.DIRECTION == "out":
             rec = self.current_record or {}
-            short = self.service._bank_short(int(rec["bank_account_id"]), Decimal("0"), None)
+            if not self.same_viewer():
+                return
+            try:
+                short = self.service.clearing_warning(int(rec["bank_account_id"]))
+            except Exception as exc:  # noqa: BLE001
+                messages.show_error(self, "تعذّر مراجعة الرصيد", exc)
+                return
             if short and not messages.ask_yes_no(self, "⚠️ الرصيد", f"{short}\n\nتكمّل الصرف؟"):
                 self._refresh_steps(False)
                 return

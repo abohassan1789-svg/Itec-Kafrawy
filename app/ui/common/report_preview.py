@@ -120,7 +120,13 @@ class ReportPreview(QDialog):
         if not path or not self.output_allowed():
             return
         output = QSaveFile(path if path.lower().endswith(".pdf") else path + ".pdf")
-        if not output.open(QIODevice.WriteOnly) or output.write(self.data) != len(self.data) or not output.commit():
+        if not output.open(QIODevice.WriteOnly) or output.write(self.data) != len(self.data):
+            messages.warn(self, "تعذّر حفظ PDF", output.errorString())
+            return
+        if not self.output_allowed():
+            output.cancelWriting()
+            return
+        if not output.commit():
             messages.warn(self, "تعذّر حفظ PDF", output.errorString())
 
     def print_report(self):

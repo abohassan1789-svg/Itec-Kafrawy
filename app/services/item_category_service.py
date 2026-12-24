@@ -85,14 +85,17 @@ class ItemCategoryService:
 
     # ---- قراية -------------------------------------------------------------
     def list_categories(self, keyword: str = "", status: str = "all") -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         return self.repository.list_categories(keyword.strip(), status, LOOKUP_LIMIT, 0)
 
     def lookup_categories(self) -> list[dict[str, Any]]:
         """الشجرة + نافذة البحث F1 + «تصدير إكسل»: كل الأنواع (لحد ``LOOKUP_LIMIT``)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_categories("", "all", LOOKUP_LIMIT, 0)
 
     def get_category(self, category_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_category(int(category_id))
 
     def subtree_ids(self, category_id: int) -> list[int]:

@@ -163,6 +163,9 @@ class DebtAgingScreen(PrintableReport):
         self.check.clear()
 
     def refresh_screen(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         self._ready = False
         try:
             currency = self.currency_combo.currentText()
@@ -200,6 +203,9 @@ class DebtAgingScreen(PrintableReport):
         if not self._ready:
             return
         self.timer.stop()
+        if not self.same_viewer():
+            self._clear_result()
+            return
         issued = self.basis_combo.currentData() == "invoice_date"
         self.buttons["future"].setHidden(issued)
         if issued and self.buttons["future"].isChecked():
@@ -228,7 +234,7 @@ class DebtAgingScreen(PrintableReport):
     def _allowed(self):
         if not self.result:
             return False
-        if not self.can("view"):
+        if not self.can_view_now():
             self._clear_result()
             return False
         return True
@@ -315,19 +321,22 @@ class DebtAgingScreen(PrintableReport):
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self._allowed() or not self.can("export") or not self.result["rows"]:
             return
         result = self.result
         name = f"{self.TITLE} {PARTIES[result['party']]} {result['currency']} {result['as_of']}"
         path, selected = QFileDialog.getSaveFileName(self, "تصدير أعمار الديون", name, "Excel (*.xlsx);;CSV (*.csv)")
-        if not path or self.result is not result or not self._allowed():
+        if not path or owner != self.export_owner() or not self.can("export") or self.result is not result or not self._allowed():
             return
         try:
             self.service.require_access(export=True)
             if path.lower().endswith(".csv") or (selected.startswith("CSV") and not path.lower().endswith(".xlsx")):
-                write_csv(path if path.lower().endswith(".csv") else path + ".csv", result)
+                with self.export_file(path if path.lower().endswith('.csv') else path + '.csv', owner) as staged:
+                    write_csv(str(staged), result)
             else:
-                write_excel(path if path.lower().endswith(".xlsx") else path + ".xlsx", result, self.shown_columns())
+                with self.export_file(path if path.lower().endswith('.xlsx') else path + '.xlsx', owner) as staged:
+                    write_excel(str(staged), result, self.shown_columns())
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

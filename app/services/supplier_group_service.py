@@ -34,9 +34,11 @@ class SupplierGroupService:
 
     # ---- قراية -------------------------------------------------------------
     def list_groups(self, keyword: str = "") -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_groups(keyword.strip())
 
     def get_group(self, group_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_group(int(group_id))
 
     def account_choices(self) -> list[dict[str, Any]]:

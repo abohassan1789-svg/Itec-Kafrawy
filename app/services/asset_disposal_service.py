@@ -120,6 +120,7 @@ class AssetDisposalService:
     # ---- قراية للشاشة --------------------------------------------------------------
     def choices(self, disposal_id: int | None = None) -> dict[str, Any]:
         """الخزائن والبنوك بالعملة الأساسية · كود ض.ق.م · الأسباب · الأصول المتاحة."""
+        PermissionService.require(f"{self.PERM}.view")
         return {"treasuries": [t for t in self.cash.treasury_choices() if t["is_base_currency"] and t["is_active"]],
                 "banks": [b for b in self.cash.bank_account_choices() if b["is_base_currency"] and b["is_active"]],
                 "vat": self.repository.vat_code(), "reasons": REASONS,
@@ -127,14 +128,17 @@ class AssetDisposalService:
 
     def customers(self, customer_id: int | None = None) -> list[dict[str, Any]]:
         """عميل البيع الآجل: كلهم (وقت البحث بس) أو واحد."""
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.customer_choices(customer_id=customer_id)
 
     def available_assets(self, disposal_id: int | None = None) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.available_assets(disposal_id)
 
     def list_docs(self, date_from: dt.date | None = None, date_to: dt.date | None = None, status: str = "all",
                   keyword: str = "", kind: str | None = None, page: int = 1,
                   page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_docs(date_from, date_to, status, keyword.strip(), kind, limit=page_size,
@@ -142,10 +146,12 @@ class AssetDisposalService:
 
     def count_docs(self, date_from: dt.date | None = None, date_to: dt.date | None = None, status: str = "all",
                    keyword: str = "", kind: str | None = None) -> int:
+        PermissionService.require(f"{self.PERM}.view")
         status = status if status in STATUSES else "all"
         return self.repository.count_docs(date_from, date_to, status, keyword.strip(), kind)
 
     def get_doc(self, disposal_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
         row = self.repository.get_doc(int(disposal_id))
         if row is not None:
             row["lines"] = self.repository.lines(int(disposal_id))
@@ -153,6 +159,7 @@ class AssetDisposalService:
         return row
 
     def latest_id(self) -> int | None:
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.latest_id()
 
     def customer_info(self, customer_id: int | None) -> dict[str, Any] | None:
@@ -415,6 +422,7 @@ class AssetDisposalService:
 
     def state(self, data: dict[str, Any], disposal_id: int | None = None) -> dict[str, Any]:
         """كل اللي الشاشة محتاجاه وانت بتكتب: الأرقام · الإهلاك لحد البيع · القيد · «جاهز؟» · رصيد العميل."""
+        PermissionService.require(f"{self.PERM}.view")
         v = self._clean(data, strict=False)
         v["id"] = disposal_id
         calc = self.compute(v)
@@ -472,6 +480,7 @@ class AssetDisposalService:
         return ""
 
     def entry_for(self, disposal_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
         return self.posting.entry_for(DOC_TYPE, int(disposal_id))
 
     def posted_entry(self, disposal_id: int) -> list[dict[str, Any]]:
@@ -480,6 +489,7 @@ class AssetDisposalService:
                  "credit": ln["credit"], "role": None, "section": None} for ln in entry.get("lines") or []]
 
     def depreciation_of(self, disposal_id: int) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.depreciation_of(int(disposal_id))
 
     # ---- مساعدات الكتابة ---------------------------------------------------------------

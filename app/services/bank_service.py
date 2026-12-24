@@ -113,16 +113,23 @@ class BankService:
     # البنوك
     # =========================================================================
     def list_banks(self, keyword: str = "", status: str = "all") -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         return self.repository.list_banks(keyword.strip(), status)
 
     def active_banks(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
+        return self._active_banks()
+
+    def _active_banks(self) -> list[dict[str, Any]]:
         return self.repository.list_banks("", "active")
 
     def get_bank(self, bank_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_bank(int(bank_id))
 
     def new_bank_defaults(self) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         return {"code": self.repository.suggested_bank_code(), "is_active": True}
 
     def _clean_bank(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -229,25 +236,37 @@ class BankService:
     # =========================================================================
     def list_accounts(self, keyword: str = "", status: str = "all", page: int = 1,
                       page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_accounts(keyword.strip(), status, page_size, offset)
 
     def lookup_accounts(self) -> list[dict[str, Any]]:
         """نافذة البحث F1 و«تصدير إكسل»: كل الحسابات البنكية (لحد ``LOOKUP_LIMIT``)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_accounts("", "all", LOOKUP_LIMIT, 0)
 
     def get_account(self, bank_account_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_account(int(bank_account_id))
 
     def chart_rows(self) -> list[dict[str, Any]]:
         """شجرة النموذج 7: كل حسابات «بنك» في الدليل + الحساب البنكي المربوط بكل واحد."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.chart_rows()
 
     def currencies(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
+        return self._currencies()
+
+    def _currencies(self) -> list[dict[str, Any]]:
         return [c for c in self.repository.list_currencies() if c["is_active"]]
 
     def free_accounts(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
+        return self._free_accounts()
+
+    def _free_accounts(self) -> list[dict[str, Any]]:
         """حسابات «بنك» فرعية نشطة ومش مربوطة (لـ «أختار حساب موجود»)."""
         return self.repository.free_bank_accounts()
 
@@ -255,6 +274,10 @@ class BankService:
         return self.repository.account_title(bank_label(bank), account_type, currency)
 
     def suggested_account(self) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
+        return self._suggested_account()
+
+    def _suggested_account(self) -> dict[str, Any] | None:
         """حساب الدليل اللي هيتعمل لوحده (للعرض بس): ``{code, parent_code, parent_name}`` — None = مفيش أب."""
         parent_row = self.repository.bank_parent(self.db)
         if parent_row is None:
@@ -264,6 +287,10 @@ class BankService:
         return {"code": code, "parent_code": parent["code"], "parent_name": parent["name_ar"]}
 
     def suggested_code(self, bank_id: Any) -> str:
+        PermissionService.require(f"{PERM}.view")
+        return self._suggested_code(bank_id)
+
+    def _suggested_code(self, bank_id: Any) -> str:
         """كود الحساب البنكي الجاي في البنك ده (للعرض بس — الفعلي وقت الحفظ جوه القفل)."""
         if bank_id in (None, "", 0):
             return ""
@@ -273,13 +300,26 @@ class BankService:
         return format_account_code(bank["code"], self.repository.suggested_account_seq(int(bank_id)))
 
     def new_defaults(self, bank_id: Any = None) -> dict[str, Any]:
-        base = next((c["code"] for c in self.currencies() if c["is_base"]), "EGP")
-        banks = self.active_banks()
+        PermissionService.require(f"{PERM}.view")
+        return self._defaults(bank_id, self._currencies(), self._active_banks())
+
+    def account_form(self, *, new=False):
+        """اختيارات نفس الشاشة مرة واحدة، والقيم المقترحة عند «جديد» بس."""
+        codes = [f"{PERM}.view"]
+        if new:
+            codes.append(f"{PERM}.create")
+        PermissionService.require(*codes)
+        currencies, banks = self._currencies(), self._active_banks()
+        defaults = self._defaults(None, currencies, banks) if new else None
+        return (currencies, banks, self._free_accounts()), defaults
+
+    def _defaults(self, bank_id, currencies, banks):
+        base = next((c["code"] for c in currencies if c["is_base"]), "EGP")
         if bank_id in (None, "", 0) and banks:
             bank_id = banks[0]["id"]
-        return {"bank_id": bank_id, "code": self.suggested_code(bank_id), "is_active": True,
+        return {"bank_id": bank_id, "code": self._suggested_code(bank_id), "is_active": True,
                 "account_type": "current", "currency_code": base, "account_mode": "auto",
-                "suggested_account": self.suggested_account()}
+                "suggested_account": self._suggested_account()}
 
     # ---- التحقق --------------------------------------------------------------
     @staticmethod

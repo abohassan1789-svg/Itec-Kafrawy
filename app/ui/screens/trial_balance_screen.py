@@ -107,8 +107,7 @@ class TrialBalanceScreen(BaseScreen):
     def has_action(self, action: str) -> bool:
         return action == "export" or super().has_action(action)
 
-    def can(self, action: str) -> bool:
-        return super().can("view" if action == "export" else action)
+    EXPORT_ACTION = "view"
 
     # ---- البناء ------------------------------------------------------------
     def build_form(self, box: QGroupBox) -> None:
@@ -326,7 +325,8 @@ class TrialBalanceScreen(BaseScreen):
         return "" if value is None else str(value)
 
     def refresh_list(self) -> None:
-        super().refresh_list()
+        if not super().refresh_list():
+            self.result = None
         self._paint_rows()
         self._fit_columns()
         self._update_tabs()
@@ -443,17 +443,19 @@ class TrialBalanceScreen(BaseScreen):
         return rows
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or self.result is None:
             return
         res = self.result
         title = f"ميزان المراجعة {res['date_from']:%d-%m-%Y} إلى {res['date_to']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         columns = [(k, t.replace("\n", " ")) for k, t in self.COLUMNS]
         try:
             export_rows_to_excel(Path(path), "ميزان المراجعة", columns, self.export_rows(),
-                                 lambda k, v, r: self.format_cell(k, v, r).strip())
+                                 lambda k, v, r: self.format_cell(k, v, r).strip(),
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

@@ -179,6 +179,15 @@ class StockReportBase(ColumnChooserMixin, BaseScreen):
         row.addWidget(self.next_button)
         layout.addLayout(row)
 
+    STOCK_PERMISSIONS = ()
+
+    def _stock_access(self):
+        if self.can_view_now(*self.STOCK_PERMISSIONS):
+            return True
+        self._clear_result()
+        self.items = []
+        return False
+
     def _page(self, delta):
         self.page += delta
         self.refresh_list()
@@ -199,6 +208,9 @@ class StockReportBase(ColumnChooserMixin, BaseScreen):
         self._set_period("month")
 
     def refresh_screen(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         ready, self._ready = self._ready, False
         try:
             self.items, options = self.service.choices()
@@ -226,10 +238,12 @@ class StockReportBase(ColumnChooserMixin, BaseScreen):
         self.warehouse_combo.setCurrentIndex(max(0, self.warehouse_combo.findData(warehouse)))
 
     def open_lookup(self):
+        if not self._stock_access():
+            return
         rows = list(self.items)
         rows.insert(0, {"id": 0, "code": "—", "name": "كل الأصناف", "unit": ""})
         dialog = LookupDialog("الأصناف", [("code", "الكود"), ("name", "الصنف"), ("unit", "الوحدة")],
-                              rows, parent=self)
+                              rows, parent=self, check_access=self._stock_access)
         dialog.search.setPlaceholderText("ابحث بكود الصنف أو اسمه…")
         def fit_results():
             header = dialog.table.horizontalHeader()

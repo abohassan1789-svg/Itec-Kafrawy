@@ -214,9 +214,11 @@ class FxRevaluationService:
 
     # ---- قراية للشاشة --------------------------------------------------------------
     def runs(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.runs()
 
     def get_run(self, run_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.get_run(int(run_id))
 
     def next_period(self, today: dt.date | None = None) -> dt.date:
@@ -232,6 +234,7 @@ class FxRevaluationService:
 
     def months(self) -> list[dt.date]:
         """شهور السنين المالية كلها (للاختيار) + أي شهر عليه مستند."""
+        PermissionService.require(f"{self.PERM}.view")
         out: set[dt.date] = set()
         for y in self.repository.years():
             m = month_start(y["start_date"])
@@ -295,6 +298,7 @@ class FxRevaluationService:
 
         ``rates`` = أسعار اتعدّلت في الشاشة ولسه مااتحفظتش (معاينة) — ``dirty`` لو مختلفة عن المسودة المحفوظة.
         """
+        PermissionService.require(f"{self.PERM}.view")
         period = month_start(period)
         run = self.repository.run_for(period)
         state: dict[str, Any] = {"period": period, "entry_date": month_end(period),
@@ -363,6 +367,7 @@ class FxRevaluationService:
         return state
 
     def entry_for(self, run_id: int, reverse: bool = False) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
         return self.posting.entry_for(REV_TYPE if reverse else DOC_TYPE, int(run_id))
 
     # ---- مساعدات الكتابة ---------------------------------------------------------------

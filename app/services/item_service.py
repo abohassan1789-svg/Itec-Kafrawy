@@ -93,16 +93,19 @@ class ItemService:
 
     def list_items(self, keyword: str = "", status: str = "all", kind: str = "all", page: int = 1,
                    page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status, kind = self._filters(status, kind)
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_items(keyword.strip(), status, kind, limit=page_size, offset=offset)
 
     def count_items(self, keyword: str = "", status: str = "all", kind: str = "all") -> dict:
+        PermissionService.require(f"{PERM}.view")
         status, kind = self._filters(status, kind)
         row = self.repository.count_items(keyword.strip(), status, kind)
         return {k: int(row[k]) for k in ("total", "active", "inactive")}
 
     def stats(self) -> dict[str, int]:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.stats()
         out = {k: int(row[k]) for k in ("active", "service", "no_category", "with_reorder")}
         out["below_reorder"] = self.stock.below_reorder_count()
@@ -110,6 +113,7 @@ class ItemService:
 
     def stock_text(self, item_id: int | None) -> tuple[str, str]:
         """(الرصيد، متوسط التكلفة) للفورم — من دفتر المخزون."""
+        PermissionService.require(f"{PERM}.view")
         if item_id is None:
             return "", ""
         data = self.stock.item_summary(int(item_id))
@@ -124,15 +128,21 @@ class ItemService:
 
     def lookup_items(self) -> list[dict[str, Any]]:
         """نافذة البحث F1 + «تصدير إكسل»."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_items("", "all", "all", limit=LOOKUP_LIMIT)
 
     def get_item(self, item_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_item(int(item_id))
         if row is not None:
             row["units"] = self.repository.item_units(int(item_id))
         return row
 
     def choices(self) -> dict[str, list[dict[str, Any]]]:
+        PermissionService.require(f"{PERM}.view")
+        return self._choices()
+
+    def _choices(self) -> dict[str, list[dict[str, Any]]]:
         """اختيارات الفورم (الموقوف بيرجع كمان عشان صنف قديم عليه يتعرض — الشاشة بتعرض النشط بس للجديد)."""
         cats = self.repository.category_choices()
         by_id = {c["id"]: c for c in cats}
@@ -152,12 +162,18 @@ class ItemService:
 
     def effective_accounts(self, category_id: Any) -> list[dict[str, Any]]:
         """حسابات الصنف (من النوع، والفاضي من الافتراضي): ``[{kind, label, code, name_ar}]``."""
+        PermissionService.require(f"{PERM}.view")
         cid = int(category_id) if category_id not in (None, "", 0) else None
         rows = self.repository.effective_accounts(cid)
         return [{**r, "label": ACCOUNT_LABELS[r["kind"]]} for r in rows]
 
+    def same_name(self, name: str, exclude_id: int | None = None) -> list[dict]:
+        PermissionService.require(f"{PERM}.view")
+        return self.repository.same_name(name, exclude_id)
+
     def same_name_elsewhere(self, name: str, category_id: Any, exclude_id: int | None = None) -> list[dict]:
         """الأصناف بنفس الاسم في **نوع تاني** (للتحذير قبل الحفظ)."""
+        PermissionService.require(f"{PERM}.view")
         name = clean_name(name)
         if not name:
             return []
@@ -166,7 +182,7 @@ class ItemService:
 
     def new_defaults(self, category_id: Any = None) -> dict[str, Any]:
         """الوحدة الافتراضية («عدد») · ض.ق.م 14% · «خدمي» من النوع."""
-        ch = self.choices()
+        ch = self._choices()
         unit = next((u for u in ch["units"] if u["is_default"] and u["is_active"]), None)
         tax = next((t for t in ch["taxes"] if t["code"] == DEFAULT_TAX and t["is_active"]),
                    next((t for t in ch["taxes"] if t["is_active"]), None))
@@ -235,7 +251,7 @@ class ItemService:
         """اللي اتختار جديد لازم نشط (رسايل أوضح من القاعدة)."""
         if not clean["is_active"]:
             return
-        ch = self.choices()
+        ch = self._choices()
         checks = (("category_id", "categories", "نوع الأصناف", "name"), ("brand_id", "brands", "الماركة", "name"),
                   ("unit_id", "units", "الوحدة", "name_ar"), ("default_warehouse_id", "warehouses", "المخزن", "name_ar"),
                   ("tax_code_id", "taxes", "كود الضريبة", "name_ar"))

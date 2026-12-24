@@ -191,3 +191,38 @@ def test_export_rows_to_excel(tmp_path):
     assert [c.value for c in ws[1]] == ["المستخدم", "نشط"]
     assert [c.value for c in ws[2]] == ["mona", "نعم"]
     assert ws.sheet_view.rightToLeft
+
+
+def test_sec01_open_user_form(env, monkeypatch):
+    from app.database.db import Database
+    from app.services.errors import PermissionDenied
+    from app.repositories.security_repository import SecurityRepository
+
+    db = env["db"]
+    users = UserService(db, hasher=FAST)
+    uid = users.create_user({"username": "clerk"}, "pw")
+    repo = SecurityRepository(db)
+    ids = {p["permission_code"]: p["id"] for p in repo.list_permissions()}
+    for action in ("view", "create", "save"):
+        repo.set_user_permission(uid, ids["sys.users." + action], True)
+    assert AuthService(db).login("clerk", "pw").ok
+    screen = make_screen(db)
+    screen.new_record()
+    screen.username.setText("blocked")
+    screen.password.setText("pw")
+    assert screen.save_button.isEnabled()
+    monkeypatch.setattr(messages, "show_error", lambda *a: env["shown"].append(str(a[-1])))
+    other = Database(db.settings)
+    try:
+        SecurityRepository(other).set_user_permission(uid, ids["sys.users.save"], False)
+        screen.save()
+        assert repo.get_user_by_username("blocked") is None and SESSION.can("sys.users.create")
+        with pytest.raises(PermissionDenied):
+            users.create_user({"username": "blocked"}, "pw")
+        other.execute("UPDATE sec.app_users SET is_active=false WHERE id=%s", [uid])
+        screen.refresh_list()
+        assert not SESSION.is_authenticated and not screen.table.rows
+        with pytest.raises(PermissionDenied):
+            users.get_user(uid)
+    finally:
+        other.close()

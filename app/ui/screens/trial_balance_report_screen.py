@@ -402,16 +402,18 @@ class TrialBalanceReportScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen)
         dlg.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self.can("export") or not self.result:
             return
         res = self.result
         title = f"ميزان المراجعة مستوى {self.level} {res['date_from']:%d-%m-%Y} — {res['date_to']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             columns = [(k, label.replace("\n", " · ")) for k, label in self.shown_columns()]
-            export_rows_to_excel(Path(path), "ميزان المراجعة", columns, self.table.rows, self.format_cell)
+            export_rows_to_excel(Path(path), "ميزان المراجعة", columns, self.table.rows, self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

@@ -156,7 +156,7 @@ class RankedStockReportBase(StockReportBase):
     def _render_page(self, page_size):
         if not self._ready or not self.result:
             return
-        if not self.can("view"):
+        if not self.can_view_now():
             self._clear_result()
             return
         result = self.result

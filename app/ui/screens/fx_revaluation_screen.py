@@ -796,13 +796,14 @@ class FxRevaluationScreen(BaseScreen):
         self.reload(period=run["period"])
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         s = self.state or {}
         rows = s.get("rows") or []
         if not self.can("export") or not rows:
             return
         title = f"إعادة تقييم العملات {month_name(s['period'])}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         columns = [("kind", "النوع"), ("ref_code", "الكود"), ("ref_name", "الاسم"), ("account_code", "الحساب"),
                    ("currency_code", "العملة"), ("balance_fc", "الرصيد بالعملة"), ("book_amount", "الدفتري بالجنيه"),
@@ -824,7 +825,8 @@ class FxRevaluationScreen(BaseScreen):
             return str(value or "")
 
         try:
-            export_rows_to_excel(Path(path), title, columns, rows, fmt)
+            export_rows_to_excel(Path(path), title, columns, rows, fmt,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

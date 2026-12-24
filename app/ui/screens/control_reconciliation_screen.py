@@ -101,11 +101,28 @@ def format_cell(key, value, row):
     return ltr(f"{value:,.2f}") if isinstance(value, Decimal) else str(value)
 
 
+def detail_guard(screen, tabs, dialog, label, *required):
+    def check_access():
+        if screen.can_view_now(*required):
+            return True
+        for i in range(tabs.count()):
+            page = tabs.widget(i)
+            page.records = []
+            page.table.set_rows([])
+            page.count.clear()
+        label.clear()
+        dialog.reject()
+        screen._clear_result()
+        return False
+    return check_access
+
+
 class DetailPage(QWidget):
     """عرض التفاصيل على صفحات من نفس النتيجة، من غير إعادة استعلام عند التنقل."""
 
-    def __init__(self, headers, records):
+    def __init__(self, headers, records, check_access):
         super().__init__()
+        self.check_access = check_access
         self.records = records
         self.page = 1
         layout = QVBoxLayout(self)
@@ -125,9 +142,13 @@ class DetailPage(QWidget):
             b.setStyleSheet(CHIP_STYLE)
             bar.addWidget(b)
         layout.addLayout(bar)
-        self.show_page(1)
+        self._render(1)
 
     def show_page(self, page):
+        if self.check_access():
+            self._render(page)
+
+    def _render(self, page):
         rows = [r for r in self.records if r["change"]] if self.only.isChecked() else self.records
         self.page = page
         start = (page-1)*PAGE_SIZE
@@ -247,6 +268,9 @@ class ControlReconciliationScreen(PrintableReport):
             self.timer.start()
 
     def refresh_screen(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         try:
             groups = self.service.groups()
         except PermissionDenied:
@@ -280,6 +304,9 @@ class ControlReconciliationScreen(PrintableReport):
         if not self._ready:
             return
         self.timer.stop()
+        if not self.same_viewer():
+            self._clear_result()
+            return
         self.shown_filters = self.filters()
         try:
             self.result = self.service.report(**self.shown_filters)
@@ -292,6 +319,9 @@ class ControlReconciliationScreen(PrintableReport):
 
     def _allowed(self, export=False):
         if not self.result:
+            return False
+        if not self.same_viewer():
+            self._clear_result()
             return False
         try:
             self.service.require_access(stock=self.result["stock"], export=export)
@@ -373,8 +403,12 @@ class ControlReconciliationScreen(PrintableReport):
         label.setStyleSheet(f"color:{color};background:{bg};font-weight:bold;padding:10px;")
         layout.addWidget(label)
         tabs = QTabWidget()
+        required = (self.service.SHOW_COST,) if row["kind"] == "inventory" else ()
+
+        check_access = detail_guard(self, tabs, dialog, label, *required)
         for title, headers, records in sections(row):
-            tabs.addTab(DetailPage(headers, records), title)
+            tabs.addTab(DetailPage(headers, records, check_access), title)
+        tabs.currentChanged.connect(lambda _index: check_access())
         layout.addWidget(tabs, 1)
         hint = ("حركة المخزون بالقيمة اليومية، وأي فرق عن تقييم الرصيد بيظهر في آخر سطر."
                 if row["kind"] == "inventory" else "الحركات بإشارة طبيعة الحساب")
@@ -391,12 +425,13 @@ class ControlReconciliationScreen(PrintableReport):
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self._allowed() or not self.can("export") or not self.result["count"]:
             return
         r = self.result
         path, selected = QFileDialog.getSaveFileName(self, "تصدير المطابقة", f"{self.TITLE} {r['day']}",
                                                     "Excel (*.xlsx);;CSV (*.csv)")
-        if not path or self.result is not r or not self._allowed(export=True):
+        if not path or owner != self.export_owner() or self.result is not r or not self._allowed(export=True):
             return
         try:
             as_csv = path.lower().endswith(".csv") or (selected.startswith("CSV") and not path.lower().endswith(".xlsx"))
@@ -404,7 +439,9 @@ class ControlReconciliationScreen(PrintableReport):
             writer = write_csv if as_csv else write_excel
             if not as_csv:                        # الإكسل فيه سطور كل الحسابات
                 r = self.service.report(**self.shown_filters, details=True)
-            writer(path if path.lower().endswith(ext) else path + ext, r, self.shown_columns())
+            target = path if path.lower().endswith(ext) else path + ext
+            with self.export_file(target, owner, needs_cost=r["stock"]) as staged:
+                writer(str(staged), r, self.shown_columns())
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

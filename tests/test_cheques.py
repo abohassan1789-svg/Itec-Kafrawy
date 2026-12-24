@@ -577,3 +577,30 @@ def test_step_dialog_opens_for_real(env):
             dialog.deleteLater()
     finally:
         screen.close()
+
+
+def test_sec01_cheque_timer(env, remote_reader, monkeypatch):
+    from app.services.errors import PermissionDenied
+
+    db = env["db"]
+    payload = cout(db)
+    perm = env["cout"].kind.perm
+    revoke = remote_reader(perm + ".view", perm + ".create")
+    screen = make_screen(db, "out")
+    try:
+        screen.new_record()
+        screen.party_edit.set_value(supplier(db))
+        screen.cheque_no.setText("0012001")
+        screen.bank_edit.set_value(account(db))
+        screen.amount_edit.setText("4000")
+        screen.description.setText("توريد")
+        screen._refresh_side()
+        assert "مش هيكفي" in screen.warn_label.text()
+        revoke()
+        monkeypatch.setattr(screen.service, "_bank_short", lambda *a: pytest.fail("new balance"))
+        screen._timer.timeout.emit()
+        assert not screen.warn_label.text() or screen.warn_label.isHidden()
+        with pytest.raises(PermissionDenied):
+            screen.service.warnings(payload)
+    finally:
+        screen.deleteLater()

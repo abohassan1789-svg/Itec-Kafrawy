@@ -489,6 +489,8 @@ class StockTransfersScreen(BaseScreen):
                                     f"QGroupBox#formBox::title {{ color:{color}; }}")
 
     def _refresh_review(self) -> None:
+        if not self.same_viewer():
+            return
         self._timer.stop()
         self._update_type()
         rec = self.current_record or {}

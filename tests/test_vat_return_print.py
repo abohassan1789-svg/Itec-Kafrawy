@@ -121,9 +121,11 @@ def test_mismatched_posted_tax_uses_ledger_and_warns(screen, env):
     assert "14.00" in review and "مختلفة عن المستند" in review
 
 
-def test_permissions_and_failed_screen_query_block_print(screen, env, tmp_path, monkeypatch):
+def test_permissions_and_failed_screen_query_block_print(screen, env, tmp_path, monkeypatch, request):
     view, export = "rep.vat_return.view", "rep.vat_return.export"
     SESSION.start({"id": SESSION.user_id}, {view, export})
+    screen = VatReturnScreen(screen.service, today=D0)
+    request.addfinalizer(screen.deleteLater)
     dlg = screen._make_preview()
     try:
         wait_for(lambda: not dlg.is_building)

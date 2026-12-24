@@ -513,7 +513,8 @@ class ExpenseReportScreen(VoucherReportPrintMixin, ColumnChooserMixin, BaseScree
     def refresh_list(self) -> None:
         self.table.clearSpans()
         self._apply_columns()
-        super().refresh_list()
+        if not super().refresh_list():
+            self.result = None
         self.update_extra_buttons()
         if not self._ready:
             return
@@ -690,6 +691,7 @@ class ExpenseReportScreen(VoucherReportPrintMixin, ColumnChooserMixin, BaseScree
 
     # ---- تصدير إكسل (التقرير كله بالأعمدة اللي ظاهرة) ----------------------------------
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or self.result is None:
             return
         res = self.result
@@ -697,11 +699,12 @@ class ExpenseReportScreen(VoucherReportPrintMixin, ColumnChooserMixin, BaseScree
         title = f"{self.TITLE} {name} {res['date_from']:%d-%m-%Y} — {res['date_to']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx".replace("/", "-"),
                                               "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             full = self.service.report(page=1, page_size=None, **self.filters())
-            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"], self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"], self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

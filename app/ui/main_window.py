@@ -35,6 +35,7 @@ from shiboken6 import isValid
 from app import APP_NAME, APP_TITLE
 from app.security.session import SESSION
 from app.services.auth_service import AuthService
+from app.services.permission_service import PermissionService
 from app.services.navigation_service import menu_tree, view_code
 from app.ui.common.home_page import COMPANY_LOGO, HomePage
 from app.ui.common.theme import BORDER, BORDER_CARD, GREEN, GREEN_DARK, TEXT, TEXT_MUTED
@@ -360,7 +361,7 @@ class MainWindow(QMainWindow):
         """يفتح الشاشة في شباك لوحدها مكبّر (أو يرجع لها لو مفتوحة) بعد التحقق من صلاحية «عرض»."""
         self.close_popup()
         module = self.module_of(key)
-        if module is None or not SESSION.can(view_code(module, key)):
+        if module is None or not PermissionService.can_current(view_code(module, key)):
             _info(self, "الصلاحيات", NO_PERMISSION, QMessageBox.Warning)
             return None
         window = self.open_windows.get(key)

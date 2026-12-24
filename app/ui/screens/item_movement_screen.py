@@ -71,6 +71,8 @@ class ItemMovementScreen(StockPrintMixin, StockReportBase):
         layout.insertWidget(index, split, 1)
 
     def _document(self, i, column):
+        if not self.result or not self._stock_access():
+            return
         if self.COLUMNS[column][0] != "source_no" or self.table.rows[i].get("summary") or self.table.rows[i].get("idle"):
             return
         dialog = QDialog(self)
@@ -97,6 +99,9 @@ class ItemMovementScreen(StockPrintMixin, StockReportBase):
             self._load(1, 0)
 
     def _load(self, page, position):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         filters = self.filters()
         try:
             self.result = self.service.report(**filters, page=page, page_size=PAGE_SIZE)
@@ -113,6 +118,8 @@ class ItemMovementScreen(StockPrintMixin, StockReportBase):
         self._load(self.page + delta, 0)
 
     def _step(self, delta):
+        if not self.result:
+            return
         n = self.position + delta
         if n < 0:
             self._load(self.page - 1, PAGE_SIZE - 1)
@@ -122,7 +129,7 @@ class ItemMovementScreen(StockPrintMixin, StockReportBase):
             self.table.setCurrentCell(self.line_indices[n], self.anchor_col())
 
     def _on_selection(self):
-        if not self._ready or not self.result:
+        if not self._ready or not self.result or not self._stock_access():
             return
         row = self.table.current_row_data()
         if not row or row.get("summary"):
@@ -161,7 +168,7 @@ class ItemMovementScreen(StockPrintMixin, StockReportBase):
         return rows
 
     def refresh_list(self):
-        if not self._ready or not self.result:
+        if not self._ready or not self.result or not self._stock_access():
             return
         res = self.result
         self.previous.setEnabled(self.page > 1)
@@ -219,19 +226,21 @@ class ItemMovementScreen(StockPrintMixin, StockReportBase):
         self.count_label.setStyleSheet(f"color:{GREEN};font-weight:bold;padding:5px;")
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self.can("export") or not self.result:
             return
         res = self.result
         scope = res["scope"]
         title = f"حركة الصنف {res['code']} {scope['start']:%d-%m-%Y} — {scope['end']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", title + ".xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             full = self.service.report(scope["start"], scope["end"], item_id=scope["item"],
                                        warehouse_id=scope["wh"], stock_kind=scope["kind"],
                                        real_only=scope["real"], page_size=None)
-            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), self._rows(full), self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), self._rows(full), self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

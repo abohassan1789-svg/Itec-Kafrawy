@@ -195,3 +195,21 @@ def test_screen_and_export(qapp, env, monkeypatch, tmp_path):
     finally:
         screen.close()
         screen.deleteLater()
+
+
+def test_sec01_cached_movement_step(qapp, env, remote_reader, monkeypatch):
+    from app.ui.screens import item_movement_screen as ui
+
+    populate(env)
+    service = movement_service(env)
+    revoke = remote_reader(service.PERM + ".view")
+    screen = ui.ItemMovementScreen(service, today=D5)
+    try:
+        screen._step(1)
+        assert screen.position == 1
+        revoke(service.PERM + ".view")
+        monkeypatch.setattr(screen.review, "show_line", lambda *a: pytest.fail("revoked movement"))
+        screen._step(-1)
+        assert not screen.table.rows and screen.result is None
+    finally:
+        screen.deleteLater()

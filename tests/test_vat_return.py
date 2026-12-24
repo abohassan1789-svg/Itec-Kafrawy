@@ -243,3 +243,28 @@ def test_different_rates_discount_and_uncoded_line(env):
     assert (r["count"], r["input"], r["gap"]) == (1, Decimal("30.20"), 0)
     assert r["docs"][0]["base"] == 280 and r["review"][0]["uncoded"] == 90
     assert r["docs"][0]["exempt"] == r["docs"][0]["zero"] == 0
+
+
+def test_sec01_vat_detail_tab(env, qapp, remote_reader, monkeypatch):
+    from app.ui.screens import vat_return_screen as ui
+
+    sample(env)
+    svc = VatReturnService(env["db"])
+    revoke = remote_reader(svc.PERM + ".view")
+    screen = ui.VatReturnScreen(svc, today=D3)
+    seen = []
+
+    def inspect(dialog):
+        tabs = dialog.findChild(ui.QTabWidget)
+        assert tabs.widget(0).records
+        revoke()
+        tabs.setCurrentIndex(1)
+        assert all(not tabs.widget(i).table.rows for i in range(tabs.count()))
+        seen.append(True)
+
+    try:
+        monkeypatch.setattr(ui.QDialog, "exec", inspect)
+        screen._review()
+        assert seen and screen.result is None
+    finally:
+        screen.deleteLater()

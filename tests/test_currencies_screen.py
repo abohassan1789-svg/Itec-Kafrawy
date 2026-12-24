@@ -271,3 +271,83 @@ def test_rate_dialog_hint_confirm_and_replace(env, monkeypatch):
     assert screen.delete_rate_button.isEnabled()
     screen.delete_selected_rate()
     assert [r["rate"] for r in service.list_rates(ids["USD"])] == [Decimal("48")]
+
+
+@pytest.mark.parametrize("loss", ["revoke", "disable", "relogin"])
+@pytest.mark.parametrize("action", ["convert", "date", "hint", "save"])
+def test_sec01_currency_owner(env, remote_reader, monkeypatch, loss, action):
+    from app.database.db import Database
+
+    db, uid = env["db"], env["ids"]["USD"]
+    env["service"].save_rate(uid, D, "48.65")
+    view = "sys.currencies.view"
+    revoke = remote_reader(view, "sys.currencies.create", "sys.currencies.edit")
+    screen = make_screen(db)
+    other = Database(db.settings)
+    try:
+        assert screen.load(uid)
+        screen.convert_date.setDate(QDate(D))
+        screen.convert_amount.setValue(1250)
+        assert "60,812.50" in screen.convert_result.text()
+        dialog = screen.make_rate_dialog()
+        dialog.rate_date.setDate(QDate(D + timedelta(days=1)))
+        assert "48.6500" in dialog.hint.text()
+        if loss == "relogin":
+            assert AuthService(db).login("reader4", "pw").ok
+        else:
+            revoke(view if loss == "revoke" else None)
+        other.execute("UPDATE core.exchange_rates SET rate=57.23 WHERE currency_id=%s AND rate_date=%s", [uid, D])
+        assert screen.currencies.rate_on("USD", D) == Decimal("57.23")
+        reads = []
+        repo = screen.currencies.repository
+        original = repo.rate_before
+
+        def watch(*args, **kwargs):
+            reads.append(True)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(repo, "rate_before", watch)
+        if action == "convert":
+            screen.update_converter()
+            assert screen.convert_result.text() == "—" and not screen.rates_table.rows
+        else:
+            if action == "date":
+                dialog.rate_date.setDate(QDate(D + timedelta(days=2)))
+            elif action == "hint":
+                dialog.rate.setValue(49)
+            else:
+                dialog.save()
+            assert not dialog.hint.text() and not dialog.warning.text() and not dialog.rate.value()
+            assert not any(dialog._context.values()) and not dialog.saved_rate_id
+        assert not reads
+    finally:
+        other.close()
+        screen.deleteLater()
+
+
+def test_sec01_rate_confirmation(env, remote_reader, monkeypatch):
+    db, uid = env["db"], env["ids"]["USD"]
+    env["service"].save_rate(uid, D, "48.65")
+    view = "sys.currencies.view"
+    revoke = remote_reader(view, "sys.currencies.create", "sys.currencies.edit")
+    screen = make_screen(db)
+    try:
+        assert screen.load(uid)
+        dialog = screen.make_rate_dialog()
+        dialog.rate_date.setDate(QDate(D))
+        dialog.rate.setValue(49)
+
+        def confirm(*args):
+            revoke(view)
+            return True
+
+        monkeypatch.setattr(messages, "ask_yes_no", confirm)
+        dialog.save()
+        assert not dialog.saved_rate_id and not dialog.hint.text()
+        assert screen.currencies.rate_on("USD", D) == Decimal("48.65")
+        with pytest.raises(PermissionDenied):
+            screen.currencies.rate_context(uid, D)
+        with pytest.raises(PermissionDenied):
+            screen.currencies.convert(uid, 1250, D)
+    finally:
+        screen.deleteLater()

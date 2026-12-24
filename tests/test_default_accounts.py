@@ -352,3 +352,20 @@ def test_screen_conflict_and_missing(env, monkeypatch):
     assert "ناقص" in screen.status_label.text() and screen.account_combo.currentData() is None
     row = next(r for r in screen.table.rows if r["key"] == "disc_allowed")
     assert screen.format_cell("account", None, row) == "— مش متحدد —" and screen.format_cell("status", None, row) == "⚠ ناقص"
+
+
+def test_sec01_default_side(env, remote_reader, monkeypatch):
+    from app.services.errors import PermissionDenied
+
+    revoke = remote_reader("acc.default_accounts.view")
+    screen = make_screen(env["db"])
+    try:
+        assert screen.total_label.text()
+        revoke()
+        monkeypatch.setattr(screen.defaults.repository, "group_counts", lambda: pytest.fail("new counts"))
+        screen.refresh_list()
+        assert not screen.total_label.text() and not screen.table.rows
+        with pytest.raises(PermissionDenied):
+            screen.defaults.group_summary()
+    finally:
+        screen.deleteLater()

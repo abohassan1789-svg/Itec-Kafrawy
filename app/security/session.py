@@ -9,63 +9,145 @@
 
 from __future__ import annotations
 
-from typing import Any
+from threading import RLock
+from typing import Any, Protocol
+
+
+class AuthorizationLoader(Protocol):
+    settings: Any
+
+    def __call__(self, user_id: int, action: str | None) -> dict | None: ...
+    def close(self) -> None: ...
 
 
 class SessionContext:
     def __init__(self) -> None:
-        self.user: dict[str, Any] | None = None
-        self.login_log_id: int | None = None
-        self._allowed: frozenset[str] = frozenset()
+        self._lock = RLock()
+        self._reader: AuthorizationLoader | None = None
+        self.clear()
 
-    def start(self, user: dict[str, Any], allowed_codes: set[str], login_log_id: int | None = None) -> None:
-        # الصورة وكلمة السر مالهمش لازمة في الجلسة.
-        self.user = {k: v for k, v in user.items() if k not in ("password_hash", "photo")}
-        self._allowed = frozenset(allowed_codes)
-        self.login_log_id = login_log_id
+    def start(self, user: dict[str, Any], allowed_codes: set[str], login_log_id: int | None = None,
+              *, load_authorization: AuthorizationLoader | None = None, protected=()) -> None:
+        with self._lock:
+            self.clear()
+            self._generation = object()
+            self._reader = load_authorization
+            self._verified = True
+            self._login_role = user.get("role_id")
+            self._protected = frozenset() if user.get("is_admin") or user.get("full_access") else frozenset(protected)
+            self.user = self._public(user)
+            self._allowed = frozenset(allowed_codes)
+            self.login_log_id = login_log_id
+
+    @staticmethod
+    def _public(user: dict) -> dict:
+        return {k: v for k, v in user.items() if k not in ("password_hash", "photo")}
 
     def refresh_user(self, user: dict[str, Any]) -> None:
-        """لما المستخدم يعدّل بياناته هو (الهيدر بيتحدّث)."""
-        if self.user and int(user["id"]) == int(self.user["id"]):
-            self.user = {k: v for k, v in user.items() if k not in ("password_hash", "photo")}
+        with self._lock:
+            if self.user_id == int(user["id"]):
+                self.user = self._public(user)
 
     def reload_permissions(self, allowed_codes: set[str]) -> None:
-        self._allowed = frozenset(allowed_codes)
+        with self._lock:
+            if self.user:
+                self._allowed = frozenset(allowed_codes)
+
+    def authorize(self, *codes: str, action: str | None = None, owner: tuple | None = None,
+                  scope: tuple = (), settings: Any = None) -> tuple[bool, str | None]:
+        """تحقق واحد لكل أكواد نفس الإجراء. الهاش المطلوب مايتخزنش في الجلسة."""
+        with self._lock:
+            if not self.user or (owner is not None and owner != self.identity):
+                return False, None
+            challenge = None
+            if self._reader is not None:
+                if settings is not None and self._reader.settings != settings:
+                    return False, None
+                try:
+                    current = self._reader(self.user_id, action)
+                except Exception:
+                    # ماينفعش شاشة تانية تستخدم السماح القديم بعد تعذّر التحقق.
+                    self._verified = False
+                    self._allowed = frozenset()
+                    raise
+                self._verified = True
+                if not current or current["role_id"] != self._login_role:
+                    self._expire()
+                    return False, None
+                self._allowed = frozenset(current["codes"] or ())
+                self.user = {**self.user, **{k: current[k] for k in ("is_active", "is_admin", "full_access")}}
+                if not self.is_admin:
+                    self._protected = self._protected.union(current["protected"] or ())
+                    challenge = current["challenge"]
+                # منح فردي ممكن يفضل بعد نقل المستخدم لمجموعة مالهاش كلمة سر.
+                # الإجراء المحمي لازم له مصدر صالح حتى في أول تحقق بعد الدخول.
+                if action is not None and not self.is_admin and not challenge:
+                    if action in self._protected:
+                        self._expire()
+                    return False, None
+            elif self.login_log_id is not None or action is not None:
+                return False, None
+            ok = self.is_authenticated and all(self.can(code) for code in codes)
+            return ok and all(self.can(code) == granted for code, granted in scope), challenge
+
+    def _expire(self) -> None:
+        # رقم الدخول بيفضل لحد logout عشان يقفل سجل الجلسة.
+        if self._reader is not None:
+            self._reader.close()
+        self._reader = None
+        self._verified = False
+        self._generation = None
+        self.user = None
+        self._allowed = frozenset()
+        self._protected = frozenset()
 
     def clear(self) -> None:
-        self.user = None
-        self.login_log_id = None
-        self._allowed = frozenset()
+        with self._lock:
+            self._expire()
+            self.login_log_id = None
+
+    def end(self) -> tuple[int | None, str]:
+        with self._lock:
+            log_id, name = self.login_log_id, self.username
+            self.clear()
+            return log_id, name
+
+    @property
+    def identity(self) -> tuple[int | None, int | None, object | None]:
+        with self._lock:
+            return self.user_id, self.login_log_id, self._generation
 
     @property
     def is_authenticated(self) -> bool:
-        return self.user is not None
+        with self._lock:
+            return bool(self._verified and self.user and self.user.get("is_active", True))
 
     @property
     def user_id(self) -> int | None:
-        return int(self.user["id"]) if self.user else None
+        with self._lock:
+            return int(self.user["id"]) if self.user else None
 
     @property
     def username(self) -> str:
-        return str(self.user.get("username") or "") if self.user else ""
+        with self._lock:
+            return str(self.user.get("username") or "") if self.user else ""
 
     @property
     def is_admin(self) -> bool:
-        return bool(self.user and (self.user.get("is_admin") or self.user.get("full_access")))
+        with self._lock:
+            return bool(self.is_authenticated and (self.user.get("is_admin") or self.user.get("full_access")))
 
     def can(self, permission_code: str) -> bool:
-        if self.user is None:
-            return False
-        if self.is_admin:
-            return True
-        return permission_code in self._allowed
+        with self._lock:
+            return self.is_authenticated and (self.is_admin or permission_code in self._allowed)
 
     def can_any(self, permission_codes: list[str]) -> bool:
         return any(self.can(code) for code in permission_codes)
 
     @property
     def allowed_codes(self) -> frozenset[str]:
-        return self._allowed
+        with self._lock:
+            return self._allowed
 
 
 SESSION = SessionContext()

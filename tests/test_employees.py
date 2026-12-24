@@ -353,3 +353,25 @@ def test_menu_and_registry():
     target = reg.find_target("hr", "employees")
     assert target.name_ar == "الموظفين"
     assert "employees" in SCREEN_FACTORIES
+
+
+def test_sec01_side_after_refresh(env, remote_reader, monkeypatch):
+    revoke = remote_reader("hr.employees.view")
+    screen = make_screen(env["db"])
+    try:
+        calls = []
+        original = screen.employees.department_choices
+
+        def track(*args):
+            calls.append(True)
+            return original(*args)
+
+        monkeypatch.setattr(screen.employees, "department_choices", track)
+        screen.refresh_list()
+        assert calls
+        calls.clear()
+        revoke()
+        screen.refresh_list()
+        assert not calls and screen.department.count() == 0
+    finally:
+        screen.deleteLater()

@@ -52,23 +52,28 @@ class EmployeeService:
 
     def list_employees(self, keyword: str = "", status: str = "all", role: str | None = None,
                        page: int = 1, page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_employees(keyword.strip(), status, self._role(role), page_size, offset)
 
     def count_employees(self, keyword: str = "", status: str = "all", role: str | None = None) -> dict:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_employees(keyword.strip(), status, self._role(role))
         return {k: int(row[k]) for k in ("total", "active", "inactive", "sales_reps")}
 
     def lookup_employees(self) -> list[dict[str, Any]]:
         """نافذة البحث F1: كل الموظفين (لحد ``LOOKUP_LIMIT``)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_employees("", "all", None, LOOKUP_LIMIT, 0)
 
     def get_employee(self, employee_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_employee(int(employee_id))
 
     def department_choices(self) -> list[str]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.department_choices()
 
     def new_defaults(self) -> dict[str, Any]:

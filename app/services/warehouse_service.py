@@ -50,17 +50,20 @@ class WarehouseService:
     # ---- قراية -------------------------------------------------------------
     def list_warehouses(self, keyword: str = "", status: str = "all", page: int = 1,
                         page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_warehouses(keyword.strip(), status, page_size, offset)
 
     def count_warehouses(self, keyword: str = "", status: str = "all") -> dict:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_warehouses(keyword.strip(), status)
         return {k: int(row[k]) for k in ("total", "active", "inactive")}
 
     def stats(self) -> dict[str, Any]:
         """كروت الأرقام: المخازن النشطة · منها وهمي · العادية من غير أمين · الافتراضي."""
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.stats()
         return {"active": int(row["active"]), "virtual": int(row["virtual"]), "no_keeper": int(row["no_keeper"]),
                 "default_code": row["default_code"], "default_name": row["default_name"],
@@ -74,9 +77,11 @@ class WarehouseService:
 
     def lookup_warehouses(self) -> list[dict[str, Any]]:
         """نافذة البحث F1: كل المخازن (لحد ``LOOKUP_LIMIT``)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_warehouses("", "all", LOOKUP_LIMIT, 0)
 
     def get_warehouse(self, warehouse_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_warehouse(int(warehouse_id))
 
     def keepers(self) -> list[dict[str, Any]]:

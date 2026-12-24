@@ -115,11 +115,13 @@ class PartnerTransactionService:
 
     # ---- الاختيارات والملخصات ------------------------------------------------------------
     def choices(self) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         return {"partners": self.repository.partner_choices(), "treasuries": self.cash.treasury_choices(),
                 "banks": self.cash.bank_account_choices()}
 
     def partner_summary(self, partner_id: Any, on: dt.date | None = None) -> dict[str, Any] | None:
         """كارت الشريك: رأس المال المدفوع من المكتتب · رصيد الجاري · إيداعات ومسحوبات السنة."""
+        PermissionService.require(f"{PERM}.view")
         partner_id = _id(partner_id)
         if partner_id is None:
             return None
@@ -130,12 +132,17 @@ class PartnerTransactionService:
         return {**partner, **balances, "year": self.repository.partner_year_totals(partner_id, on or dt.date.today())}
 
     def available_profit(self, on: dt.date, ex: Executor | None = None) -> dict[str, Decimal]:
+        PermissionService.require(f"{PERM}.view")
+        return self._available_profit(on, ex)
+
+    def _available_profit(self, on: dt.date, ex: Executor | None = None) -> dict[str, Decimal]:
         row = self.repository.available_profit(on, ex=ex)
         return {**row, "available": row["retained"] + row["income"]}
 
     def distribution_preview(self, dist_kind: str, amount: Any, on: dt.date) -> dict[str, Any]:
         """الربح المتاح + نصيب كل شريك (أو رسالة الغلط — النسب مش 100%)."""
-        out: dict[str, Any] = {**self.available_profit(on), "shares": [], "error": None}
+        PermissionService.require(f"{PERM}.view")
+        out: dict[str, Any] = {**self._available_profit(on), "shares": [], "error": None}
         try:
             value = parse_money(amount, "المبلغ") if str(amount or "").strip() else ZERO
             out["shares"] = split_shares(value, self.repository.share_partners(self.db), dist_kind)
@@ -153,6 +160,7 @@ class PartnerTransactionService:
     def list_docs(self, kind: str, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                   keyword: str = "", partner_id: int | None = None, page: int = 1,
                   page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_docs(self._kind(kind), date_from, date_to, status, keyword.strip(),
@@ -160,18 +168,21 @@ class PartnerTransactionService:
 
     def count_docs(self, kind: str, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                    keyword: str = "", partner_id: int | None = None) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_docs(self._kind(kind), date_from, date_to, status, keyword.strip(), _id(partner_id))
         return {"total": int(row["total"]), "drafts": int(row["drafts"]), "posted": int(row["posted"]),
                 "posted_amount": Decimal(row["posted_amount"])}
 
     def get_txn(self, txn_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_txn(int(txn_id))
         if row is not None:
             row["label"] = doc_label(row)
         return row
 
     def get_distribution(self, dist_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_dist(int(dist_id))
         if row is not None:
             row["label"] = doc_label(row)
@@ -179,6 +190,7 @@ class PartnerTransactionService:
         return row
 
     def entry_for(self, kind: str, doc_id: int, ex: Executor | None = None) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         if kind == "distribution":
             return self.posting.entry_for("profit_dist", int(doc_id))
         row = self.repository.get_txn(int(doc_id), ex=ex)
@@ -243,10 +255,12 @@ class PartnerTransactionService:
 
     def preview_txn(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         """سطور القيد اللي هيتعمل — أي نقص ← ``BusinessError`` بالعربي."""
+        PermissionService.require(f"{PERM}.view")
         v = self._clean_txn(data)
         return self._names(self.posting.build(KINDS[v["txn_kind"]][1], self._txn_lines(v)))
 
     def source_balance(self, kind: str, source_id: Any) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         source_id = _id(source_id)
         if source_id is None or kind not in ("treasury", "bank"):
             return None
@@ -260,6 +274,7 @@ class PartnerTransactionService:
 
     def txn_warnings(self, data: dict[str, Any]) -> list[str]:
         """تحذيرات بس (الترحيل مسموح): السحب أكبر من الجاري · الخزنة مش مكفية · المدفوع أكبر من المكتتب."""
+        PermissionService.require(f"{PERM}.view")
         v = self._clean_txn(data)
         out: list[str] = []
         amount = Decimal(v["amount"])
@@ -404,6 +419,7 @@ class PartnerTransactionService:
         return out
 
     def preview_distribution(self, data: dict[str, Any]) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         v = self._clean_dist(data)
         shares = split_shares(v["amount"], self.repository.share_partners(self.db), v["dist_kind"])
         return self._names(self.posting.build("profit_dist", self._dist_lines(v, shares)))
@@ -419,7 +435,7 @@ class PartnerTransactionService:
     def _check_available(self, tx: Executor, v: dict[str, Any]) -> None:
         if v["dist_kind"] != "profit":
             return
-        avail = self.available_profit(v["dist_date"], ex=tx)
+        avail = self._available_profit(v["dist_date"], ex=tx)
         if Decimal(v["amount"]) > avail["available"]:
             raise BusinessError(f"المبلغ ({fmt(v['amount'])}) أكبر من الربح المتاح للتوزيع لحد "
                                 f"{v['dist_date']:%d/%m/%Y} ({fmt(avail['available'])}) — "

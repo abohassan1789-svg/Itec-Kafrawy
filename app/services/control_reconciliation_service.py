@@ -172,11 +172,12 @@ class ControlReconciliationService:
 
     @classmethod
     def require_access(cls, *, stock=False, export=False):
-        PermissionService.require(cls.PERM + ".view")
+        codes = [cls.PERM + ".view"]
         if stock:
-            PermissionService.require(cls.SHOW_COST)
+            codes.append(cls.SHOW_COST)
         if export:
-            PermissionService.require(cls.PERM + ".export")
+            codes.append(cls.PERM + ".export")
+        PermissionService.require(*codes)
 
     @classmethod
     def groups(cls):

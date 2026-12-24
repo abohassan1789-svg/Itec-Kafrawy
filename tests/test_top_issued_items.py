@@ -204,3 +204,19 @@ def test_rtl_percent_and_saved_columns(env, qapp):
         assert cell.textAlignment() & Qt.AlignAbsolute.value
     finally:
         b.deleteLater()
+
+
+def test_sec01_ranked_detail(env, qapp, remote_reader):
+    from app.ui.screens.top_issued_items_screen import TopIssuedItemsScreen
+
+    ranked_sample(env)
+    svc = service(env)
+    revoke = remote_reader(svc.PERM + ".view")
+    screen = TopIssuedItemsScreen(svc, today=D3)
+    try:
+        assert screen.table.rows
+        revoke(svc.PERM + ".view")
+        screen._details(0, 1)
+        assert screen.result is None and not screen.table.rows
+    finally:
+        screen.deleteLater()

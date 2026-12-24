@@ -32,7 +32,7 @@ from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.errors import BusinessError, ConcurrentEditError
-from app.services.permission_service import PermissionService
+from app.services.permission_service import PermissionService, guarded_output
 from app.services.posting_service import PostingLine, PostingService
 from app.services.stock_ledger_service import KINDS, StockLedgerService, StockLine, fmt_qty
 
@@ -189,6 +189,7 @@ class StockCountService:
     # ---- قراية -------------------------------------------------------------
     def list_counts(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                     keyword: str = "", page: int = 1, page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         rows = self.repository.list_counts(date_from, date_to, status, keyword.strip(), limit=page_size,
@@ -200,23 +201,27 @@ class StockCountService:
 
     def count_counts(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                      keyword: str = "") -> dict[str, int]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_counts(date_from, date_to, status, keyword.strip())
         return {k: int(row[k]) for k in ("total", "drafts", "posted")}
 
     def get_count(self, count_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_count(int(count_id))
         if row is not None:
             row["label"] = count_label(row)
         return row
 
     def choices(self) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         return {"warehouses": self.repository.warehouse_choices(), "items": self.repository.item_choices()}
 
     def sheet(self, warehouse_id: int | None, count_date: dt.date, count_id: int | None = None,
               count_type: str = "periodic") -> list[dict[str, Any]]:
         """صفوف جدول العدّ: كل (صنف + نوع) ليه رصيد دفتري في المخزن آخر يوم الجرد + السطور المحفوظة (التسوية
         المباشرة: المحفوظ بس) · الجرد المرحّل: سطوره بالدفتري والفرق والقيمة اللي اترحّلت."""
+        PermissionService.require(f"{PERM}.view")
         rec = self.repository.get_count(int(count_id)) if count_id else None
         saved = self.repository.lines(int(count_id)) if count_id else []
         show = self.can_show_book()
@@ -273,7 +278,18 @@ class StockCountService:
 
     def item_state(self, item_id: int, stock_kind: str, warehouse_id: int, count_date: dt.date) -> dict[str, Any]:
         """صف جديد في جدول العدّ (صنف مش في الدفتر / سطر تسوية مباشرة): بيانات الصنف + الدفتري والمتوسط."""
-        item = self.repository.items([int(item_id)]).get(int(item_id))
+        return self.item_states([(item_id, stock_kind)], warehouse_id, count_date)[0]
+
+    def item_states(self, keys: list[tuple[int, str]], warehouse_id: int, count_date: dt.date) -> list[dict]:
+        PermissionService.require(f"{PERM}.view")
+        ids = [int(i) for i, _ in keys]
+        items = self.repository.items(ids)
+        books = self.repository.book_balances(int(warehouse_id), count_date)
+        averages = self.repository.average_costs(ids, count_date)
+        return [self._item_state(int(i), kind, items, books, averages) for i, kind in keys]
+
+    def _item_state(self, item_id, stock_kind, items, books, averages):
+        item = items.get(item_id)
         if item is None:
             raise BusinessError("الصنف مش موجود (ممكن يكون اتمسح).")
         if item["is_service"]:
@@ -281,8 +297,8 @@ class StockCountService:
         if stock_kind not in KINDS:
             raise BusinessError("نوع المخزون لازم «فاتورة» أو «بيان».")
         key = (int(item_id), stock_kind)
-        book = self.repository.book_balances(int(warehouse_id), count_date).get(key, ZERO)
-        avg = self.repository.average_costs([int(item_id)], count_date).get(key, ZERO)
+        book = books.get(key, ZERO)
+        avg = averages.get(key, ZERO)
         base = {"item_id": int(item_id), "stock_kind": stock_kind, "item_code": item["code"],
                 "item_name": item["name"], "item_active": item["is_active"], "unit_name": item["unit_name"],
                 "category_name": item["category_name"]}
@@ -369,6 +385,7 @@ class StockCountService:
         ``entry`` = سطور القيد اللي هيتعمل (أو ``None``) · ``ready`` = مفيش ✖. للجرد المرحّل (``count_id``):
         الإجماليات والقيد اللي اترحّلوا.
         """
+        PermissionService.require(f"{PERM}.view")
         checks: list[tuple[str, str]] = []
         totals = {"rows": 0, "counted": 0, "uncounted": 0, "match": 0, "short_n": 0, "short_value": ZERO,
                   "over_n": 0, "over_value": ZERO, "net": ZERO}
@@ -827,13 +844,15 @@ class StockCountService:
 
     def entry_for(self, count_id: int) -> dict[str, Any] | None:
         """قيد الجرد المرحّل بسطوره."""
+        PermissionService.require(f"{PERM}.view")
         return self.posting.entry_for(DOC_TYPE, int(count_id))
 
     # ---- إكسل: نموذج العدّ + استيراد الفعلي ------------------------------------------------
     def export_sheet(self, path: str | Path, rows: list[dict[str, Any]], blind: bool = False) -> int:
         """ورقة العدّ: الكود · الاسم · النوع · الوحدة · (الدفتري) · الفعلي ← عدد السطور. ``blind`` (أو من غير صلاحية
         «إظهار الدفتري») = من غير عمود الدفتري. نفس الملف بيتملى ويتستورد تاني."""
-        PermissionService.require(f"{PERM}.export")
+        owner = SESSION.identity
+        PermissionService.require(f"{PERM}.view", f"{PERM}.export", owner=owner)
         from openpyxl import Workbook  # noqa: PLC0415
         from openpyxl.styles import Alignment, Font, PatternFill  # noqa: PLC0415
 
@@ -861,7 +880,12 @@ class StockCountService:
         info.append(["اكتب الكمية اللي اتعدّت في عمود «الفعلي» بالوحدة الأساسية · الفاضي = مااتعدّش · "
                      "النوع: فاتورة / بيان (الفاضي = فاتورة) · تقدر تزوّد صفوف بكود صنف مش في الورقة."])
         info.column_dimensions["A"].width = 110
-        wb.save(Path(path))
+        def authorize():
+            PermissionService.require(f"{PERM}.view", f"{PERM}.export", owner=owner,
+                                      scope=((f"{PERM}.show_book", True),) if with_book else ())
+
+        with guarded_output(path, authorize) as staged:
+            wb.save(staged)
         return len(rows)
 
     def read_sheet(self, path: str | Path) -> list[dict[str, Any]]:

@@ -902,6 +902,9 @@ class ExpensesScreen(BaseScreen):
 
     def _refresh_side(self) -> None:
         """الكروت (الإجمالي · رصيد الخزنة / البنك · مصروفات النوع في الشهر) + تنبيه الرصيد + التحميل + القيد."""
+        if not self.can_view_now():
+            self._clear_side()
+            return
         self._timer.stop()
         rec = self.current_record or {}
         editing = self.mode in EDITING
@@ -1108,6 +1111,8 @@ class ExpensesScreen(BaseScreen):
     # ---- الترحيل / إلغاء الترحيل --------------------------------------------------
     def _confirm_post(self, data: dict[str, Any]) -> bool:
         """قبل الترحيل: الرصيد مش مكفي (ممنوع من غير الصلاحية · بيها سؤال) + تحذير «ممكن يكون متكرر»."""
+        if not self.can_view_now():
+            return False
         try:
             state = self.service.funds_state(data)
             warnings = self.service.warnings(data, expense_id=self.current_id)
@@ -1204,14 +1209,16 @@ class ExpensesScreen(BaseScreen):
 
     def export_excel(self) -> None:
         """تصدير كل المصروفات (من غير فلتر) لإكسل."""
+        owner = self.export_owner()
         if not self.can("export"):
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self.TITLE}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             rows = self.service.list_expenses(None, None, page_size=None)
-            export_rows_to_excel(Path(path), self.TITLE, self.COLUMNS, rows, self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.COLUMNS, rows, self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
@@ -1427,10 +1434,16 @@ class ExpenseSearchDialog(QDialog):
                 self.keyword.text().strip())
 
     def _go(self, page: int) -> None:
-        counts = self.counts(*self._args())
-        self.pages = max(1, -(-counts["total"] // PAGE_SIZE))
-        self.page = min(max(1, page), self.pages)
-        rows = self.rows(*self._args())
+        try:
+            counts = self.counts(*self._args())
+            self.pages = max(1, -(-counts["total"] // PAGE_SIZE))
+            self.page = min(max(1, page), self.pages)
+            rows = self.rows(*self._args())
+        except Exception as exc:  # noqa: BLE001
+            self.table.set_rows([])
+            self.count.clear()
+            messages.show_error(self, "تعذّر البحث", exc)
+            return
         self.table.set_rows(rows)
         cols = [k for k, _t in self.COLUMNS]
         for r, row in enumerate(rows):
