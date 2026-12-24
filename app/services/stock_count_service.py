@@ -52,6 +52,7 @@ NEGATIVE_CHECK_LIMIT = 60            # أكتر من كده المعاينة م�
 DOC_TYPE = STOCK_DOC                 # القيد (acc.posting_doc_types) ودفتر المخزون (inv.stock_doc_types)
 ENTITY, ENTITY_LABEL = "inv.stock_counts", "جرد وتسوية مخزون"
 PERM = "inv.stock_counts"
+BLIND_ERROR = "توزيع الفرق على أسعار التكلفة محتاج حد معاه صلاحية «إظهار الدفتري»"
 COUNT_TYPES: dict[str, str] = {"periodic": "دوري", "annual": "سنوي", "partial": "جزئي", "direct": "تسوية مباشرة"}
 REASONS: dict[str, str] = {"damaged": "تالف", "broken": "كسر", "samples": "عينات", "count_diff": "فرق عد",
                            "expired": "منتهي الصلاحية"}
@@ -478,6 +479,7 @@ class StockCountService:
         known = self._known(entered, book)
         saved = {(int(l["item_id"]), l["stock_kind"]): l for l in self.repository.lines(int(count_id))} \
             if count_id else {}
+        show = self.can_show_book()
         errors, changed, big = [], 0, 0
         values: list[tuple[Decimal, Any]] = []
         for key in sorted(keys):
@@ -486,10 +488,13 @@ class StockCountService:
                 continue
             line = entered.get(key)
             old = saved.get(key)
+            split = line["costs"] if line else ()
+            if not show and line is not None and old is not None and old["counted_qty"] == line["counted_qty"]:
+                split = old["costs"]                            # الأعمى مابيشوفش التوزيع المحفوظ، والترحيل بيمشي بيه
             state = line_state(
                 direct=direct, book=book_of(book.get(key, [])), counted=line["counted_qty"] if line else None,
                 adjust=line["adjust_qty"] if line else None, layers=book.get(key, []), known=known.get(key[0], ()),
-                typed_cost=line["unit_cost"] if line else None, split=line["costs"] if line else (),
+                typed_cost=line["unit_cost"] if line else None, split=split,
                 seen=old["seen_book_qty"] if old is not None and line is not None
                 and old["counted_qty"] is not None and Decimal(old["counted_qty"]) == line["counted_qty"]
                 else None,                                      # اتعدّ تاني دلوقتي ← مفيش تنبيه قديم
@@ -511,7 +516,7 @@ class StockCountService:
                 totals["over_n"] += 1
                 totals["over_value"] += state["value"]
             if state["error"]:
-                errors.append(f"{state['label']}: {state['error']}")
+                errors.append(f"{state['label']}: {state['error'] if show else BLIND_ERROR}")
             if state["warning"].startswith("الدفتري"):
                 changed += 1
             elif state["warning"]:
@@ -788,7 +793,7 @@ class StockCountService:
                                typed_cost=line["unit_cost"], split=line["costs"], is_virtual=virtual)
             if state["error"]:
                 raise BusinessError(f"الصنف {line['item_code']} «{line['item_name']}» ({KINDS[line['stock_kind']]}): "
-                                    f"{state['error']}.")
+                                    f"{state['error'] if self.can_show_book() else BLIND_ERROR}.")
             self.repository.set_posted_values(int(line["id"]), state["after"] - state["diff"], state["diff"], tx)
             if virtual:
                 moves = [(None, state["diff"])] if state["diff"] else []
@@ -820,7 +825,7 @@ class StockCountService:
                                            entry_date=day, description=f"{note} — {v['warehouse_name']}",
                                            lines=posting)
         self._record(tx, "post", count_id, before, v,
-                     [(None, l) for l in self.repository.lines(count_id, ex=tx) if l["diff_qty"]])
+                     [(None, l) for l in self.repository.lines(count_id, ex=tx) if l["diff_qty"] or l["costs"]])
         return v
 
     # ---- حفظ مسودة / ترحيل / إلغاء ترحيل / مسح -------------------------------------

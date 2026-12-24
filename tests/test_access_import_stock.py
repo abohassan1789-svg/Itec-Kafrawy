@@ -76,3 +76,16 @@ def test_import_stock_adjustments(db):
     assert adj == Decimal("300.00")          # عجز 3×100 + 2×100 − زيادة 1×100 − زيادة البيان 4×25
     again = AccessStockImport(db).run(fake())
     assert again.counts == 0 and again.skipped_done == 4
+
+
+def test_adjustment_keeps_every_cost_as_it_is(db):
+    """التكلفة بـ 6 كسور زي سطور الشراء (4 كانت بتعمل سعر تاني)، والصنف اللي ليه سعرين بيتوزّع عليهم."""
+    AccessDocsImport(db).run({"purchase": [
+        {"id": 3, "inv_date": dt.datetime(2026, 1, 7), "party_id": 5, "op_type1": "أجل", "kind": "فاتورة",
+         "lines": [{"id": 3, "item_id": 10, "qty": 3, "unit_price": 33.333333}]}]})
+    AccessStockImport(db).run({"Gard2": [
+        {"id": 1, "item": 10, "qty": -1.0, "kind": "فاتورة", "cost": 33.333333},
+        {"id": 2, "item": 10, "qty": -2.0, "kind": "فاتورة", "cost": 100.0}]})
+    left = db.fetch_all("SELECT s.cost, s.qty FROM inv.stock_layers s JOIN inv.items i ON i.id = s.item_id "
+                        "WHERE i.access_id = 10 ORDER BY s.cost")
+    assert [(r["cost"], r["qty"]) for r in left] == [(Decimal("33.333333"), 2), (Decimal(100), 12)]

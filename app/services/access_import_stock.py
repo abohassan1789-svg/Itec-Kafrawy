@@ -27,6 +27,7 @@ from app.services.brand_service import clean_name
 
 GARD2_DATE = dt.date(2026, 3, 24)
 Q4 = Decimal("0.0001")
+Q6 = Decimal("0.000001")
 
 
 def read_access_stock(path: str) -> dict[str, list[dict[str, Any]]]:
@@ -117,7 +118,7 @@ class AccessStockImport:
             if item is None:
                 report.deleted_items.add(as_int(r.get("item")) or 0)
                 continue
-            cost = Decimal(str(r.get("cost") or 0)).quantize(Q4, rounding=ROUND_HALF_UP)
+            cost = Decimal(str(r.get("cost") or 0)).quantize(Q6, rounding=ROUND_HALF_UP)       # زي سطور الشراء
             if cost <= 0:
                 cost = Decimal(fallback.get(item, "0"))
             key = (item, KIND.get(clean_name(r.get("kind")), "invoice"))

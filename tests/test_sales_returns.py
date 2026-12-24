@@ -736,5 +736,16 @@ def test_screen_keeps_saved_kind_and_cost(env):
     line = s.get_return(rid)["lines"][0]
     assert s.get_return(rid)["customer_ref"] == "RMA-9"
     assert (line["stock_kind"], line["unit_cost"]) == ("statement", D_("100"))
+    screen.edit_record()
+    screen._on_row(0)
+    screen.add_qty.setText("2")                                      # تعديل الكمية من تحت مايضيّعهمش
+    screen.add_line()
+    assert (screen._lines[0]["qty"], screen._lines[0]["stock_kind"], screen._lines[0]["unit_cost"]) == (
+        2, "statement", D_("100"))
+    screen._on_row(0)
+    screen.item_edit.set_value(env["item2"])                         # صنف تاني ← تكلفته بتتختار من الأول
+    screen.add_line()
+    assert screen._lines[0]["item_id"] == env["item2"] and screen._lines[0].get("unit_cost") is None
+    screen.cancel()
     screen.close()
     screen.deleteLater()

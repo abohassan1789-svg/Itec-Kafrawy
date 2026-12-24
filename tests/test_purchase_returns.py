@@ -717,5 +717,11 @@ def test_screen_keeps_saved_cost(env):
     screen.save()
     rec = s.get_return(rid)
     assert rec["supplier_note_no"] == "CN-9" and rec["lines"][0]["unit_cost"] == D_("100")
+    screen.edit_record()
+    screen._on_row(0)
+    screen.add_qty.setText("2")                                      # تعديل الكمية من تحت مايضيّعهاش
+    screen.add_line()
+    assert (screen._lines[0]["qty"], screen._lines[0]["unit_cost"]) == (2, D_("100"))
+    screen.cancel()
     screen.close()
     screen.deleteLater()

@@ -379,6 +379,9 @@ def test_count_closes_negative_cost_balance(env):
     assert review["ready"] and review["totals"]["match"] == 1 and review["totals"]["net"] == Decimal("-45.00")
     cid = s.save_draft(None, chosen, post=True)
     assert layers(env) == [(115, 7)] and entry(env, cid)["total_debit"] == Decimal("645.00")
+    log = env["db"].fetch_value("SELECT details::text FROM sec.audit_log WHERE entity = 'inv.stock_counts' "
+                                "AND action = 'post' ORDER BY id DESC LIMIT 1")
+    assert "115" in log and "is_auto" in log                         # السطر المطابق اللي عمل حركات متسجّل
     # صنف رصيده صفر وأسعاره بتعادل بعض لسه بيظهر في الورقة عشان يتقفل
     buy(env, 2, 2, "30", it=env["item2"])
     sell(env, 10, 2, it=env["item2"], d=D1, cost="25", allow=True)
@@ -686,6 +689,27 @@ def test_blind_user_gets_no_book(env, monkeypatch):
     assert s.list_counts(D1, D3)[0]["net_value"] is None
     s.save_draft(cid, data(env, [line(env["item"], "96", row_version=row["row_version"])]))   # العدّ بيتحفظ عادي
     assert saved(env, cid)[(env["item"], "invoice")]["counted_qty"] == 96
+
+
+def test_blind_user_posts_a_saved_split_without_seeing_it(env, monkeypatch):
+    """اللي معاه «إظهار الدفتري» وزّع الفرق، والمستخدم الأعمى بيرحّل: المراجعة = الترحيل، ومن غير أي كمية أو سعر."""
+    s = env["service"]
+    buy(env, 1, 6, "100")
+    buy(env, 2, 4, "115")
+    cid = s.save_draft(None, data(env, [line(env["item"], "7", costs=costs(("100", "-1"), ("115", "-2")))]))
+    bare = s.save_draft(None, data(env, [line(env["item"], "7")]))
+    deny(monkeypatch, "show_book")
+    seen = data(env, [line(env["item"], "7", costs=[])])             # الشاشة بتاعته مافيهاش التوزيع
+    assert s.review(seen, cid)["ready"]
+    review = s.review(seen, bare)
+    problem = next(c[1] for c in review["checks"] if c[0] == "no")
+    assert "إظهار الدفتري" in problem and "أسعار تكلفة" not in problem
+    sell(env, 9, 1, d=D2, cost="100")                                # الفرق اتغيّر بعد التوزيع
+    review = s.review(seen, cid)
+    assert not review["ready"] and "3" not in next(c[1] for c in review["checks"] if c[0] == "no")
+    with pytest.raises(BusinessError, match="إظهار الدفتري") as refused:
+        s.post(cid)
+    assert "-3" not in str(refused.value) and "-2" not in str(refused.value)
 
 
 # ---- الإكسل ---------------------------------------------------------------------

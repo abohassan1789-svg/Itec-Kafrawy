@@ -902,6 +902,9 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
             messages.warn(self, "إضافة صنف", str(exc))
             return
         if 0 <= self._sel < len(self._lines):
+            old = self._lines[self._sel]            # لحد خانة سعر التكلفة (المرحلة 8): نفس الصنف الحر بيفضل بقيمه
+            if not line["source_line_id"] and (old.get("source_line_id"), old["item_id"]) == (None, line["item_id"]):
+                line.update({k: old.get(k) for k in ("stock_kind", "unit_cost")})
             self._lines[self._sel] = line
         else:
             same = next((ln for ln in self._lines if all(ln.get(k) == line.get(k) for k in (
