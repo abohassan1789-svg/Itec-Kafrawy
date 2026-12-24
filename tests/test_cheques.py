@@ -534,9 +534,11 @@ def test_0039_fixes_old_lines(temp_db, tmp_path):
     temp_db.execute("INSERT INTO core.fiscal_years (year_code, start_date, end_date) VALUES "
                     "('2026', '2026-01-01', '2026-12-31')")
     AuthService(temp_db).seed_admin()
-    PermissionsSyncService(temp_db).sync()
+    # The historical fixture is intentionally on 0038. Current clients must not
+    # sync permissions there. Exercise the migration with the original SQL below.
     SESSION.clear()
-    assert AuthService(temp_db).login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+    with pytest.raises(migrator.MigrationError):
+        PermissionsSyncService(temp_db).sync()
     try:
         acc = {r["code"]: r["id"] for r in temp_db.fetch_all("SELECT id, code FROM acc.accounts")}
         cust = customer(temp_db)

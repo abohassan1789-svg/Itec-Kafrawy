@@ -6,7 +6,7 @@ import datetime as dt
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QBoxLayout, QComboBox, QFrame, QGroupBox, QHBoxLayout, QHeaderView,
-    QLabel, QPushButton, QVBoxLayout, QWidget,
+    QLabel, QPushButton, QVBoxLayout,
 )
 
 from app.printing.statement_job import StatementRequest

@@ -213,8 +213,10 @@ def test_permissions(make, moved):
     try:
         SESSION.start({"id": 1, "username": "x", "is_admin": False}, {"rep.engineer_commissions_report.view"})
         s.run()
+        assert s.result is None and s.table.rowCount() == 0  # previous login's screen
+        s = make()
         assert s.table.rowCount() == 3 and not s.export_button.isEnabled()
-        SESSION.start({"id": 1, "username": "x", "is_admin": False}, set())
+        SESSION.reload_permissions(set())
         s.refresh_list()
         assert s.table.rowCount() == 0 and s.result is None
     finally:

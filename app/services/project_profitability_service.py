@@ -58,6 +58,11 @@ def _search(text):
     return text.casefold().translate(str.maketrans("أإآ", "ااا"))
 
 
+def _matches_project(project, query):
+    fields = ("code", "name", "customer", "customer_code")
+    return query in _search(" ".join(project[key] or "" for key in fields))
+
+
 class ProjectProfitabilityService:
     PERM = "rep.project_profitability"
 
@@ -67,9 +72,8 @@ class ProjectProfitabilityService:
 
     @classmethod
     def require_access(cls, *, export=False):
-        PermissionService.require(cls.PERM + ".view")
-        if export:
-            PermissionService.require(cls.PERM + ".export")
+        codes = (cls.PERM + ".view", cls.PERM + ".export") if export else (cls.PERM + ".view",)
+        PermissionService.require(*codes)
 
     def customers(self, customer_id=None):
         """عملاء أوامر التوريد: كلهم (وقت البحث بس) أو واحد."""
@@ -100,10 +104,11 @@ class ProjectProfitabilityService:
             raise BusinessError("راجع اختيارات الحالة والنتيجة والترتيب.")
         engineer_name = self._engineer_name(engineer)
         query = _search(keyword.strip())
+        args = (date_from, date_to, status, customer_id, engineer)
+        journal = (self.repository.searched_lines(*args, lambda project: _matches_project(project, query))
+                   if query else self.repository.lines(*args))
         groups = {}
-        for line in self.repository.lines(date_from, date_to, status, customer_id, engineer):
-            if query and query not in _search(" ".join(line[k] or "" for k in ("code", "name", "customer", "customer_code"))):
-                continue
+        for line in journal:
             key = bucket(line)
             line.update(bucket=key, category=BUCKETS[key])
             groups.setdefault(line["project_id"], []).append(line)

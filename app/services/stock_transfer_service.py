@@ -370,8 +370,7 @@ class StockTransferService:
                  "debit": ln["debit"], "credit": ln["credit"]} for ln in built]
 
     def posting_accounts(self, ids: list[int]) -> dict[int, dict]:
-        rows = self.db.fetch_all("SELECT id, code, name_ar FROM acc.accounts WHERE id = ANY(%s)",
-                                 [sorted(set(ids))])
+        rows = self.repository.posting_accounts(sorted(set(ids)))
         return {int(r["id"]): r for r in rows}
 
     def _posted_values(self, transfer_id: int) -> dict[int, tuple[Decimal | None, Decimal]] | None:

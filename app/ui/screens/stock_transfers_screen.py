@@ -41,7 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.services.errors import BusinessError, ConcurrentEditError
+from app.services.errors import ConcurrentEditError
 from app.services.stock_ledger_service import KINDS, fmt_qty
 from app.services.stock_transfer_service import PAGE_SIZE, ROUTE_TYPES, StockTransferService, transfer_label
 from app.ui.common import messages

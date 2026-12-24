@@ -55,8 +55,8 @@ _WHERE = """v.voucher_date BETWEEN %(f)s AND %(t)s AND v.status = ANY(%(st)s)
 _VOUCHERS = f"{_SELECT} WHERE {_WHERE}"
 
 # الدفعة المقدمة من غير باقي تفاصيل السند (الفلتر والإجماليات مش محتاجين أسماء ولا أرقام فواتير).
-_ADVANCE = (f"round((v.amount - coalesce((SELECT sum(a.amount) FROM cash.voucher_allocations a "
-            f"WHERE a.supplier_payment_id = v.id), 0)) * v.fx_rate, 2)")
+_ADVANCE = ("round((v.amount - coalesce((SELECT sum(a.amount) FROM cash.voucher_allocations a "
+            "WHERE a.supplier_payment_id = v.id), 0)) * v.fx_rate, 2)")
 
 _FILTERED = f"""
     SELECT x.*, x.amount_bs - x.alloc_base - x.advance AS fx_diff

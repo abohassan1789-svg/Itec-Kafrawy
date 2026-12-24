@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any
 
 from app.database.db import Database, Executor, get_db
 

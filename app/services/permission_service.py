@@ -273,7 +273,6 @@ class PermissionService:
                 raise BusinessError("المستخدم ده مدير/صلاحية كاملة — كل حاجة مسموحة له ومفيش تخصيص.")
             perms = {int(p["id"]): p for p in self.repository.list_permissions(False, ex=tx)}
             before = self.repository.get_user_permission_map(user_id, ex=tx)
-            before_pw = self.repository.get_user_password_ids(user_id, ex=tx)
             for pid, state in states.items():
                 if int(pid) in perms:
                     self.repository.set_user_permission(user_id, int(pid), mapping[state], ex=tx)

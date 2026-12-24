@@ -23,7 +23,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable
 
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor, QFont
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -44,7 +44,7 @@ from app.services.trial_balance_service import TYPES, TrialBalanceService
 from app.ui.common import messages
 from app.ui.common.base_screen import BaseScreen, export_rows_to_excel
 from app.ui.common.date_edit import DateEdit
-from app.ui.common.theme import FIRST_COLUMN, GREEN, TEXT_MUTED
+from app.ui.common.theme import FIRST_COLUMN, GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, PERIOD_CHIPS, _main_window_opener, _pydate, _qdate
 
 ALL_TAB = "all"

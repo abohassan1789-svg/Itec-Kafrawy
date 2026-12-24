@@ -80,7 +80,6 @@ def linked_account(account, lines):
 
 def linked_totals(account, totals, examples):
     """نفس نتيجة ``linked_account`` من مجاميع القاعدة (سطر لكل طرف) من غير سحب السطور."""
-    kind = account["kind"]
     by_holder = defaultdict(lambda: ZERO)
     missing = 0
     ledger = unlinked = ZERO
