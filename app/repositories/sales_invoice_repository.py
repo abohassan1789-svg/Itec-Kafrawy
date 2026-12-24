@@ -17,6 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.project_picker_repository import order_picks
 from app.repositories.item_locks import lock_items, lock_saved_items
 from app.repositories.versioning import version_clause
 
@@ -134,10 +135,8 @@ class SalesInvoiceRepository:
             "ba.currency_code = (SELECT code FROM core.currencies WHERE is_base) AS is_base_currency "
             "FROM cash.bank_accounts ba JOIN cash.banks b ON b.id = ba.bank_id ORDER BY b.seq, ba.seq")
 
-    def project_choices(self, ex: Executor | None = None) -> list[dict]:
-        return self._x(ex).fetch_all(
-            "SELECT id, code, name, status, customer_id, amount, currency_code, cost_center_id FROM acc.projects "
-            "ORDER BY order_date DESC NULLS LAST, id DESC")
+    def order_picks(self, project_id: int | None = None, customer_id: int | None = None) -> list[dict]:
+        return order_picks(self.db, project_id, customer_id)
 
     def employee_choices(self, ex: Executor | None = None) -> list[dict]:
         return self._x(ex).fetch_all("SELECT id, code, name_ar, is_active FROM party.employees ORDER BY seq")

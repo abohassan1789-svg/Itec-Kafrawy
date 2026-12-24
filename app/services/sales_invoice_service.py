@@ -160,12 +160,16 @@ class SalesInvoiceService:
         return {"warehouses": self.repository.warehouse_choices(),
                 "items": items, "units": units, "tax_codes": self.repository.tax_codes(),
                 "currencies": self.repository.currencies(), "treasuries": self.repository.treasury_choices(),
-                "banks": self.repository.bank_account_choices(), "projects": self.repository.project_choices(),
+                "banks": self.repository.bank_account_choices(),
                 "employees": self.repository.employee_choices(), "base_currency": self.repository.base_currency()}
 
     def customers(self, customer_id: int | None = None) -> list[dict[str, Any]]:
         """خانة العميل: كل العملاء (وقت البحث بس) أو عميل واحد."""
         return self.repository.customer_choices(customer_id=customer_id)
+
+    def orders(self, project_id: int | None = None, customer_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة أمر التوريد: أوامر العميل الجارية (وقت البحث) أو أمر واحد."""
+        return self.repository.order_picks(project_id, customer_id)
 
     def rate_on(self, currency_code: str, day: dt.date) -> Decimal | None:
         return self.repository.rate_on(str(currency_code), day)

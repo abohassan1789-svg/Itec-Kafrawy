@@ -72,7 +72,7 @@ from app.ui.common.data_table import DataTable
 from app.ui.common.date_edit import DateEdit
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.common.party_edit import PartyEdit
+from app.ui.common.party_edit import PartyEdit, order_edit, order_settled
 
 GREEN, GREEN_DARK = "#137A38", "#0F6B30"      # أخضر البرنامج (اقتراح سؤال الألوان — مش #00843D)
 FONT = "'Segoe UI', 'Tahoma', 'Arial'"
@@ -230,7 +230,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
             self._choices = self.service.choices()
         except Exception as exc:  # noqa: BLE001
             self._choices = {"warehouses": [], "items": [], "units": {}, "tax_codes": [],
-                             "currencies": [], "treasuries": [], "banks": [], "projects": [], "base_currency": "EGP"}
+                             "currencies": [], "treasuries": [], "banks": [], "base_currency": "EGP"}
             messages.show_error(self, "تعذّر تحميل البيانات", exc)
         self._items = {int(i["id"]): i for i in self._choices["items"]}
         self._by_code = {str(i["code"]).upper(): int(i["id"]) for i in self._choices["items"]}
@@ -438,14 +438,15 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.wh_combo = QComboBox()
         self.wh_combo.setToolTip("المخزن اللي الأصناف بتنزل فيه (وكل سطر يتغيّر) — الوهمي مالوش مشتريات")
         self.wh_combo.currentIndexChanged.connect(self._on_header_wh)
-        self.project_combo = QComboBox()
-        self.project_combo.currentIndexChanged.connect(self._changed)
+        self.project_edit = order_edit(self.service.orders)
+        self.project_edit.value_changed.connect(self._changed)
+        self.project_button = self._lookup_button(self.project_edit.open_search)
         page1 = self._grid([self._field("رقم الفاتورة", self.number_edit), self._field("التاريخ", self.date_edit),
                             self._field("اسم المورد", self.supplier_edit, self.supplier_button),
                             self._field("الرقم الضريبي للمورد", self.tax_no_edit),
                             self._field("رقم فاتورة المورد", self.sinv_edit), self._field("النوع", self.kind_combo),
                             self._field("المخزن الافتراضي", self.wh_combo),
-                            self._field("أمر التوريد", self.project_combo)])
+                            self._field("أمر التوريد", self.project_edit, self.project_button)])
         # --- الدفع والعملة
         self.pay_combo = QComboBox()
         self.pay_combo.addItem("آجل", "credit")
@@ -685,13 +686,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
             if w["is_active"] and not w["is_virtual"]:
                 self.wh_combo.addItem(f"{w['code']} — {w['name_ar']}", int(w["id"]))
         self.wh_combo.blockSignals(False)
-        self.project_combo.blockSignals(True)
-        self.project_combo.clear()
-        self.project_combo.addItem("— من غير —", None)
-        for p in self._choices["projects"]:
-            if p["status"] == "open":
-                self.project_combo.addItem(f"{p['code']} · {p['name']}", int(p["id"]))
-        self.project_combo.blockSignals(False)
+        self.project_edit.set_party(None)
         self.source_combo.blockSignals(True)
         self.source_combo.clear()
         for t in self._choices["treasuries"]:
@@ -1116,7 +1111,8 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
     # ---- الأوضاع -----------------------------------------------------------
     def editable_widgets(self) -> list[QWidget]:
         return [self.date_edit, self.supplier_edit, self.supplier_button, self.sinv_edit, self.kind_combo,
-                self.wh_combo, self.project_combo, self.pay_combo, self.due_edit, self.source_combo,
+                self.wh_combo, self.project_edit, self.project_button, self.pay_combo, self.due_edit,
+                self.source_combo,
                 self.currency_combo, self.incl_combo, self.einv_edit, self.note_edit, self.item_edit,
                 self.item_button, self.code_edit, self.add_wh, self.add_unit, self.add_qty, self.add_price,
                 self.add_disc, self.add_tax, self.add_cur, self.add_rate]
@@ -1184,8 +1180,15 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         bad = [c[1] for c in review.get("checks") or [] if c[0] == "no"]
         return "\n".join(f"✖ {b}" for b in bad)
 
+    def save(self) -> None:
+        if self.mode in EDITING and not order_settled(self, self.project_edit):
+            return
+        super().save()
+
     def post_invoice(self) -> None:
         if not self.post_button.isEnabled():
+            return
+        if self.mode in EDITING and not order_settled(self, self.project_edit):
             return
         self._refresh_review()
         problems = self._problems()
@@ -1294,7 +1297,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.sinv_edit.setText(rec.get("supplier_invoice_no") or "")
         self._set_combo(self.kind_combo, rec.get("stock_kind") or "invoice")
         self._set_combo(self.wh_combo, rec.get("warehouse_id"), rec.get("warehouse_name"))
-        self._set_combo(self.project_combo, rec.get("project_id"), rec.get("project_code"))
+        self.project_edit.set_party(rec.get("project_id"))
         self._set_combo(self.pay_combo, rec.get("pay_kind") or "credit")
         if rec.get("due_date"):
             self.due_edit.setDate(_qdate(rec["due_date"]))
@@ -1341,7 +1344,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
             default_wh = next((int(w["id"]) for w in self._choices["warehouses"]
                                if w["is_default"] and w["is_active"] and not w["is_virtual"]), None)
             self._set_combo(self.wh_combo, default_wh)
-            self.project_combo.setCurrentIndex(0)
+            self.project_edit.set_party(None)
             self.pay_combo.setCurrentIndex(0)
             self.due_edit.setDate(_qdate(today))
             if self.source_combo.count():
@@ -1371,7 +1374,7 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
                 "pay_kind": self.pay_combo.currentData(), "due_date": _pydate(self.due_edit.date()),
                 "source_kind": source[0], "treasury_id": source[1] if source[0] == "treasury" else None,
                 "bank_account_id": source[1] if source[0] == "bank" else None,
-                "warehouse_id": self.wh_combo.currentData(), "project_id": self.project_combo.currentData(),
+                "warehouse_id": self.wh_combo.currentData(), "project_id": self.project_edit.currentData(),
                 "currency_mode": mode, "currency_code": self._currency(),
                 "fx_rate": self.rate_edit.text() if mode == "single" else "1",
                 "discount_amount": self._discount if mode == "single" else 0,

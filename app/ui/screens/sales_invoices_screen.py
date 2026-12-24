@@ -66,7 +66,7 @@ from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_for
 from app.ui.common.data_table import DataTable
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.common.party_edit import PartyEdit
+from app.ui.common.party_edit import PartyEdit, order_edit, order_settled
 from app.ui.screens.purchase_invoices_screen import (
     MARK_COLORS,
     QSS as _PURCHASE_QSS,
@@ -147,7 +147,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
             self._choices = self.service.choices()
         except Exception as exc:  # noqa: BLE001
             self._choices = {"warehouses": [], "items": [], "units": {}, "tax_codes": [],
-                             "currencies": [], "treasuries": [], "banks": [], "projects": [], "employees": [],
+                             "currencies": [], "treasuries": [], "banks": [], "employees": [],
                              "base_currency": "EGP"}
             messages.show_error(self, "تعذّر تحميل البيانات", exc)
         self._items = {int(i["id"]): i for i in self._choices["items"]}
@@ -362,17 +362,17 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.wh_combo = QComboBox()
         self.wh_combo.setToolTip("المخزن اللي الأصناف بتطلع منه (وكل سطر يتغيّر) — الوهمي في «الصرف الوهمي»")
         self.wh_combo.currentIndexChanged.connect(self._on_header_wh)
-        self.project_combo = QComboBox()
-        self.project_combo.setToolTip("أوامر التوريد الجارية للعميل ده (اختياري) — الإيراد والتكلفة ببُعده")
-        self.project_combo.currentIndexChanged.connect(self._on_project)
+        self.project_edit = order_edit(
+            lambda pid: self.service.orders(pid, self.customer_edit.currentData()))
+        self.project_edit.value_changed.connect(self._on_project)
         self.wh_pick = self._lookup_button(lambda: self._pick(self.wh_combo, "المخازن"))
-        self.project_pick = self._lookup_button(lambda: self._pick(self.project_combo, "أوامر التوريد"))
+        self.project_button = self._lookup_button(self.project_edit.open_search)
         page1 = self._grid([self._field(self.NUMBER_LABEL, self.number_edit), self._field("التاريخ", self.date_edit),
                             self._field("اسم العميل", self.customer_edit, self.customer_button),
                             self._field("الرقم الضريبي للعميل", self.tax_no_edit),
                             self._field("رقم أمر العميل", self.ref_edit), self._field("النوع", self.kind_combo),
                             self._field("المخزن الافتراضي", self.wh_combo, self.wh_pick),
-                            self._field("أمر التوريد", self.project_combo, self.project_pick)])
+                            self._field("أمر التوريد", self.project_edit, self.project_button)])
         # --- الدفع والعملة
         self.pay_combo = QComboBox()
         self.pay_combo.addItem("آجل", "credit")
@@ -636,7 +636,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
             if w["is_active"] and self._wh_allowed(w):
                 self.wh_combo.addItem(f"{w['code']} — {w['name_ar']}", int(w["id"]))
         self.wh_combo.blockSignals(False)
-        self._fill_projects()
+        self.project_edit.set_party(None)
         self.employee_combo.blockSignals(True)
         self.employee_combo.clear()
         self.employee_combo.addItem("— من غير —", None)
@@ -661,18 +661,11 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.currency_combo.addItem("🌐 متعدد العملات (كل صنف بعملته)", MULTI)
         self.currency_combo.blockSignals(False)
 
-    def _fill_projects(self, keep: Any = None) -> None:
-        """أوامر التوريد الجارية اللي من غير عميل أو لنفس العميل."""
-        customer = self.customer_edit.currentData()
-        self.project_combo.blockSignals(True)
-        self.project_combo.clear()
-        self.project_combo.addItem("— من غير —", None)
-        for p in self._choices["projects"]:
-            if p["status"] == "open" and (not p["customer_id"] or not customer or p["customer_id"] == customer):
-                self.project_combo.addItem(f"{p['code']} · {p['name']}", int(p["id"]))
-        self.project_combo.blockSignals(False)
-        if keep is not None:
-            self._set_combo(self.project_combo, keep)
+    def _drop_other_order(self) -> None:
+        """أمر مقفول أو لعميل آخر لا يبقى مختاراً بعد تغيير العميل."""
+        order, customer = self.project_edit.row(), self.customer_edit.currentData()
+        if order and (order["status"] != "open" or (customer and order["customer_id"] not in (None, customer))):
+            self.project_edit.set_party(None)
 
     def _fill_add_choices(self) -> None:
         self.item_edit.set_items([(int(i["id"]), i["code"], f"{i['code']} — {i['name']}")
@@ -734,7 +727,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self._customer_tax = None
         if cust and cust.get("vat_tax_code_id") and Decimal(cust.get("vat_rate") or 0) == 0:
             self._customer_tax = int(cust["vat_tax_code_id"])
-        self._fill_projects(keep=self.project_combo.currentData())
+        self._drop_other_order()
         if self._editing() and cust:
             if self._mode() == "single":
                 self._set_combo(self.currency_combo, cust["currency_code"])
@@ -758,11 +751,9 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.credit_edit.setText(f"{money(bal)} / " + (money(limit) if limit else "من غير حد"))
 
     def _on_project(self, *_args: Any) -> None:
-        pid = self.project_combo.currentData()
-        project = next((p for p in self._choices["projects"] if p["id"] == pid), None)
-        if self._editing() and project and project["customer_id"] and not self.customer_edit.currentData():
-            self.customer_edit.set_value(int(project["customer_id"]))   # الأمر الأول ← العميل بيتملى لوحده
-            self._set_combo(self.project_combo, pid)
+        order = self.project_edit.row()
+        if self._editing() and order and order["customer_id"] and not self.customer_edit.currentData():
+            self.customer_edit.set_value(int(order["customer_id"]))     # الأمر الأول ← العميل بيتملى لوحده
         self._changed()
 
     def _on_date(self, *_args: Any) -> None:
@@ -1291,8 +1282,8 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
     # ---- الأوضاع -----------------------------------------------------------
     def editable_widgets(self) -> list[QWidget]:
         return [self.date_edit, self.customer_edit, self.customer_button, self.ref_edit, self.kind_combo,
-                self.wh_pick, self.project_pick, self.source_pick, self.currency_pick, self.employee_pick,
-                self.wh_combo, self.project_combo, self.pay_combo, self.due_edit, self.source_combo,
+                self.wh_pick, self.project_button, self.source_pick, self.currency_pick, self.employee_pick,
+                self.wh_combo, self.project_edit, self.pay_combo, self.due_edit, self.source_combo,
                 self.currency_combo, self.incl_combo, self.einv_edit, self.employee_combo, self.note_edit,
                 self.item_edit, self.item_button, self.code_edit, self.add_wh, self.add_unit, self.add_qty,
                 self.add_price, self.add_disc, self.add_tax, self.add_cur, self.add_rate]
@@ -1363,8 +1354,15 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         bad = [c[1] for c in review.get("checks") or [] if c[0] == "no"]
         return "\n".join(f"✖ {b}" for b in bad)
 
+    def save(self) -> None:
+        if self.mode in EDITING and not order_settled(self, self.project_edit):
+            return
+        super().save()
+
     def post_invoice(self) -> None:
         if not self.post_button.isEnabled():
+            return
+        if self.mode in EDITING and not order_settled(self, self.project_edit):
             return
         self._refresh_review()
         problems = self._problems()
@@ -1508,7 +1506,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.ref_edit.setText(rec.get("customer_ref") or "")
         self._set_combo(self.kind_combo, rec.get("stock_kind") or "invoice")
         self._set_combo(self.wh_combo, rec.get("warehouse_id"), rec.get("warehouse_name"))
-        self._set_combo(self.project_combo, rec.get("project_id"), rec.get("project_code"))
+        self.project_edit.set_party(rec.get("project_id"))
         self._set_combo(self.employee_combo, rec.get("employee_id"), rec.get("employee_name"))
         self._set_combo(self.pay_combo, rec.get("pay_kind") or "credit")
         if rec.get("due_date"):
@@ -1557,7 +1555,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
             default_wh = next((int(w["id"]) for w in self._choices["warehouses"]
                                if w["is_default"] and w["is_active"] and self._wh_allowed(w)), None)
             self._set_combo(self.wh_combo, default_wh)
-            self._fill_projects()
+            self.project_edit.set_party(None)
             self.employee_combo.setCurrentIndex(0)
             self.pay_combo.setCurrentIndex(0)
             self.due_edit.setDate(_qdate(today))
@@ -1588,7 +1586,7 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
                 "pay_kind": self.pay_combo.currentData(), "due_date": _pydate(self.due_edit.date()),
                 "source_kind": source[0], "treasury_id": source[1] if source[0] == "treasury" else None,
                 "bank_account_id": source[1] if source[0] == "bank" else None,
-                "warehouse_id": self.wh_combo.currentData(), "project_id": self.project_combo.currentData(),
+                "warehouse_id": self.wh_combo.currentData(), "project_id": self.project_edit.currentData(),
                 "employee_id": self.employee_combo.currentData(),
                 "currency_mode": mode, "currency_code": self._currency(),
                 "fx_rate": self.rate_edit.text() if mode == "single" else "1",

@@ -271,6 +271,25 @@ class PartyEdit(LookupEdit):
             self._icon.setVisible(self._fetch is not None)
 
 
+ORDER_COLUMNS = (("code", "رقم الأمر"), ("name", "المشروع"), ("customer_name", "العميل"))
+
+
+def order_edit(fetch: Fetch) -> PartyEdit:
+    """خانة أمر التوريد (اختيارية): ``fetch(None)`` وقت البحث · ``fetch(id)`` للأمر المختار وحده."""
+    return PartyEdit("رقم الأمر أو اسمه… ثم Enter (اختياري)", fetch, "أوامر التوريد", columns=ORDER_COLUMNS,
+                     to_row=lambda p: {**p, "customer_name": p.get("customer_name") or "—"},
+                     label=lambda p: f"{p['code']} · {p['name']}")
+
+
+def order_settled(screen: QWidget, edit: PartyEdit) -> bool:
+    """قبل الحفظ: نص مكتوب لم يُطابق أمراً لا يُحفظ المستند بدونه في صمت."""
+    edit.resolve()
+    if edit.currentData() is None and edit.text().strip():
+        messages.warn(screen, "أمر التوريد", "أمر التوريد المكتوب غير موجود. اختره بالبحث 🔍 أو امسح الخانة.")
+        return False
+    return True
+
+
 def account_party(edit: PartyEdit, account: dict | None, parties: Callable[..., list[dict]], no_party: str,
                   line: dict | None = None) -> bool:
     """خلية الطرف في سطر قيد حسب حسابه — ``True`` لو الحساب ليه طرف (الشاشة بتفتح الخلية).

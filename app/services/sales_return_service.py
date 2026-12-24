@@ -134,8 +134,12 @@ class SalesReturnService:
         return {"warehouses": inv.warehouse_choices(), "items": items,
                 "units": units, "tax_codes": inv.tax_codes(), "currencies": inv.currencies(),
                 "treasuries": inv.treasury_choices(), "banks": inv.bank_account_choices(),
-                "projects": inv.project_choices(), "base_currency": inv.base_currency(),
+                "base_currency": inv.base_currency(),
                 "reasons": self.repository.reasons()}
+
+    def orders(self, project_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة أمر التوريد: الأوامر الجارية (وقت البحث) أو أمر واحد."""
+        return self.invoices.order_picks(project_id)
 
     def customers(self, customer_id: int | None = None) -> list[dict[str, Any]]:
         """خانة العميل: كل العملاء (وقت البحث بس) أو عميل واحد."""

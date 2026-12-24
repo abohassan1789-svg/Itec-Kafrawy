@@ -217,8 +217,12 @@ class PurchaseInvoiceService:
         return {"warehouses": self.repository.warehouse_choices(),
                 "items": items, "units": units, "tax_codes": self.repository.tax_codes(),
                 "currencies": self.repository.currencies(), "treasuries": self.repository.treasury_choices(),
-                "banks": self.repository.bank_account_choices(), "projects": self.repository.project_choices(),
+                "banks": self.repository.bank_account_choices(),
                 "base_currency": self.repository.base_currency()}
+
+    def orders(self, project_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة أمر التوريد: الأوامر الجارية (وقت البحث) أو أمر واحد."""
+        return self.repository.order_picks(project_id)
 
     def suppliers(self, supplier_id: int | None = None) -> list[dict[str, Any]]:
         """خانة المورد: كل الموردين (وقت البحث بس) أو مورد واحد."""

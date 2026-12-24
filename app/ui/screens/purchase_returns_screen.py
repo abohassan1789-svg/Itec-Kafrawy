@@ -70,7 +70,7 @@ from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
 from app.ui.common.data_table import DataTable
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.common.party_edit import PartyEdit
+from app.ui.common.party_edit import PartyEdit, order_edit, order_settled
 from app.ui.screens.purchase_invoices_screen import (
     QSS as INVOICE_QSS,
 )
@@ -135,7 +135,7 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
             self._choices = self.service.choices()
         except Exception as exc:  # noqa: BLE001
             self._choices = {"warehouses": [], "items": [], "units": {}, "tax_codes": [],
-                             "currencies": [], "treasuries": [], "banks": [], "projects": [], "base_currency": "EGP",
+                             "currencies": [], "treasuries": [], "banks": [], "base_currency": "EGP",
                              "reasons": []}
             messages.show_error(self, "تعذّر تحميل البيانات", exc)
         self._items = {int(i["id"]): i for i in self._choices["items"]}
@@ -365,10 +365,12 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
         cur_lay.setSpacing(4)
         cur_lay.addWidget(self.currency_combo, 2)
         cur_lay.addWidget(self.rate_edit, 1)
-        self.project_combo = QComboBox()
-        self.project_combo.currentIndexChanged.connect(self._changed)
+        self.project_edit = order_edit(self.service.orders)
+        self.project_edit.value_changed.connect(self._changed)
+        self.project_button = self._small_button("🔍", self.project_edit.open_search)
         page2 = self._grid([self._field("نوع المرتجع", self.pay_combo), self.source_box,
-                            self._field("العملة وسعر الصرف", cur_row), self._field("أمر التوريد", self.project_combo)])
+                            self._field("العملة وسعر الصرف", cur_row),
+                            self._field("أمر التوريد", self.project_edit, self.project_button)])
         self.note_edit = QLineEdit()
         self.note_edit.textChanged.connect(self._changed)
         page3 = self._grid([self._field("ملاحظات", self.note_edit)])
@@ -560,19 +562,14 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
 
     # ---- الاختيارات ---------------------------------------------------------
     def _fill_header_choices(self) -> None:
+        self.project_edit.set_party(None)
         self.supplier_edit.set_party(None)
-        for combo, rows, first in (
-                (self.wh_combo, [(f"{w['code']} — {w['name_ar']}", int(w["id"])) for w in self._choices["warehouses"]
-                                 if w["is_active"] and not w["is_virtual"]], None),
-                (self.project_combo, [(f"{p['code']} · {p['name']}", int(p["id"])) for p in self._choices["projects"]
-                                      if p["status"] == "open"], "— من غير —")):
-            combo.blockSignals(True)
-            combo.clear()
-            if first:
-                combo.addItem(first, None)
-            for text, value in rows:
-                combo.addItem(text, value)
-            combo.blockSignals(False)
+        self.wh_combo.blockSignals(True)
+        self.wh_combo.clear()
+        for w in self._choices["warehouses"]:
+            if w["is_active"] and not w["is_virtual"]:
+                self.wh_combo.addItem(f"{w['code']} — {w['name_ar']}", int(w["id"]))
+        self.wh_combo.blockSignals(False)
         self._fill_reasons()
         self.source_combo.blockSignals(True)
         self.source_combo.clear()
@@ -1122,8 +1119,8 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
     def editable_widgets(self) -> list[QWidget]:
         return [self.date_edit, self.supplier_edit, self.supplier_button, self.note_no_edit, self.kind_combo,
                 self.wh_combo, self.reason_combo, self.pay_combo, self.source_combo, self.currency_combo,
-                self.project_combo, self.note_edit, self.inv_combo, self.src_combo, self.item_edit, self.item_button,
-                self.add_wh, self.add_unit, self.add_qty, self.add_price]
+                self.project_edit, self.project_button, self.note_edit, self.inv_combo, self.src_combo,
+                self.item_edit, self.item_button, self.add_wh, self.add_unit, self.add_qty, self.add_price]
 
     def _record_status(self) -> str | None:
         return (self.current_record or {}).get("status") if self.current_id is not None else None
@@ -1165,8 +1162,15 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
         review = self._review or {}
         return "\n".join(f"✖ {c[1]}" for c in review.get("checks") or [] if c[0] == "no")
 
+    def save(self) -> None:
+        if self.mode in EDITING and not order_settled(self, self.project_edit):
+            return
+        super().save()
+
     def post_return(self) -> None:
         if not self.post_button.isEnabled():
+            return
+        if self.mode in EDITING and not order_settled(self, self.project_edit):
             return
         self._refresh_review()
         problems = self._problems()
@@ -1293,7 +1297,7 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
                 self._set_combo(self.source_combo, source, record.get("treasury_name") or record.get("bank_name"))
             self._set_combo(self.currency_combo, record["currency_code"], record["currency_code"])
             self.rate_edit.setText(num(record.get("fx_rate")))
-            self._set_combo(self.project_combo, record.get("project_id"), record.get("project_code"))
+            self.project_edit.set_party(record.get("project_id"))
             self.note_edit.setText(record.get("description") or "")
             self._lines = [{"source_line_id": ln["source_line_id"], "item_id": int(ln["item_id"]),
                             "warehouse_id": ln["warehouse_id"], "unit_id": int(ln["unit_id"]),
@@ -1329,7 +1333,7 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
                 self.source_combo.setCurrentIndex(0)
             self._set_combo(self.currency_combo, self._base)
             self.rate_edit.setText("1")
-            self.project_combo.setCurrentIndex(0)
+            self.project_edit.set_party(None)
             self.note_edit.clear()
             self._lines = []
             self._fill_invoices()
@@ -1349,7 +1353,7 @@ class PurchaseReturnsScreen(InvoicePrintMixin, BaseScreen):
                 "stock_kind": self.kind_combo.currentData(), "pay_kind": self.pay_combo.currentData(),
                 "source_kind": source[0], "treasury_id": source[1] if source[0] == "treasury" else None,
                 "bank_account_id": source[1] if source[0] == "bank" else None,
-                "warehouse_id": self.wh_combo.currentData(), "project_id": self.project_combo.currentData(),
+                "warehouse_id": self.wh_combo.currentData(), "project_id": self.project_edit.currentData(),
                 "currency_code": self._currency(), "fx_rate": self.rate_edit.text(),
                 "description": self.note_edit.text(),
                 "lines": [{k: ln.get(k) for k in ("source_line_id", "item_id", "warehouse_id", "unit_id", "qty",
