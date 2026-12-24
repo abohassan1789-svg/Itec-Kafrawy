@@ -145,3 +145,23 @@ def test_stage2_default_grant_option(restricted):
         assert prepare_database(db).ok
     finally:
         owner.execute(sql.SQL(defaults + "REVOKE SELECT ON TABLES FROM {}").format(ident))
+
+
+def test_runtime_catalog_is_read_only_and_exact(restricted, monkeypatch):
+    from app.database import migrator
+    from app.services import permissions_sync_service as catalog
+    from app.services.connection_service import test_connection
+
+    db, owner, _ = restricted
+    profile = db.settings.profile()
+    before = owner.fetch_all("SELECT * FROM sec.permissions ORDER BY id")
+    assert prepare_database(db).ok and test_connection(profile).ok
+    with pytest.raises(migrator.MigrationError, match="الصيانة"):
+        catalog.PermissionsSyncService(db).sync()
+    rows = catalog.build_permission_rows()
+    rows[-1]["sort_order"] += 1
+    with monkeypatch.context() as m:
+        m.setattr(catalog, "build_permission_rows", lambda: rows)
+        assert not prepare_database(db).ok and not test_connection(profile).ok
+    assert prepare_database(db).ok
+    assert before == owner.fetch_all("SELECT * FROM sec.permissions ORDER BY id")

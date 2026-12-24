@@ -116,6 +116,7 @@ def test_seed_admin_once(sec_db):
     assert users[0]["password_hash"] != DEFAULT_ADMIN_PASSWORD
 
 
+@pytest.mark.empty_db
 def test_sync_adds_deactivates_and_keeps_grants(sec_db, monkeypatch):
     repo = SecurityRepository(sec_db)
     total = len(reg.build_permission_rows())
@@ -129,7 +130,20 @@ def test_sync_adds_deactivates_and_keeps_grants(sec_db, monkeypatch):
 
     rows = [r for r in reg.build_permission_rows() if r["target_code"] != "users"]
     monkeypatch.setattr("app.services.permissions_sync_service.build_permission_rows", lambda: rows)
+    from tests.catalog_support import pin_test_release
+    from app.services import permissions_sync_service as sync
+    user_id = repo.get_user_by_username(DEFAULT_ADMIN_USERNAME)["id"]
+    repo.set_user_permission(user_id, pid, False)
+    with pytest.raises(migrator.MigrationError):
+        PermissionsSyncService(sec_db).sync()
+    assert pid in {p["id"] for p in repo.list_permissions()}
+    retired = frozenset(r["permission_code"] for r in reg.build_permission_rows() if r["target_code"] == "users")
+    monkeypatch.setattr(sync, "RETIRED_CODES", retired)
+    pin_test_release(sec_db, rows)
     summary = PermissionsSyncService(sec_db).sync()
+    assert summary["deactivated"] == len(retired)
+    assert repo.get_user_permission_map(user_id) == {pid: False}
+    assert pid not in {p["id"] for p in repo.list_permissions()}
     assert summary["deactivated"] > 0
     assert len(repo.list_permissions(active_only=False)) == total            # مااتمسحش حاجة
     assert repo.get_role_permission_map(role_id) == {pid: True}              # المنح زي ما هو
@@ -275,7 +289,10 @@ def test_action_password(sec_db, monkeypatch):
     demo = reg.Section("acc", "الحسابات", "Accounts", "📒", groups=(
         reg.Group(None, (reg.Target("journal", "القيود", "Journal"),)),))
     monkeypatch.setattr(reg, "SECTIONS", (demo, *[s for s in reg.SECTIONS if s.id != "acc"]))
-    PermissionsSyncService(sec_db).sync()
+    from tests.catalog_support import add_fixture_permission
+    for row in reg.build_permission_rows():
+        if row["target_code"] == "journal":
+            add_fixture_permission(sec_db, row)
     admin = login_admin(sec_db)
     perms = PermissionService(sec_db)
     (delete_all, view) = perm_ids(sec_db, "acc.journal.delete_all", "acc.journal.view")

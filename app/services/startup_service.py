@@ -31,8 +31,7 @@ class StartupResult:
 
 
 def check_runtime(db: Database, role: dict) -> int:
-    from app.repositories.security_repository import SecurityRepository
-    from app.services.permission_registry import build_permission_rows
+    from app.services.permissions_sync_service import PermissionsSyncService
 
     if not role or role["elevated"]:
         raise migrator.MigrationError("حساب التشغيل له صلاحيات زائدة. راجع مسؤول قاعدة البيانات.")
@@ -40,9 +39,7 @@ def check_runtime(db: Database, role: dict) -> int:
         version = migrator.verify_runtime(tx)
         if not runtime_repository.runtime_ready(tx):
             raise migrator.MigrationError("راجع صلاحيات حساب التشغيل وتهيئة القاعدة مع المسؤول.")
-        actual = SecurityRepository(db).list_permissions(True, ex=tx)
-        if {r["permission_code"] for r in actual} != {r["permission_code"] for r in build_permission_rows()}:
-            raise migrator.MigrationError("دليل الصلاحيات غير مطابق. اطلب مزامنته بحساب الصيانة.")
+        PermissionsSyncService(db).verify_runtime(tx)
         return version
 
 
@@ -90,12 +87,15 @@ def prepare_database(db: Database, step: StepFn | None = None, *,
         from app.services.company_service import CompanyService
         from app.services.permissions_sync_service import PermissionsSyncService
 
-        step(91, "تجهيز شعار الشركة…")
-        CompanyService(db).seed_logo()
-        step(92, "تجهيز المستخدمين…")
-        admin_created = AuthService(db).seed_admin()
-        step(96, "مزامنة الصلاحيات…")
-        sync = PermissionsSyncService(db).sync()
+        # Keep the catalog lock through first-run seeding. Two upgrading clients
+        # must not both observe an empty user table and insert the initial admin.
+        with db.atomic():
+            step(90, "مزامنة الصلاحيات…")
+            sync = PermissionsSyncService(db).sync()
+            step(91, "تجهيز شعار الشركة…")
+            CompanyService(db).seed_logo()
+            step(92, "تجهيز المستخدمين…")
+            admin_created = AuthService(db).seed_admin()
         logger.info("مزامنة الصلاحيات: %s", sync)
 
         from app.services.stock_ledger_service import StockLedgerService

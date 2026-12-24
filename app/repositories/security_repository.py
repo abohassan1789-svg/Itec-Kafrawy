@@ -213,12 +213,28 @@ class SecurityRepository:
              row["action_name_en"], row["sort_order"]],
         )
 
-    def deactivate_permissions_not_in(self, active_codes: list[str], ex: Executor | None = None) -> int:
-        """اللي اتشال من السجل **بيتعطّل بس** — عمره ما بيتمسح."""
-        rows = self._x(ex).fetch_all(
+    @staticmethod
+    def lock_catalog(tx: Executor) -> None:
+        tx.execute("LOCK TABLE sec.permissions IN SHARE ROW EXCLUSIVE MODE")
+
+    @staticmethod
+    def catalog_pin(tx: Executor) -> str | None:
+        return tx.fetch_value("""
+            SELECT sec.permission_catalog_pin() FROM pg_trigger
+             WHERE tgrelid = 'sec.permissions'::regclass AND tgname = 'permission_catalog_fence'
+               AND tgfoid = 'sec.guard_permission_catalog()'::regprocedure AND tgenabled IN ('O','A')
+        """)
+
+    @staticmethod
+    def set_catalog_pin(tx: Executor, pin: str) -> None:
+        tx.fetch_value("SELECT set_config('itec.catalog_pin', %s, true)", [pin])
+
+    def retire_permissions(self, codes: list[str], *, ex: Executor) -> int:
+        if not codes:
+            return 0
+        return ex.execute(
             "UPDATE sec.permissions SET is_active=false, updated_at=now() "
-            "WHERE is_active AND NOT (permission_code = ANY(%s)) RETURNING id", [list(active_codes)])
-        return len(rows)
+            "WHERE is_active AND permission_code = ANY(%s)", [codes])
 
     # ---- جلسة الدخول --------------------------------------------------------
     def session_authorization(self, user_id: int, action: str | None = None,

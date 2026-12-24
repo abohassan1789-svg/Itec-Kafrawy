@@ -7,6 +7,7 @@ CREATE ROLE :"runtime_role" NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
     NOINHERIT NOREPLICATION NOBYPASSRLS;
 GRANT CONNECT ON DATABASE :"runtime_db" TO :"runtime_role";
 GRANT USAGE ON SCHEMA core, sec, acc, party, inv, sales, purch, cash, exp TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION sec.permission_catalog_pin() TO :"runtime_role";
 GRANT SELECT ON ALL TABLES IN SCHEMA core, sec, acc, party, inv, sales, purch, cash, exp TO :"runtime_role";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA core, sec, acc, party, inv, sales, purch, cash, exp TO :"runtime_role";
 GRANT INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA acc, party, inv, sales, purch, cash, exp TO :"runtime_role";
