@@ -217,7 +217,11 @@ class DefaultAccountsScreen(BaseScreen):
         return default_format(key, value, row)
 
     def refresh_list(self) -> None:
-        super().refresh_list()
+        if not super().refresh_list():
+            self.total_label.clear()
+            self.groups_list.hide()
+            return
+        self.groups_list.show()
         keys = [k for k, _t in self.COLUMNS]
         header = self.table.horizontalHeader()                    # عمود الحساب هو اللي بيتمد (مش الحالة)
         header.setStretchLastSection(False)

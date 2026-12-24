@@ -53,30 +53,44 @@ class ExpenseTypeService:
 
     # ---- قراية -------------------------------------------------------------
     def list_types(self, keyword: str = "", status: str = "all") -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         return self.repository.list_types(keyword.strip(), status, LOOKUP_LIMIT, 0)
 
     def lookup_types(self) -> list[dict[str, Any]]:
         """نافذة البحث F1 + «تصدير إكسل»: كل الأنواع (لحد ``LOOKUP_LIMIT``)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_types("", "all", LOOKUP_LIMIT, 0)
 
     def get_type(self, type_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_type(int(type_id))
 
     def chart_rows(self) -> list[dict[str, Any]]:
         """حسابات المصروفات في الدليل (للشجرة)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.chart_rows()
 
     def usable_accounts(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.usable_accounts()
 
     def account_parents(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.account_parents()
 
     def subtree_ids(self, type_id: int) -> list[int]:
         return self.repository.subtree_ids(int(type_id))
 
+    def form_choices(self, exclude_id=None):
+        PermissionService.require(f"{PERM}.view")
+        return self.repository.usable_accounts(), self.repository.account_parents(), self._parent_choices(exclude_id)
+
     def parent_choices(self, exclude_id: int | None = None) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
+        return self._parent_choices(exclude_id)
+
+    def _parent_choices(self, exclude_id: int | None = None) -> list[dict[str, Any]]:
         """الأنواع النشطة اللي ينفع تبقى أب (من غير النوع نفسه واللي تحته، واللي في المستوى الخامس)."""
         rows = self.repository.list_types("", "active", LOOKUP_LIMIT, 0)
         by_id = {r["id"]: r for r in rows}
@@ -93,6 +107,7 @@ class ExpenseTypeService:
 
     def suggested_account(self, parent_account_id: Any) -> dict[str, Any] | None:
         """الحساب اللي هيتعمل لوحده (للعرض بس): ``{code, parent_code, parent_name}``."""
+        PermissionService.require(f"{PERM}.view")
         if parent_account_id in (None, "", 0):
             return None
         parent = self.accounts.get_account(int(parent_account_id))
@@ -103,7 +118,8 @@ class ExpenseTypeService:
 
     def new_defaults(self, parent_type_id: Any = None) -> dict[str, Any]:
         """الافتراضي للنوع الجديد: تحت نوع ← حساب أبوه («أختار حساب موجود») · لوحده ← حساب جديد تحت 52."""
-        parents = self.account_parents()
+        PermissionService.require(f"{PERM}.view")
+        parents = self.repository.account_parents()
         default_parent = next((p["id"] for p in parents if p["code"] == DEFAULT_PARENT_CODE),
                               parents[0]["id"] if parents else None)
         defaults: dict[str, Any] = {"code": self.repository.suggested_code(), "is_active": True,

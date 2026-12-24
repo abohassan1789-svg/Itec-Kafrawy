@@ -92,6 +92,7 @@ class JournalService:
     def list_entries(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                      source: str = "all", keyword: str = "", page: int = 1,
                      page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status, source = self._filters(status, source)
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_entries(date_from, date_to, status, source, keyword.strip(),
@@ -99,12 +100,14 @@ class JournalService:
 
     def count_entries(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                       source: str = "all", keyword: str = "") -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         status, source = self._filters(status, source)
         row = self.repository.count_entries(date_from, date_to, status, source, keyword.strip())
         return {"total": int(row["total"]), "drafts": int(row["drafts"]), "posted": int(row["posted"]),
                 "posted_amount": Decimal(row["posted_amount"])}
 
     def get_entry(self, entry_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_entry(int(entry_id))
         if row is not None:
             row["lines"] = self.repository.entry_lines(int(entry_id))
@@ -113,12 +116,14 @@ class JournalService:
 
     def choices(self) -> dict[str, Any]:
         """اختيارات السطور (الموقوف بيرجع كمان عشان قيد قديم عليه يتعرض — الشاشة بتعرض النشط بس للجديد)."""
+        PermissionService.require(f"{PERM}.view")
         return {"accounts": self.repository.account_choices(),
                 "cost_centers": self.repository.cost_center_choices(),
                 "projects": self.repository.project_choices()}
 
     def parties(self, kind: str, party_id: int | None = None) -> list[dict[str, Any]]:
         """خانة الطرف (عميل / مورد / موظف / شريك): كلهم (وقت البحث بس) أو واحد."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.party_choices(kind, party_id=party_id)
 
     def year_for(self, d: dt.date) -> dict[str, Any] | None:

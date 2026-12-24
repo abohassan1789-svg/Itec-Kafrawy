@@ -45,7 +45,10 @@
 
 - **`main` المحلي = البرنامج اللي المستخدم شغال عليه.** مايتحدّثش بكود الطريقة الجديدة إلا في المرحلة 10، لما البرنامج يفتح ويسجّل صح على DBITEC. المراحل 1–9 على فرع الشغل، وعليها commit لكل مرحلة. اللي ينفع يدخل `main` قبلها: التوثيق والنماذج بس.
 - **النقل مش مستني ملف العميل** (تأكيد المستخدم 2026-12-24): لما الشغل يخلص بننقل ملف الأكسس الموجود (25-06-2026) من جديد بالطريقة الجديدة، ولما الجديد يوصل يتعاد بيه.
-- لو `main` اتحدّث بشغل تاني في النص: `git rebase main` لفرع الشغل قبل المرحلة اللي بعدها، وأرقام الـ migrations تتراجع.
+- لو `main` اتحدّث بشغل تاني في النص: `git merge` جوه فرع الشغل قبل المرحلة اللي بعدها (من غير rebase، لأن الفرع فيه دمج PR 8)، وأرقام الـ migrations تتراجع.
+- **الفرع متوفّق مع PR 8 (2026-12-24):** `0079` = دليل الصلاحيات، وسكريبتات التكلفة `0080`…`0085`. أول رقم فاضي `0086`.
+- **أي تغيير في `permission_registry.py`** (تقرير أو صلاحية جديدة في المراحل 7–9) محتاج سكريبت جديد ببصمة الدليل الجديدة، وإلا البرنامج مايفتحش. الخطوات في [deploy/README.md](../../../deploy/README.md) «للمطور عند تغيير الدليل».
+- **أي دالة خدمة جديدة بتقرا أو بتكتب** تبدأ بـ `PermissionService.require` (أو `require_any` لو «إضافة أو تعديل»): بيتأكد من القاعدة كل مرة. وأي أداة سطر أوامر بتنادي الخدمات تفتح جلسة زي `start_admin_session` في `import_access.py`.
 - التجربة على قواعد مؤقتة (الاختبارات) ونسخة مؤقتة للنقل بتتمسح بعدها. DBITEC مابتتغيّرش قبل المرحلة 10. مفيش push غير لما المستخدم يقول.
 - **اختبارات المتوسط بتتحوّل للطريقة الجديدة** (القديمة محفوظة في الـ tag). ممنوع مسح اختبار بيغطّي سلوك لسه موجود (القفل · السالب · الترتيب · القيود · الصلاحيات): بيتعدّل بتكلفة مختارة. اللي بيتشال هو اللي بيختبر حساب المتوسط نفسه، ويتكتب اسمه في الـ commit.
 - SQL في الـ Repository بس · نصوص الشاشات الجديدة بالفصحى · الأسماء إنجليزي snake_case.
@@ -66,7 +69,7 @@
 
 | الملف | الدور |
 |---|---|
-| `app/database/migrations/0079_stock_layers.sql` | جديد: الطبقات وأوضاع الحركة |
+| `app/database/migrations/0080_stock_layers.sql` | جديد: الطبقات وأوضاع الحركة |
 | `app/repositories/stock_layer_repository.py` | جديد: قراية أرصدة التكلفة |
 | `app/services/stock_ledger_service.py` · `app/repositories/stock_ledger_repository.py` | المحرك: حساب المتوسط بيتشال، ومكانه حساب الطبقات |
 | `app/ui/common/cost_combo.py` | جديد: قايمة سعر التكلفة المشتركة بين الشاشات |
@@ -106,7 +109,7 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 
 ### المرحلة 1: جدول أرصدة التكلفة ✅ 2026-12-24 (على فرع الشغل)
 
-**Files:** Create `0079_stock_layers.sql`, `stock_layer_repository.py` · Test `tests/test_stock_layers.py`
+**Files:** Create `0080_stock_layers.sql`, `stock_layer_repository.py` · Test `tests/test_stock_layers.py`
 
 **Interfaces — Produces:**
 - جدول `inv.stock_layers (item_id, warehouse_id, stock_kind, cost numeric(18,6), qty numeric(18,6), PRIMARY KEY (item_id, warehouse_id, stock_kind, cost))` من غير الوهمي وبنود الصفر، وفهرس على `warehouse_id`.
@@ -121,7 +124,7 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 
 ### المرحلة 2: المحرك بالتكلفة المختارة ✅ 2026-12-24 (على فرع الشغل)
 
-**Files:** Modify `0079_stock_layers.sql` (لسه مااتنفّذش على DBITEC، فينفع يتعدّل لحد المرحلة 10)، `stock_ledger_service.py`, `stock_ledger_repository.py` · Test `tests/test_stock_ledger.py` (بيتحوّل) و`tests/test_cost_differences.py`
+**Files:** Modify `0080_stock_layers.sql` (لسه مااتنفّذش على DBITEC، فينفع يتعدّل لحد المرحلة 10)، `stock_ledger_service.py`, `stock_ledger_repository.py` · Test `tests/test_stock_ledger.py` (بيتحوّل) و`tests/test_cost_differences.py`
 
 **Interfaces:**
 - Consumes: المرحلة 1.
@@ -137,7 +140,7 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 
 ### المرحلة 3: فاتورة البيع (من غير شاشة) ✅ 2026-12-24 (على فرع الشغل)
 
-**Files:** Create `0080_sales_line_cost.sql` · Modify `sales_invoice_service.py`, `sales_invoice_repository.py`, `fake_dispatch_service.py` · Test `tests/test_sales_invoices.py`
+**Files:** Create `0081_sales_line_cost.sql` · Modify `sales_invoice_service.py`, `sales_invoice_repository.py`, `fake_dispatch_service.py` · Test `tests/test_sales_invoices.py`
 
 **Interfaces — Produces:** `sales.sales_invoice_lines.stock_kind varchar(10) NOT NULL` (القديم = نوع فاتورته) و`layer_cost numeric(18,6)` (القديم فاضي) · سطر `save_draft` بياخد `"stock_kind"` و`"layer_cost"` · `SalesInvoiceService.cost_layers(item_id, warehouse_id, stock_kind, invoice_date) -> list[dict]` بصلاحية التسجيل (ق3).
 
@@ -158,20 +161,20 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 
 كل بند commit لوحده ومراجعته لوحده.
 
-**5أ. مرتجع البيع** — `0081_sales_return_line_kind.sql` · `sales_return_service.py`, `sales_return_repository.py` · `tests/test_sales_returns.py`
+**5أ. مرتجع البيع** — `0082_sales_return_line_kind.sql` · `sales_return_service.py`, `sales_return_repository.py` · `tests/test_sales_returns.py`
 - [x] المربوط بفاتورة بيرجع لنفس تكلفة سطرها ونوع بضاعته. من غير فاتورة: المستخدم يختار من تكاليف الصنف (ومنها اللي رصيدها صفر)، والسعر إجباري.
 - [x] من مراجعة المرحلة 3: المرتجع لسه بيفترض إن كل سطور الفاتورة بنوع الفاتورة، فسطر «بيان» على فاتورة «فاتورة» بيرجع دلوقتي لرصيد «فاتورة» غلط. الأماكن: `StockLine(..., v["stock_kind"])` في `sales_return_service.py`، و`v.stock_kind` في `invoice_lines_for`. مقارنة نوع الفاتورة بنوع المرتجع في الـ trigger ‏(0053) تفضل لأنها للضريبة. و`_SOURCE_COST` (القيمة ÷ الكمية) ممكن يختلف عن الطبقة بقروش التقريب، فالمربوط ياخد `layer_cost` السطر.
 - [x] اختبارات: `test_linked_return_goes_back_to_same_layer` (رصيد 100 يرجع من 0 لـ 2 ويظهر في القايمة تاني) · `test_free_return_requires_cost`.
 
-**5ب. مرتجع المشتريات** — `0084_purchase_return_line_cost.sql` (زيادة عن الخطة: التكلفة لازم تقبل «لسه مااتختارتش») · `purchase_return_service.py` · `tests/test_purchase_returns.py`
+**5ب. مرتجع المشتريات** — `0085_purchase_return_line_cost.sql` (زيادة عن الخطة: التكلفة لازم تقبل «لسه مااتختارتش») · `purchase_return_service.py` · `tests/test_purchase_returns.py`
 - [x] المربوط بفاتورة بينقص من تكلفة سطر الشراء. من غير فاتورة: اختيار من التكاليف اللي عليها رصيد. فرق سعر المرتجع عن التكلفة يفضل على 5206.
 - [x] اختبارات: `test_return_takes_from_purchase_layer` · `test_return_blocked_when_layer_sold` (اشترى 10 وباع 8، يرجّع 3 ← يترفض) · `test_return_price_difference_goes_to_5206`.
 
-**5ج. التحويلات** — `0082_transfer_line_cost.sql` · `stock_transfer_service.py`, `stock_transfer_repository.py` · `tests/test_stock_transfers.py`
+**5ج. التحويلات** — `0083_transfer_line_cost.sql` · `stock_transfer_service.py`, `stock_transfer_repository.py` · `tests/test_stock_transfers.py`
 - [x] السطر فيه سعر تكلفة، والبضاعة بتوصل المخزن أو النوع التاني بنفس السعر. من الوهمي للحقيقي: المستخدم يختار تكلفة الرجوع.
 - [x] اختبارات: `test_transfer_moves_layer_between_warehouses` (قيمة الشركة ماتتغيّرش) · `test_invoice_to_statement_keeps_cost` · `test_virtual_to_real_requires_cost`.
 
-**5د. الجرد** — `0083_count_line_costs.sql` (جدول `inv.stock_count_line_costs (line_id, cost, qty)`) · `stock_count_service.py`, `stock_count_repository.py` · `tests/test_stock_counts.py`
+**5د. الجرد** — `0084_count_line_costs.sql` (جدول `inv.stock_count_line_costs (line_id, cost, qty)`) · `stock_count_service.py`, `stock_count_repository.py` · `tests/test_stock_counts.py`
 - [x] العدّ زي ما هو. الفرق بيتوزّع على تكلفة أو أكتر، ومجموع التوزيع لازم = الفرق. تكلفة رصيدها بالسالب تظهر في التوزيع عشان تتقفل. لو الصنف ليه سعر واحد بيتوزّع لوحده.
 - [x] اختبارات: `test_shortage_split_over_two_costs` · `test_split_must_equal_difference` · `test_single_cost_is_automatic` · `test_surplus_accepts_new_cost`.
 - [x] بعد 5د: كل الاختبارات الموجودة ناجحة تاني، ما عدا واحد مستني المرحلة 9: [الكشف](2026-12-24-chosen-cost-stage2-failing-tests.md).
@@ -233,7 +236,7 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 
 - [ ] قيمة المخزن الواحد = مجموع طبقاته (مش الكمية × متوسط الشركة). تقييم المخزون يعرض سطور التكاليف تحت الصنف. كشف «التكاليف اللي رصيدها بالسالب».
 - [ ] شاشة «فروق التكلفة»: اللي بيفضل يظهر فيها قروش التقريب لو مستند اتسجّل بتاريخ قديم. تتراجع مع المستخدم تفضل ولا لأ.
-- [ ] من مراجعة المرحلة 3: فلتر وعمود «فاتورة / بيان» في تقرير المبيعات بنوع الفاتورة (الضريبة) مش نوع البضاعة. يتراجع مع المستخدم يتضاف عمود لنوع البضاعة ولا لأ. وسكريبتات `perf_tests/` اللي بتبيع بالخدمة (`gen_data` · `bench` · `concurrency_docs` · `check_sale_lock` · `check_backdated` · `check_stock_docs` · `fix_numbering`) لازم تبعت `layer_cost` لما قاعدة الاختبار تترقّى لـ 80.
+- [ ] من مراجعة المرحلة 3: فلتر وعمود «فاتورة / بيان» في تقرير المبيعات بنوع الفاتورة (الضريبة) مش نوع البضاعة. يتراجع مع المستخدم يتضاف عمود لنوع البضاعة ولا لأ. وسكريبتات `perf_tests/` اللي بتبيع بالخدمة (`gen_data` · `bench` · `concurrency_docs` · `check_sale_lock` · `check_backdated` · `check_stock_docs` · `fix_numbering`) لازم تبعت `layer_cost` لما قاعدة الاختبار تترقّى لـ 85 (واقفة عند 74 في 2026-12-24، والقياس بينفّذ السكريبتات جوه ROLLBACK؛ الترقية الدايمة بموافقة المستخدم).
 - [ ] اختبار `test_warehouse_values_add_up_to_company_value`: مجموع المخازن = قيمة الشركة = حساب المخزون في الأستاذ.
 - [ ] ربحية أمر التوريد وقائمة الدخل ولوحة المؤشرات بتقرا من القيود: `test_project_profit_uses_chosen_cost` من غير تعديل كود متوقّع.
 - [ ] قياس على `erp_perf_test` قبل وبعد ← كل الاختبارات ← commit ← وقوف.
@@ -242,11 +245,18 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 
 بموافقة صريحة، والبرنامج مقفول على كل الأجهزة من أول خطوة لآخر خطوة.
 
+**ترقية كل الأجهزة مع بعض (من PR 8، التفاصيل في [deploy/README.md](../../../deploy/README.md)):** DBITEC على `0078`، فأول فتح للكود الجديد هينفّذ `0079`…`0085` مرة واحدة. بعدها أي جهاز عليه النسخة القديمة مش هيفتح، ولو كان مفتوح قبلها هيفضل شغال على كود قديم والقاعدة مابتطردوش. عشان كده:
+
+- [ ] حصر الأجهزة اللي عليها البرنامج، ومعاد توقف متفق عليه، وقفله على كلها (ومعاه أدوات الاستيراد) قبل الترقية.
+- [ ] رقم إصدار جديد للمثبّت (مش 1.0.3)، والترقية من جهاز واحد بفتح البرنامج نفسه: بياخد نسخة احتياطية قبل السكريبتات ويوقف لو النسخ فشل.
+- [ ] تحديث باقي الأجهزة كلها قبل ما حد يرجع يشتغل، وتجربة الدخول بمستخدم محدود الصلاحيات.
+- [ ] الرجوع = الكود القديم **ومعاه** النسخة الاحتياطية، مش الكود لوحده.
+
 - [ ] **قبل أي مسح:** `reset_movements` من غير `--apply`، ويتعرض على المستخدم إيه اللي هيتمسح وإيه اللي هيفضل، وياخد موافقته.
   - **بيفضل:** المستخدمين والصلاحيات · بيانات الشركة والشعار · الإعدادات والحسابات الافتراضية والترقيم وتفضيلات الأعمدة · دليل الحسابات · الأصناف والمخازن · مهندسين المبيعات · العملاء والموردين والموظفين والبنوك وأوامر التوريد.
   - **بيتمسح ويتنقل من جديد:** المستندات والسندات والشيكات والمصروفات والجرد والتحويلات وقيودها وحركات المخزون وإقفال 2024 و2025.
   - **محتاج رد المستخدم (مش في الأكسس، عدّ 2026-12-24):** فاتورتين بيع · فاتورة شراء · 6 عملاء · مورد · والقيود اليدوي والأصول والإهلاك وصرف المهندسين لو موجودين.
-- [ ] نسخة احتياطية جديدة من DBITEC ← دمج فرع الشغل في `main` المحلي (`--ff-only`) ← الـ migrations ← نفس خطوات المرحلة 6 ← نفس المطابقة ← `VALIDATE CONSTRAINT` للشروط التلاتة اللي في `0079` (`stock_movements_mode_chk` · `stock_movements_mode_rules` · `stock_movements_layer_chk`).
+- [ ] نسخة احتياطية جديدة من DBITEC ← دمج فرع الشغل في `main` المحلي (`--ff-only`) ← الـ migrations ← نفس خطوات المرحلة 6 ← نفس المطابقة ← `VALIDATE CONSTRAINT` للشروط التلاتة اللي في `0080` (`stock_movements_mode_chk` · `stock_movements_mode_rules` · `stock_movements_layer_chk`).
 - [ ] تجربة على البرنامج نفسه: بيع ومرتجع وتحويل وجرد من الشاشات وإلغاؤهم ← وقوف.
 - [ ] لو أي مطابقة وقعت: ترجع النسخة الاحتياطية و`main` لـ commit اللي قبل الدمج.
 

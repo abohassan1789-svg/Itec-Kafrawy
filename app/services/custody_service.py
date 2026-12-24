@@ -94,12 +94,14 @@ class CustodyService:
     # ---- الاختيارات والملخص ----------------------------------------------------------
     def choices(self) -> dict[str, Any]:
         """الموظفين (اللي عليهم دور «عهدة») · الخزائن · الحسابات البنكية · أنواع المصروفات · أوامر التوريد."""
+        PermissionService.require(f"{PERM}.view")
         return {"employees": self.repository.employee_choices(), "treasuries": self.cash.treasury_choices(),
                 "banks": self.cash.bank_account_choices(), "expense_types": self.repository.expense_type_choices(),
                 "projects": self.repository.project_choices()}
 
     def open_custodies(self, employee_id: int) -> list[dict[str, Any]]:
         """العهد المفتوحة بس (الأقدم الأول) + الباقي من كل واحدة — للواجهة المنبثقة."""
+        PermissionService.require(f"{PERM}.view")
         rows = self.repository.open_custodies(int(employee_id))
         for row in rows:
             row["remaining"] = Decimal(row["amount"]) - Decimal(row["used_amount"])
@@ -107,6 +109,7 @@ class CustodyService:
 
     def employee_summary(self, employee_id: int | None) -> dict[str, Any] | None:
         """كارت الموظف: العهد المفتوحة ومجموعها · اللي ليه · رصيده في القيود."""
+        PermissionService.require(f"{PERM}.view")
         if not employee_id:
             return None
         rows = self.open_custodies(int(employee_id))
@@ -118,6 +121,7 @@ class CustodyService:
     def list_docs(self, kind: str, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                   keyword: str = "", employee_id: int | None = None, page: int = 1,
                   page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_docs(self._kind(kind), date_from, date_to, status, keyword.strip(),
@@ -125,6 +129,7 @@ class CustodyService:
 
     def count_docs(self, kind: str, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                    keyword: str = "", employee_id: int | None = None) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_docs(self._kind(kind), date_from, date_to, status, keyword.strip(),
                                          _id(employee_id))
@@ -138,6 +143,7 @@ class CustodyService:
         return kind
 
     def get_disbursement(self, disb_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_disbursement(int(disb_id))
         if row is not None:
             row["label"] = disb_label(row)
@@ -145,6 +151,7 @@ class CustodyService:
         return row
 
     def get_settlement(self, settle_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_settlement(int(settle_id))
         if row is not None:
             row["label"] = settle_label(row)
@@ -153,6 +160,7 @@ class CustodyService:
         return row
 
     def entry_for(self, kind: str, doc_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.posting.entry_for(DOC_DISB if self._kind(kind) == "disb" else DOC_SETTLE, int(doc_id))
 
     def _names(self, lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -206,11 +214,13 @@ class CustodyService:
 
     def preview_disbursement(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         """سطور القيد اللي هيتعمل — أي نقص ← ``BusinessError`` بالعربي."""
+        PermissionService.require(f"{PERM}.view")
         v = self._clean_disb(data)
         return self._names(self.posting.build(DOC_DISB, self._disb_lines(v)))
 
     def source_balance(self, kind: str, source_id: Any) -> dict[str, Any] | None:
         """رصيد الخزنة / الحساب البنكي دلوقتي (+ حد الجاري المدين)."""
+        PermissionService.require(f"{PERM}.view")
         source_id = _id(source_id)
         if source_id is None:
             return None
@@ -224,6 +234,7 @@ class CustodyService:
 
     def funds_warning(self, data: dict[str, Any]) -> str | None:
         """الخزنة / البنك مش مكفي ← رسالة تحذير بس (زي السندات)."""
+        PermissionService.require(f"{PERM}.view")
         v = self._clean_disb(data)
         b = self.source_balance(v["source_kind"], v["treasury_id"] or v["bank_account_id"])
         if b is None or b["balance"] + b["overdraft"] - v["amount"] >= 0:
@@ -386,6 +397,7 @@ class CustodyService:
 
     def check_line(self, line: dict[str, Any]) -> dict[str, Any]:
         """تحقق سطر واحد من الواجهة المنبثقة قبل ما يتضاف (نوع المصروف · مركز التكلفة · المبلغ)."""
+        PermissionService.require(f"{PERM}.view")
         types = {int(t["id"]): t for t in self.repository.expense_type_choices()}
         return self._clean_line(line, 1, types)
 
@@ -459,6 +471,7 @@ class CustodyService:
                 "return_over": max(ZERO, Decimal(returned or 0) - allocated)}
 
     def preview_settlement(self, data: dict[str, Any]) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         v = self._clean_settle(data)
         return self._names(self.posting.build(DOC_SETTLE, self._settle_lines(None, v)))
 

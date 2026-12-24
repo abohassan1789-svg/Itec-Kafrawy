@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from threading import current_thread, main_thread
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
@@ -212,12 +213,59 @@ class SecurityRepository:
              row["action_name_en"], row["sort_order"]],
         )
 
-    def deactivate_permissions_not_in(self, active_codes: list[str], ex: Executor | None = None) -> int:
-        """اللي اتشال من السجل **بيتعطّل بس** — عمره ما بيتمسح."""
-        rows = self._x(ex).fetch_all(
+    @staticmethod
+    def lock_catalog(tx: Executor) -> None:
+        tx.execute("LOCK TABLE sec.permissions IN SHARE ROW EXCLUSIVE MODE")
+
+    @staticmethod
+    def catalog_pin(tx: Executor) -> str | None:
+        return tx.fetch_value("""
+            SELECT sec.permission_catalog_pin() FROM pg_trigger
+             WHERE tgrelid = 'sec.permissions'::regclass AND tgname = 'permission_catalog_fence'
+               AND tgfoid = 'sec.guard_permission_catalog()'::regprocedure AND tgenabled IN ('O','A')
+        """)
+
+    @staticmethod
+    def set_catalog_pin(tx: Executor, pin: str) -> None:
+        tx.fetch_value("SELECT set_config('itec.catalog_pin', %s, true)", [pin])
+
+    def retire_permissions(self, codes: list[str], *, ex: Executor) -> int:
+        if not codes:
+            return 0
+        return ex.execute(
             "UPDATE sec.permissions SET is_active=false, updated_at=now() "
-            "WHERE is_active AND NOT (permission_code = ANY(%s)) RETURNING id", [list(active_codes)])
-        return len(rows)
+            "WHERE is_active AND permission_code = ANY(%s)", [codes])
+
+    # ---- جلسة الدخول --------------------------------------------------------
+    def session_authorization(self, user_id: int, action: str | None = None,
+                              login_id: int | None = None, ex: Executor | None = None) -> dict | None:
+        """الصلاحيات وكلمة سر الإجراء المطلوب فقط من نفس لقطة القراءة."""
+        return self._x(ex).fetch_one("""
+            SELECT u.id, u.role_id, u.is_admin, u.full_access, u.is_active,
+                   grants.codes, grants.protected, grants.challenge
+            FROM sec.app_users u
+            LEFT JOIN sec.roles r ON r.id = u.role_id AND r.is_active
+            CROSS JOIN LATERAL (
+                SELECT array_agg(p.permission_code) AS codes,
+                       array_agg(p.permission_code) FILTER (WHERE pw.hash IS NOT NULL) AS protected,
+                       max(pw.hash) FILTER (WHERE p.permission_code = %s) AS challenge
+                FROM sec.permissions p
+                LEFT JOIN sec.user_permissions up ON up.permission_id = p.id AND up.user_id = u.id
+                LEFT JOIN sec.role_permissions rp ON rp.permission_id = p.id AND rp.role_id = r.id
+                CROSS JOIN LATERAL (
+                    SELECT CASE WHEN up.allowed IS NOT FALSE THEN
+                        coalesce(nullif(up.action_password_hash, ''),
+                                 CASE WHEN rp.allowed THEN nullif(rp.action_password_hash, '') END)
+                    END AS hash
+                ) pw
+                WHERE p.is_active AND (u.is_admin OR u.full_access
+                        OR coalesce(up.allowed, r.id IS NOT NULL AND rp.allowed, false))
+            ) grants
+            WHERE u.id = %s AND u.is_active AND (%s::bigint IS NULL OR EXISTS (
+                SELECT 1 FROM sec.user_login_logs l
+                WHERE l.id = %s AND l.user_id = u.id AND l.status = 'success' AND l.logout_time IS NULL
+            ))
+        """, [action, user_id, login_id, login_id])
 
     # ---- صلاحيات المجموعة --------------------------------------------------
     def get_role_permission_map(self, role_id: int, ex: Executor | None = None) -> dict[int, bool]:
@@ -303,7 +351,8 @@ class SecurityRepository:
             "SELECT p.id, up.allowed AS u_allowed, up.action_password_hash AS u_hash, "
             "rp.allowed AS r_allowed, rp.action_password_hash AS r_hash FROM sec.permissions p "
             "LEFT JOIN sec.user_permissions up ON up.permission_id = p.id AND up.user_id = %s "
-            "LEFT JOIN sec.role_permissions rp ON rp.permission_id = p.id AND rp.role_id = %s "
+            "LEFT JOIN sec.roles r ON r.id = %s AND r.is_active "
+            "LEFT JOIN sec.role_permissions rp ON rp.permission_id = p.id AND rp.role_id = r.id "
             "WHERE p.permission_code = %s", [user_id, role_id, permission_code])
         return dict(row) if row else {}
 
@@ -354,3 +403,24 @@ class SecurityRepository:
         sql += " ORDER BY l.login_time DESC, l.id DESC LIMIT %s"
         params.append(limit)
         return self._x(ex).fetch_all(sql, params)
+
+
+
+class AuthorizationReader:
+    """اتصال خاص بالواجهة، واتصال مؤقت لكل تحقق خلفي حتى لو Qt أعاد استخدام العامل."""
+
+    def __init__(self, db: Database, login_id: int | None = None) -> None:
+        self.settings = db.settings
+        self.login_id = login_id
+        self._main = Database(self.settings)
+
+    def __call__(self, user_id: int, action: str | None) -> dict | None:
+        db = self._main if current_thread() is main_thread() else Database(self.settings)
+        try:
+            return SecurityRepository(db).session_authorization(user_id, action, self.login_id)
+        finally:
+            if db is not self._main:
+                db.close()
+
+    def close(self) -> None:
+        self._main.close()

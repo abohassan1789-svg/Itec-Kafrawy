@@ -133,3 +133,18 @@ def test_zero_capital_and_extra_equity(env):
     assert r["opening"]["retained"] == 100 and r["ending"]["retained"] == 70
     assert r["ending"]["other"] == 30 and r["profit"] == -12
     assert r["external"] == 0
+
+
+def test_sec01_equity_tab(env, remote_reader, qapp):
+    from app.ui.screens.equity_statement_screen import EquityStatementScreen
+
+    svc = populate(env)
+    revoke = remote_reader(svc.PERM + ".view")
+    screen = EquityStatementScreen(svc, today=D3)
+    try:
+        assert screen.table.rows
+        revoke(svc.PERM + ".view")
+        screen.tabs.setCurrentIndex(1)
+        assert screen.result is None and not screen.table.rows
+    finally:
+        screen.deleteLater()

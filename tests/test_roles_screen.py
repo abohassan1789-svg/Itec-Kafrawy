@@ -191,7 +191,8 @@ def add_delete_all_permission(db) -> int:
     from app.repositories.security_repository import SecurityRepository
 
     repo = SecurityRepository(db)
-    repo.upsert_permission({
+    from tests.catalog_support import add_fixture_permission
+    add_fixture_permission(db, {
         "permission_code": "acc.journal.delete_all", "permission_type": "screen", "module_code": "acc",
         "module_name_ar": "الحسابات", "module_name_en": "Accounts", "category_ar": "الشاشات",
         "category_en": "Screens", "target_code": "journal", "target_name_ar": "القيود اليومية",

@@ -2,7 +2,7 @@
 
 * **خطوة واحدة**: من مخزن + نوع (فاتورة / بيان) ← إلى مخزن + نوع، والنوعين **في الرأس** للتحويل كله · نفس المخزن
   مسموح لو النوع اتغيّر · السطر = صنف + سعر تكلفة + وحدة من وحداته + كمية (نفس الصنف بنفس السعر بيتجمّع).
-* **سعر التكلفة المختار زي الأكسس** (0082 — طلب المستخدم 2026-12-24): البضاعة بتطلع من السعر اللي على السطر وبتوصل المخزن أو
+* **سعر التكلفة المختار زي الأكسس** (0083 — طلب المستخدم 2026-12-24): البضاعة بتطلع من السعر اللي على السطر وبتوصل المخزن أو
   النوع التاني **بنفس السعر**. من وهمي لحقيقي = المستخدم بيختار تكلفة الرجوع · بين وهميين مالوش سعر. ``cost_choices`` =
   القايمة · المسودة تتحفظ من غيره والترحيل بيطلبه.
 * **«حفظ مسودة»** · **«ترحيل»** (أو حفظ + ترحيل في نفس الـ transaction) ← القاعدة بتصرف رقم ``TR-2026-00001`` أول
@@ -106,6 +106,7 @@ class StockTransferService:
     def list_transfers(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                        keyword: str = "", warehouse_id: int | None = None, page: int = 1,
                        page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         rows = self.repository.list_transfers(date_from, date_to, status, keyword.strip(), warehouse_id,
@@ -117,11 +118,13 @@ class StockTransferService:
 
     def count_transfers(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                         keyword: str = "", warehouse_id: int | None = None) -> dict[str, int]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_transfers(date_from, date_to, status, keyword.strip(), warehouse_id)
         return {k: int(row[k]) for k in ("total", "drafts", "posted")}
 
     def get_transfer(self, transfer_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_transfer(int(transfer_id))
         if row is not None:
             row["label"] = transfer_label(row)
@@ -132,6 +135,7 @@ class StockTransferService:
 
     def choices(self) -> dict[str, Any]:
         """المخازن والأصناف (مش الخدمية) بوحداتها: ``units[item_id]`` = [(unit_id, الاسم، المعامل)] — الأساسية الأول."""
+        PermissionService.require(f"{PERM}.view")
         items = self.repository.item_choices()
         units: dict[int, list[tuple[int, str, Decimal]]] = {
             int(i["id"]): [(int(i["unit_id"]), i["unit_name"], Decimal(1))] for i in items}
@@ -147,8 +151,7 @@ class StockTransferService:
                      transfer_date: dt.date) -> list[dict[str, Any]]:
         """قايمة «سعر التكلفة» ``[{"cost", "qty"}]`` — لأي حد بيسجّل التحويل. من مخزن حقيقي: الأسعار اللي عليها رصيد في
         «من» بتاريخه · من وهمي لحقيقي: كل أسعار الصنف ورصيدها في «إلى» (تكلفة الرجوع) · بين وهميين: فاضية."""
-        if not SESSION.can(f"{PERM}.edit"):
-            PermissionService.require(f"{PERM}.create")
+        PermissionService.require_any(f"{PERM}.view", f"{PERM}.create", f"{PERM}.edit")
         whs = self.repository.warehouses([from_warehouse_id, to_warehouse_id])
         if not whs[int(from_warehouse_id)]["is_virtual"]:
             return self.ledger.issue_costs(item_id, from_warehouse_id, from_kind, transfer_date, self.can_negative())
@@ -271,6 +274,7 @@ class StockTransferService:
         في «من» يوم التحويل وبعده · رصيده في «إلى» وبعده · القيمة · غلط السطر · ``entry`` = سطور القيد اللي هيتعمل (أو ``None``) ·
         ``ready`` = مفيش ✖ (والرصيد الناقص محسوب بصلاحية «من غير رصيد»).
         """
+        PermissionService.require(f"{PERM}.view")
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": [], "entry": None, "entry_error": "", "ready": False,
                                "value": ZERO, "route_type": "wh"}
@@ -410,8 +414,7 @@ class StockTransferService:
                  "debit": ln["debit"], "credit": ln["credit"]} for ln in built]
 
     def posting_accounts(self, ids: list[int]) -> dict[int, dict]:
-        rows = self.db.fetch_all("SELECT id, code, name_ar FROM acc.accounts WHERE id = ANY(%s)",
-                                 [sorted(set(ids))])
+        rows = self.repository.posting_accounts(sorted(set(ids)))
         return {int(r["id"]): r for r in rows}
 
     def _posted_values(self, transfer_id: int) -> dict[tuple[int, Decimal | None], Decimal] | None:
@@ -563,4 +566,5 @@ class StockTransferService:
 
     def entry_for(self, transfer_id: int) -> dict[str, Any] | None:
         """قيد التحويل المرحّل بسطوره (للوهمي بس)."""
+        PermissionService.require(f"{PERM}.view")
         return self.posting.entry_for(DOC_TYPE, int(transfer_id))

@@ -1,5 +1,5 @@
 """اختبارات «فاتورة البيع / إذن الصرف» (0051 + sales_invoice_service + الشاشة — النموذج 1):
-الحسبة (الخصم قبل الضريبة لـ 5303) · مسودة ← ترحيل برقم INV والبضاعة بتطلع **بسعر التكلفة المختار** (0080) · **القيد الواحد متوازن**
+الحسبة (الخصم قبل الضريبة لـ 5303) · مسودة ← ترحيل برقم INV والبضاعة بتطلع **بسعر التكلفة المختار** (0081) · **القيد الواحد متوازن**
 (العميل · الخصم · المبيعات · ض.ق.م · تكلفة المبيعات / المخزون) · الخدمي على «إيراد الخدمات» · نقدي = قيد قبض ·
 «عميل نقدي» نقدي بس · **منع البيع أكتر من المتاح** إلا بـ «من غير رصيد» · **حد الائتمان** إلا بـ «تجاوز حد الائتمان» ·
 **متعدد العملات** (سطر على العميل لكل عملة) · العملة الواحدة · إلغاء الترحيل · الرقم الإلكتروني بعد الترحيل · أمر التوريد ·
@@ -193,7 +193,7 @@ def test_calculate_discount_base_for_5303():
     assert usd["lines"][0]["discount_base"] == D_("5000.00") and usd["total_base"] == D_("51300.00")
 
 
-# ---- البيع بسعر التكلفة المختار (0080) -------------------------------------------------
+# ---- البيع بسعر التكلفة المختار (0081) -------------------------------------------------
 def test_post_books_chosen_cost(env):
     s, db = env["service"], env["db"]
     buy(env, qty="10", price="100")
@@ -912,3 +912,104 @@ def test_screen_unit_combo_currency_and_cash_customer(env):
     assert rec["lines"][0]["base_qty"] == 10
     screen.close()
     screen.deleteLater()
+
+
+def test_sec01_batch_prices(env, monkeypatch):
+    from unittest.mock import patch
+    from app.repositories.security_repository import SecurityRepository
+
+    ids = [item(env["db"], f"بدون سعر {i}") for i in range(20)]
+    screen = _screen(env)
+    screen.new_record()
+    screen.customer_edit.set_value(env["cust"])
+    repo = env["service"].repository
+    original = SecurityRepository.session_authorization
+    calls = []
+
+    def capture(self, *args, **kw):
+        calls.append(True)
+        return original(self, *args, **kw)
+
+    monkeypatch.setattr(SecurityRepository, "session_authorization", capture)
+    try:
+        with patch.object(repo, "last_prices", wraps=repo.last_prices) as prices:
+            assert screen.add_items(ids) == len(ids)
+            assert [line["item_id"] for line in screen._lines] == ids
+            assert all(line["unit_price"] == 0 for line in screen._lines)
+            assert len(calls) <= 2
+            assert prices.call_count == 1
+            assert set(prices.call_args.args[1]) == set(ids)
+    finally:
+        screen.deleteLater()
+
+
+def test_bug01_invalid_date_blocks_draft_and_post(env):
+    from PySide6.QtCore import QDate
+    from PySide6.QtTest import QTest
+
+    screen = _screen(env)
+    try:
+        screen.new_record()
+        screen.customer_edit.set_value(env["cust"])
+        assert screen.add_items([env["svc"]]) == 1
+        edit = screen.date_edit
+        edit.setDate(QDate(2026, 1, 15))
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/02/2026")
+        assert edit.date_error and edit.date() == QDate(2026, 1, 15)
+        screen.save()
+        screen.post_invoice()
+        assert screen.mode == "new" and not env["db"].fetch_value("SELECT count(*) FROM sales.sales_invoices")
+        assert any("31/02/2026" in msg for msg in env["shown"])
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "28/02/2026")
+        screen.save()
+        assert screen.current_record["status"] == "draft"
+        assert screen.current_record["invoice_date"] == edit.date().toPython() == dt.date(2026, 2, 28)
+        assert not screen.current_record["invoice_no"]
+    finally:
+        screen.deleteLater()
+
+
+def test_viewer_without_profit_permission_does_not_see_line_cost(env, remote_reader):
+    """SEC-01 مع ق3: السعر المختار على السطر للي بيسجّل أو معاه «إظهار التكلفة» — واللي بيعرض بس مايتقالوش «اختر سعر»."""
+    s = env["service"]
+    buy(env, qty="5", price="100")
+    iid = s.save_draft(None, data(env, [line(env, qty="2", layer_cost="100")]))
+    revoke = remote_reader(f"{PERM}.view", f"{PERM}.edit")
+    assert s.get_invoice(iid)["lines"][0]["layer_cost"] == 100
+    revoke(f"{PERM}.edit")
+    assert "layer_cost" not in s.get_invoice(iid)["lines"][0]
+    review = s.review(data(env, [line(env, qty="2", layer_cost=None)]), iid)
+    assert review["lines"] == {} and review["stock"] == [] and review["profit"] is None
+
+
+def test_sec01_cost_and_order_lookups_recheck_permissions(env, remote_reader):
+    """قوايم أسعار التكلفة وأوامر التوريد بتتأكد من القاعدة كل مرة — الصلاحية اللي اتسحبت من جهاز تاني بتقف فوراً."""
+    from app.services.purchase_return_service import PurchaseReturnService
+    from app.services.sales_return_service import SalesReturnService
+    from app.services.stock_count_service import StockCountService
+    from app.services.stock_transfer_service import StockTransferService
+
+    db, it, wh = env["db"], env["item"], env["main"]
+    buy(env, qty="5", price="100")
+    sales, returns, back = SalesInvoiceService(db), SalesReturnService(db), PurchaseReturnService(db)
+    bills, moves, counts = PurchaseInvoiceService(db), StockTransferService(db), StockCountService(db)
+    lists = {
+        f"{PERM}.edit": lambda: sales.cost_layers(it, wh, "invoice", D3),
+        "sales.sales_returns.edit": lambda: returns.cost_choices(it, wh, "invoice"),
+        "purch.purchase_returns.create": lambda: back.cost_layers(it, wh, "invoice", D3),
+        "inv.stock_transfers.edit": lambda: moves.cost_choices(
+            it, from_warehouse_id=wh, to_warehouse_id=env["branch"], from_kind="invoice", to_kind="invoice",
+            transfer_date=D3),
+        "inv.stock_counts.show_book": lambda: counts.cost_choices(it, "invoice", wh, D3)}
+    views = {f"{PERM}.view": sales.orders, "sales.sales_returns.view": returns.orders,
+             "purch.purchase_returns.view": back.orders, "purch.purchase_invoices.view": bills.orders,
+             "inv.stock_counts.view": lambda: counts.item_states([(it, "invoice")], wh, D3)}
+    revoke = remote_reader(*lists, *views, "inv.stock_transfers.view")
+    for calls in (lists, views):
+        for code, call in calls.items():
+            call()
+            revoke(code)
+            with pytest.raises(PermissionDenied):
+                call()

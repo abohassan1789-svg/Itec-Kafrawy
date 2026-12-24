@@ -620,3 +620,20 @@ def test_stock_only_draft_blocks_closing(env):
     raw_close_year(db, "2026")
     with pytest.raises(BusinessError, match="مقفولة"):
         put(env, env["item"], "5", "250")
+
+
+def test_sec01_opening_export_view(env, remote_reader, monkeypatch, tmp_path):
+    from openpyxl import Workbook
+    from app.services.errors import PermissionDenied
+
+    revoke = remote_reader("inv.opening_stock.view", "inv.opening_stock.export")
+    save = Workbook.save
+
+    def intercept(book, target):
+        save(book, target)
+        revoke("inv.opening_stock.view")
+
+    monkeypatch.setattr(Workbook, "save", intercept)
+    with pytest.raises(PermissionDenied):
+        env["service"].export(tmp_path / "opening.xlsx")
+    assert not list(tmp_path.iterdir())

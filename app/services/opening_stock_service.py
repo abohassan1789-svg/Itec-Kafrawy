@@ -29,7 +29,7 @@ from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.errors import BusinessError, ConcurrentEditError
-from app.services.permission_service import PermissionService
+from app.services.permission_service import PermissionService, guarded_output
 
 ENTITY, ENTITY_LABEL = "inv.opening_stock_lines", "بضاعة أول المدة"
 PERM = "inv.opening_stock"
@@ -146,6 +146,7 @@ class OpeningStockService:
 
     def grid(self, warehouse_id: int, stock_kind: str = "invoice") -> list[dict[str, Any]]:
         """كل الأصناف المخزنية في المخزن والنوع دول — مع كل صنف رصيده وسعره وقيمته (الفاضي = مالوش رصيد)."""
+        PermissionService.require(f"{PERM}.view")
         if stock_kind not in KINDS:
             raise BusinessError("النوع لازم «فاتورة» أو «بيان».")
         wh = next((w for w in self.repository.warehouses() if w["id"] == int(warehouse_id)), None)
@@ -157,10 +158,12 @@ class OpeningStockService:
         return rows
 
     def lines(self, item_id: int | None = None) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.lines(item_id=item_id)
 
     def summary(self) -> dict[str, Any]:
         """الكروت: أصناف عليها رصيد · قيمة فاتورة · بيان · الإجمالي (← حساب المخزون) + حالة الأرصدة الافتتاحية."""
+        PermissionService.require(f"{PERM}.view")
         s = dict(self.repository.summary())
         s.update(self.status())
         s["inventory_account"] = self.repository.inventory_account()
@@ -169,6 +172,7 @@ class OpeningStockService:
     def item_line(self, item_id: int | None, warehouse_id: int | None = None,
                   stock_kind: str = "invoice") -> dict[str, Any]:
         """لشاشة الأصناف: سطر (الصنف + المخزن + النوع) + عدد سطور الصنف التانية + الحالة."""
+        PermissionService.require("inv.items.view")
         info = self.status()
         info.update({"line": None, "others": 0, "warehouse_id": warehouse_id, "stock_kind": stock_kind})
         if not item_id:
@@ -369,6 +373,7 @@ class OpeningStockService:
 
     def review(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """المراجعة قبل الاستيراد: لكل صف الصنف والمخزن والنوع والرصيد والسعر + ``errors`` (الأحمر) و``warnings``."""
+        PermissionService.require(f"{PERM}.view")
         items = self.repository.items_by_code()
         whs = self.repository.warehouses()
         by_code = {_key(w["code"]): w for w in whs}
@@ -481,25 +486,27 @@ class OpeningStockService:
 
     def write_template(self, path: str | Path) -> None:
         """نموذج إكسل فاضي بالأعمدة + صف مثال من أول صنف ومخزن."""
-        PermissionService.require(f"{PERM}.import")
+        owner = SESSION.identity
+        PermissionService.require(f"{PERM}.import", owner=owner)
         whs = self.warehouses(active_only=True)
         sample = next(iter(sorted(self.repository.items_by_code().values(), key=lambda i: str(i["code"]))), None)
         rows = []
         if sample and whs:
             rows.append([sample["code"], sample["name"], whs[0]["name_ar"], "فاتورة", 10, 100])
-        self._write(path, rows, note="المخزن: الكود أو الاسم · فاتورة / بيان (الفاضي = فاتورة) · "
+        self._write(path, rows, owner=owner, template=True, note="المخزن: الكود أو الاسم · فاتورة / بيان (الفاضي = فاتورة) · "
                                      "الرصيد بالوحدة الأساسية · السعر لوحدة واحدة (المخزن الوهمي كمية بس)")
 
     def export(self, path: str | Path) -> int:
         """كل السطور بنفس أعمدة الاستيراد (ينفع يتعدّل ويتستورد تاني) ← عدد السطور."""
-        PermissionService.require(f"{PERM}.export")
+        owner = SESSION.identity
+        PermissionService.require(f"{PERM}.view", f"{PERM}.export", owner=owner)
         lines = self.repository.lines()
         self._write(path, [[l["item_code"], l["item_name"], l["warehouse_name"], KINDS[l["stock_kind"]],
-                            float(l["qty"]), float(l["unit_cost"])] for l in lines])
+                            float(l["qty"]), float(l["unit_cost"])] for l in lines], owner=owner)
         return len(lines)
 
     @staticmethod
-    def _write(path: str | Path, rows: list[list[Any]], note: str = "") -> None:
+    def _write(path: str | Path, rows: list[list[Any]], *, owner, template: bool = False, note: str = "") -> None:
         from openpyxl import Workbook  # noqa: PLC0415
         from openpyxl.styles import Alignment, Font, PatternFill  # noqa: PLC0415
 
@@ -521,5 +528,7 @@ class OpeningStockService:
             info.sheet_view.rightToLeft = True
             info.append([note])
             info.column_dimensions["A"].width = 110
-        wb.save(Path(path))
+        codes = (f"{PERM}.import",) if template else (f"{PERM}.view", f"{PERM}.export")
+        with guarded_output(path, lambda: PermissionService.require(*codes, owner=owner)) as staged:
+            wb.save(staged)
 

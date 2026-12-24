@@ -48,10 +48,13 @@ def preview_text(screen, env):
         dialog.deleteLater()
 
 
-def test_button_from_page_two_saves_all_sales_and_rechecks_permission(opened, env, tmp_path, monkeypatch):
+def test_button_from_page_two_saves_all_sales_and_rechecks_permission(opened, env, tmp_path, monkeypatch, request):
     s = opened
     view, export = "rep.sales_report.view", "rep.sales_report.export"
     SESSION.start({"id": SESSION.user_id}, {view, export})
+    s = make_screen(env)
+    request.addfinalizer(s.deleteLater)
+    set_year(s)
     assert hasattr(s, "print_button") and s.print_button.isEnabled()
     s._go_page(2)
     assert s.result["pages"] == 4

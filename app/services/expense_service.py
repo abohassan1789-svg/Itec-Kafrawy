@@ -119,6 +119,7 @@ class ExpenseService:
     # ---- قراية -------------------------------------------------------------
     def list_expenses(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                       keyword: str = "", page: int = 1, page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_expenses(date_from, date_to, status, keyword.strip(), limit=page_size,
@@ -126,6 +127,7 @@ class ExpenseService:
 
     def count_expenses(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                        keyword: str = "") -> dict[str, Any]:
+        PermissionService.require(f"{self.PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_expenses(date_from, date_to, status, keyword.strip())
         return {"total": int(row["total"]), "drafts": int(row["drafts"]), "posted": int(row["posted"]),
@@ -138,6 +140,7 @@ class ExpenseService:
         return row
 
     def get_expense(self, expense_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
         row = self._load(int(expense_id))
         if row is not None:
             row["label"] = expense_label(row)
@@ -147,6 +150,7 @@ class ExpenseService:
     def choices(self) -> dict[str, Any]:
         """أنواع المصروفات · الخزائن · الحسابات البنكية · أوامر التوريد · كود ض.ق.م · آخر المستلمين
         (الموقوف بيرجع عشان المصروف القديم يتعرض)."""
+        PermissionService.require(f"{self.PERM}.view")
         return {"types": self.repository.type_choices(),
                 "treasuries": self.cash.treasury_choices(),
                 "banks": self.cash.bank_account_choices(),
@@ -158,6 +162,7 @@ class ExpenseService:
 
     def rate_for(self, currency_code: str, day: dt.date) -> Decimal | None:
         """سعر العملة بتاريخ المصروف (الأساسية = 1 · مفيش سعر متسجل = ``None``)."""
+        PermissionService.require(f"{self.PERM}.view")
         code = str(currency_code or "").strip().upper()
         if not code or code == self.base_currency:
             return Decimal("1")
@@ -376,6 +381,7 @@ class ExpenseService:
 
     def preview(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         """سطور القيد اللي هيتعمل (الحساب · أمر التوريد · مدين · دائن) — أي نقص ← ``BusinessError`` بالعربي."""
+        PermissionService.require(f"{self.PERM}.view")
         v = self._clean(data)
         lines = self.posting.build(DOC_TYPE, self._posting_lines(v))
         names = self.cash.accounts([ln["account_id"] for ln in lines])
@@ -407,6 +413,7 @@ class ExpenseService:
     def funds_state(self, data: dict[str, Any]) -> dict[str, Any] | None:
         """المصروف أكبر من رصيد الخزنة / البنك ← ``{"message", "blocked"}`` (``blocked`` = مالوش صلاحية
         «من غير رصيد») · الرصيد كفاية ← ``None``."""
+        PermissionService.require(f"{self.PERM}.view")
         v = self._clean(data)
         f = self._funds(v)
         if not f["short"]:
@@ -415,6 +422,7 @@ class ExpenseService:
 
     def warnings(self, data: dict[str, Any], expense_id: int | None = None) -> list[str]:
         """تحذيرات مابتمنعش الترحيل: مصروف مرحّل بنفس النوع والمبلغ والتاريخ («ممكن يكون متكرر»)."""
+        PermissionService.require(f"{self.PERM}.view")
         v = self._clean(data)
         out: list[str] = []
         dup = self.repository.duplicate(v["expense_type_id"], v["expense_date"], v["amount"], v["currency_code"],
@@ -426,6 +434,7 @@ class ExpenseService:
     def side_info(self, data: dict[str, Any], posted: bool = False, expense_id: int | None = None) -> dict[str, Any]:
         """أرقام الكروت (للعرض بس — من غير ما ترمي غلط): الإجمالي · رصيد الخزنة / البنك قبل وبعد · مصروفات النوع
         في الشهر قبل وبعد. ``posted`` = المصروف نفسه مرحّل وجوه الأرصدة خلاص."""
+        PermissionService.require(f"{self.PERM}.view")
         try:
             amount = parse_money(data.get("amount"), "المبلغ")
         except BusinessError:
@@ -607,4 +616,5 @@ class ExpenseService:
 
     def entry_for(self, expense_id: int) -> dict[str, Any] | None:
         """قيد المصروف المرحّل بسطوره (لمعاينة القيد في الشاشة)."""
+        PermissionService.require(f"{self.PERM}.view")
         return self.posting.entry_for(DOC_TYPE, int(expense_id))

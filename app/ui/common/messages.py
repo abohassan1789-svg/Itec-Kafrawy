@@ -9,7 +9,7 @@ import psycopg
 from PySide6.QtWidgets import QMessageBox, QWidget
 
 from app.config.db_errors import describe_db_error
-from app.services.errors import BusinessError
+from app.services.errors import BusinessError, PermissionDenied
 
 logger = logging.getLogger(__name__)
 
@@ -112,3 +112,14 @@ def show_error(parent: QWidget | None, title: str, exc: BaseException) -> None:
         box.setText(error_text(exc))
         box.addButton("تمام", QMessageBox.AcceptRole)
         box.exec()
+
+
+CHOICE_ERRORS = (BusinessError, psycopg.Error, OSError, RuntimeError)
+
+
+def choice_failure(parent: QWidget | None, subject: str, exc: Exception) -> None:
+    # Keep raw SQL, connection strings and record values out of both channels.
+    logger.error("تعذّر تحميل %s (%s)", subject, type(exc).__name__)
+    reason = ("راجع صلاحياتك وسجّل الدخول من جديد." if isinstance(exc, PermissionDenied)
+              else "راجع الاتصال بالخادم ثم أعد المحاولة.")
+    warn(parent, "تعذّر تحميل البيانات", f"تعذّر تحميل {subject}. {reason}")

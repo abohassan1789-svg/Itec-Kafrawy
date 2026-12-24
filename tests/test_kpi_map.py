@@ -190,11 +190,13 @@ def test_map_and_chart_by_permission(make):
         allow(*keys)
         screen.refresh_screen()
         settled(screen)
+        assert not screen.cards and not visible(screen.heads) and not visible(screen.marks)
+        screen = make()  # fresh screen for the replacement login
         assert (visible(screen.heads), visible(screen.marks)) == (heads, marks), keys
         assert screen.panels["cash"].isHidden() == (title is None)
         if title:
             assert screen.panels["cash"].heading.text() == title
-    allow()
+    SESSION.reload_permissions({VIEW})
     screen.refresh_screen()
     settled(screen)
     assert not screen.cards and not visible(screen.heads) and not visible(screen.marks)

@@ -1,4 +1,4 @@
-"""SQL «التحويل بين المخازن» (``inv.stock_transfers`` + ``inv.stock_transfer_lines`` — سكريبت 0046 + 0082).
+"""SQL «التحويل بين المخازن» (``inv.stock_transfers`` + ``inv.stock_transfer_lines`` — سكريبت 0046 + 0083).
 
 * القائمة **بفلتر فترة وصفحات** (index على ``transfer_date``) · رقم التحويل الكامل من الـ unique index.
 * الترحيل وإلغاؤه = تغيير ``status`` بس، والقاعدة بتصرف رقم TR جوه قفل العدّاد وبتتأكد من السنة والمخزنين ومن حركات
@@ -59,6 +59,9 @@ class StockTransferRepository:
         return ex if ex is not None else self.db
 
     # ---- الاختيارات ----------------------------------------------------------------
+    def posting_accounts(self, ids: list[int]) -> list[dict]:
+        return self.db.fetch_all("SELECT id, code, name_ar FROM acc.accounts WHERE id = ANY(%s)", [ids])
+
     def warehouse_choices(self, ex: Executor | None = None) -> list[dict]:
         """كل المخازن (الموقوف بيرجع عشان التحويل القديم يتعرض)."""
         return self._x(ex).fetch_all(

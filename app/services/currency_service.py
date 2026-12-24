@@ -61,15 +61,18 @@ class CurrencyService:
 
     # ---- قراية -------------------------------------------------------------
     def list_currencies(self, keyword: str = "") -> list[dict[str, Any]]:
+        PermissionService.require("sys.currencies.view")
         return self.repository.list_currencies(keyword.strip())
 
     def get_currency(self, currency_id: int) -> dict[str, Any] | None:
+        PermissionService.require("sys.currencies.view")
         return self.repository.get_currency(int(currency_id))
 
     def base_currency(self) -> dict[str, Any] | None:
         return self.repository.base_currency()
 
     def list_rates(self, currency_id: int, limit: int = 50) -> list[dict[str, Any]]:
+        PermissionService.require("sys.currencies.view")
         return self.repository.list_rates(int(currency_id), limit)
 
     @staticmethod
@@ -81,8 +84,9 @@ class CurrencyService:
         """سعر العملة بالجنيه في تاريخ = آخر سعر في اليوم ده أو قبله (الأساسية = 1)."""
         return self.repository.rate_on(code, on_date)
 
-    def convert(self, currency_id: int, amount: Any, on_date: date) -> dict[str, Any]:
+    def convert(self, currency_id: int, amount: Any, on_date: date, *, owner: tuple | None = None) -> dict[str, Any]:
         """المحوّل: المبلغ بالجنيه + السعر اللي اتاخد وتاريخه (نفس طريقة المستندات)."""
+        PermissionService.require("sys.currencies.view", owner=owner)
         currency = self.repository.get_currency(int(currency_id))
         if currency is None:
             raise BusinessError("العملة دي مش موجودة.")
@@ -95,8 +99,9 @@ class CurrencyService:
         return {"rate": found["rate"], "rate_date": found["rate_date"], "is_base": False,
                 "amount_base": (amount * found["rate"]).quantize(Decimal("0.01"))}
 
-    def rate_context(self, currency_id: int, rate_date: date) -> dict[str, Any]:
+    def rate_context(self, currency_id: int, rate_date: date, *, owner: tuple | None = None) -> dict[str, Any]:
         """قبل تسجيل سعر: السعر اللي قبل التاريخ ده، والسعر المتسجل في نفس اليوم (لو فيه)."""
+        PermissionService.require("sys.currencies.view", owner=owner)
         return {"previous": self.repository.rate_before(int(currency_id), rate_date, inclusive=False),
                 "same_day": self.repository.rate_on_day(int(currency_id), rate_date)}
 

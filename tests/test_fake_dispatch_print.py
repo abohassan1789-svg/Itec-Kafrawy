@@ -73,10 +73,13 @@ def test_currency_and_rates(screen, env):
             assert "EGP" not in page and "جنيه" not in page
 
 
-def test_permissions_and_logo(screen, env, monkeypatch):
+def test_permissions_and_logo(screen, env, monkeypatch, request):
     fid = screen.service.save_draft(None, data(env, [line(env)]))
     assert screen.load(fid)
     SESSION.start({"id": SESSION.user_id}, {"sales.fake_dispatches.view", "sales.fake_dispatches.export"})
+    screen = FakeDispatchesScreen(env["service"])
+    request.addfinalizer(screen.deleteLater)
+    assert screen.load(fid)
     req = screen._make_print_request()
     assert req.build(None, lambda: False)
     monkeypatch.setattr(CompanyService, "get_logo", lambda *_: (None, None))

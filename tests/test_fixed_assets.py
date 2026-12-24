@@ -697,7 +697,14 @@ def test_attachments_db_guard(db):
     assert any("(asset_id, file_hash)" in i for i in idx) and any("(created_by)" in i for i in idx)
 
 
-def test_attachments_service(env, tmp_path):
+@pytest.fixture
+def preview_home(tmp_path, monkeypatch):
+    root = tmp_path / "preview"
+    root.mkdir(mode=0o700)
+    monkeypatch.setattr("app.services.attachment_previews._root", lambda: root)
+
+
+def test_attachments_service(env, tmp_path, preview_home):
     db, svc = env["db"], env["svc"]
     att = FixedAssetAttachmentService(db)
     aid = svc.save_draft(None, data(env), post=True)                       # أصل مرحّل — المرفقات عادي
@@ -734,24 +741,28 @@ def test_attachments_service(env, tmp_path):
     assert db.fetch_value("SELECT count(*) FROM sec.audit_log WHERE entity = 'acc.fixed_asset_attachments'") == 4
     # الصلاحيات: عرض بس ← مايضيفش ولا يمسح · تعديل = إضافة · حذف = مسح
     clerk(db, "view")
+    att = FixedAssetAttachmentService(db)
     assert att.list_for_asset(aid) and att.payload(a1)["file_data"] == PDF
     with pytest.raises(PermissionDenied):
         att.add(aid, _file(tmp_path, "y.txt", b"y"))
     with pytest.raises(PermissionDenied):
         att.delete(a1)
     clerk(db, "edit")
+    att = FixedAssetAttachmentService(db)
     with pytest.raises(PermissionDenied):
         att.list_for_asset(aid)
     att.add(aid, _file(tmp_path, "y.txt", b"y"))
     clerk(db, "view", "delete")
+    att = FixedAssetAttachmentService(db)
     att.delete(a1)
     # أصل مش موجود
     clerk(db, *ALL)
+    att = FixedAssetAttachmentService(db)
     with pytest.raises(BusinessError, match="مش موجود"):
         att.add(999999, _file(tmp_path, "z.txt", b"z"))
 
 
-def test_attachments_two_devices(env, tmp_path):
+def test_attachments_two_devices(env, tmp_path, preview_home):
     db = env["db"]
     aid = env["svc"].save_draft(None, data(env))
     s1, s2 = FixedAssetAttachmentService(db), FixedAssetAttachmentService(Database(db.settings))
@@ -788,7 +799,7 @@ def test_attachments_two_devices(env, tmp_path):
         s2.db.close()
 
 
-def test_attachments_tab(ui, tmp_path, monkeypatch):
+def test_attachments_tab(ui, tmp_path, monkeypatch, preview_home):
     from PySide6.QtWidgets import QFileDialog
 
     from app.ui.screens import fixed_asset_attachments_panel as panel_mod
@@ -854,6 +865,123 @@ def test_attachments_tab(ui, tmp_path, monkeypatch):
     panel.add_files([files[0]])
     clerk(db, "view")
     panel.reload()
+    assert not panel.rows and not panel.open_button.isEnabled()
+    fresh = panel_mod.AssetAttachmentsPanel(FixedAssetAttachmentService(db), screen)
+    fresh.set_asset(panel.asset)
+    panel = fresh
     assert not panel.add_button.isVisibleTo(panel) and not panel.delete_button.isVisibleTo(panel)
     assert panel.open_button.isEnabled()
     screen.deleteLater()
+
+
+def test_sec01_cash_warning_disabled(ui, remote_reader, monkeypatch):
+    from app.services.errors import PermissionDenied
+
+    payload = data(ui, "cash")
+    revoke = remote_reader("acc.fixed_assets.view", "acc.fixed_assets.create")
+    screen = make_screen(ui["db"])
+    try:
+        screen.new_record()
+        screen._refresh_alerts(payload, True)
+        assert not screen.alert_label.isHidden()
+        revoke()
+        monkeypatch.setattr(screen.service, "_funds", lambda *a: pytest.fail("new balance"))
+        screen._refresh_alerts(payload, True)
+        assert screen.alert_label.isHidden()
+        for read in (screen.service.funds_state, screen.service.warnings):
+            with pytest.raises(PermissionDenied):
+                read(payload)
+    finally:
+        screen.deleteLater()
+
+
+def test_attachment_database_and_login_boundary(ui, tmp_path, monkeypatch, preview_home):
+    import os
+    from dataclasses import replace
+    from tests.conftest import _create, _drop, _new_name
+    from app.ui.screens import fixed_asset_attachments_panel as panels
+
+    a = ui["db"]
+    settings = a.settings
+    if not os.getenv("ITEC_TEST_RUNTIME_SOCKET"):
+        pytest.skip("requires an isolated socket-only cluster")
+    assert settings.db_host.startswith("/") and settings.db_host == os.environ["ITEC_TEST_RUNTIME_SOCKET"]
+    assert settings.db_name.startswith("itec_test_") and a.fetch_value("SHOW listen_addresses") == ""
+    asset = _insert(a)
+    attachment = _att_row(a, asset["id"], PDF)
+    old = FixedAssetAttachmentService(a)
+    panel = panels.AssetAttachmentsPanel(old)
+    panel.set_asset(asset)
+    panel.reload(attachment)
+    opened = []
+    monkeypatch.setattr(panels, "open_path", lambda p: opened.append(p.read_bytes()) or True)
+    panel.open_selected()
+    assert opened == [PDF]
+    target = tmp_path / "keep.pdf"
+    target.write_bytes(b"original")
+    name = _new_name()
+    b = Database(replace(settings, db_name=name))
+    _create(settings, name)
+    try:
+        migrator.migrate(b)
+        AuthService(b).seed_admin()
+        PermissionsSyncService(b).sync()
+        b.execute("UPDATE sec.app_users SET username='only_in_b' WHERE username=%s", [DEFAULT_ADMIN_USERNAME])
+        assert not a.fetch_value("SELECT 1 FROM sec.app_users WHERE username='only_in_b'")
+        AuthService(a).logout()
+        assert AuthService(b).login("only_in_b", DEFAULT_ADMIN_PASSWORD).ok
+        panel.open_selected()
+        assert len(opened) == 1
+        panel.reload()
+        assert not panel.rows
+        for stale in (old, FixedAssetAttachmentService(a), FixedAssetAttachmentService(b, old.repository)):
+            with pytest.raises(PermissionDenied):
+                stale.list_for_asset(asset["id"])
+            with pytest.raises(PermissionDenied):
+                stale.payload(attachment)
+            with pytest.raises(PermissionDenied):
+                stale.temp_copy(attachment)
+            with pytest.raises(PermissionDenied):
+                stale.save_copy(attachment, target)
+            with pytest.raises(PermissionDenied):
+                stale.delete(attachment)
+        assert target.read_bytes() == b"original"
+        assert FixedAssetAttachmentService(b).list_for_asset(asset["id"]) == []
+        AuthService(b).logout()
+        assert AuthService(a).login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+        with pytest.raises(PermissionDenied):
+            old.payload(attachment)
+        assert FixedAssetAttachmentService(a).payload(attachment)["file_data"] == PDF
+    finally:
+        panel.deleteLater()
+        SESSION.clear()
+        b.close()
+        _drop(settings, name)
+
+
+@pytest.mark.parametrize("action", ["save_copy", "temp_copy"])
+def test_attachment_final_login_and_integrity(env, tmp_path, monkeypatch, preview_home, action):
+    db = env["db"]
+    aid = _att_row(db, _insert(db)["id"], PDF)
+    service = FixedAssetAttachmentService(db)
+    target = tmp_path / "keep.pdf"
+    target.write_bytes(b"original")
+    args = (aid, target) if action == "save_copy" else (aid,)
+    read = service.repository.file_payload
+    with monkeypatch.context() as patch:
+        patch.setattr(service.repository, "file_payload", lambda i: dict(read(i), file_data=b"!" + PDF[1:]))
+        with pytest.raises(BusinessError):
+            getattr(service, action)(*args)
+    assert target.read_bytes() == b"original"
+
+    def switch(i):
+        row = read(i)
+        AuthService(db).logout()
+        assert AuthService(db).login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+        return row
+
+    monkeypatch.setattr(service.repository, "file_payload", switch)
+    with pytest.raises(PermissionDenied):
+        getattr(service, action)(*args)
+    assert target.read_bytes() == b"original"
+    assert not list((tmp_path / "preview").glob("view-*"))

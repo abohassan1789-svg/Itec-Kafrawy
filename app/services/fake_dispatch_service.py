@@ -9,7 +9,7 @@
   ولا قيمة المخزون) · **مفيش قيد خالص** ورصيد العميل مابيتأثرش (الأسعار والإجمالي للطباعة والمتابعة زي الأكسس).
 * **«حوّل لفاتورة بيع»** (رد المستخدم): مسودة فاتورة بيع بنفس العميل والأصناف والأسعار (المخزن الحقيقي الافتراضي ·
   النهارده · آجل بمدة العميل — «عميل نقدي» نقدي في أول خزنة) **في نفس الـ transaction** مع علامة «اتحوّل» على الإذن ·
-  مرة واحدة بس · الوهمي مالوش تكلفة، فالمسودة من غير سعر تكلفة والمستخدم بيختاره قبل ترحيلها (0080) · الإذن المتحوّل مايتلغيش ترحيله (لو مسودة الفاتورة اتمسحت العلامة بتتشال لوحدها).
+  مرة واحدة بس · الوهمي مالوش تكلفة، فالمسودة من غير سعر تكلفة والمستخدم بيختاره قبل ترحيلها (0081) · الإذن المتحوّل مايتلغيش ترحيله (لو مسودة الفاتورة اتمسحت العلامة بتتشال لوحدها).
 * «إلغاء الترحيل» بالصلاحية: الحركات بتتمسح (الكمية بترجع الوهمي) والإذن يرجع مسودة **برقمه**.
 * **«التأثير على الحسابات»** (خانة — طلب المستخدم 2026-12-02 — سكريبت 0059 · «تفضل من الوهمي»): من غير العلامة كل اللي
   فوق زي ما هو. بالعلامة: الكمية **برضه من الوهمي من غير تكلفة** (تكلفتها اتحمّلت وقت التحويل للوهمي — مفيش «تكلفة
@@ -117,6 +117,7 @@ class FakeDispatchService(SalesInvoiceService):
     def review(self, data: dict[str, Any], invoice_id: int | None = None) -> dict[str, Any]:
         """زي فاتورة البيع: ``checks`` · ``lines`` · ``stock`` (رصيد الوهمي قبل / بعد) · ``calc`` · ``ready`` —
         ومفيش تكلفة · القيد (``entry`` / ``receipt``) وحد الائتمان (``customer``) للإذن المأثّر على الحسابات بس."""
+        PermissionService.require(f"{self.PERM}.view")
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": {}, "stock": [], "entry": None, "receipt": None,
                                "customer": None, "profit": None, "calc": None, "ready": False}
@@ -306,6 +307,7 @@ class FakeDispatchService(SalesInvoiceService):
 
     def receipt_entry_for(self, invoice_id: int) -> dict[str, Any] | None:
         """قيد القبض النقدي (للإذن المأثّر على الحسابات — غير كده ``None`` زي ``entry_for``)."""
+        PermissionService.require(f"{self.PERM}.view")
         return self.posting.entry_for(RECEIPT_DOC, int(invoice_id))
 
     # ---- «حوّل لفاتورة بيع» ------------------------------------------------------------
@@ -337,8 +339,7 @@ class FakeDispatchService(SalesInvoiceService):
 
     def convert_to_invoice(self, dispatch_id: int, expected_version: int | None = None) -> dict[str, Any]:
         """مسودة فاتورة بيع من الإذن المرحّل + علامة «اتحوّل» — في transaction واحدة ← ``{"invoice_id", "draft_no"}``."""
-        PermissionService.require(f"{SALES_PERM}.create")
-        PermissionService.require(f"{SALES_PERM}.save")
+        PermissionService.require(f"{PERM}.view", f"{SALES_PERM}.create", f"{SALES_PERM}.save")
         try:
             with self.db.atomic() as tx:
                 before = self._lock(tx, int(dispatch_id), expected_version, posted_only=True)

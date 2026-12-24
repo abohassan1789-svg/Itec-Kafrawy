@@ -1,11 +1,11 @@
-"""«مرتجع المشتريات» — المرحلة 7، النموذج 1 «زي فاتورة الشراء بالظبط» (اختيار المستخدم 2026-11-28 — سكريبت 0049 + 0084).
+"""«مرتجع المشتريات» — المرحلة 7، النموذج 1 «زي فاتورة الشراء بالظبط» (اختيار المستخدم 2026-11-28 — سكريبت 0049 + 0085).
 
 ردود المستخدم:
 * **الربط بفاتورة الشراء الأصلية اختياري** — كل سطر ممكن يتربط بسطر من فاتورة مرحّلة لنفس المورد (``source_line_id``)
   أو يبقى حر · **أكتر من فاتورة في المرتجع الواحد عادي**.
 * **السعر = سعر الفاتورة الأصلية ويتغيّر عادي**: الشاشة بتملّيه بـ ``source_price`` = صافي سعر الوحدة في الفاتورة
   (بعد خصم السطر ونصيبه من خصم الفاتورة — قبل الضريبة) بعملتها وبسعر صرفها · السطر الحر بآخر سعر شراء.
-* **البضاعة بتطلع من سعر تكلفة سطر الشراء نفسه** (0084 — طلب المستخدم 2026-12-24: التكلفة المختارة)، والمكتوب على السطر
+* **البضاعة بتطلع من سعر تكلفة سطر الشراء نفسه** (0085 — طلب المستخدم 2026-12-24: التكلفة المختارة)، والمكتوب على السطر
   بيتساب · السطر الحر = المستخدم بيختار من الأسعار اللي عليها رصيد (``cost_layers``)؛ المسودة تتحفظ من غيره والترحيل
   بيطلبه · **فرق سعر المرتجع عن التكلفة** بيتقيّد على «فروق تكلفة المخزون» (``cost_var``).
 * الكمية من فاتورة **مايتعدّاش اللي اتشرى ناقص اللي رجع قبل كده** (والقاعدة بتتأكد تاني وقت الترحيل بقفل الفاتورة).
@@ -109,6 +109,7 @@ class PurchaseReturnService:
     def list_returns(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                      keyword: str = "", supplier_id: int | None = None, page: int = 1,
                      page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_returns(date_from, date_to, status, keyword.strip(), supplier_id,
@@ -116,11 +117,13 @@ class PurchaseReturnService:
 
     def count_returns(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                       keyword: str = "", supplier_id: int | None = None) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_returns(date_from, date_to, status, keyword.strip(), supplier_id)
         return {**{k: int(row[k]) for k in ("total", "drafts", "posted")}, "total_base": Decimal(row["total_base"])}
 
     def get_return(self, return_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_return(int(return_id))
         if row is not None:
             row["label"] = return_label(row)
@@ -129,6 +132,7 @@ class PurchaseReturnService:
 
     def choices(self) -> dict[str, Any]:
         """زي فاتورة الشراء + أسباب المرتجع."""
+        PermissionService.require(f"{PERM}.view")
         inv = self.invoices
         items = inv.item_choices()
         units: dict[int, list[tuple[int, str, Decimal]]] = {
@@ -143,19 +147,24 @@ class PurchaseReturnService:
 
     def orders(self, project_id: int | None = None) -> list[dict[str, Any]]:
         """خانة أمر التوريد: الأوامر الجارية (وقت البحث) أو أمر واحد."""
+        PermissionService.require(f"{PERM}.view")
         return self.invoices.order_picks(project_id)
 
     def suppliers(self, supplier_id: int | None = None) -> list[dict[str, Any]]:
         """خانة المورد: كل الموردين (وقت البحث بس) أو مورد واحد."""
+        PermissionService.require(f"{PERM}.view")
         return self.invoices.supplier_choices(supplier_id=supplier_id)
 
     def reasons(self) -> list[dict]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.reasons()
 
     def rate_on(self, currency_code: str, day: dt.date) -> Decimal | None:
+        PermissionService.require(f"{PERM}.view")
         return self.invoices.rate_on(str(currency_code), day)
 
     def supplier_defaults(self, supplier_id: int, day: dt.date) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         s = self.invoices.supplier(int(supplier_id))
         if s is None:
             raise BusinessError("المورد مش موجود (ممكن يكون اتمسح).")
@@ -165,6 +174,7 @@ class PurchaseReturnService:
     def supplier_invoices(self, supplier_id: int, stock_kind: str | None = None,
                           currency_code: str | None = None, exclude_return_id: int | None = None) -> list[dict]:
         """فواتير المورد المرحّلة اللي لسه فيها حاجة ترجع ومعاها ``remaining_lines`` (عدد السطور دي)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.returnable_invoices(int(supplier_id), stock_kind, currency_code,
                                                    exclude_return_id=exclude_return_id)
 
@@ -173,6 +183,7 @@ class PurchaseReturnService:
                             date_to: dt.date | None = None, keyword: str = "", exclude_return_id: int | None = None,
                             page: int = 1, page_size: int | None = PAGE_SIZE) -> list[dict]:
         """نافذة «فواتير المشتريات» في المرتجع: الفواتير المرحّلة اللي لسه فيها حاجة ترجع — بفترة وكلمة وصفحات."""
+        PermissionService.require(f"{PERM}.view")
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.returnable_invoices(supplier_id, stock_kind, currency_code, date_from, date_to,
                                                    keyword, exclude_return_id, limit=page_size, offset=offset)
@@ -181,11 +192,13 @@ class PurchaseReturnService:
                                   currency_code: str | None = None, date_from: dt.date | None = None,
                                   date_to: dt.date | None = None, keyword: str = "",
                                   exclude_return_id: int | None = None) -> int:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.count_returnable_invoices(supplier_id, stock_kind, currency_code, date_from, date_to,
                                                          keyword, exclude_return_id)
 
     def invoice_lines(self, invoice_id: int, exclude_return_id: int | None = None) -> list[dict]:
         """سطور فاتورة شراء للمرتجع: اتشرى · رجع قبل كده · فاضل (بالوحدة الأساسية) · ``source_price`` لكل وحدة."""
+        PermissionService.require(f"{PERM}.view")
         rows = self.repository.invoice_lines_for(invoice_id=int(invoice_id), exclude_return_id=exclude_return_id)
         return [self._source_info(r) for r in rows]
 
@@ -199,6 +212,7 @@ class PurchaseReturnService:
         return r
 
     def item_info(self, item_id: int, warehouse_id: int | None, stock_kind: str = "invoice") -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         kind = stock_kind if stock_kind in KINDS else "invoice"
         last = self.invoices.last_costs([int(item_id)]).get(int(item_id))
         return {"available": self.ledger.available(int(item_id), warehouse_id, kind) if warehouse_id else None,
@@ -211,11 +225,11 @@ class PurchaseReturnService:
     def cost_layers(self, item_id: int, warehouse_id: int, stock_kind: str,
                     return_date: dt.date) -> list[dict[str, Any]]:
         """قايمة «سعر التكلفة» للسطر الحر ``[{"cost", "qty"}]``: الأسعار اللي عليها رصيد بتاريخ المرتجع — لأي حد بيسجّله."""
-        if not SESSION.can(f"{PERM}.edit"):
-            PermissionService.require(f"{PERM}.create")
+        PermissionService.require_any(f"{PERM}.view", f"{PERM}.create", f"{PERM}.edit")
         return self.ledger.issue_costs(item_id, warehouse_id, stock_kind, return_date, self.can_negative())
 
     def supplier_balance(self, supplier_id: int) -> Decimal:
+        PermissionService.require(f"{PERM}.view")
         return self.invoices.supplier_balance(int(supplier_id))
 
     # ---- أسباب المرتجع (المستخدم بيزوّد ويعدّل) -------------------------------------
@@ -455,6 +469,7 @@ class PurchaseReturnService:
         return header, calc
 
     def totals(self, data: dict[str, Any], return_id: int | None = None) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         header = self._header(data, relaxed=True)
         return self._compute(header, self._lines(data.get("lines") or [], header, return_id=return_id, strict=False))
 
@@ -510,6 +525,7 @@ class PurchaseReturnService:
     def review(self, data: dict[str, Any], return_id: int | None = None) -> dict[str, Any]:
         """``checks`` = [(ok / no / warn / info، النص)] · ``lines`` = غلط / تنبيه كل سطر · ``stock`` = الرصيد قبل / بعد
         لكل (صنف + مخزن + سعر تكلفة) · ``entry`` / ``refund`` = القيدين · ``supplier`` = رصيده قبل / بعد · ``calc`` · ``ready``."""
+        PermissionService.require(f"{PERM}.view")
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": {}, "stock": [], "entry": None, "refund": None,
                                "supplier": None, "calc": None, "ready": False}
@@ -800,12 +816,15 @@ class PurchaseReturnService:
             raise _db_message(exc) from exc
 
     def entry_for(self, return_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.posting.entry_for(DOC_TYPE, int(return_id))
 
     def refund_entry_for(self, return_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.posting.entry_for(REFUND_DOC, int(return_id))
 
     def movements(self, return_id: int) -> list[dict]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.movements(int(return_id))
 
 

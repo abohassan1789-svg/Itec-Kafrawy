@@ -30,8 +30,7 @@ class InvoicePrintService:
     noun = "الفاتورة"
 
     def invoice(self, invoice_id, version):
-        for action in ("view", "export"):
-            PermissionService.require(f"{self.PERM}.{action}")
+        PermissionService.require(f"{self.PERM}.view", f"{self.PERM}.export")
         record = self.repository.print_data(invoice_id, version)
         if record is None:
             raise BusinessError(f"{self.noun} اتغيّرت أو اتحذفت. حدّث الشاشة قبل الطباعة.")

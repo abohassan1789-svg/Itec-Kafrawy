@@ -65,7 +65,7 @@ _CUSTOMER_ORDER = "CASE WHEN p.code ~ '^[0-9]+$' THEN lpad(p.code, 10, '0') ELSE
 
 # صفوف الأقسام: كل طرف / خزنة / بنك + سطره (لو موجود)
 _SECTION_ROWS = {
-    "trs": f"""
+    "trs": """
         SELECT t.id AS ref_id, t.code, t.name_ar AS name, t.is_active, t.account_id,
                a.code AS account_code, a.name_ar AS account_name, NULL::text AS party_kind, NULL::integer AS party_id,
                l.id AS line_id, l.xmin::text AS line_version, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit
@@ -73,7 +73,7 @@ _SECTION_ROWS = {
         LEFT JOIN acc.opening_balance_lines l ON l.account_id = t.account_id
              AND num_nonnulls(l.customer_id, l.supplier_id, l.employee_id, l.partner_id) = 0
         ORDER BY t.seq""",
-    "bnk": f"""
+    "bnk": """
         SELECT b.id AS ref_id, b.code, a.name_ar AS name, b.is_active, b.account_id,
                a.code AS account_code, a.name_ar AS account_name, NULL::text AS party_kind, NULL::integer AS party_id,
                l.id AS line_id, l.xmin::text AS line_version, coalesce(l.debit, 0) AS debit, coalesce(l.credit, 0) AS credit

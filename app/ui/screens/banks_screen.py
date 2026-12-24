@@ -360,14 +360,16 @@ class BanksScreen(BaseScreen):
         layout.addWidget(self.banks_button)
 
     # ---- الاختيارات -----------------------------------------------------------
-    def _load_choices(self, keep_currency: str | None = None, keep_bank: dict | None = None) -> None:
+    def _load_choices(self, keep_currency: str | None = None, keep_bank: dict | None = None, *,
+                      choices=None) -> bool:
         """بتتحمّل من جديد مع «جديد» و«تعديل» ورجوع شباك البنوك (عشان اللي اتضاف من جهاز تاني يظهر)."""
         try:
-            currencies = self.banks.currencies()
-            banks = self.banks.active_banks()
-            accounts = self.banks.free_accounts()
-        except Exception:  # noqa: BLE001 - الرسالة بتطلع مع تحميل الشجرة
-            currencies, banks, accounts = [], [], []
+            currencies, banks, accounts = choices or self.banks.account_form()[0]
+        except messages.CHOICE_ERRORS as exc:
+            self._load_choices(choices=([], [], []))
+            self._suggested = None
+            messages.choice_failure(self, "اختيارات الحساب البنكي", exc)
+            return False
         self.currency.blockSignals(True)
         self.currency.clear()
         for c in currencies:
@@ -390,6 +392,7 @@ class BanksScreen(BaseScreen):
             self.account_pick.addItem(f"⁦{a['code']}⁩ {a['name_ar']} ({a['currency_code']})", a["id"])
         self.account_pick.blockSignals(False)
         self._free_accounts = {a["id"]: a for a in accounts}
+        return True
 
     def _show_bank(self, bank: dict | None) -> None:
         bank = bank or {}
@@ -408,8 +411,9 @@ class BanksScreen(BaseScreen):
         self._show_bank(self._banks.get(bank_id))
         try:
             self.code_edit.setText(f"{self.banks.suggested_code(bank_id)} (مقترح)" if bank_id else "")
-        except Exception:  # noqa: BLE001
+        except messages.CHOICE_ERRORS as exc:
             self.code_edit.clear()
+            messages.choice_failure(self, "كود الحساب المقترح", exc)
 
     def _on_type_changed(self, _index: int) -> None:
         kind = self.type_combo.currentData()
@@ -680,15 +684,18 @@ class BanksScreen(BaseScreen):
         """``*_signal``: زرار «جديد» بيبعت ``checked`` — مش رقم حساب."""
         if not self.can("create"):
             return
+        try:
+            choices, defaults = self.banks.account_form(new=True)
+        except messages.CHOICE_ERRORS as exc:
+            self._load_choices(choices=([], [], []))
+            self._suggested = None
+            messages.choice_failure(self, "اختيارات الحساب البنكي", exc)
+            return
         super().new_record()
         if self.mode != "new":
             return
         self.unlinked_frame.hide()
-        self._load_choices()
-        try:
-            defaults = self.banks.new_defaults()
-        except Exception:  # noqa: BLE001
-            return
+        self._load_choices(choices=choices)
         self._suggested = defaults.get("suggested_account")
         self.is_active.setChecked(True)
         self.currency.setCurrentIndex(max(0, self.currency.findData(defaults["currency_code"])))
@@ -719,8 +726,8 @@ class BanksScreen(BaseScreen):
             return
         record = self.current_record or {}
         bank = {"id": record.get("bank_id"), "name_ar": record.get("bank_name"), "code": record.get("bank_code")}
-        self._load_choices(keep_currency=record.get("currency_code"), keep_bank=bank)
-        super().edit_record()
+        if self._load_choices(keep_currency=record.get("currency_code"), keep_bank=bank):
+            super().edit_record()
 
     # ---- البنوك (شباك لوحده) ------------------------------------------------
     def open_banks(self) -> None:
@@ -924,13 +931,17 @@ class BankListScreen(BaseScreen):
                 self.contact_name, self.contact_phone, self.is_active, self.notes]
 
     def new_record(self) -> None:
+        if not self.can("create"):
+            return
+        try:
+            code = self.banks.new_bank_defaults()["code"]
+        except messages.CHOICE_ERRORS as exc:
+            messages.choice_failure(self, "كود البنك المقترح", exc)
+            return
         super().new_record()
         if self.mode != "new":
             return
-        try:
-            self.code_edit.setText(f"{self.banks.new_bank_defaults()['code']} (مقترح)")
-        except Exception:  # noqa: BLE001
-            pass
+        self.code_edit.setText(f"{code} (مقترح)")
         self.is_active.setChecked(True)
         self.name_ar.setFocus()
 

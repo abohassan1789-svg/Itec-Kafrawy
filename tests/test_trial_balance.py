@@ -351,3 +351,108 @@ def test_opens_from_menu_and_double_click_opens_statement(env, monkeypatch):
         window.deleteLater()
         # يتمسح دلوقتي — عشان الاختبار اللي بعده مايلاقيش الواجهة الرئيسية القديمة في topLevelWidgets
         QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+
+
+@pytest.mark.parametrize("phase", ["choose", "format"])
+def test_sec01_disable_during_export(env, monkeypatch, tmp_path, phase):
+    from PySide6.QtWidgets import QFileDialog
+
+    screen = make_screen(env, [])
+    from app.services.user_service import UserService
+
+    UserService(env["db"]).create_user({"username": "second", "is_admin": True}, "pw")
+    other = Database(env["db"].settings)
+    target = tmp_path / "balance.xlsx"
+
+    original = screen.format_cell
+    revoked = False
+
+    def disable():
+        nonlocal revoked
+        other.execute("UPDATE sec.app_users SET is_active=false WHERE id=%s", [SESSION.user_id])
+        revoked = True
+
+    def choose(*args):
+        if phase == "choose":
+            disable()
+        return str(target), ""
+
+    def format_cell(*args):
+        if phase == "format" and not revoked:
+            disable()
+        return original(*args)
+
+    try:
+        assert screen.table.rows and screen.can("export")
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", choose)
+        monkeypatch.setattr(screen, "format_cell", format_cell)
+        screen.export_excel()
+        assert revoked and not target.exists() and not SESSION.is_authenticated
+    finally:
+        other.close()
+        screen.deleteLater()
+
+
+def test_sec01_relogin_during_workbook(env, tmp_path, monkeypatch):
+    from openpyxl import Workbook
+    from PySide6.QtWidgets import QFileDialog
+
+    screen = make_screen(env, [])
+    target = tmp_path / "balance.xlsx"
+    target.write_bytes(b"previous")
+    save = Workbook.save
+    owner = SESSION.identity
+
+    def login_again(book, path):
+        save(book, path)
+        assert AuthService(env["db"]).login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+
+    try:
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(target), ""))
+        monkeypatch.setattr(Workbook, "save", login_again)
+        screen.export_excel()
+        assert SESSION.identity != owner
+        assert target.read_bytes() == b"previous" and list(tmp_path.iterdir()) == [target]
+    finally:
+        screen.deleteLater()
+
+
+def test_sec01_tab_clear(env, remote_reader):
+    revoke = remote_reader("acc.trial_balance.view")
+    screen = make_screen(env, [])
+    try:
+        assert screen.result and screen.check_label.text()
+        revoke()
+        screen.refresh_list()
+        assert screen.result is None and not screen.check_label.text() and not screen.table.rows
+    finally:
+        screen.deleteLater()
+
+
+def test_bug01_invalid_filter_clears_all_tabs_and_export(env, monkeypatch):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QFileDialog
+    from unittest.mock import Mock
+
+    screen = make_screen(env, [])
+    try:
+        assert screen.result and screen.table.rows
+        query = Mock(wraps=screen.service.trial_balance)
+        monkeypatch.setattr(screen.service, "trial_balance", query)
+        picker = Mock(return_value=("", ""))
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", picker)
+        edit = screen.to_edit
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/02/2026")
+        assert edit.date_error and screen.result is None and not screen.table.rows
+        screen.run()
+        screen.show_type("equity")
+        screen.refresh_screen()
+        screen.export_excel()
+        assert not query.called and not picker.called and not screen.export_button.isEnabled()
+        assert screen.export_rows() == [] and not screen.check_label.text()
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/12/2026")
+        assert query.call_count == 1 and screen.result and screen.export_button.isEnabled()
+    finally:
+        screen.deleteLater()

@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QAbstractItemView, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
@@ -24,8 +24,9 @@ def _matches(row: dict, columns: Sequence[Column], text: str, formatter) -> bool
 class LookupDialog(QDialog):
     def __init__(self, title: str, columns: Sequence[Column], rows: Sequence[dict],
                  formatter: Formatter | None = None, parent: QWidget | None = None, multi: bool = False,
-                 text: str = "") -> None:
+                 text: str = "", *, check_access: Callable[[], bool] | None = None) -> None:
         super().__init__(parent)
+        self._check_access = check_access or getattr(parent, "can_view_now", None)
         self.multi = multi
         self.selected_ids: list[Any] = []
         self.setWindowTitle(f"بحث — {title}")
@@ -66,7 +67,20 @@ class LookupDialog(QDialog):
         self._filter()
         self.search.setFocus()
 
+    def _allowed(self) -> bool:
+        if self._check_access is None or self._check_access():
+            return True
+        self.all_rows = []
+        self.table.set_rows([])
+        self.count.clear()
+        self.selected_ids = []
+        self.selected_id = None
+        self.reject()
+        return False
+
     def _filter(self) -> None:
+        if not self._allowed():
+            return
         text = self.search.text().strip()
         rows = [r for r in self.all_rows if _matches(r, self.table.columns, text, self.table.formatter)]
         self.table.set_rows(rows)
@@ -75,6 +89,8 @@ class LookupDialog(QDialog):
         self.count.setText(f"عدد السجلات: {len(rows)}")
 
     def _choose(self) -> None:
+        if not self._allowed():
+            return
         if self.multi:
             rows = sorted({i.row() for i in self.table.selectionModel().selectedRows()})
             ids = [self.table.item(r, 0).data(Qt.UserRole) for r in rows if self.table.item(r, 0) is not None]

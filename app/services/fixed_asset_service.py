@@ -223,23 +223,27 @@ class FixedAssetService:
     # ---- قراية -------------------------------------------------------------
     def list_assets(self, category_id: int | None = None, status: str = "all", keyword: str = "",
                     page: int = 1, page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_assets(category_id, status, keyword.strip(), limit=page_size, offset=offset)
 
     def count_assets(self, category_id: int | None = None, status: str = "all", keyword: str = "") -> dict[str, Any]:
+        PermissionService.require(f"{self.PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_assets(category_id, status, keyword.strip())
         return {"total": int(row["total"]), "drafts": int(row["drafts"]), "posted": int(row["posted"]),
                 "posted_cost": Decimal(row["posted_cost"])}
 
     def get_asset(self, asset_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
         row = self.repository.get_asset(int(asset_id))
         if row is not None:
             row["has_vat"] = row["tax_code_id"] is not None
         return row
 
     def latest_id(self) -> int | None:
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.latest_id()
 
     def next_code(self) -> str:
@@ -248,6 +252,7 @@ class FixedAssetService:
     def choices(self) -> dict[str, Any]:
         """الفئات · الخزائن والحسابات البنكية بالعملة الأساسية · الموظفين · كود ض.ق.م · أول سنة
         (الموقوف بيرجع عشان الأصل القديم يتعرض)."""
+        PermissionService.require(f"{self.PERM}.view")
         return {"categories": self.repository.categories(),
                 "treasuries": [t for t in self.cash.treasury_choices() if t["is_base_currency"]],
                 "banks": [b for b in self.cash.bank_account_choices() if b["is_base_currency"]],
@@ -257,6 +262,7 @@ class FixedAssetService:
 
     def suppliers(self, supplier_id: int | None = None) -> list[dict[str, Any]]:
         """خانة المورد: كل الموردين (وقت البحث بس) أو مورد واحد."""
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.supplier_choices(supplier_id=supplier_id)
 
     # ---- التحقق --------------------------------------------------------------
@@ -422,6 +428,7 @@ class FixedAssetService:
     def side_info(self, data: dict[str, Any], posted: bool = False, asset_id: int | None = None) -> dict[str, Any]:
         """أرقام الكروت (للعرض بس): التكلفة · الضريبة · القسط الشهري · مجمع الإهلاك (المرحّل: مجمع أول المدة + قيود
         «الإهلاك» المرحّلة) · القيمة الدفترية · نسبة الإهلاك · الشهور الفاضلة."""
+        PermissionService.require(f"{self.PERM}.view")
         try:
             cost = max(parse_money(data.get("cost"), "التكلفة"), ZERO)
         except BusinessError:
@@ -450,6 +457,7 @@ class FixedAssetService:
         """جدول الإهلاك **الشهري** لأصل مرحّل مع حالة كل شهر (تبويب «📉 جدول الإهلاك»): ``state`` =
         opening (مجمع أول المدة) · posted (✔ رقم القيد) · draft (مسودة) · frozen (⏸ اتخطّى) · due (⏳ مستحق) · future.
         الشهر = الشهر اللي الصف اتهلك فيه فعلاً (المتأخر والموقوف بيزحّلوا الجدول) — والباقي متوقّع بعده."""
+        PermissionService.require(f"{self.PERM}.view")
         history = self.depreciation.asset_history(int(asset_id))
         sold = self.disposals.asset_disposal(int(asset_id))
         sold = sold if sold is not None and sold["status"] == "posted" else None
@@ -487,6 +495,7 @@ class FixedAssetService:
 
     def disposal_info(self, asset_id: int) -> dict[str, Any] | None:
         """مستند البيع / الاستبعاد بتاع الأصل (مسودة أو مرحّل) بأرقام سطره — لتبويب «🏷️ البيع / الاستبعاد»."""
+        PermissionService.require(f"{self.PERM}.view")
         return self.disposals.asset_disposal(int(asset_id))
 
     def _posting_lines(self, v: dict[str, Any]) -> list[PostingLine]:
@@ -512,6 +521,7 @@ class FixedAssetService:
 
     def preview(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         """سطور القيد اللي هيتعمل (الحساب · مدين · دائن) — «متسجّل في الأرصدة الافتتاحية» ← مفيش قيد (``[]``)."""
+        PermissionService.require(f"{self.PERM}.view")
         v = self._clean(data)
         if v["acquisition_kind"] == "opening" and v["opening_registered"]:
             return []
@@ -536,6 +546,7 @@ class FixedAssetService:
 
     def funds_state(self, data: dict[str, Any]) -> dict[str, Any] | None:
         """الشراء النقدي أكبر من رصيد الخزنة / البنك ← ``{"message", "blocked"}`` · غير كده ``None``."""
+        PermissionService.require(f"{self.PERM}.view")
         v = self._clean(data)
         if v["acquisition_kind"] != "cash":
             return None
@@ -546,6 +557,7 @@ class FixedAssetService:
 
     def warnings(self, data: dict[str, Any], asset_id: int | None = None) -> list[str]:
         """تحذيرات مابتمنعش الترحيل: مسلسل متكرر · العمر غير الافتراضي · الأصول «المتسجّلة» أكتر من رصيد الحساب."""
+        PermissionService.require(f"{self.PERM}.view")
         v = self._clean(data)
         out: list[str] = []
         if v["serial_no"]:
@@ -565,6 +577,7 @@ class FixedAssetService:
                          asset_id: int | None = None) -> list[str]:
         """مقارنة الأصول القديمة «المتسجّلة في الأرصدة الافتتاحية» في الفئة برصيد حسابها ومجمعها في قيد الأرصدة
         الافتتاحية — الفرق ← تنبيه (القرار: «البرنامج يقارن مجموع أصول كل فئة برصيد حسابها»)."""
+        PermissionService.require(f"{self.PERM}.view")
         cat = self.repository.category(int(category_id))
         if cat is None:
             return []
@@ -744,4 +757,5 @@ class FixedAssetService:
 
     def entry_for(self, asset_id: int) -> dict[str, Any] | None:
         """قيد إضافة الأصل المرحّل بسطوره (لمعاينة القيد في الشاشة)."""
+        PermissionService.require(f"{self.PERM}.view")
         return self.posting.entry_for(DOC_TYPE, int(asset_id))

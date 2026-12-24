@@ -57,10 +57,14 @@ def preview_text(screen, env):
         dialog.deleteLater()
 
 
-def test_button_uses_whole_period_and_rechecks_permissions(opened, monkeypatch, tmp_path):
+def test_button_uses_whole_period_and_rechecks_permissions(opened, monkeypatch, tmp_path, request):
     s, env, kind, party, key = opened
     view, export = (f"rep.{kind}_vouchers_report.{action}" for action in ("view", "export"))
     SESSION.start({"id": SESSION.user_id}, {view, export})
+    fixture = test_payment_report if kind == "payment" else test_receipt_report
+    s = fixture.make_screen(env)
+    request.addfinalizer(s.deleteLater)
+    fixture.set_year(s)
     assert hasattr(s, "print_button") and s.print_button.isEnabled()
     assert s.result["pages"] == 2
     s._go_page(2)

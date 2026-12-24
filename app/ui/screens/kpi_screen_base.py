@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.security.session import SESSION
+from app.services.permission_service import PermissionService
 from app.services.kpi_dashboard_service import CARDS, FILTERS, TRADE, KpiDashboardService, KpiFilters
 from app.services.project_profitability_service import NO_ENGINEER
 from app.ui.common.date_edit import DateEdit
@@ -275,6 +276,7 @@ class KpiScreen(QWidget):
     def __init__(self, service: KpiDashboardService | None = None, parent: QWidget | None = None,
                  today: dt.date | None = None) -> None:
         super().__init__(parent)
+        self._view_owner = SESSION.identity
         self.service = service or self.SERVICE()
         self.today = today or dt.date.today()
         self.cards: dict[str, KpiCard] = {}
@@ -460,7 +462,8 @@ class KpiScreen(QWidget):
         return frame
 
     def _sync_cards(self) -> None:
-        keys = self.service.allowed() if SESSION.can(self.service.PERM + ".view") else ()
+        allowed = PermissionService.can_current(self.service.PERM + ".view", owner=self._view_owner)
+        keys = self.service.allowed() if allowed else ()
         if set(keys) != self._keys:
             self._keys = set(keys)
             self._build_cards(keys)
@@ -616,6 +619,9 @@ class KpiScreen(QWidget):
     def open_detail(self, key: str) -> None:
         """بنفس فلاتر الرقم المعروض، ومن غير ما تستنى باقي الكروت."""
         if self.dialog is not None or any(edit.bad for edit in self.edits.values()):
+            return
+        self._sync_cards()
+        if key not in self.cards:
             return
         # الفلتر لسه متغيّر من لحظة ← الكروت كلها فاضية وهتتحسب بالجديد
         filters = self.current_filters() if self.timer.isActive() or self.filters is None else self.filters

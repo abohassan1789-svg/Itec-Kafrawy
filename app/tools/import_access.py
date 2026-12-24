@@ -40,6 +40,7 @@ from app.services.access_import_docs import AccessDocsImport, read_access_docs
 from app.services.access_import_expenses import AccessExpensesImport, read_access_expenses
 from app.services.access_import_stock import AccessStockImport, read_access_stock
 from app.services.access_import_service import AccessImportService, read_access_master
+from app.repositories.security_repository import AuthorizationReader
 from app.services.permission_service import PermissionService
 
 STAGES = ("master", "docs", "cash", "expenses", "cheques", "cashfix", "stock")
@@ -50,7 +51,9 @@ def start_admin_session(db: Database) -> None:
     user = db.fetch_one("SELECT * FROM sec.app_users WHERE is_admin AND is_active ORDER BY id LIMIT 1")
     if user is None:
         raise RuntimeError("مفيش مدير نظام نشط في القاعدة.")
-    SESSION.start(user, PermissionService(db).effective_codes(user))
+    permissions = PermissionService(db)
+    SESSION.start(user, permissions.effective_codes(user),
+                  load_authorization=AuthorizationReader(db))
 
 
 def main(argv: list[str]) -> int:

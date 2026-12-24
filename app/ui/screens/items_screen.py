@@ -585,7 +585,7 @@ class ItemsScreen(BaseScreen):
             self._hint_name("")
             return
         try:
-            rows = self.service.repository.same_name(" ".join(name.split()), self.current_id)
+            rows = self.service.same_name(" ".join(name.split()), self.current_id)
         except Exception:  # noqa: BLE001
             rows = []
         cid = self.category.currentData()

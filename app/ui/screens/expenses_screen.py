@@ -64,7 +64,7 @@ from app.services.expense_service import PAGE_SIZE, ExpenseService, expense_labe
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable, default_format
-from app.ui.common.date_edit import DateEdit
+from app.ui.common.date_edit import DateEdit, valid_input_dates
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
 from app.ui.screens.vouchers_screen import (
@@ -902,6 +902,9 @@ class ExpensesScreen(BaseScreen):
 
     def _refresh_side(self) -> None:
         """الكروت (الإجمالي · رصيد الخزنة / البنك · مصروفات النوع في الشهر) + تنبيه الرصيد + التحميل + القيد."""
+        if not self.can_view_now():
+            self._clear_side()
+            return
         self._timer.stop()
         rec = self.current_record or {}
         editing = self.mode in EDITING
@@ -1108,6 +1111,8 @@ class ExpensesScreen(BaseScreen):
     # ---- الترحيل / إلغاء الترحيل --------------------------------------------------
     def _confirm_post(self, data: dict[str, Any]) -> bool:
         """قبل الترحيل: الرصيد مش مكفي (ممنوع من غير الصلاحية · بيها سؤال) + تحذير «ممكن يكون متكرر»."""
+        if not self.can_view_now():
+            return False
         try:
             state = self.service.funds_state(data)
             warnings = self.service.warnings(data, expense_id=self.current_id)
@@ -1125,6 +1130,8 @@ class ExpensesScreen(BaseScreen):
         return True
 
     def post_expense(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         if self.mode in EDITING:
@@ -1204,14 +1211,16 @@ class ExpensesScreen(BaseScreen):
 
     def export_excel(self) -> None:
         """تصدير كل المصروفات (من غير فلتر) لإكسل."""
+        owner = self.export_owner()
         if not self.can("export"):
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self.TITLE}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             rows = self.service.list_expenses(None, None, page_size=None)
-            export_rows_to_excel(Path(path), self.TITLE, self.COLUMNS, rows, self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.COLUMNS, rows, self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
@@ -1302,6 +1311,7 @@ class ExpensesScreen(BaseScreen):
             self._clear_side()
 
     def collect(self) -> dict:
+        self.date_edit.require_valid()
         return self._data()
 
     def save_record(self, payload: dict, record_id: Any) -> Any:
@@ -1423,14 +1433,22 @@ class ExpenseSearchDialog(QDialog):
     def _args(self) -> tuple:
         if self.all_dates.isChecked():
             return None, None, self.status.currentData(), self.keyword.text().strip()
+        self.date_from.require_valid()
+        self.date_to.require_valid()
         return (_pydate(self.date_from.date()), _pydate(self.date_to.date()), self.status.currentData(),
                 self.keyword.text().strip())
 
     def _go(self, page: int) -> None:
-        counts = self.counts(*self._args())
-        self.pages = max(1, -(-counts["total"] // PAGE_SIZE))
-        self.page = min(max(1, page), self.pages)
-        rows = self.rows(*self._args())
+        try:
+            counts = self.counts(*self._args())
+            self.pages = max(1, -(-counts["total"] // PAGE_SIZE))
+            self.page = min(max(1, page), self.pages)
+            rows = self.rows(*self._args())
+        except Exception as exc:  # noqa: BLE001
+            self.table.set_rows([])
+            self.count.clear()
+            messages.show_error(self, "تعذّر البحث", exc)
+            return
         self.table.set_rows(rows)
         cols = [k for k, _t in self.COLUMNS]
         for r, row in enumerate(rows):
@@ -1446,6 +1464,8 @@ class ExpenseSearchDialog(QDialog):
         self.choose_button.setEnabled(self.table.current_id() is not None and bool(self.table.selectedItems()))
 
     def _choose(self) -> None:
+        if not valid_input_dates(self):
+            return
         if not self.table.selectedItems():
             return
         record_id = self.table.current_id()

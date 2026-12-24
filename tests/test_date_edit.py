@@ -99,8 +99,23 @@ def test_a_date_outside_the_allowed_range_is_not_forced(field):
     assert edit.date() <= QDate(2026, 12, 31)
 
 
-def test_an_impossible_date_is_not_saved_as_another_month(field):
-    assert typed(field(start=QDate(2026, 1, 15)), "31/02/2026") == "2026-02-28"
+@pytest.mark.parametrize("tracking", [True, False])
+@pytest.mark.parametrize("keys", ["31/02/2026", "29022025", "29/2/2026", "31/04/2026", "00/12/2026", "15/13/2026"])
+def test_an_impossible_date_is_not_saved_as_another_month(field, keys, tracking):
+    from app.services.errors import BusinessError
+    edit = field(start=QDate(2026, 1, 15), tracking=tracking)
+    seen, errors = [], []
+    edit.dateChanged.connect(seen.append)
+    edit.rejectedDate.connect(errors.append)
+    assert typed(edit, keys) == "2026-01-15"
+    assert not seen and len(errors) == 1 and keys in edit.toolTip()
+    with pytest.raises(BusinessError):
+        edit.require_valid()
+    edit.setFocus()
+    edit.setCurrentSection(QDateEdit.DaySection)
+    assert typed(edit, "29/02/2024") == "2024-02-29"
+    edit.require_valid()
+    assert seen == [QDate(2024, 2, 29)]
 
 
 @pytest.mark.parametrize("keys", ["112025", "11/2025"])
@@ -152,7 +167,9 @@ def test_every_date_field_uses_the_shared_one():
 
 def test_every_screen_shows_the_day_first(temp_db, rtl, monkeypatch):
     """كل شاشات البرنامج مفتوحة RTL — أي شاشة جديدة بتدخل هنا لوحدها."""
+    from app.services.auth_service import AuthService
     migrator.migrate(temp_db)
+    AuthService(temp_db).seed_admin()
     monkeypatch.setattr(db_module, "_default", temp_db)
     admin = temp_db.fetch_value("SELECT id FROM sec.app_users ORDER BY id LIMIT 1")
     SESSION.start({"id": admin, "username": "admin", "is_admin": True, "full_access": True}, set())
@@ -170,3 +187,21 @@ def test_every_screen_shows_the_day_first(temp_db, rtl, monkeypatch):
         SESSION.clear()
     assert wrong == []
     assert fields > 80                                                    # الشاشات اتفتحت فعلاً بخاناتها
+
+
+def test_bug01_paste_nullable(field, rtl):
+    edit = field()
+    empty = QDate(1900, 1, 1)
+    edit.setMinimumDate(empty)
+    edit.setSpecialValueText("بدون تاريخ")
+    edit.setDate(empty)
+    events = []
+    edit.dateChanged.connect(events.append)
+    rtl.clipboard().setText("29/02/2025")
+    QTest.keyClick(edit, Qt.Key_V, Qt.ControlModifier)
+    assert edit.date_error and edit.date() == empty and events == []
+    rtl.clipboard().setText("29/02/2024")
+    QTest.keyClick(edit, Qt.Key_V, Qt.ControlModifier)
+    assert not edit.date_error and events == [QDate(2024, 2, 29)]
+    edit.setDate(empty)
+    assert edit.text() == "بدون تاريخ"

@@ -123,18 +123,22 @@ class AccountService:
 
     # ---- قراية -------------------------------------------------------------
     def list_accounts(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_accounts()
 
     def get_account(self, account_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_account(int(account_id))
 
     def list_roles(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_roles()
 
     def roles_for_type(self, account_type: str) -> list[dict[str, Any]]:
         return [r for r in self.list_roles() if r["account_type"] in (None, account_type)]
 
     def list_currencies(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_currencies()
 
     @staticmethod
@@ -203,6 +207,7 @@ class AccountService:
 
     def branch_plan(self, account_id: int) -> dict[str, Any]:
         """اللي هيحصل لو فرّعنا الحساب الفرعي ده (من غير ما يتحفظ حاجة): «العام» + الحساب الجديد."""
+        PermissionService.require(f"{PERM}.view")
         account = self.repository.get_account(int(account_id))
         self._branch_checks(account)
         links = self.repository.tax_links(account["id"])

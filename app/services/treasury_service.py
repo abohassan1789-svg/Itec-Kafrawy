@@ -63,35 +63,53 @@ class TreasuryService:
     # ---- قراية -------------------------------------------------------------
     def list_treasuries(self, keyword: str = "", status: str = "all", page: int = 1,
                         page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_treasuries(keyword.strip(), status, page_size, offset)
 
     def count_treasuries(self, keyword: str = "", status: str = "all") -> dict:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_treasuries(keyword.strip(), status)
         return {k: int(row[k]) for k in ("total", "active", "inactive")}
 
     def lookup_treasuries(self) -> list[dict[str, Any]]:
         """نافذة البحث F1: كل الخزائن (لحد ``LOOKUP_LIMIT``)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_treasuries("", "all", LOOKUP_LIMIT, 0)
 
     def get_treasury(self, treasury_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_treasury(int(treasury_id))
 
+    def form_choices(self):
+        PermissionService.require(f"{PERM}.view")
+        return self._currencies(), self.repository.list_treasurers(), self.repository.free_cash_accounts()
+
     def currencies(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
+        return self._currencies()
+
+    def _currencies(self) -> list[dict[str, Any]]:
         """العملات النشطة (الأساسية الأول)."""
         return [c for c in self.repository.list_currencies() if c["is_active"]]
 
     def treasurers(self) -> list[dict[str, Any]]:
         """الموظفين النشطين اللي عليهم دور «أمين خزينة»."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_treasurers()
 
     def free_accounts(self) -> list[dict[str, Any]]:
         """حسابات «خزينة» فرعية نشطة ومش مربوطة (لـ «أختار حساب موجود»)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.free_cash_accounts()
 
     def suggested_account(self) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
+        return self._suggested_account()
+
+    def _suggested_account(self) -> dict[str, Any] | None:
         """الحساب اللي هيتعمل لوحده (للعرض بس): ``{code, parent_code, parent_name}`` — None = مفيش أب."""
         parent_row = self.repository.cash_parent(self.db)
         if parent_row is None:
@@ -101,9 +119,10 @@ class TreasuryService:
         return {"code": code, "parent_code": parent["code"], "parent_name": parent["name_ar"]}
 
     def new_defaults(self) -> dict[str, Any]:
-        base = next((c["code"] for c in self.currencies() if c["is_base"]), "EGP")
+        PermissionService.require(f"{PERM}.view")
+        base = next((c["code"] for c in self._currencies() if c["is_base"]), "EGP")
         return {"code": self.repository.suggested_code(), "is_active": True, "currency_code": base,
-                "account_mode": "auto", "suggested_account": self.suggested_account()}
+                "account_mode": "auto", "suggested_account": self._suggested_account()}
 
     # ---- التحقق --------------------------------------------------------------
     @staticmethod

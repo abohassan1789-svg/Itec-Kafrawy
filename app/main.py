@@ -20,6 +20,7 @@ from app import APP_TITLE
 from app.config.paths import resource_root
 from app.config.settings import get_settings
 from app.logging_setup import setup_logging
+from app.security.session import is_effective_admin
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,20 @@ def _set_windows_app_id() -> None:
             logger.debug("تعذّر ضبط AppUserModelID", exc_info=True)
 
 
+def _admin_notices(login, startup, settings) -> list[str]:
+    if not is_effective_admin(login.user):
+        return []
+    notices = []
+    if login.default_admin_password:
+        notices.append("كلمة مرور المدير لسه الافتراضية. غيّرها لكلمة قوية وفريدة من شاشة المستخدمين "
+                       "باختيار حسابك ثم تعديل وكتابة كلمة المرور الجديدة وحفظ.")
+    if startup.superuser:
+        notices.append("الاتصال الحالي بصلاحيات مسؤول PostgreSQL. اطلب من مسؤول القاعدة تجهيز حساب تشغيل محدود.")
+    if settings.password_issue == "legacy":
+        notices.append("ملف الاتصال يحتوي على كلمة مرور غير مشفّرة. أعد حفظ الإعدادات على ويندوز.")
+    return notices
+
+
 def run_app() -> int:
     setup_logging(get_settings().log_level)
     logger.info("تشغيل %s", APP_TITLE)
@@ -50,6 +65,14 @@ def run_app() -> int:
     if APP_ICON.exists():                  # لوجو ITEC لكل الشبابيك وشريط المهام
         app.setWindowIcon(QIcon(str(APP_ICON)))
     no_wheel.install(app)
+
+    from PySide6.QtCore import QTimer
+    from app.services.attachment_previews import cleanup
+
+    preview_cleanup = QTimer(app)
+    preview_cleanup.timeout.connect(cleanup)
+    preview_cleanup.start(3600_000)
+    QTimer.singleShot(0, cleanup)
 
     from app.ui.screens.connection_screen import ensure_connection
 
@@ -92,6 +115,9 @@ def run_app() -> int:
     from app.security.session import SESSION
     from app.ui.screens.backup_screen import ask_backup_dir_first_time
 
+    notices = _admin_notices(login, result, get_db().settings)
+    if notices:
+        QMessageBox.warning(None, "تنبيه أمان للمدير", "\n\n".join(notices))
     operator = SESSION.username
     if ask_backup_dir_first_time(backups):
         automatic_notice(backups, "startup", operator)

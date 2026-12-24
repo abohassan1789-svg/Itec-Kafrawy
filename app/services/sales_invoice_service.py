@@ -1,4 +1,4 @@
-"""«فاتورة البيع / إذن الصرف» — المرحلة 8، النموذج 1 (اختيار المستخدم 2026-11-28 — سكريبت 0051 + 0080).
+"""«فاتورة البيع / إذن الصرف» — المرحلة 8، النموذج 1 (اختيار المستخدم 2026-11-28 — سكريبت 0051 + 0081).
 
 «زي فاتورة الشراء وعكسها» (``purchase_invoice_service``):
 
@@ -6,7 +6,7 @@
   الرأس · **المخزن الوهمي ممنوع** · الصنف الخدمي من غير مخزن ومن غير تكلفة.
 * **السعر الافتراضي** = «سعر البيع» من الصنف × معامل الوحدة ÷ سعر الصرف (لو الصنف مالوش سعر ← آخر سعر للعميل ده)
   ويتعدّل · البيع بأقل من التكلفة ⚠ تنبيه بس.
-* **سعر التكلفة المختار زي الأكسس** (0080 — طلب المستخدم 2026-12-24): كل سطر عليه «نوع البضاعة» (فاتورة / بيان —
+* **سعر التكلفة المختار زي الأكسس** (0081 — طلب المستخدم 2026-12-24): كل سطر عليه «نوع البضاعة» (فاتورة / بيان —
   الافتراضي نوع الفاتورة · ض.ق.م على نوع الفاتورة نفسها) و«سعر التكلفة» للوحدة الأساسية (``cost_layers`` = الأسعار
   اللي عليها رصيد — لكل اللي بيسجّل، من غير صلاحية الربح). المسودة تتحفظ من غيره والترحيل بيطلبه.
 * **«ترحيل»** (أو حفظ + ترحيل في نفس الـ transaction) ← القاعدة بتصرف ``INV-2026-00001`` أول مرة بس، و**دفتر
@@ -38,7 +38,7 @@ from app.repositories.sales_invoice_repository import STATUSES, SalesInvoiceRepo
 from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
-from app.services.errors import BusinessError
+from app.services.errors import BusinessError, PermissionDenied
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
 from app.services.purchase_invoice_service import (
@@ -123,6 +123,12 @@ class SalesInvoiceService:
         return SESSION.can(f"{cls.PERM}.show_cost")
 
     @classmethod
+    def can_see_cost_price(cls) -> bool:
+        """سعر التكلفة المختار على السطر: اللي بيسجّل الفاتورة بيشوفه (قرار ق3) · اللي بيعرض بس لازم «إظهار التكلفة
+        والربح» — وإجمالي التكلفة والربح بالصلاحية دي للكل."""
+        return cls.can_show_cost() or SESSION.can_any([f"{cls.PERM}.create", f"{cls.PERM}.edit"])
+
+    @classmethod
     def can_over_credit(cls) -> bool:
         return SESSION.can(f"{cls.PERM}.over_credit")
 
@@ -134,6 +140,7 @@ class SalesInvoiceService:
     def list_invoices(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                       keyword: str = "", customer_id: int | None = None, page: int = 1,
                       page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_invoices(date_from, date_to, status, keyword.strip(), customer_id,
@@ -141,20 +148,26 @@ class SalesInvoiceService:
 
     def count_invoices(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                        keyword: str = "", customer_id: int | None = None) -> dict[str, Any]:
+        PermissionService.require(f"{self.PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_invoices(date_from, date_to, status, keyword.strip(), customer_id)
         return {**{k: int(row[k]) for k in ("total", "drafts", "posted")}, "total_base": Decimal(row["total_base"])}
 
     def get_invoice(self, invoice_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
         row = self.repository.get_invoice(int(invoice_id))
         if row is not None:
             row["label"] = invoice_label(row)
             row["lines"] = self.repository.lines(int(invoice_id))
+            if not self.can_see_cost_price():
+                for line in row["lines"]:
+                    line.pop("layer_cost", None)
         return row
 
     def choices(self) -> dict[str, Any]:
         """المخازن · الأصناف بوحداتها (``units[item_id]`` = [(unit_id، الاسم، المعامل)] — الأساسية الأول) ·
         أكواد الضريبة · العملات · الخزائن والبنوك · أوامر التوريد · الموظفين."""
+        PermissionService.require(f"{self.PERM}.view")
         items = self.repository.item_choices()
         units: dict[int, list[tuple[int, str, Decimal]]] = {
             int(i["id"]): [(int(i["unit_id"]), i["unit_name"], ONE)] for i in items}
@@ -168,18 +181,22 @@ class SalesInvoiceService:
 
     def customers(self, customer_id: int | None = None) -> list[dict[str, Any]]:
         """خانة العميل: كل العملاء (وقت البحث بس) أو عميل واحد."""
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.customer_choices(customer_id=customer_id)
 
     def orders(self, project_id: int | None = None, customer_id: int | None = None) -> list[dict[str, Any]]:
         """خانة أمر التوريد: كل الأوامر الجارية وأوامر العميل أولاً (وقت البحث) أو أمر واحد."""
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.order_picks(project_id, customer_id)
 
     def rate_on(self, currency_code: str, day: dt.date) -> Decimal | None:
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.rate_on(str(currency_code), day)
 
     def customer_defaults(self, customer_id: int, invoice_date: dt.date) -> dict[str, Any]:
         """لما العميل يتختار: العملة وسعرها · الاستحقاق (التاريخ + مدة السداد) · كود الضريبة لو 0% (تصدير / معفي) ·
         «عميل نقدي» ← نقدي."""
+        PermissionService.require(f"{self.PERM}.view")
         c = self.repository.customer(int(customer_id))
         if c is None:
             raise BusinessError("العميل مش موجود (ممكن يكون اتمسح).")
@@ -197,22 +214,31 @@ class SalesInvoiceService:
     def default_price(self, item_id: int, factor: Any = ONE, fx_rate: Any = ONE,
                       customer_id: int | None = None) -> Decimal | None:
         """السعر الافتراضي للوحدة المختارة بعملة السطر: سعر البيع × المعامل ÷ سعر الصرف — ولو مالوش ← آخر سعر للعميل."""
+        return self.default_prices([int(item_id)], factor, fx_rate, customer_id).get(int(item_id))
+
+    def default_prices(self, item_ids: list[int], factor: Any = ONE, fx_rate: Any = ONE,
+                       customer_id: int | None = None) -> dict[int, Decimal]:
+        """نفس تسعير السطر لمجموعة أصناف بتحقق واحد واستعلام واحد لآخر الأسعار."""
+        PermissionService.require(f"{self.PERM}.view")
         rate = Decimal(str(fx_rate or 0))
-        if rate <= 0:
-            return None
-        item = self.repository.items([int(item_id)]).get(int(item_id))
-        if item is None:
-            return None
-        base_price = Decimal(item["sale_price"]) if item["sale_price"] is not None else None
-        if base_price is None and customer_id:
-            last = self.repository.last_prices(int(customer_id), [int(item_id)]).get(int(item_id))
-            base_price = Decimal(last["unit_base"]) if last else None
-        if base_price is None:
-            return None
-        return (base_price * Decimal(str(factor or 1)) / rate).quantize(CENT, rounding=ROUND_HALF_UP)
+        if rate <= 0 or not item_ids:
+            return {}
+        items = self.repository.items(item_ids)
+        missing = [key for key, item in items.items() if item["sale_price"] is None]
+        last = self.repository.last_prices(int(customer_id), missing) if customer_id and missing else {}
+        prices = {}
+        for key, item in items.items():
+            base_price = item["sale_price"]
+            if base_price is None and key in last:
+                base_price = last[key]["unit_base"]
+            if base_price is not None:
+                prices[key] = (Decimal(base_price) * Decimal(str(factor or 1)) / rate).quantize(
+                    CENT, rounding=ROUND_HALF_UP)
+        return prices
 
     def item_info(self, item_id: int, warehouse_id: int | None, stock_kind: str = "invoice") -> dict[str, Any]:
         """لخانة «إضافة صنف»: المتاح في المخزن · سعر البيع · المتوسط (بس لو عنده «إظهار التكلفة والربح»)."""
+        PermissionService.require(f"{self.PERM}.view")
         kind = stock_kind if stock_kind in KINDS else "invoice"
         item = self.repository.items([int(item_id)]).get(int(item_id)) or {}
         return {"available": self.ledger.available(int(item_id), warehouse_id, kind) if warehouse_id else None,
@@ -224,11 +250,11 @@ class SalesInvoiceService:
         """قايمة «سعر التكلفة» ``[{"cost", "qty"}]``: الأسعار اللي عليها رصيد بتاريخ الفاتورة، من الأرخص للأغلى — لأي حد
         بيسجّل الفاتورة (قرار ق3، من غير صلاحية الربح). مفيش رصيد خالص ← اللي معاه «من غير رصيد» بيظهرله آخر سعر
         شراء للصنف برصيد صفر."""
-        if not SESSION.can(f"{self.PERM}.edit"):
-            PermissionService.require(f"{self.PERM}.create")
+        PermissionService.require_any(f"{self.PERM}.view", f"{self.PERM}.create", f"{self.PERM}.edit")
         return self.ledger.issue_costs(item_id, warehouse_id, stock_kind, invoice_date, self.can_negative())
 
     def customer_balance(self, customer_id: int) -> dict[str, Any]:
+        PermissionService.require(f"{self.PERM}.view")
         cid = int(customer_id)
         return {"base": self.repository.customer_balance(cid),
                 "by_currency": self.repository.customer_balance_by_currency(cid)}
@@ -428,6 +454,7 @@ class SalesInvoiceService:
         return header, calc
 
     def totals(self, data: dict[str, Any]) -> dict[str, Any]:
+        PermissionService.require(f"{self.PERM}.view")
         header = self._header(data, relaxed=True)
         return self._compute(header, self._lines(data.get("lines") or [], header, strict=False))
 
@@ -503,6 +530,7 @@ class SalesInvoiceService:
         """المراجعة (من غير كتابة): ``checks`` = [(ok / no / warn / info، النص)] · ``lines`` = غلط / تنبيه كل سطر ·
         ``stock`` = الرصيد قبل / بعد لكل (صنف + مخزن + نوع + سعر تكلفة) · ``entry`` / ``receipt`` = القيدين · ``customer`` = رصيده
         وحده · ``profit`` = التكلفة والربح لكل سطر (بالصلاحية بس، ولما كل السطور يبقى عليها تكلفة) · ``calc`` · ``ready`` = مفيش ✖."""
+        PermissionService.require(f"{self.PERM}.view")
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": {}, "stock": [], "entry": None, "receipt": None,
                                "customer": None, "profit": None, "calc": None, "ready": False}
@@ -559,7 +587,8 @@ class SalesInvoiceService:
             need: dict[tuple[int, int, str, Decimal], dict[str, Any]] = {}
             for ln in stock_lines:
                 if ln["layer_cost"] is None:
-                    out["lines"][ln["line"]] = ("no", NO_COST)
+                    if self.can_see_cost_price():               # اللي بيعرض بس مالوش يختار، والسعر مخفي عنه
+                        out["lines"][ln["line"]] = ("no", NO_COST)
                     continue
                 key = (ln["item_id"], ln["warehouse_id"], ln["stock_kind"], ln["layer_cost"])
                 m = need.setdefault(key, {"item_id": ln["item_id"], "warehouse_id": ln["warehouse_id"],
@@ -756,10 +785,10 @@ class SalesInvoiceService:
     # ---- حفظ مسودة / ترحيل / إلغاء ترحيل / مسح -------------------------------------
     def save_draft(self, invoice_id: int | None, data: dict[str, Any], expected_version: int | None = None,
                    post: bool = False) -> int:
-        PermissionService.require(f"{self.PERM}.create" if invoice_id is None else f"{self.PERM}.edit")
-        PermissionService.require(f"{self.PERM}.save")
+        required = [f"{self.PERM}.create" if invoice_id is None else f"{self.PERM}.edit", f"{self.PERM}.save"]
         if post:
-            PermissionService.require(f"{self.PERM}.post")
+            required.append(f"{self.PERM}.post")
+        PermissionService.require(*required)
         header, calc = self._clean(data)
         lines = [{k: ln[k] for k in ("item_id", "warehouse_id", "stock_kind", "layer_cost", "unit_id", "factor", "qty",
                                      "unit_price", "discount_pct", "tax_code_id", "tax_rate", "currency_code", "fx_rate",
@@ -844,13 +873,23 @@ class SalesInvoiceService:
             raise _db_message(exc) from exc
 
     def entry_for(self, invoice_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
+        if self.PERM == PERM and not self.can_show_cost():
+            raise PermissionDenied()
         return self.posting.entry_for(self.DOC_TYPE, int(invoice_id))
 
     def receipt_entry_for(self, invoice_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
         return self.posting.entry_for(RECEIPT_DOC, int(invoice_id))
 
     def movements(self, invoice_id: int) -> list[dict]:
-        return self.repository.movements(int(invoice_id))
+        PermissionService.require(f"{self.PERM}.view")
+        rows = self.repository.movements(int(invoice_id))
+        if not self.can_show_cost():
+            for row in rows:
+                for key in ("value", "unit_cost", "booked_value"):
+                    row.pop(key, None)
+        return rows
 
 
 __all__ = ["SalesInvoiceService", "calculate", "invoice_label", "fmt", "fmt_rate", "fmt_qty", "PAGE_SIZE",

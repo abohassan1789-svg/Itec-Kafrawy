@@ -609,10 +609,11 @@ class CostDifferencesScreen(BaseScreen):
         self.reload()
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export"):
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self.TITLE}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         if self._view == PENDING:
             columns = [("type_name", "نوع المستند"), ("source_no", "الرقم"), ("doc_date", "التاريخ"),
@@ -631,7 +632,8 @@ class CostDifferencesScreen(BaseScreen):
             return _d(value) if isinstance(value, dt.date) else str(value or "")
 
         try:
-            export_rows_to_excel(Path(path), self.TITLE, columns, self._rows, fmt)
+            export_rows_to_excel(Path(path), self.TITLE, columns, self._rows, fmt,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

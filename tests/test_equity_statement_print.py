@@ -141,9 +141,11 @@ def test_empty_loss_and_extra_equity(env, qapp):
         s.close()
 
 
-def test_permissions_failure_close_and_retry(screen, env, monkeypatch, tmp_path):
+def test_permissions_failure_close_and_retry(screen, env, monkeypatch, tmp_path, request):
     view, export = "rep.equity_statement.view", "rep.equity_statement.export"
     SESSION.start({"id": SESSION.user_id}, {view, export})
+    screen = ui.EquityStatementScreen(screen.service, today=D3)
+    request.addfinalizer(screen.deleteLater)
     dlg = screen._make_preview()
     dlg.reject()
     assert dlg.cancelled.is_set() and not dlg.output_allowed()

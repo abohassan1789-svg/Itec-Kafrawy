@@ -2,7 +2,7 @@
 from concurrent.futures import CancelledError
 from functools import lru_cache
 
-from app.printing.arial import FONTS, LEFT, RIGHT, WIDTH, register, text, wrap
+from app.printing.arial import FONTS, LEFT, RIGHT, register, text, wrap
 from app.printing.batches import tracked
 from app.printing.header import CompanyLogo
 from app.printing.landscape import (

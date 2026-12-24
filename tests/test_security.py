@@ -116,6 +116,7 @@ def test_seed_admin_once(sec_db):
     assert users[0]["password_hash"] != DEFAULT_ADMIN_PASSWORD
 
 
+@pytest.mark.empty_db
 def test_sync_adds_deactivates_and_keeps_grants(sec_db, monkeypatch):
     repo = SecurityRepository(sec_db)
     total = len(reg.build_permission_rows())
@@ -129,7 +130,20 @@ def test_sync_adds_deactivates_and_keeps_grants(sec_db, monkeypatch):
 
     rows = [r for r in reg.build_permission_rows() if r["target_code"] != "users"]
     monkeypatch.setattr("app.services.permissions_sync_service.build_permission_rows", lambda: rows)
+    from tests.catalog_support import pin_test_release
+    from app.services import permissions_sync_service as sync
+    user_id = repo.get_user_by_username(DEFAULT_ADMIN_USERNAME)["id"]
+    repo.set_user_permission(user_id, pid, False)
+    with pytest.raises(migrator.MigrationError):
+        PermissionsSyncService(sec_db).sync()
+    assert pid in {p["id"] for p in repo.list_permissions()}
+    retired = frozenset(r["permission_code"] for r in reg.build_permission_rows() if r["target_code"] == "users")
+    monkeypatch.setattr(sync, "RETIRED_CODES", retired)
+    pin_test_release(sec_db, rows)
     summary = PermissionsSyncService(sec_db).sync()
+    assert summary["deactivated"] == len(retired)
+    assert repo.get_user_permission_map(user_id) == {pid: False}
+    assert pid not in {p["id"] for p in repo.list_permissions()}
     assert summary["deactivated"] > 0
     assert len(repo.list_permissions(active_only=False)) == total            # مااتمسحش حاجة
     assert repo.get_role_permission_map(role_id) == {pid: True}              # المنح زي ما هو
@@ -209,7 +223,7 @@ def test_non_admin_cannot_escalate(sec_db):
     perms = PermissionService(sec_db)
     role_id = perms.create_role({"role_code": "HR", "role_name_ar": "شؤون"})
     perms.save_role_permissions(role_id, dict.fromkeys(
-        perm_ids(sec_db, "sys.users.view", "sys.users.create", "sys.users.edit"), True))
+        perm_ids(sec_db, "sys.users.view", "sys.users.create", "sys.users.edit", "sys.users.save"), True))
     uid = users.create_user({"username": "clerk", "role_id": role_id}, "pw")
     SESSION.clear()
     assert AuthService(sec_db, hasher=FAST).login("clerk", "pw").ok
@@ -275,7 +289,10 @@ def test_action_password(sec_db, monkeypatch):
     demo = reg.Section("acc", "الحسابات", "Accounts", "📒", groups=(
         reg.Group(None, (reg.Target("journal", "القيود", "Journal"),)),))
     monkeypatch.setattr(reg, "SECTIONS", (demo, *[s for s in reg.SECTIONS if s.id != "acc"]))
-    PermissionsSyncService(sec_db).sync()
+    from tests.catalog_support import add_fixture_permission
+    for row in reg.build_permission_rows():
+        if row["target_code"] == "journal":
+            add_fixture_permission(sec_db, row)
     admin = login_admin(sec_db)
     perms = PermissionService(sec_db)
     (delete_all, view) = perm_ids(sec_db, "acc.journal.delete_all", "acc.journal.view")
@@ -321,3 +338,288 @@ def test_audit_is_in_same_transaction_and_append_only(sec_db):
         sec_db.execute("UPDATE sec.audit_log SET action='delete'")
     with pytest.raises(psycopg.errors.RaiseException):
         sec_db.execute("DELETE FROM sec.audit_log")
+
+
+def test_require_without_login():
+    with pytest.raises(PermissionDenied):
+        PermissionService.require("sys.users.create")
+
+
+@pytest.mark.parametrize("change", ["role", "override", "remove_allow", "inactive_role", "inactive_admin"])
+def test_other_workstation_revokes_next_write(sec_db, monkeypatch, change):
+    from app.database.db import Database
+    from app.security.session import SessionContext
+    from app.services import auth_service, permission_service, user_service, audit_service
+
+    login_admin(sec_db)
+    permissions = PermissionService(sec_db)
+    users = UserService(sec_db, hasher=FAST)
+    code = "sys.users.create"
+    pid, save = perm_ids(sec_db, code, "sys.users.save")
+    role = {"role_code": "office", "role_name_ar": "المكتب"}
+    rid = permissions.create_role(role)
+    permissions.save_role_permissions(rid, {pid: True, save: True})
+    uid = users.create_user({"username": "operator", "role_id": rid,
+                             "is_admin": change == "inactive_admin"}, "pw")
+    if change == "remove_allow":
+        permissions.save_role_permissions(rid, {pid: False})
+        permissions.set_user_overrides(uid, {pid: ALLOW})
+    # جهاز تاني بنفس قاعدة الاختبار، باتصال وجلسة دخول مستقلين.
+    remote = Database(sec_db.settings)
+    session = SessionContext()
+    try:
+        with monkeypatch.context() as patch:
+            for module in (auth_service, permission_service, user_service, audit_service):
+                patch.setattr(module, "SESSION", session)
+            assert AuthService(remote, hasher=FAST).login("operator", "pw").ok
+            other = UserService(remote, hasher=FAST)
+            assert other.create_user({"username": "before"}, "pw")
+
+        assert SESSION.user_id != session.user_id
+        if change == "role":
+            permissions.save_role_permissions(rid, {pid: False})
+        elif change == "override":
+            permissions.set_user_overrides(uid, {pid: DENY})
+        elif change == "remove_allow":
+            permissions.set_user_overrides(uid, {pid: INHERIT})
+        elif change == "inactive_role":
+            permissions.update_role(rid, {**role, "is_active": False})
+        else:
+            users.set_user_active(uid, False)
+
+        for module in (auth_service, permission_service, user_service, audit_service):
+            monkeypatch.setattr(module, "SESSION", session)
+        with pytest.raises(PermissionDenied):
+            other.create_user({"username": "after"}, "pw")
+        assert SecurityRepository(sec_db).get_user_by_username("after") is None
+        assert not session.can(code)
+        assert not session.is_admin
+    finally:
+        session.clear()
+        remote.close()
+
+
+def test_live_check_refreshes_all_codes_once_and_fails_closed(sec_db, monkeypatch):
+    from unittest.mock import Mock
+
+    admin = login_admin(sec_db)
+    repo = SecurityRepository(sec_db)
+    uid = admin["id"]
+    UserService(sec_db, hasher=FAST).create_user({"username": "backup_admin", "is_admin": True}, "pw")
+    view, = perm_ids(sec_db, "sys.users.view")
+    repo.set_user_permission(uid, view, True)
+    sec_db.execute("UPDATE sec.app_users SET is_admin=false, full_access=false WHERE id=%s", [uid])
+    from app.database.db import Database
+
+    read = Mock(wraps=Database.fetch_one)
+    monkeypatch.setattr(Database, "fetch_one", lambda db, *a, **kw: read(db, *a, **kw))
+    PermissionService.require("sys.users.view")
+    assert not SESSION.is_admin and SESSION.allowed_codes == {"sys.users.view"}
+    assert not SESSION.can("sys.users.edit")
+    assert read.call_count == 1 and read.call_args.args[0] is not sec_db
+    read.side_effect = psycopg.OperationalError()
+    assert not PermissionService.can_current("sys.users.view")
+    with pytest.raises(psycopg.OperationalError):
+        PermissionService.require("sys.users.view")
+
+
+def test_sec01_login_race(sec_db, monkeypatch):
+    from app.database.db import Database
+
+    login_admin(sec_db)
+    uid = UserService(sec_db, hasher=FAST).create_user({"username": "race"}, "pw")
+    SESSION.clear()
+    auth = AuthService(sec_db, hasher=FAST)
+    original = auth.authenticate
+
+    def deactivate(*args):
+        result = original(*args)
+        other = Database(sec_db.settings)
+        try:
+            other.execute("UPDATE sec.app_users SET is_active=false WHERE id=%s", [uid])
+        finally:
+            other.close()
+        return result
+
+    monkeypatch.setattr(auth, "authenticate", deactivate)
+    assert not auth.login("race", "pw").ok and not SESSION.is_authenticated
+    assert [r["status"] for r in auth.repository.list_login_logs(keyword="race")] == ["failed"]
+    assert auth.repository.get_user(uid)["last_login_at"] is None
+
+
+def test_sec01_pdf_worker_cannot_inherit_business_snapshot(sec_db):
+    from concurrent.futures import ThreadPoolExecutor
+    from types import SimpleNamespace
+    from app.database.db import Database
+    from app.printing.statement_job import StatementRequest
+
+    login_admin(sec_db)
+    uid = UserService(sec_db, hasher=FAST).create_user({"username": "reader"}, "pw")
+    repo = SecurityRepository(sec_db)
+    view, export = perm_ids(sec_db, "sys.login_logs.view", "sys.login_logs.export")
+    for pid in (view, export):
+        repo.set_user_permission(uid, pid, True)
+    assert AuthService(sec_db).login("reader", "pw").ok
+    request = StatementRequest(sec_db.settings, SimpleNamespace(PERM="sys.login_logs"), {}, (), bytes, {})
+    other = Database(sec_db.settings)
+    try:
+        with sec_db.atomic() as tx, ThreadPoolExecutor(1) as pool:
+            tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            sql = "SELECT allowed FROM sec.user_permissions WHERE user_id=%s AND permission_id=%s"
+            assert tx.fetch_value(sql, [uid, export])
+            pool.submit(request.authorize).result(timeout=5)
+            SecurityRepository(other).set_user_permission(uid, export, False)
+            assert tx.fetch_value(sql, [uid, export])
+            with pytest.raises(PermissionDenied):
+                pool.submit(request.authorize).result(timeout=5)
+    finally:
+        other.close()
+
+
+def test_sec01_isolated_connections_and_cleanup(sec_db, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from app.printing.statement_job import StatementRequest
+
+    login_admin(sec_db)
+    original = SecurityRepository.session_authorization
+    reads = []
+
+    def capture(repo, *args, **kw):
+        conn = repo.db.connection()
+        assert conn.autocommit
+        reads.append((conn, conn.info.backend_pid))
+        return original(repo, *args, **kw)
+
+    monkeypatch.setattr(SecurityRepository, "session_authorization", capture)
+    req = StatementRequest(sec_db.settings, SimpleNamespace(PERM="sys.login_logs"), {}, (), bytes, {})
+    req.authorize()
+    assert len(reads) == 1
+    with ThreadPoolExecutor(1) as pool:
+        with sec_db.atomic() as tx:
+            pool.submit(req.authorize).result(timeout=5)
+            tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            assert len(reads) == 2
+            assert len({reads[0][1], reads[1][1], sec_db.connection().info.backend_pid}) == 3
+            assert reads[1][0].closed and not reads[0][0].closed
+    wrong = replace(req, settings=replace(sec_db.settings, db_name="itec_test_wrong"))
+    with pytest.raises(PermissionDenied):
+        wrong.authorize()
+    AuthService(sec_db).logout()
+    assert all(c.closed for c, _ in reads)
+    login_admin(sec_db)
+    with pytest.raises(PermissionDenied):
+        req.authorize()
+
+
+def test_sec01_qt_workers_release_connections(sec_db):
+    from threading import Barrier
+    from PySide6.QtCore import QThreadPool
+
+    login_admin(sec_db)
+    PermissionService.require("sys.login_logs.view")
+    query = "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()"
+    before = sec_db.fetch_value(query)
+    pool = QThreadPool()
+    pool.setMaxThreadCount(5)
+    ready = Barrier(5, timeout=10)
+    done = []
+
+    def check():
+        ready.wait()
+        PermissionService.require("sys.login_logs.view")
+        done.append(True)
+
+    for _ in range(5):
+        pool.start(check)
+    assert pool.waitForDone(15000) and len(done) == 5
+    from time import sleep
+    for _ in range(50):
+        if sec_db.fetch_value(query) == before:
+            break
+        sleep(.01)
+    assert sec_db.fetch_value(query) == before
+
+
+def test_sec01_read_permissions_by_screen(sec_db):
+    from app.database.db import Database
+    from app.services.customer_service import CustomerService
+    from app.services.expense_service import ExpenseService
+    from app.services.purchase_invoice_service import PurchaseInvoiceService
+    from app.services.stock_count_service import StockCountService
+
+    login_admin(sec_db)
+    uid = UserService(sec_db, hasher=FAST).create_user({"username": "reader"}, "pw")
+    repo = SecurityRepository(sec_db)
+    ids = {p["permission_code"]: p["id"] for p in repo.list_permissions()}
+    pid = ids["purch.purchase_invoices.view"]
+    repo.set_user_permission(uid, pid, True)
+    assert AuthService(sec_db).login("reader", "pw").ok
+    purchase = PurchaseInvoiceService(sec_db)
+    assert purchase.list_invoices(None, None) == []
+    assert purchase.choices()
+    for read in (CustomerService(sec_db).lookup_customers, ExpenseService(sec_db).choices,
+                 StockCountService(sec_db).choices):
+        with pytest.raises(PermissionDenied):
+            read()
+    other = Database(sec_db.settings)
+    try:
+        SecurityRepository(other).set_user_permission(uid, pid, False)
+        with pytest.raises(PermissionDenied):
+            purchase.count_invoices(None, None)
+        assert SESSION.is_authenticated
+    finally:
+        other.close()
+
+
+def test_stage2_optional_warning_and_rotation(sec_db):
+    from types import SimpleNamespace
+    from app.main import _admin_notices
+    from app.services.user_service import UserService
+
+    auth = AuthService(sec_db)
+    initial = auth.login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
+    startup = SimpleNamespace(superuser=True)
+    assert initial.ok and initial.default_admin_password
+    assert len(_admin_notices(initial, startup, sec_db.settings)) == 2
+    users = UserService(sec_db)
+    uid = initial.user["id"]
+    users.update_user(uid, users.get_user(uid), "test-only-rotation")
+    users.create_user({"username": "normal-stage2"}, DEFAULT_ADMIN_PASSWORD)
+    auth.logout()
+    assert not auth.login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+    changed = auth.login(DEFAULT_ADMIN_USERNAME, "test-only-rotation")
+    assert changed.ok and not changed.default_admin_password
+    assert not _admin_notices(changed, SimpleNamespace(superuser=False), sec_db.settings)
+    auth.logout()
+    normal = auth.login("normal-stage2", DEFAULT_ADMIN_PASSWORD)
+    assert normal.ok and not normal.default_admin_password
+    assert not _admin_notices(normal, startup, sec_db.settings)
+    auth.logout()
+
+
+def test_stage2_full_access_admin_notices(sec_db):
+    from types import SimpleNamespace
+    from app.main import _admin_notices
+    from app.services.user_service import UserService
+
+    auth = AuthService(sec_db)
+    login = auth.login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
+    assert login.ok
+    users = UserService(sec_db)
+    uid = login.user["id"]
+    users.update_user(uid, {**users.get_user(uid), "is_admin": False, "full_access": True})
+    users.create_user({"username": "ordinary-stage2"}, DEFAULT_ADMIN_PASSWORD)
+    auth.logout()
+    admin = auth.login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
+    assert admin.ok and SESSION.is_admin and not admin.user["is_admin"] and admin.user["full_access"]
+    startup = SimpleNamespace(superuser=True)
+    settings = SimpleNamespace(password_issue="legacy")
+    notices = _admin_notices(admin, startup, settings)
+    assert len(notices) == 3 and admin.default_admin_password
+    auth.logout()
+    ordinary = auth.login("ordinary-stage2", DEFAULT_ADMIN_PASSWORD)
+    assert ordinary.ok and not SESSION.is_admin and not ordinary.default_admin_password
+    assert not _admin_notices(ordinary, startup, settings)
+    auth.logout()

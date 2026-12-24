@@ -522,3 +522,61 @@ def test_menu_and_registry(env):
     assert "sales_report" in SCREEN_FACTORIES
     item = nav.find_item(nav.menu_tree(SESSION.can), "sales_report")
     assert item is not None and item["module"] == "rep" and item["title"] == "تقرير المبيعات"
+
+
+def test_sec01_sales_report_redacts_and_invalidates_cost_preview(env):
+    from app.database.db import Database
+    from app.repositories.security_repository import SecurityRepository
+    from app.services.user_service import UserService
+
+    db = env["db"]
+    uid = UserService(db).create_user({"username": "reporter"}, "pw")
+    repo = SecurityRepository(db)
+    ids = {p["permission_code"]: p["id"] for p in repo.list_permissions()}
+    cost = ids["sales.sales_invoices.show_cost"]
+    for pid in (ids["rep.sales_report.view"], ids["rep.sales_report.export"], cost):
+        repo.set_user_permission(uid, pid, True)
+    assert AuthService(db).login("reporter", "pw").ok
+    screen = make_screen(env)
+    other = Database(db.settings)
+    try:
+        screen.set_column_visible("profit", True)
+        request = screen._make_print_request()
+        request.authorize()
+        SecurityRepository(other).set_user_permission(uid, cost, False)
+        with pytest.raises(PermissionDenied):
+            request.authorize()
+        report = env["service"].report(Y0, Y1)
+        assert report["rows"] and report["cost"] is report["profit"] is None
+        assert all(row["cost"] is row["profit"] is None for row in report["rows"])
+        assert "profit" not in screen.shown_keys()
+    finally:
+        other.close()
+        screen.close()
+        screen.deleteLater()
+
+
+def test_bug01_invalid_trade_filter_cannot_refresh_or_export(env, monkeypatch):
+    from PySide6.QtTest import QTest
+    from unittest.mock import Mock
+
+    screen = make_screen(env)
+    try:
+        set_year(screen)
+        query = Mock(wraps=screen.service.report)
+        monkeypatch.setattr(screen.service, "report", query)
+        edit = screen.from_edit
+        previous = edit.date()
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/04/2026")
+        screen.run()
+        screen.refresh_list()
+        assert not query.called and screen.result is None
+        screen.preview_report()
+        screen.export_excel()
+        assert not query.called and screen.result is None and not screen.table.rows
+        assert not screen.export_button.isEnabled() and not screen.print_button.isEnabled()
+        edit.setDate(previous)
+        assert screen.result and query.called and screen.export_button.isEnabled()
+    finally:
+        screen.deleteLater()

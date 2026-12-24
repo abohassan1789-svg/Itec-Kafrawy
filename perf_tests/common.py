@@ -71,12 +71,16 @@ def need_version(db, version: int) -> None:
 
 
 def login_admin(db) -> None:
+    from app.database.migrator import MigrationError
     from app.security.session import SESSION
     from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
     from app.services.permissions_sync_service import PermissionsSyncService
 
     AuthService(db).seed_admin()
-    PermissionsSyncService(db).sync()
+    try:
+        PermissionsSyncService(db).sync()
+    except MigrationError:                       # قاعدة الاختبار أقدم من السكريبتات (بتتنفّذ جوه ROLLBACK) — المدير له كل حاجة
+        print("تنبيه: دليل الصلاحيات مااتزامنش (قاعدة الاختبار أقدم من الكود)", flush=True)
     SESSION.clear()
     result = AuthService(db).login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
     if not result.ok:

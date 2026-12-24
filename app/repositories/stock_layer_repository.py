@@ -1,4 +1,4 @@
-"""SQL أرصدة أسعار التكلفة (``inv.stock_layers`` — سكريبت 0079) — قراية بس.
+"""SQL أرصدة أسعار التكلفة (``inv.stock_layers`` — سكريبت 0080) — قراية بس.
 
 الكتابة في ``StockLedgerRepository.refresh_balances`` مع باقي الأرصدة (جوه قفل الصنف).
 """

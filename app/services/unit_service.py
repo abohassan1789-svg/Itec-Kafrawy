@@ -52,16 +52,19 @@ class UnitService:
         return CATEGORY_NAMES.get(key or "", key or "")
 
     def list_units(self, keyword: str = "", status: str = "all", category: str = "") -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         category = category if category in CATEGORY_NAMES else ""
         return self.repository.list_units(keyword.strip(), status, category)
 
     def count_units(self, keyword: str = "", status: str = "all") -> dict:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_units(keyword.strip(), status)
         return {k: int(row[k]) for k in ("total", "active", "inactive")}
 
     def lookup_units(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_units()
 
     def active_units(self) -> list[dict[str, Any]]:
@@ -69,6 +72,7 @@ class UnitService:
         return self.repository.list_units(status="active")
 
     def get_unit(self, unit_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_unit(int(unit_id))
 
     @staticmethod

@@ -1,4 +1,4 @@
-"""SQL «فاتورة البيع / إذن الصرف» (``sales.sales_invoices`` + ``sales.sales_invoice_lines`` — سكريبت 0051 + 0080).
+"""SQL «فاتورة البيع / إذن الصرف» (``sales.sales_invoices`` + ``sales.sales_invoice_lines`` — سكريبت 0051 + 0081).
 
 * القائمة **بفلتر فترة وصفحات** (index على ``invoice_date``) · رقم الفاتورة الكامل من الـ unique index.
 * الترحيل وإلغاؤه = تغيير ``status`` بس، والقاعدة بتصرف رقم INV جوه قفل العدّاد وبتتأكد من السنة والعميل والخزنة ومن

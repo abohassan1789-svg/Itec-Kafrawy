@@ -90,6 +90,7 @@ def test_screen_details_paging_reconciliation_and_export(env, qapp, tmp_path, mo
     assert "stock_valuation" in SCREEN_FACTORIES
     svc = service(env)
     sample(env)
+    SESSION.start({"id": 1}, {svc.PERM + ".view", svc.PERM + ".export", svc.SHOW_COST})
     monkeypatch.setattr(ui, "PAGE_SIZE", 1)
     screen = ui.StockValuationScreen(svc, today=D2)
     screen.setAttribute(Qt.WA_DontShowOnScreen)
@@ -124,7 +125,7 @@ def test_screen_details_paging_reconciliation_and_export(env, qapp, tmp_path, mo
         screen.to_edit.setDate(QDate(D1.year, D1.month, D1.day))
         screen.all_button.click()
         assert screen.result["scope"]["date_to"] == D1 and screen.match_panel.isVisible()
-        SESSION.start({"id": 1}, {svc.PERM + ".view", svc.SHOW_COST})
+        SESSION.reload_permissions({svc.PERM + ".view", svc.SHOW_COST})
         monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: pytest.fail("export"))
         screen.export_excel()
         SESSION.reload_permissions({svc.PERM + ".view", svc.PERM + ".export"})
@@ -143,3 +144,58 @@ def test_repeating_keeps_custom_plans(env):
     sample(env)
     svc = service(env)
     check_custom_plans(env["db"], lambda: svc.report(D2))
+
+
+def test_sec01_cost_during_save(env, remote_reader, monkeypatch, tmp_path):
+    from openpyxl import Workbook
+    from app.ui.screens import stock_valuation_screen as ui
+
+    sample(env)
+    svc = service(env)
+    revoke = remote_reader(svc.PERM + ".view", svc.PERM + ".export", svc.SHOW_COST)
+    screen = ui.StockValuationScreen(svc, today=D2)
+    path = tmp_path / "valuation.xlsx"
+    path.write_bytes(b"old")
+    monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+    save = Workbook.save
+    calls = []
+
+    def intercept(book, target):
+        save(book, target)
+        calls.append(True)
+        revoke(svc.SHOW_COST)
+
+    try:
+        monkeypatch.setattr(Workbook, "save", intercept)
+        screen.export_excel()
+        assert calls and path.read_bytes() == b"old"
+        assert list(tmp_path.iterdir()) == [path]
+    finally:
+        screen.deleteLater()
+
+
+def test_bug01_invalid_valuation_filter_clears_breakdown(env, qapp, monkeypatch):
+    from PySide6.QtTest import QTest
+    from unittest.mock import Mock
+    from app.ui.screens.stock_valuation_screen import StockValuationScreen
+
+    svc = service(env)
+    sample(env)
+    screen = StockValuationScreen(svc, today=D2)
+    try:
+        assert screen.result
+        query = Mock(wraps=svc.report)
+        monkeypatch.setattr(svc, "report", query)
+        edit = screen.to_edit
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/02/2026")
+        screen.run()
+        screen.refresh_list()
+        assert not query.called and screen.result is None
+        screen.export_excel()
+        assert not query.called and screen.result is None and not screen.table.rows
+        assert not screen.breakdown.rows and not screen.export_button.isEnabled()
+        edit.setDate(edit.date())
+        assert screen.result and query.called and screen.export_button.isEnabled()
+    finally:
+        screen.deleteLater()

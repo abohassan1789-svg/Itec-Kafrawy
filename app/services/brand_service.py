@@ -45,19 +45,23 @@ class BrandService:
     # ---- قراية -------------------------------------------------------------
     def list_brands(self, keyword: str = "", status: str = "all", page: int = 1,
                     page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_brands(keyword.strip(), status, page_size, offset)
 
     def count_brands(self, keyword: str = "", status: str = "all") -> dict:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_brands(keyword.strip(), status)
         return {k: int(row[k]) for k in ("total", "active", "inactive")}
 
     def lookup_brands(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_brands("", "all", LOOKUP_LIMIT, 0)
 
     def get_brand(self, brand_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_brand(int(brand_id))
 
     def find_by_name(self, name: str) -> dict[str, Any] | None:

@@ -41,7 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.services.errors import BusinessError, ConcurrentEditError
+from app.services.errors import ConcurrentEditError
 from app.services.stock_ledger_service import KINDS, fmt_qty
 from app.services.stock_transfer_service import PAGE_SIZE, ROUTE_TYPES, StockTransferService, transfer_label
 from app.ui.common import messages
@@ -495,6 +495,8 @@ class StockTransfersScreen(BaseScreen):
                                     f"QGroupBox#formBox::title {{ color:{color}; }}")
 
     def _refresh_review(self) -> None:
+        if not self.same_viewer():
+            return
         self._timer.stop()
         self._update_type()
         rec = self.current_record or {}
@@ -668,6 +670,8 @@ class StockTransfersScreen(BaseScreen):
         return "\n".join(f"✖ {t}" for t in bad)
 
     def post_transfer(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         try:

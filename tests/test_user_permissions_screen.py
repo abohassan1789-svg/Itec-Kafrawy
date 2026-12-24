@@ -167,7 +167,8 @@ def add_permission(db, target, action, order) -> int:
 
     repo = SecurityRepository(db)
     code = f"acc.{target}.{action}"
-    repo.upsert_permission({
+    from tests.catalog_support import add_fixture_permission
+    add_fixture_permission(db, {
         "permission_code": code, "permission_type": "screen", "module_code": "acc",
         "module_name_ar": "الحسابات", "module_name_en": "Accounts", "category_ar": "الشاشات",
         "category_en": "Screens", "target_code": target, "target_name_ar": "القيود اليومية",

@@ -86,12 +86,15 @@ def test_multi_grouped_and_base_total(screen, env):
     assert "324.00" not in page
 
 
-def test_guards(screen, env, monkeypatch, tmp_path):
+def test_guards(screen, env, monkeypatch, tmp_path, request):
     s = screen
     buy(env)
-    open_sale(s, env, [line(env)])
+    iid = open_sale(s, env, [line(env)])
     view, export = "sales.sales_invoices.view", "sales.sales_invoices.export"
     SESSION.start({"id": SESSION.user_id}, {view, export})
+    s = type(screen)(env["service"])
+    request.addfinalizer(s.deleteLater)
+    assert s.load(iid)
     req = s._make_print_request()
     dlg = s._make_preview()
     try:
@@ -197,3 +200,46 @@ def test_price_snapshot_and_missing_logo(screen, env, monkeypatch):
     monkeypatch.setattr(CompanyService, "get_logo", lambda *a: (None, None))
     with pytest.raises(BusinessError, match="شعار"):
         req.build(None, lambda: False)
+
+
+def test_sec01_cost_revoked_in_save_dialog(screen, env, monkeypatch, tmp_path):
+    from openpyxl import load_workbook
+    from app.database.db import Database
+    from app.repositories.security_repository import SecurityRepository
+    from app.services.auth_service import AuthService
+    from app.services.user_service import UserService
+    from app.ui.common import messages
+    from app.ui.screens.sales_invoices_screen import HEADERS, C_COST, C_PROFIT
+
+    db = env["db"]
+    buy(env)
+    iid = open_sale(screen, env, [line(env)])
+    repo = SecurityRepository(db)
+    uid = UserService(db).create_user({"username": "salesreader"}, "pw")
+    ids = {p["permission_code"]: p["id"] for p in repo.list_permissions()}
+    for action in ("view", "export", "show_cost"):
+        repo.set_user_permission(uid, ids["sales.sales_invoices." + action], True)
+    assert AuthService(db).login("salesreader", "pw").ok
+    assert not screen.load(iid)  # شاشة الجلسة القديمة ماتنتقلش للمستخدم الجديد
+    screen = SalesInvoicesScreen(env["service"])
+    assert screen.load(iid) and not screen.lines_table.isColumnHidden(C_COST)
+    path = tmp_path / "sale.xlsx"
+    other = Database(db.settings)
+
+    def choose(*args):
+        SecurityRepository(other).set_user_permission(uid, ids["sales.sales_invoices.show_cost"], False)
+        return str(path), ""
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", choose)
+    monkeypatch.setattr(messages, "info", lambda *a: None)
+    try:
+        screen.export_excel()
+        headers = [c.value for c in load_workbook(path).active[1]]
+        assert HEADERS[C_COST] not in headers and HEADERS[C_PROFIT] not in headers
+        assert screen.lines_table.isColumnHidden(C_COST)
+        other.execute("UPDATE sec.app_users SET is_active=false WHERE id=%s", [uid])
+        with pytest.raises(PermissionDenied):
+            env["service"].get_invoice(iid)
+    finally:
+        other.close()
+        screen.deleteLater()

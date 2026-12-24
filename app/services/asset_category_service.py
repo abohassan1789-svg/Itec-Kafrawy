@@ -77,13 +77,16 @@ class AssetCategoryService:
 
     # ---- قراية -------------------------------------------------------------
     def list_categories(self, status: str = "all") -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_categories(status if status in STATUSES else "all")
 
     def get_category(self, category_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_category(int(category_id))
 
     def choices(self) -> dict[str, Any]:
         """الحسابات اللي ينفع تتختار + الحسابات الرئيسية اللي الجديد بيتعمل تحتها."""
+        PermissionService.require(f"{PERM}.view")
         return {"asset_accounts": self.repository.usable_asset_accounts(),
                 "accum_accounts": self.repository.usable_accum_accounts(),
                 "expense_accounts": self.repository.usable_expense_accounts(),

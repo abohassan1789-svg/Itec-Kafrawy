@@ -22,10 +22,10 @@ def apply_scripts(tx, first: int, last: int) -> None:
 
 
 def apply_script(tx) -> bool:
-    """سكريبتات التكلفة المختارة (0079 لحد 0084) لو لسه مش على قاعدة الاختبار."""
+    """سكريبتات التكلفة المختارة (0080 لحد 0085) لو لسه مش على قاعدة الاختبار."""
     if tx.fetch_value("SELECT to_regclass('inv.stock_layers') IS NOT NULL"):
         return False
-    apply_scripts(tx, 79, 84)
+    apply_scripts(tx, 80, 85)
     return True
 
 

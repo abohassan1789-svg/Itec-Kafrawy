@@ -1,4 +1,4 @@
-"""اختبارات «مرتجع المبيعات» (0053 + 0081 + sales_return_service + الشاشة — نفس تصميم مرتجع المشتريات):
+"""اختبارات «مرتجع المبيعات» (0053 + 0082 + sales_return_service + الشاشة — نفس تصميم مرتجع المشتريات):
 البضاعة بترجع **لنفس سعر التكلفة ونوع البضاعة** بتوع سطر البيع، والحر بسعر المستخدم اختاره · السعر من الفاتورة بعد الخصومات ويتغيّر · الكمية ≤
 اللي اتباع ناقص اللي رجع · أكتر من فاتورة + سطر حر · **القيد الواحد متوازن** (المردودات / ض.ق.م / العميل / المخزون /
 تكلفة المبيعات) · الخدمي على «إيراد الخدمات» · نقدي = قيد صرف · «عميل نقدي» نقدي بس · العملة (سعر الفاتورة +
@@ -194,7 +194,7 @@ def free_line(env, qty="1", **kw):
     return {"item_id": env["item"], "qty": qty, "unit_price": "150", "tax_code_id": env["vat14"], **kw}
 
 
-# ---- سعر التكلفة المختار (0081) ------------------------------------------------------
+# ---- سعر التكلفة المختار (0082) ------------------------------------------------------
 def test_linked_return_goes_back_to_same_layer(env):
     s = env["service"]
     buy(env, qty="2", price="100")
@@ -749,3 +749,65 @@ def test_screen_keeps_saved_kind_and_cost(env):
     screen.cancel()
     screen.close()
     screen.deleteLater()
+
+
+def test_sec01_return_cost_redacted_after_revocation(env):
+    from app.repositories.security_repository import SecurityRepository
+    from app.services.errors import PermissionDenied
+    from app.services.user_service import UserService
+
+    db, service = env["db"], env["service"]
+    buy(env)
+    iid, rows = sell(env, [(env["item"], "5", "150")])
+    data = ret(env, [rline(rows[0], "2")])
+    rid = service.save_draft(None, data, post=True)
+    uid = UserService(db).create_user({"username": "returns"}, "pw")
+    repo = SecurityRepository(db)
+    ids = {p["permission_code"]: p["id"] for p in repo.list_permissions()}
+    cost = ids["sales.sales_invoices.show_cost"]
+    for pid in (ids["sales.sales_returns.view"], cost):
+        repo.set_user_permission(uid, pid, True)
+    assert AuthService(db).login("returns", "pw").ok
+    assert service.get_return(rid)["lines"][0]["unit_cost"]
+    other = Database(db.settings)
+    try:
+        SecurityRepository(other).set_user_permission(uid, cost, False)
+        assert "unit_cost" not in service.get_return(rid)["lines"][0]
+        assert "source_cost" not in service.invoice_lines(iid)[0]
+        assert "booked_value" not in service.movements(rid)[0]
+        review = service.review(data, rid)
+        assert "source" not in review["calc"]["lines"][0] and "value" not in review["stock"][0]
+        with pytest.raises(PermissionDenied):
+            service.entry_for(rid)
+    finally:
+        other.close()
+
+
+def test_recorder_without_profit_permission_keeps_chosen_cost(env, remote_reader):
+    """ق3 مع SEC-01: اللي بيسجّل المرتجع بيشوف سعر التكلفة المختار (وإلا تعديله يضيّعه)، والقيمة والقيد بالصلاحية."""
+    from app.services.errors import PermissionDenied
+
+    s = env["service"]
+    buy(env, qty="5", price="100")
+    rid = s.save_draft(None, ret(env, [free_line(env, unit_cost="100")]))
+    posted = s.save_draft(None, ret(env, [free_line(env, unit_cost="100")]), post=True)
+    revoke = remote_reader(*(f"sales.sales_returns.{a}" for a in ("view", "edit", "save")))
+    record = s.get_return(rid)
+    assert record["lines"][0]["unit_cost"] == D_("100")
+    draft = ret(env, [{k: record["lines"][0][k] for k in ("item_id", "warehouse_id", "qty", "unit_price", "tax_code_id",
+                                                          "stock_kind", "unit_cost")}])
+    review = s.review(draft, rid)
+    assert review["ready"] and review["calc"]["lines"][0]["unit_cost"] == D_("100")
+    assert review["stock"][0]["cost"] == D_("100") and "value" not in review["stock"][0]
+    s.save_draft(rid, draft, record["row_version"])
+    assert s.get_return(rid)["lines"][0]["unit_cost"] == D_("100")
+    assert "booked_value" not in s.movements(posted)[0]
+    with pytest.raises(PermissionDenied):
+        s.entry_for(posted)
+
+    revoke("sales.sales_returns.edit")                               # بقى بيعرض بس ← السعر مخفي ومن غير «اختر سعر»
+    line = s.get_return(rid)["lines"][0]
+    assert "unit_cost" not in line
+    review = s.review(ret(env, [{k: line[k] for k in ("item_id", "warehouse_id", "qty", "unit_price", "tax_code_id",
+                                                      "stock_kind")}]), rid)
+    assert review["ready"] and "unit_cost" not in review["calc"]["lines"][0] and review["stock"] == []

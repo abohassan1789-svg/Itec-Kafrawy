@@ -348,7 +348,11 @@ class EmployeesScreen(BaseScreen):
         return default_format(key, value, row)
 
     def refresh_list(self) -> None:
-        super().refresh_list()
+        if not super().refresh_list():
+            self.count_label.clear()
+            if hasattr(self, "department"):
+                self.department.clear()
+            return
         cols = [k for k, _t in self.COLUMNS]
         status_col = cols.index("is_active")
         for r, row in enumerate(self.table.rows):

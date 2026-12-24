@@ -61,24 +61,29 @@ class DefaultAccountService:
     # ---- قراية -------------------------------------------------------------
     def list_keys(self, group_code: str | None = None, keyword: str = "") -> list[dict[str, Any]]:
         """مفاتيح القسم — ولو فيه كلمة بحث: في كل الأقسام."""
+        PermissionService.require(f"{PERM}.view")
         keyword = (keyword or "").strip()
         return self.repository.list_keys(None if keyword else group_code, keyword)
 
     def get_key(self, key: str) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_key(str(key))
 
     def group_summary(self) -> dict[str, dict[str, int]]:
         """لكل قسم: عدد المفاتيح والناقص (للشريط الجانبي)."""
+        PermissionService.require(f"{PERM}.view")
         out = {g: {"total": 0, "missing": 0} for g in GROUPS}
         for r in self.repository.group_counts():
             out[r["group_code"]] = {"total": int(r["total"]), "missing": int(r["missing"])}
         return out
 
     def account_choices(self, account_type: str) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.account_choices(account_type)
 
     def suggested_account(self, key: str) -> dict[str, Any] | None:
         """اقتراح الدور: أول حساب فرعي نشط بدور المفتاح (None لو المفتاح مالوش دور أو مفيش حساب)."""
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_key(str(key))
         if row is None or not row["role_code"]:
             return None

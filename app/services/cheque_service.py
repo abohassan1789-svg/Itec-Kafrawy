@@ -160,6 +160,7 @@ class ChequeService:
     # ---- قراية -------------------------------------------------------------
     def list_cheques(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                      keyword: str = "", page: int = 1, page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.kind.perm}.view")
         status = status if status in FILTERS else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_cheques(self.kind.direction, date_from, date_to, status, keyword.strip(),
@@ -167,36 +168,43 @@ class ChequeService:
 
     def count_cheques(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                       keyword: str = "") -> dict[str, Any]:
+        PermissionService.require(f"{self.kind.perm}.view")
         status = status if status in FILTERS else "all"
         row = self.repository.count_cheques(self.kind.direction, date_from, date_to, status, keyword.strip())
         return {"total": int(row["total"]), "drafts": int(row["drafts"]), "open": int(row["open"]),
                 "open_amount": Decimal(row["open_amount"]), "posted_amount": Decimal(row["posted_amount"])}
 
     def get_cheque(self, cheque_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.kind.perm}.view")
         row = self.repository.get_cheque(int(cheque_id))
         if row is not None:
             row["label"] = cheque_label(row)
         return row
 
     def events(self, cheque_id: int) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.kind.perm}.view")
         return self.repository.events(int(cheque_id))
 
     def choices(self) -> dict[str, Any]:
         """البنوك (بنك الساحب) · الحسابات البنكية · أوامر التوريد."""
+        PermissionService.require(f"{self.kind.perm}.view")
         return {"banks": self.repository.banks(),
                 "bank_accounts": self.cash.bank_account_choices(),
                 "projects": self.cash.project_choices()}
 
     def parties(self, party_id: int | None = None) -> list[dict[str, Any]]:
         """خانة العميل (الوارد) أو المورد (الصادر): كلهم (وقت البحث بس) أو واحد."""
+        PermissionService.require(f"{self.kind.perm}.view")
         return self.cash.party_choices("receipt" if self.is_in else "payment", party_id=party_id)
 
     def suppliers(self, supplier_id: int | None = None) -> list[dict[str, Any]]:
         """مورد التظهير: كلهم (وقت البحث بس) أو واحد."""
+        PermissionService.require(f"{self.kind.perm}.view")
         return self.cash.party_choices("payment", party_id=supplier_id)
 
     def alerts(self, today: dt.date | None = None) -> dict[str, Any]:
         """الكارت: الشيكات المفتوحة المتأخرة · النهارده · بكرة · خلال 3 أيام (بعددها ومبلغها) + الصفوف للشاشة."""
+        PermissionService.require(f"{self.kind.perm}.view")
         today = today or dt.date.today()
         rows = self.repository.due_cheques(self.kind.direction, today + dt.timedelta(days=ALERT_DAYS))
         out: dict[str, Any] = {k: {"count": 0, "amount": ZERO} for k in ("overdue", "today", "tomorrow", "soon")}
@@ -265,6 +273,7 @@ class ChequeService:
 
     def warnings(self, data: dict[str, Any], cheque_id: int | None = None) -> list[str]:
         """تحذيرات بس (مش منع): الاستحقاق قبل التاريخ · رصيد البنك مش مكفي الشيكات الصادرة عليه."""
+        PermissionService.require(f"{self.kind.perm}.view")
         out: list[str] = []
         try:
             v = self._clean(data, cheque_id)
@@ -280,6 +289,10 @@ class ChequeService:
 
     def _bank_row(self, bank_account_id: int) -> dict[str, Any] | None:
         return next((b for b in self.cash.bank_account_choices() if b["id"] == int(bank_account_id)), None)
+
+    def clearing_warning(self, bank_account_id: int) -> str | None:
+        PermissionService.require(f"{self.kind.perm}.view")
+        return self._bank_short(bank_account_id, Decimal("0"), None)
 
     def _bank_short(self, bank_account_id: int, amount: Decimal, exclude_id: int | None = None) -> str | None:
         """رصيد الحساب (+ حد الجاري المدين) أقل من الشيكات الصادرة عليه + الشيك ده ← رسالة تحذير."""
@@ -342,6 +355,7 @@ class ChequeService:
 
     def preview(self, data: dict[str, Any], cheque_id: int | None = None) -> list[dict[str, Any]]:
         """قيد الاستلام / الإصدار اللي هيتعمل مع الترحيل (للفورم وهو بيتكتب) — أي نقص ← ``BusinessError``."""
+        PermissionService.require(f"{self.kind.perm}.view")
         v = self._clean(data, cheque_id)
         lines = self.posting.build(self.kind.doc_type, self._lines(v, self.kind.start_event, "draft"),
                                    project_id=v["project_id"])
@@ -374,6 +388,7 @@ class ChequeService:
     def step_preview(self, cheque_id: int, event: str, bank_account_id: Any = None, supplier_id: Any = None,
                      fees: Any = 0) -> list[dict[str, Any]]:
         """قيد الخطوة اللي هتتعمل (للشاشة قبل التنفيذ) — ``[]`` لو الخطوة مالهاش قيد."""
+        PermissionService.require(f"{self.kind.perm}.view")
         c = self.repository.get_cheque(int(cheque_id))
         if c is None:
             raise BusinessError("الشيك ده مش موجود (ممكن يكون اتمسح).")
@@ -388,10 +403,12 @@ class ChequeService:
 
     def entry_for(self, event_id: int) -> dict[str, Any] | None:
         """قيد خطوة بسطوره."""
+        PermissionService.require(f"{self.kind.perm}.view")
         return self.posting.entry_for(self.kind.doc_type, int(event_id))
 
     def last_entry(self, cheque_id: int) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
         """آخر خطوة ليها قيد + قيدها (لمعاينة القيد في الشاشة)."""
+        PermissionService.require(f"{self.kind.perm}.view")
         events = [e for e in self.repository.events(int(cheque_id)) if e["entry_id"]]
         if not events:
             return None, None

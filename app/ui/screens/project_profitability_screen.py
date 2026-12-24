@@ -93,6 +93,7 @@ def write_csv(path, result, columns):
 
 
 class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
+    DATE_FILTERS = True
     TARGET = "project_profitability"
     TITLE = "تكلفة وربحية أمر التوريد"
     ICON = "📈"
@@ -224,6 +225,9 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
             self.run()
 
     def refresh_screen(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         self.customer_edit.reload()
         self.engineer_edit.reload()
         self.run()
@@ -246,9 +250,15 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
                     sort=self.sort_combo.currentData())
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self._ready:
             return
         self.timer.stop()
+        if not self.same_viewer():
+            self._clear_result()
+            return
         scope = self.filters()
         if scope["date_from"] > scope["date_to"]:
             self._clear_result()
@@ -278,7 +288,7 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
     def _allowed(self):
         if not self.result:
             return False
-        if not self.can("view"):
+        if not self.can_view_now():
             self._clear_result()
             return False
         return True
@@ -372,20 +382,22 @@ class ProjectProfitabilityScreen(ReportPrintMixin, StockReportBase):
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self._allowed() or not self.can("export") or not self.result["rows"]:
             return
         r = self.result
         name = f"{self.TITLE} {r['date_from']} - {r['date_to']}"
         path, selected = QFileDialog.getSaveFileName(self, "تصدير ربحية الأوامر", name,
                                                     "Excel (*.xlsx);;CSV (*.csv)")
-        if not path or self.result is not r or not self._allowed():
+        if not path or owner != self.export_owner() or not self.can("export") or self.result is not r or not self._allowed():
             return
         try:
             self.service.require_access(export=True)
             as_csv = path.lower().endswith(".csv") or (selected.startswith("CSV") and not path.lower().endswith(".xlsx"))
             ext = ".csv" if as_csv else ".xlsx"
             writer = write_csv if as_csv else write_excel
-            writer(path if path.lower().endswith(ext) else path + ext, r, self.shown_columns())
+            with self.export_file(path if path.lower().endswith(ext) else path + ext, owner) as staged:
+                writer(str(staged), r, self.shown_columns())
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

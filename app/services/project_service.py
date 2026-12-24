@@ -71,20 +71,24 @@ class ProjectService:
     def list_projects(self, keyword: str = "", status: str = "all", center_id: int | None = None,
                       year: int | None = None, page: int = 1,
                       page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_projects(keyword.strip(), self._filter(status), center_id, year,
                                              page_size, offset)
 
     def count_projects(self, keyword: str = "", status: str = "all", center_id: int | None = None,
                        year: int | None = None) -> dict[str, int]:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.count_projects(keyword.strip(), self._filter(status), center_id, year)
         return {k: int(row[k]) for k in ("total", "open", "closed", "cancelled")}
 
     def lookup_projects(self) -> list[dict[str, Any]]:
         """نافذة البحث F1: كل الأوامر (لحد ``LOOKUP_LIMIT``)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_projects("", "all", None, None, LOOKUP_LIMIT, 0)
 
     def get_project(self, project_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_project(int(project_id))
 
     def years(self) -> list[int]:

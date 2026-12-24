@@ -89,11 +89,14 @@ def test_allocated_discount_rounding(screen, env):
     assert "299.00" in page and "340.85" in page
 
 
-def test_guards(screen, env, monkeypatch, tmp_path):
+def test_guards(screen, env, monkeypatch, tmp_path, request):
     s = screen
-    open_purchase(s, env, [line(env)])
+    iid = open_purchase(s, env, [line(env)])
     view, export = "purch.purchase_invoices.view", "purch.purchase_invoices.export"
     SESSION.start({"id": SESSION.user_id}, {view, export})
+    s = type(screen)(env["service"])
+    request.addfinalizer(s.deleteLater)
+    assert s.load(iid)
     req = s._make_print_request()
     dlg = s._make_preview()
     try:

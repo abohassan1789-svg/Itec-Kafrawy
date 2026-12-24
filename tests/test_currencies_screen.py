@@ -271,3 +271,154 @@ def test_rate_dialog_hint_confirm_and_replace(env, monkeypatch):
     assert screen.delete_rate_button.isEnabled()
     screen.delete_selected_rate()
     assert [r["rate"] for r in service.list_rates(ids["USD"])] == [Decimal("48")]
+
+
+@pytest.mark.parametrize("loss", ["revoke", "disable", "relogin"])
+@pytest.mark.parametrize("action", ["convert", "date", "hint", "save"])
+def test_sec01_currency_owner(env, remote_reader, monkeypatch, loss, action):
+    from app.database.db import Database
+
+    db, uid = env["db"], env["ids"]["USD"]
+    env["service"].save_rate(uid, D, "48.65")
+    view = "sys.currencies.view"
+    revoke = remote_reader(view, "sys.currencies.create", "sys.currencies.edit")
+    screen = make_screen(db)
+    other = Database(db.settings)
+    try:
+        assert screen.load(uid)
+        screen.convert_date.setDate(QDate(D))
+        screen.convert_amount.setValue(1250)
+        assert "60,812.50" in screen.convert_result.text()
+        dialog = screen.make_rate_dialog()
+        dialog.rate_date.setDate(QDate(D + timedelta(days=1)))
+        assert "48.6500" in dialog.hint.text()
+        if loss == "relogin":
+            assert AuthService(db).login("reader4", "pw").ok
+        else:
+            revoke(view if loss == "revoke" else None)
+        other.execute("UPDATE core.exchange_rates SET rate=57.23 WHERE currency_id=%s AND rate_date=%s", [uid, D])
+        assert screen.currencies.rate_on("USD", D) == Decimal("57.23")
+        reads = []
+        repo = screen.currencies.repository
+        original = repo.rate_before
+
+        def watch(*args, **kwargs):
+            reads.append(True)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(repo, "rate_before", watch)
+        if action == "convert":
+            screen.update_converter()
+            assert screen.convert_result.text() == "—" and not screen.rates_table.rows
+        else:
+            if action == "date":
+                dialog.rate_date.setDate(QDate(D + timedelta(days=2)))
+            elif action == "hint":
+                dialog.rate.setValue(49)
+            else:
+                dialog.save()
+            assert not dialog.hint.text() and not dialog.warning.text() and not dialog.rate.value()
+            assert not any(dialog._context.values()) and not dialog.saved_rate_id
+        assert not reads
+    finally:
+        other.close()
+        screen.deleteLater()
+
+
+def test_sec01_rate_confirmation(env, remote_reader, monkeypatch):
+    db, uid = env["db"], env["ids"]["USD"]
+    env["service"].save_rate(uid, D, "48.65")
+    view = "sys.currencies.view"
+    revoke = remote_reader(view, "sys.currencies.create", "sys.currencies.edit")
+    screen = make_screen(db)
+    try:
+        assert screen.load(uid)
+        dialog = screen.make_rate_dialog()
+        dialog.rate_date.setDate(QDate(D))
+        dialog.rate.setValue(49)
+
+        def confirm(*args):
+            revoke(view)
+            return True
+
+        monkeypatch.setattr(messages, "ask_yes_no", confirm)
+        dialog.save()
+        assert not dialog.saved_rate_id and not dialog.hint.text()
+        assert screen.currencies.rate_on("USD", D) == Decimal("48.65")
+        with pytest.raises(PermissionDenied):
+            screen.currencies.rate_context(uid, D)
+        with pytest.raises(PermissionDenied):
+            screen.currencies.convert(uid, 1250, D)
+    finally:
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_bug01_rate_modal_rejects_old_date(env, existing):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QDialogButtonBox
+    from app.ui.dialogs.rate_dialog import RateDialog
+
+    service, uid, db = env["service"], env["ids"]["USD"], env["db"]
+    day = date(2026, 4, 11)
+    service.save_rate(uid, day - timedelta(days=1), "48.00")
+    if existing:
+        service.save_rate(uid, day, "48.25")
+    dialog = RateDialog(service, next(c for c in service.list_currencies() if c["id"] == uid))
+
+    def history():
+        return (db.fetch_all("SELECT * FROM core.exchange_rates ORDER BY id"),
+                db.fetch_value("SELECT count(*) FROM sec.audit_log WHERE entity='core.exchange_rates'"))
+
+    try:
+        edit = dialog.rate_date
+        edit.setDate(QDate(day))
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/04/2026")
+        assert edit.date_error
+        dialog.rate.setValue(48.50)
+        save = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Save)
+        before = history()
+        save.click()
+        assert history() == before and not env["asked"] and not dialog.result() and not dialog.saved_rate_id
+        assert "31/04/2026" in env["shown"][-1]
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "11/04/2026")
+        save.click()
+        assert dialog.result() and dialog.saved_rate_id
+        assert len(env["asked"]) == int(existing)
+        assert history()[1] == before[1] + 1
+        assert db.fetch_value("SELECT rate FROM core.exchange_rates WHERE currency_id=%s AND rate_date=%s",
+                              [uid, day]) == Decimal("48.50")
+    finally:
+        dialog.deleteLater()
+
+
+@pytest.mark.parametrize("replace", [True, False])
+def test_bug01_recheck_rate_date_after_confirmation(env, monkeypatch, replace):
+    from PySide6.QtTest import QTest
+    from app.ui.dialogs.rate_dialog import RateDialog
+
+    service, uid = env["service"], env["ids"]["USD"]
+    day = date(2026, 4, 11)
+    service.save_rate(uid, day - timedelta(days=1), "48.00")
+    if replace:
+        service.save_rate(uid, day, "48.25")
+    dialog = RateDialog(service, next(c for c in service.list_currencies() if c["id"] == uid))
+    edit = dialog.rate_date
+    edit.setDate(QDate(day))
+    dialog.rate.setValue(48.5 if replace else 75)
+
+    def confirm(*args):
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/04/2026")
+        return True
+
+    monkeypatch.setattr(messages, "ask_yes_no", confirm)
+    try:
+        before = service.list_rates(uid)
+        dialog.save()
+        assert edit.date_error and not dialog.saved_rate_id and service.list_rates(uid) == before
+        assert not dialog.result() and not dialog._context and "31/04/2026" in dialog.hint.text()
+    finally:
+        dialog.deleteLater()

@@ -1,4 +1,4 @@
-"""أرصدة أسعار التكلفة (0079): قراية القايمة والحفظ لأكتر صنف حركة وعليه 100 سعر.
+"""أرصدة أسعار التكلفة (0080): قراية القايمة والحفظ لأكتر صنف حركة وعليه 100 سعر.
 
     py -3.11 perf_tests/check_stock_layers.py
 
@@ -59,7 +59,7 @@ def main() -> None:
             ledger.post(tx, doc_type="purchase_invoice", source_id=serial[0], source_no="PERF", movement_date=day,
                         lines=[StockLine(item, wh, 7, kind, unit_cost="12.345678")], allow_negative=True)
 
-        timed("سكريبت 0079", lambda: fake_layers.apply_script(tx), rounds=1)
+        timed("سكريبت 0080", lambda: fake_layers.apply_script(tx), rounds=1)
         fake_layers.build(tx, [item], COSTS)
         repo, layers = StockLedgerRepository(db), StockLayerRepository(db)
         timed("تحديث أرصدة الصنف كلها مع كل حفظ", lambda: repo.refresh_balances(item, tx))

@@ -134,3 +134,29 @@ def test_screen(env, qapp, monkeypatch, tmp_path):
     finally:
         screen.close()
         screen.deleteLater()
+
+
+def test_bug01_printable_balance_rejects_invalid_dates(env, qapp, monkeypatch):
+    from PySide6.QtTest import QTest
+    from unittest.mock import Mock
+
+    service = setup_report(env)
+    screen = ui.TrialBalanceReportScreen(service, today=Y1)
+    try:
+        query = Mock(wraps=service.report)
+        monkeypatch.setattr(service, "report", query)
+        edit = screen.to_edit
+        previous = edit.date()
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "29/02/2025")
+        screen.run()
+        screen.refresh_list()
+        assert not query.called and screen.result is None
+        screen.preview_report()
+        screen.export_excel()
+        assert not query.called and screen.result is None and not screen.table.rows and not screen.view
+        assert not screen.print_button.isEnabled() and not screen.export_button.isEnabled()
+        edit.setDate(previous)
+        assert query.call_count == 1 and screen.result and screen.print_button.isEnabled()
+    finally:
+        screen.deleteLater()

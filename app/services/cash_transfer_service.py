@@ -86,6 +86,7 @@ class CashTransferService:
     def list_transfers(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                        keyword: str = "", transfer_type: str | None = None, page: int = 1,
                        page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status, transfer_type = self._filters(status, transfer_type)
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_transfers(date_from, date_to, status, keyword.strip(), transfer_type,
@@ -93,6 +94,7 @@ class CashTransferService:
 
     def count_transfers(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                         keyword: str = "", transfer_type: str | None = None) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         status, transfer_type = self._filters(status, transfer_type)
         row = self.repository.count_transfers(date_from, date_to, status, keyword.strip(), transfer_type)
         types = self.repository.type_counts(date_from, date_to, status, keyword.strip())
@@ -101,6 +103,7 @@ class CashTransferService:
                 "types": {k: types.get(k, 0) for k in TYPES}, "all": sum(types.values())}
 
     def get_transfer(self, transfer_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_transfer(int(transfer_id))
         if row is not None:
             row["label"] = transfer_label(row)
@@ -108,6 +111,7 @@ class CashTransferService:
 
     def choices(self) -> dict[str, Any]:
         """الخزائن والحسابات البنكية (الموقوف بيرجع عشان الحركة القديمة تتعرض)."""
+        PermissionService.require(f"{PERM}.view")
         return {"treasuries": self.cash.treasury_choices(), "banks": self.cash.bank_account_choices()}
 
     # ---- التحقق --------------------------------------------------------------
@@ -173,6 +177,7 @@ class CashTransferService:
     # ---- معاينة القيد والأرصدة (للشاشة وهي بتكتب — من غير كتابة) -----------------------------
     def preview(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         """سطور القيد اللي هيتعمل (الحساب · مدين · دائن) — أي نقص ← ``BusinessError`` بالعربي."""
+        PermissionService.require(f"{PERM}.view")
         v = self._clean(data)
         lines = self.posting.build(DOC_TYPE, self._posting_lines(v))
         names = self.cash.accounts([ln["account_id"] for ln in lines])
@@ -189,6 +194,7 @@ class CashTransferService:
     def balances(self, from_kind: str, from_id: Any, to_kind: str, to_id: Any, amount: Any, fees: Any = 0,
                  posted: bool = False) -> dict[str, Any]:
         """رصيد «من» و«إلى» **دلوقتي** وبعد الحركة (``posted`` = الحركة نفسها مرحّلة وجوه الرصيد خلاص)."""
+        PermissionService.require(f"{PERM}.view")
         def num(value: Any, label: str) -> Decimal:
             try:
                 return parse_money(value or "0", label)
@@ -215,6 +221,7 @@ class CashTransferService:
 
     def funds_warning(self, data: dict[str, Any]) -> str | None:
         """«من» مش مكفي (+ حد الجاري المدين) ← رسالة تحذير (مش منع — رد المستخدم)."""
+        PermissionService.require(f"{PERM}.view")
         v = self._clean(data)
         b = self.balances(v["from_kind"], v["from_treasury_id"] or v["from_bank_account_id"], v["to_kind"],
                           v["to_treasury_id"] or v["to_bank_account_id"], v["amount"], v["fees"])
@@ -331,4 +338,5 @@ class CashTransferService:
 
     def entry_for(self, transfer_id: int) -> dict[str, Any] | None:
         """قيد الحركة المرحّلة بسطوره (لمعاينة القيد في الشاشة)."""
+        PermissionService.require(f"{PERM}.view")
         return self.posting.entry_for(DOC_TYPE, int(transfer_id))

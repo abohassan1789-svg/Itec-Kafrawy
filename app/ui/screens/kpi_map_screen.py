@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import QBoxLayout, QGridLayout, QSizePolicy, QWidget
+from PySide6.QtWidgets import QBoxLayout, QSizePolicy, QWidget
 
 from app.services.kpi_dashboard_service import VOUCHERS, KpiMapService
 from app.ui.common.kpi_charts import COST, INK, MonthsPanel

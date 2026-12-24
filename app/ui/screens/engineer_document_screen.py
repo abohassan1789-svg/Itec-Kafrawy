@@ -186,6 +186,10 @@ class EngineerDocumentScreen(BaseScreen):
 
     def _refresh_side(self) -> None:
         """الكروت والتبويبات من اللي على الشاشة."""
+        if self.can_view_now():
+            self._update_side()
+
+    def _update_side(self) -> None:
         raise NotImplementedError
 
     def _fill(self, rec: dict | None) -> None:
@@ -384,6 +388,9 @@ class EngineerDocumentScreen(BaseScreen):
     def _refresh_history(self) -> None:
         if self.tabs.currentIndex() != self.HISTORY_TAB:         # بتتحمّل لما التبويب يتفتح
             return
+        if not self.can_view_now():
+            self.history.set_rows([])
+            return
         filters = self.history_filter()
         try:
             rows = self.documents(**filters) if filters else []
@@ -492,15 +499,17 @@ class EngineerDocumentScreen(BaseScreen):
 
     def export_excel(self) -> None:
         """الكل (من غير فلتر) لإكسل."""
+        owner = self.export_owner()
         if not self.can("export"):
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self.TITLE}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             rows = self.documents(page_size=None)
             export_rows_to_excel(Path(path), self.TITLE, self.EXPORT_COLUMNS, rows,
-                                 lambda k, v, row: self.format_cell(k, v, row).strip("⁦⁩"))
+                                 lambda k, v, row: self.format_cell(k, v, row).strip("⁦⁩"),
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

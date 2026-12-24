@@ -8,7 +8,13 @@
 
 from __future__ import annotations
 
+import logging
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
+
+import psycopg
 
 from app.database.db import Database, get_db
 from app.repositories.security_repository import SecurityRepository
@@ -22,6 +28,20 @@ from app.services.errors import BusinessError, PermissionDenied
 INHERIT, ALLOW, DENY = "inherit", "allow", "deny"
 ROLE_ENTITY, USER_ENTITY = "sec.roles", "sec.app_users"
 USER_PERMISSION_ACTIONS = ("permissions", "password")   # اللي بيزوّد permissions_version
+
+
+@contextmanager
+def guarded_output(path, authorize):
+    """الكتابة في نفس المجلد. الرفض أو فشل الكاتب يسيب الملف الأصلي زي ما هو."""
+    target = Path(path)
+    with NamedTemporaryFile(dir=target.parent, prefix=".itec-", suffix=target.suffix, delete=False) as f:
+        staged = Path(f.name)
+    try:
+        yield staged
+        authorize()
+        staged.replace(target)
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 def snapshot_changed(before: dict | None, after: dict | None) -> bool:
@@ -110,9 +130,37 @@ class PermissionService:
 
     # ---- التحقق من صلاحية المستخدم الحالي ----------------------------------
     @staticmethod
-    def require(code: str) -> None:
-        if not SESSION.can(code):
+    def require(code: str, *others: str, owner: tuple | None = None,
+                scope: tuple = (), settings=None) -> None:
+        allowed, _ = SESSION.authorize(code, *others, owner=owner, scope=scope, settings=settings)
+        if not allowed:
             raise PermissionDenied()
+
+    @staticmethod
+    def require_any(code: str, *options: str) -> None:
+        """``code`` لازم + واحدة على الأقل من ``options`` (زي «تسجيل أو تعديل») — كله من نفس التحقق من القاعدة."""
+        PermissionService.require(code)
+        if not SESSION.can_any(list(options)):
+            raise PermissionDenied()
+
+    @staticmethod
+    def action_challenge(code: str) -> str | None:
+        allowed, challenge = SESSION.authorize(code, action=code)
+        if not allowed:
+            raise PermissionDenied("راجع صلاحياتك وسجّل الدخول من جديد لو المجموعة اتغيّرت.")
+        return challenge
+
+    @staticmethod
+    def can_current(code: str, *others: str, owner: tuple | None = None) -> bool:
+        """نفس التحقق للواجهة عند فتح شاشة أو تصدير بيانات موجودة في الذاكرة."""
+        try:
+            PermissionService.require(code, *others, owner=owner)
+        except PermissionDenied:
+            return False
+        except psycopg.Error:
+            logging.getLogger(__name__).exception("تعذّر التحقق من الصلاحية")
+            return False
+        return True
 
     # ---- حساب الصلاحية الفعلية ---------------------------------------------
     def resolve_user(self, user: dict[str, Any]) -> dict[int, dict[str, Any]]:
@@ -133,6 +181,7 @@ class PermissionService:
 
     def preview_user(self, user_id: int) -> list[dict[str, Any]]:
         """«معاينة الصلاحيات»: كل صلاحية ونتيجتها ومصدرها (صلاحية كاملة / تخصيص / المجموعة)."""
+        self.require("sys.users.view")
         user = self.repository.get_user(user_id)
         if user is None:
             raise BusinessError("المستخدم غير موجود.")
@@ -170,6 +219,7 @@ class PermissionService:
 
     def user_matrix(self, user_id: int) -> dict[int, dict[str, Any]]:
         """لشاشة «صلاحيات المستخدم»: لكل صلاحية ← قيمة المجموعة، التخصيص، الفعلية، وفيه كلمة سر؟"""
+        self.require("sys.user_permissions.view")
         user = self.repository.get_user(user_id)
         if user is None:
             raise BusinessError("المستخدم غير موجود.")
@@ -188,13 +238,19 @@ class PermissionService:
         return out
 
     def get_user(self, user_id: int) -> dict[str, Any] | None:
-        return self.repository.get_user(user_id)
+        self.require("sys.user_permissions.view")
+        user = self.repository.get_user(user_id)
+        if user:
+            user.pop("password_hash", None)
+        return user
 
     def list_users_for_permissions(self, keyword: str = "") -> list[dict[str, Any]]:
         """قائمة شاشة «صلاحيات المستخدم»: المستخدمين + عدد تخصيصات كل واحد."""
+        self.require("sys.user_permissions.view")
         counts = self.repository.override_counts()
         rows = self.repository.list_users(keyword)
         for row in rows:
+            row.pop("password_hash", None)
             c = counts.get(int(row["id"]), {"allow": 0, "deny": 0})
             row["overrides_allow"], row["overrides_deny"] = c["allow"], c["deny"]
             row["overrides_count"] = c["allow"] + c["deny"]
@@ -208,8 +264,7 @@ class PermissionService:
         أي إجراء حساس (حذف الكل / إظهار الإجماليات) هيبقى مسموح للمستخدم لازم يبقى له كلمة سر —
         بتاعته هو، أو بتاعة مجموعته لو جاي منها بالوراثة — وإلا مفيش حاجة بتتحفظ.
         """
-        self.require("sys.user_permissions.edit")
-        self.require("sys.user_permissions.save")
+        self.require("sys.user_permissions.edit", "sys.user_permissions.save")
         mapping = {INHERIT: None, ALLOW: True, DENY: False}
         if any(s not in mapping for s in states.values()):
             raise BusinessError("قيمة تخصيص غير معروفة.")
@@ -225,7 +280,6 @@ class PermissionService:
                 raise BusinessError("المستخدم ده مدير/صلاحية كاملة — كل حاجة مسموحة له ومفيش تخصيص.")
             perms = {int(p["id"]): p for p in self.repository.list_permissions(False, ex=tx)}
             before = self.repository.get_user_permission_map(user_id, ex=tx)
-            before_pw = self.repository.get_user_password_ids(user_id, ex=tx)
             for pid, state in states.items():
                 if int(pid) in perms:
                     self.repository.set_user_permission(user_id, int(pid), mapping[state], ex=tx)
@@ -262,12 +316,15 @@ class PermissionService:
 
     # ---- المجموعات ---------------------------------------------------------
     def list_roles(self, keyword: str = "", active_only: bool = False) -> list[dict[str, Any]]:
+        self.require("sys.roles.view")
         return self.repository.list_roles(keyword, active_only)
 
     def get_role(self, role_id: int) -> dict[str, Any] | None:
+        self.require("sys.roles.view")
         return self.repository.get_role(role_id)
 
     def list_role_users(self, role_id: int) -> list[dict[str, Any]]:
+        self.require("sys.roles.view")
         return self.repository.list_role_users(role_id)
 
     @staticmethod
@@ -286,7 +343,7 @@ class PermissionService:
         return clean
 
     def create_role(self, data: dict[str, Any]) -> int:
-        self.require("sys.roles.create")
+        self.require("sys.roles.create", "sys.roles.save")
         clean = self._clean_role(data)
         if self.repository.get_role_by_code(clean["role_code"]):
             raise BusinessError("كود المجموعة مستخدم قبل كده.")
@@ -298,7 +355,7 @@ class PermissionService:
         return role_id
 
     def update_role(self, role_id: int, data: dict[str, Any], expected_version: int | None = None) -> None:
-        self.require("sys.roles.edit")
+        self.require("sys.roles.edit", "sys.roles.save")
         clean = self._clean_role(data)
         other = self.repository.get_role_by_code(clean["role_code"])
         if other and int(other["id"]) != int(role_id):
@@ -321,8 +378,7 @@ class PermissionService:
         أي إجراء حساس (حذف الكل / إظهار الإجماليات) متعلّم عليه لازم يبقى له كلمة سر (قديمة أو جديدة)،
         وإلا مفيش حاجة بتتحفظ.
         """
-        self.require("sys.roles.save")
-        self.require("sys.roles.create" if role_id is None else "sys.roles.edit")
+        self.require("sys.roles.save", "sys.roles.create" if role_id is None else "sys.roles.edit")
         clean = self._clean_role(data)
         other = self.repository.get_role_by_code(clean["role_code"])
         if other and (role_id is None or int(other["id"]) != int(role_id)):
@@ -402,10 +458,11 @@ class PermissionService:
 
     # ---- صلاحيات المجموعة --------------------------------------------------
     def get_role_permission_map(self, role_id: int) -> dict[int, bool]:
+        self.require("sys.roles.view")
         return self.repository.get_role_permission_map(role_id)
 
     def save_role_permissions(self, role_id: int, allowed_map: dict[int, bool]) -> None:
-        self.require("sys.roles.save")
+        self.require("sys.roles.edit", "sys.roles.save")
         with self.db.atomic() as tx:
             role = self.repository.get_role(role_id, ex=tx)
             if role is None:
@@ -422,11 +479,12 @@ class PermissionService:
 
     # ---- تخصيص المستخدم ----------------------------------------------------
     def get_user_permission_map(self, user_id: int) -> dict[int, bool]:
+        self.require("sys.user_permissions.view")
         return self.repository.get_user_permission_map(user_id)
 
     def set_user_overrides(self, user_id: int, states: dict[int, str]) -> None:
         """states: {permission_id: inherit/allow/deny} — بيتحفظوا كلهم مع بعض."""
-        self.require("sys.user_permissions.save")
+        self.require("sys.user_permissions.edit", "sys.user_permissions.save")
         mapping = {INHERIT: None, ALLOW: True, DENY: False}
         if any(s not in mapping for s in states.values()):
             raise BusinessError("قيمة تخصيص غير معروفة.")
@@ -443,7 +501,7 @@ class PermissionService:
                 self._audit_overrides(tx, user, before, after)
 
     def reset_user_overrides(self, user_id: int) -> None:
-        self.require("sys.user_permissions.save")
+        self.require("sys.user_permissions.edit", "sys.user_permissions.save")
         with self.db.atomic() as tx:
             user = self.repository.get_user(user_id, ex=tx)
             if user is None:
@@ -481,10 +539,11 @@ class PermissionService:
         return perm
 
     def get_role_password_ids(self, role_id: int) -> set[int]:
+        self.require("sys.roles.view")
         return self.repository.get_role_password_ids(role_id)
 
     def set_role_action_password(self, role_id: int, permission_id: int, password: str) -> None:
-        self.require("sys.roles.save")
+        self.require("sys.roles.edit", "sys.roles.save")
         hashed = self._hash_action_password(password)
         with self.db.atomic() as tx:
             perm = self._check_password_action(permission_id, tx)
@@ -498,10 +557,11 @@ class PermissionService:
                               extra={"action_password_for": perm["permission_code"]})
 
     def get_user_password_ids(self, user_id: int) -> set[int]:
+        self.require("sys.user_permissions.view")
         return self.repository.get_user_password_ids(user_id)
 
     def set_user_action_password(self, user_id: int, permission_id: int, password: str) -> None:
-        self.require("sys.user_permissions.save")
+        self.require("sys.user_permissions.edit", "sys.user_permissions.save")
         hashed = self._hash_action_password(password)
         with self.db.atomic() as tx:
             perm = self._check_password_action(permission_id, tx)
@@ -516,7 +576,7 @@ class PermissionService:
 
     def set_user_delete_all_password(self, user_id: int, password: str) -> int:
         """كلمة سر «حذف الكل» لكل الشاشات اللي فيها الإجراء ده مرة واحدة. بيرجع العدد."""
-        self.require("sys.user_permissions.save")
+        self.require("sys.user_permissions.edit", "sys.user_permissions.save")
         hashed = self._hash_action_password(password)
         with self.db.atomic() as tx:
             user = self.repository.get_user(user_id, ex=tx)

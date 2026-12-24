@@ -148,3 +148,21 @@ def test_requires_view_permission(env):
         UserService(db).login_log_rows()
     screen = make_screen(env)                           # الشاشة مابتقعش — بتقول الرسالة
     assert screen.table.rowCount() == 0 and env["shown"]
+
+
+def test_export_blocked_when_open_session_is_disabled(env, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    from app.database.db import Database
+
+    db = env["db"]
+    env["users"].create_user({"username": "second", "is_admin": True}, "pw")
+    screen = make_screen(env)
+    assert screen.table.rows and screen.can("export")
+    remote = Database(db.settings)
+    try:
+        remote.execute("UPDATE sec.app_users SET is_active=false WHERE id=%s", [SESSION.user_id])
+    finally:
+        remote.close()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: pytest.fail("export after disable"))
+    screen.export_excel()
+    assert not SESSION.is_authenticated

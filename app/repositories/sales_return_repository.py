@@ -1,5 +1,5 @@
 """SQL «مرتجع المبيعات» (``sales.sales_returns`` + ``sales.sales_return_lines`` + ``sales.return_reasons`` —
-سكريبت 0053 + 0081) — نفس شكل مرتجع المشتريات (``purchase_return_repository``) بس للعميل وفواتير البيع.
+سكريبت 0053 + 0082) — نفس شكل مرتجع المشتريات (``purchase_return_repository``) بس للعميل وفواتير البيع.
 
 * القائمة **بفلتر فترة وصفحات** (index على ``return_date``) · الرقم الكامل من الـ unique index.
 * الترحيل وإلغاؤه = تغيير ``status`` بس، والقاعدة بتصرف رقم SRT جوه قفل العدّاد وبتتأكد من حركات المخزون والقيد

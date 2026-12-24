@@ -1,4 +1,4 @@
--- 0082: «سعر التكلفة» على سطر التحويل بين المخازن (البيع بسعر التكلفة المختار زي الأكسس — المرحلة 5ج من 11،
+-- 0083: «سعر التكلفة» على سطر التحويل بين المخازن (البيع بسعر التكلفة المختار زي الأكسس — المرحلة 5ج من 11،
 --       طلب المستخدم 2026-12-24).
 -- ممنوع تعديل الملف ده بعد ما يتنفذ؛ أي تغيير يبقى في سكريبت جديد.
 --
@@ -13,7 +13,7 @@ ALTER TABLE inv.stock_transfer_lines
     ADD CONSTRAINT stock_transfer_lines_item_unique UNIQUE NULLS NOT DISTINCT (transfer_id, item_id, layer_cost),
     ADD CONSTRAINT stock_transfer_lines_cost_chk CHECK (layer_cost >= 0);
 COMMENT ON COLUMN inv.stock_transfer_lines.layer_cost IS
-    'سعر التكلفة المختار بالجنيه للوحدة الأساسية (NULL: لسه مااتختارش · بين وهميين · مترحّل بالمتوسط قبل 0082)';
+    'سعر التكلفة المختار بالجنيه للوحدة الأساسية (NULL: لسه مااتختارش · بين وهميين · مترحّل بالمتوسط قبل 0083)';
 
 -- السطر رقم n (بترتيب line_no) حركته الخارجة 2n − 1 والداخلة 2n (زي الترحيل). بيتنفّذ بعد stock_transfers_post_trg.
 CREATE FUNCTION inv.stock_transfers_cost_check() RETURNS trigger

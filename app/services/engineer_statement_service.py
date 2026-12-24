@@ -133,9 +133,8 @@ class EngineerStatementService:
 
     @classmethod
     def require_access(cls, *, export: bool = False) -> None:
-        PermissionService.require(cls.PERM + ".view")
-        if export:
-            PermissionService.require(cls.PERM + ".export")
+        codes = (cls.PERM + ".view", cls.PERM + ".export") if export else (cls.PERM + ".view",)
+        PermissionService.require(*codes)
 
     def engineers(self, engineer_id: int | None = None) -> list[dict[str, Any]]:
         """اختيارات البحث بالهاتف والمتبقي له دلوقتي (الموقوف معاهم)."""

@@ -52,10 +52,12 @@ class SalesEngineerService:
     # ---- قراية -------------------------------------------------------------
     def list_engineers(self) -> list[dict[str, Any]]:
         """كل المهندسين (نافذة البحث F1 وتصدير الإكسل)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_engineers()
 
     def overview(self, keyword: str = "", status: str = "all") -> dict[str, Any]:
         """القايمة بالبحث والفلتر + إجماليات الكروت (على **كل** المهندسين) — من نفس الاستعلام."""
+        PermissionService.require(f"{PERM}.view")
         everyone = self.repository.list_balances()
         needle = " ".join(keyword.split()).translate(_HAMZA).casefold()
         rows = [r for r in everyone if FILTERS[status](r) and any(
@@ -66,9 +68,11 @@ class SalesEngineerService:
         return {"rows": rows, "totals": totals}
 
     def engineer_orders(self, engineer_id: int) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.engineer_orders(int(engineer_id))
 
     def get_engineer(self, engineer_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_engineer(int(engineer_id))
 
     def new_defaults(self) -> dict[str, Any]:

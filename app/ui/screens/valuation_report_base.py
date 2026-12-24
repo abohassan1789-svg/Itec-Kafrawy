@@ -119,6 +119,9 @@ class ValuationReportBase(StockBalanceBase):
         self.export_button.setEnabled(False)
 
     def _allowed(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return False
         try:
             self.service.require_access()
         except PermissionDenied:

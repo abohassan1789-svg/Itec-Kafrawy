@@ -598,11 +598,12 @@ class OpeningStockScreen(BaseScreen):
         messages.info(self, "تم الاستيراد", text + ".")
 
     def download_template(self, path: str | None = None) -> None:
+        owner = self.export_owner()
         if not self.can("import"):
             return
         if not path:
             path, _ = QFileDialog.getSaveFileName(self, "نموذج فاضي", "نموذج_بضاعة_أول_المدة.xlsx", "Excel (*.xlsx)")
-            if not path:
+            if not path or owner != self.export_owner():
                 return
         try:
             self.service.write_template(Path(path))
@@ -612,11 +613,12 @@ class OpeningStockScreen(BaseScreen):
         messages.info(self, "نموذج فاضي", "اتحفظ النموذج — املاه وبعدين «استيراد من إكسل».")
 
     def export_excel(self, path: str | None = None) -> None:
+        owner = self.export_owner()
         if not self.can("export"):
             return
         if not path:
             path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self.TITLE}.xlsx", "Excel (*.xlsx)")
-            if not path:
+            if not path or owner != self.export_owner() or not self.can("export"):
                 return
         try:
             n = self.service.export(Path(path))

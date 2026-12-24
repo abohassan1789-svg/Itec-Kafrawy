@@ -446,6 +446,8 @@ class JournalEntriesScreen(BaseScreen):
 
     # ---- الترحيل / إلغاء الترحيل --------------------------------------------------
     def post_entry(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         if self.mode in EDITING:

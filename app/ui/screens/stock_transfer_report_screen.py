@@ -53,6 +53,7 @@ def fill_table(table, rows):
 
 
 class StockTransferReportScreen(StockPrintMixin, StockReportBase):
+    DATE_FILTERS = True
     TARGET = "stock_transfer_report"
     TITLE = "حركة التحويلات بين المخازن"
     ICON = "⇄"
@@ -152,6 +153,9 @@ class StockTransferReportScreen(StockPrintMixin, StockReportBase):
         self.export_button.setEnabled(False)
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if self._ready:
             self._load(1)
 
@@ -159,6 +163,8 @@ class StockTransferReportScreen(StockPrintMixin, StockReportBase):
         self._load(self.page + delta)
 
     def _load(self, page):
+        if not self._stock_access():
+            return
         filters = self.filters()
         if filters["date_from"] > filters["date_to"]:
             self._clear_result()
@@ -175,7 +181,7 @@ class StockTransferReportScreen(StockPrintMixin, StockReportBase):
         self.refresh_list()
 
     def refresh_list(self):
-        if not self._ready or not self.result:
+        if not self._ready or not self.result or not self._stock_access():
             return
         r = self.result
         self._apply_columns()
@@ -195,6 +201,8 @@ class StockTransferReportScreen(StockPrintMixin, StockReportBase):
             if r["rows"] else "مفيش تحويلات مطابقة. غيّر الفلاتر أو اضغط إعادة ضبط.")
 
     def _document(self, index, column):
+        if not self.result or not self._stock_access():
+            return
         row = self.table.rows[index]
         if self.COLUMNS[column][0] != "transfer_no" or row.get("total"):
             return
@@ -231,17 +239,19 @@ class StockTransferReportScreen(StockPrintMixin, StockReportBase):
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self.can("view") or not self.can("export") or not self.result or not self.result["rows"]:
             return
         scope = self.result["scope"]
         title = f"{self.TITLE} {scope['date_from']:%d-%m-%Y} — {scope['date_to']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", title + ".xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             full = self.service.report(**scope, page_size=None)
             export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"] + full["totals"],
-                                 lambda key, value, row: value)
+                                 lambda key, value, row: value,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

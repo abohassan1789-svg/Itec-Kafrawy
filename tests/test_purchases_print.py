@@ -44,10 +44,13 @@ def opened(env, qapp, monkeypatch):
         qapp.processEvents()
 
 
-def test_button_full_period_save_and_permission_recheck(opened, env, tmp_path, monkeypatch):
+def test_button_full_period_save_and_permission_recheck(opened, env, tmp_path, monkeypatch, request):
     s = opened
     view, export = "rep.purchases_report.view", "rep.purchases_report.export"
     SESSION.start({"id": SESSION.user_id}, {view, export})
+    s = make_screen(env)
+    request.addfinalizer(s.deleteLater)
+    set_year(s)
     assert s.print_button.isEnabled() and s.result["pages"] == 3
     s._go_page(2)
     saved = tmp_path / "purchases.pdf"

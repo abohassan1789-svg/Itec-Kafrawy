@@ -22,9 +22,11 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
+from itertools import chain
 from typing import Any
 
 from app.database.db import Database, get_db
+from app.security.session import SESSION
 from app.repositories.sales_report_repository import SalesReportRepository
 from app.services.errors import BusinessError
 from app.services.general_ledger_service import last_two_months
@@ -48,6 +50,11 @@ def _money(x: Any) -> Decimal:
 
 class SalesReportService:
     PERM = PERM
+    SHOW_COST = "sales.sales_invoices.show_cost"
+
+    @classmethod
+    def can_show_cost(cls) -> bool:
+        return SESSION.can(cls.SHOW_COST)
 
     def __init__(self, db: Database | None = None, repository: SalesReportRepository | None = None) -> None:
         self.db = db or get_db()
@@ -160,6 +167,9 @@ class SalesReportService:
         result["docs"] = result["sale"]["docs"] + result["return"]["docs"]
         result["counted_lines"] = result["sale"]["lines"] + result["return"]["lines"]
         result["rows"] = self._rows(result, lines, last_page=page == pages)
+        if not self.can_show_cost():
+            for record in chain((result, result["sale"], result["return"]), result["rows"]):
+                record["cost"] = record["profit"] = None
         return result
 
     # ---- صفوف العرض ---------------------------------------------------------------

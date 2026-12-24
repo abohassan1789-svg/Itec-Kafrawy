@@ -380,3 +380,25 @@ def test_menu_and_registry():
     target = reg.find_target("acc", "partners")
     assert target.name_ar == "الشركاء"
     assert "partners" in SCREEN_FACTORIES
+
+
+def test_sec01_side_after_refresh(env, remote_reader, monkeypatch):
+    revoke = remote_reader("acc.partners.view")
+    screen = make_screen(env["db"])
+    try:
+        calls = []
+        original = screen.partners.share_totals
+
+        def track(*args):
+            calls.append(True)
+            return original(*args)
+
+        monkeypatch.setattr(screen.partners, "share_totals", track)
+        screen.refresh_list()
+        assert calls
+        calls.clear()
+        revoke()
+        screen.refresh_list()
+        assert not calls and not screen.share_label.text()
+    finally:
+        screen.deleteLater()

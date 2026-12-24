@@ -101,7 +101,7 @@ def test_units_negative_idle_and_validation(env):
             svc.report(D2, **invalid)
 
 
-def test_screen_filters_details_columns_and_excel(qapp, env, monkeypatch, tmp_path):
+def test_screen_filters_details_columns_and_excel(remote_reader, qapp, env, monkeypatch, tmp_path):
     from app.ui.screens import stock_report_base, warehouse_balances_screen as ui
 
     assert "warehouse_balances" in SCREEN_FACTORIES
@@ -127,6 +127,7 @@ def test_screen_filters_details_columns_and_excel(qapp, env, monkeypatch, tmp_pa
             dialog.reject()
 
     monkeypatch.setattr(stock_report_base, "LookupDialog", HiddenLookup)
+    revoke = remote_reader(svc.PERM + ".view", svc.PERM + ".export", svc.SHOW_COST)
     screen = ui.WarehouseBalancesScreen(svc, today=D5)
     try:
         screen.setAttribute(Qt.WA_DontShowOnScreen)
@@ -183,12 +184,12 @@ def test_screen_filters_details_columns_and_excel(qapp, env, monkeypatch, tmp_pa
         assert screen.warehouse_combo.currentData() == env["main"]
         assert "invoice_cost" not in screen.shown_keys() and "statement_cost" in screen.shown_keys()
         screen.reset_columns()
-        SESSION.start({"id": 1}, {svc.PERM + ".view", svc.PERM + ".export"})
+        revoke(svc.SHOW_COST)
         screen.export_excel()
         assert load_workbook(path).active.max_column == 5
         screen.run()
         assert not screen.result["show_cost"] and screen.cards["value"].text() == "—"
-        SESSION.reload_permissions({svc.PERM + ".view"})
+        revoke(svc.PERM + ".export")
         monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: pytest.fail("تصدير من غير صلاحية"))
         screen.export_excel()
         assert not errors

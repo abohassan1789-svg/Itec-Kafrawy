@@ -27,6 +27,7 @@ def write_excel(path, result, columns):
 
 
 class TopIssuedItemsScreen(StockPrintMixin, RankedStockReportBase):
+    DATE_FILTERS = True
     render_pdf = staticmethod(top_issued_items_pdf)
     TARGET = "top_issued_items"
     TITLE = "أعلى الأصناف صرفاً"
@@ -72,6 +73,9 @@ class TopIssuedItemsScreen(StockPrintMixin, RankedStockReportBase):
         return str(value)
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
         if not self._ready:
             return
         scope = self.filters()
@@ -110,7 +114,10 @@ class TopIssuedItemsScreen(StockPrintMixin, RankedStockReportBase):
             self.note.setText("البطاقات والنسب لكل النتائج قبل تحديد أعلى الأصناف  •  الإجماليات تشمل كل الصفحات")
 
     def _details(self, index, column):
-        if column != 1 or not self.result or not self.can("view"):
+        if column != 1 or not self.result:
+            return
+        if not self.can_view_now():
+            self._clear_result()
             return
         row = self.table.rows[index]
         if "item_id" not in row:
@@ -161,17 +168,19 @@ class TopIssuedItemsScreen(StockPrintMixin, RankedStockReportBase):
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self.result or not self.result["rows"] or not self.can("view") or not self.can("export"):
             return
         scope = self.result["scope"]
         title = f"{self.TITLE} {scope['date_from']:%d-%m-%Y} — {scope['date_to']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", title + ".xlsx", "Excel (*.xlsx)")
-        if not path or not self.can("view") or not self.can("export"):
+        if not path or owner != self.export_owner() or not self.can("view") or not self.can("export"):
             return
         try:
             columns = self.shown_columns()
             columns.insert(2, ("unit", "الوحدة"))
-            write_excel(path, self.result, columns)
+            with self.export_file(path, owner) as staged:
+                write_excel(str(staged), self.result, columns)
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

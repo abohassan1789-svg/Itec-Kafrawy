@@ -419,6 +419,7 @@ class EngineerCommissionService:
 
     def preview(self, row: dict[str, Any]) -> list[dict[str, Any]]:
         """سطور القيد اللي هيتعمل من ناتج ``calculate`` — فاضي لو مفيش قيد (كله أصفار)."""
+        PermissionService.require(f"{self.PERM}.view")
         if not any(s["amount"] for s in row["shares"]):
             return []
         built = self.posting.build(COMMISSION_DOC, self._posting_lines(row), project_id=row["project_id"],
