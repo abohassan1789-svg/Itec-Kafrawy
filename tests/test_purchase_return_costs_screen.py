@@ -872,3 +872,9 @@ def test_purchase_invoice_search_window(env, make, monkeypatch):
     screen.inv_button.click()
     assert seen == [(["رقم الفاتورة", "التاريخ", "رقم فاتورة المورد", "الإجمالي"], ["__free__", b, a], "SUP-778")]
     assert screen.inv_edit.currentData() == a and screen.add_qty.text() == "5"
+    from app.ui.dialogs.return_dialogs import InvoicePickerDialog
+
+    shown = []
+    monkeypatch.setattr(InvoicePickerDialog, "exec", lambda self: shown.append([r["id"] for r in self._rows]) or 0)
+    screen.pick_button.click()                                                        # «فواتير المشتريات» على المختارة بس
+    assert shown == [[a]]

@@ -972,7 +972,8 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             super()._after_add()
 
     def pick_from_invoices(self) -> None:
-        """«📋 فواتير المبيعات / المشتريات»: الواجهة المنبثقة ← الأصناف المختارة بتنزل في المرتجع (والطرف لو لسه فاضي)."""
+        """«📋 فواتير المبيعات / المشتريات»: الواجهة المنبثقة ← الأصناف المختارة بتنزل في المرتجع (والطرف لو لسه فاضي).
+        فاتورة مختارة في «من فاتورة» ← النافذة عليها هي بس."""
         if self.mode not in EDITING:
             return
         used: dict[int, Decimal] = {}
@@ -980,11 +981,13 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             if source_id := ln.get("source_line_id"):
                 used[int(source_id)] = used.get(int(source_id), Decimal("0")) + self._base_qty(ln)
         party = self.party_edit.currentData()
+        chosen = next(iter(self._invoice_rows(self.inv_edit.currentData() or 0)), None)
         dialog = InvoicePickerDialog(self.service, self.PARTY, self, party_id=party,
                                      lock_party=bool(party and self._lines),
                                      stock_kind=self.kind_combo.currentData() or "invoice",
                                      currency_code=self._currency() if party else None,
-                                     exclude_return_id=self.current_id if self.mode != "new" else None, used=used)
+                                     exclude_return_id=self.current_id if self.mode != "new" else None, used=used,
+                                     invoice=chosen)
         if not dialog.exec() or not dialog.result:
             return
         if dialog.result_party != party:

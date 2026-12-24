@@ -183,3 +183,59 @@ def test_button_sits_beside_a_smaller_field(screen):
     edit, button = screen.inv_edit.geometry(), screen.inv_button.geometry()
     assert screen.inv_button.isVisible() and button.right() < edit.left()
     assert 200 <= edit.width() < 240 and edit.united(button).width() == 240
+
+
+@pytest.fixture()
+def pickers(monkeypatch):
+    """نافذة «فواتير المبيعات» من غير ما تفتح: كل مرة ← النافذة نفسها."""
+    from app.ui.dialogs.return_dialogs import InvoicePickerDialog
+
+    opened = []
+    monkeypatch.setattr(InvoicePickerDialog, "exec", lambda self: opened.append(self) or 0)
+    yield opened
+    for dialog in opened:
+        dialog.deleteLater()
+
+
+def test_picker_opens_on_the_chosen_invoice_only(screen, env, pickers):
+    """طلب المستخدم 2026-12-24: فاتورة مختارة تحت ← «فواتير المبيعات» عليها هي بس، ومسح البحث بيرجّع الكل."""
+    screen.inv_edit.set_value(env["a"])
+    screen.pick_button.click()
+    picker = pickers[0]
+    assert [r["id"] for r in picker._rows] == [env["a"]] and picker.lines.rowCount() == 2
+    assert picker.keyword.text() == "INV-2026-00001" and picker.keyword.isClearButtonEnabled()
+    picker.keyword.clear()
+    assert [r["id"] for r in picker._rows] == [env["b"], env["a"]]
+
+
+def test_picker_finds_a_chosen_invoice_of_an_old_year(screen, env, pickers, monkeypatch):
+    """النافذة بتبدأ من أول السنة: فاتورة سنة قديمة كانت هتختفي."""
+    import app.ui.dialogs.return_dialogs as mod
+
+    class Later(mod.dt.date):
+        @classmethod
+        def today(cls):
+            return cls(2027, 5, 1)
+
+    monkeypatch.setattr(mod.dt, "date", Later)
+    screen.inv_edit.set_value(env["a"])
+    screen.pick_button.click()
+    assert [r["id"] for r in pickers[0]._rows] == [env["a"]]
+    assert pickers[0].date_from.date().toString("yyyy-MM-dd") == "2026-01-01"
+
+
+def test_picker_shows_all_without_a_chosen_invoice(screen, env, pickers):
+    screen.inv_edit.set_value(FREE)
+    screen.pick_button.click()
+    write(screen.inv_edit, "99999")
+    leave(screen.inv_edit)
+    screen.pick_button.click()
+    for picker in pickers:
+        assert picker.keyword.text() == "" and [r["id"] for r in picker._rows] == [env["b"], env["a"]]
+
+
+def test_changing_the_picker_party_drops_the_invoice_filter(screen, env, pickers):
+    other, _l = sell(env, [(env["item"], "1", "150")], cust=env["cust2"], d=D2)
+    screen.pick_button.click()
+    pickers[0].party_edit.set_value(env["cust2"])
+    assert pickers[0].keyword.text() == "" and [r["id"] for r in pickers[0]._rows] == [other]

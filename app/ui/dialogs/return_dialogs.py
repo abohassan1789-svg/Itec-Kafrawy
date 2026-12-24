@@ -103,13 +103,15 @@ class ReturnParty:
 class InvoicePickerDialog(QDialog):
     """«📋 فواتير المبيعات / المشتريات» (طلب المستخدم 2026-11-28): فوق صفوف الفواتير المرحّلة اللي لسه فيها حاجة ترجع (الطرف ·
     فترة · بحث · صفحات) — والضغط على فاتورة بيعرض تفاصيلها تحت: ✔ لكل صنف + «المرتجع» (الفاضي = الفاضل كله).
-    الاختيار بيفضل محفوظ وانت بتتنقّل بين الفواتير، و«إضافة المختار» بيرجّع كل الأصناف المختارة للمرتجع."""
+    الاختيار بيفضل محفوظ وانت بتتنقّل بين الفواتير، و«إضافة المختار» بيرجّع كل الأصناف المختارة للمرتجع.
+    ``invoice`` = الفاتورة المختارة في الشاشة: النافذة بتفتح عليها هي بس، ومسح خانة البحث بيعرض الكل (2026-12-24)."""
 
     (L_CHECK, L_CODE, L_NAME, L_KIND, L_COST, L_WH, L_UNIT, L_BOUGHT, L_BEFORE, L_LEFT, L_QTY, L_PRICE) = range(12)
 
     def __init__(self, service: Any, party: ReturnParty, parent: QWidget | None = None, *,
                  party_id: int | None, lock_party: bool, stock_kind: str,
-                 currency_code: str | None, exclude_return_id: int | None, used: dict[int, Decimal]) -> None:
+                 currency_code: str | None, exclude_return_id: int | None, used: dict[int, Decimal],
+                 invoice: dict | None = None) -> None:
         super().__init__(parent)
         self.service = service
         self.party = party
@@ -139,8 +141,11 @@ class InvoicePickerDialog(QDialog):
             self.party_edit.setToolTip(f"في المرتجع أصناف من فواتير هذا {party.name} — لا يمكن تغييره")
         today = dt.date.today()
         self.date_from, self.date_to = _date_edit(), _date_edit()
-        self.date_from.setDate(_qdate(today.replace(month=1, day=1)))
-        self.keyword = QLineEdit()
+        first = min(today, invoice["invoice_date"]) if invoice else today       # فاتورة سنة قديمة ← من أول سنتها
+        self.date_from.setDate(_qdate(first.replace(month=1, day=1)))
+        self._invoice_no = invoice["invoice_no"] if invoice else ""
+        self.keyword = QLineEdit(self._invoice_no)
+        self.keyword.setClearButtonEnabled(True)
         self.keyword.setPlaceholderText(f"🔍 رقم الفاتورة أو {party.invoice_ref_label} أو الصنف…")
         for w, label in ((self.party_edit, party.name), (self.date_from, "من"), (self.date_to, "إلى")):
             top.addWidget(QLabel(label))
@@ -221,7 +226,7 @@ class InvoicePickerDialog(QDialog):
         self.keyword.textChanged.connect(lambda _t: self._go(1))
         for w in (self.date_from, self.date_to):
             w.dateChanged.connect(lambda _d: self._go(1))
-        self.party_edit.value_changed.connect(lambda _v: self._go(1))
+        self.party_edit.value_changed.connect(self._on_party)
         self._rows: list[dict] = []
         self._go(1)
         self._update_picked()
@@ -246,6 +251,12 @@ class InvoicePickerDialog(QDialog):
                 "currency_code": self.currency, "date_from": _pydate(self.date_from.date()),
                 "date_to": _pydate(self.date_to.date()), "keyword": self.keyword.text().strip(),
                 "exclude_return_id": self.exclude_id}
+
+    def _on_party(self, *_args: Any) -> None:
+        if self._invoice_no and self.keyword.text() == self._invoice_no:
+            self.keyword.clear()                       # فاتورة الطرف القديم — والمسح بيحمّل القايمة
+        else:
+            self._go(1)
 
     def _go(self, page: int) -> None:
         try:
