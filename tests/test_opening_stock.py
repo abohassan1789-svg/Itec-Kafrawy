@@ -296,7 +296,7 @@ def test_unpost_negative_needs_permission(env, monkeypatch):
     with db.atomic() as tx:
         StockLedgerService(db).post(tx, doc_type="sales_invoice", source_id=1, source_no="S-1",
                                     movement_date=dt.date(2026, 2, 1),
-                                    lines=[StockLine(env["item"], env["main"], Decimal("-6"), "invoice")])
+                                    lines=[StockLine(env["item"], env["main"], Decimal("-6"), "invoice", unit_cost="100")])
     assert db.fetch_value("SELECT count(*) FROM sec.permissions WHERE permission_code = 'acc.opening_balances.negative'") == 1
     real_can = SESSION.can
     monkeypatch.setattr(SESSION, "can", lambda code: code != "acc.opening_balances.negative" and real_can(code))

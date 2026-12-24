@@ -293,7 +293,7 @@ def test_unpost_negative_permission_and_delete(env, monkeypatch):
     iid = s.save_draft(None, data(env, [line(env, qty="10", price="20")]), post=True)
     with db.atomic() as tx:                                   # اتصرف 6 بعدها (إذن صرف)
         ledger.post(tx, doc_type="sales_invoice", source_id=1, source_no="INV-1", movement_date=D2,
-                    lines=[StockLine(env["item"], env["main"], -6, "invoice")])
+                    lines=[StockLine(env["item"], env["main"], -6, "invoice", unit_cost="20")])
     no_negative(monkeypatch)
     with pytest.raises(NegativeStockError):
         s.unpost(iid)

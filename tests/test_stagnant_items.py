@@ -25,7 +25,7 @@ def later(day, n):
 
 def sample(e):
     buy(e, 1, 70, 15, D0)
-    sell(e, 1, 10, D1)
+    sell(e, 1, 10, D1, cost=15)
     buy(e, 2, 10, 50, D1, kind="statement")
     buy(e, 3, 15, 10, D2, it=e["item2"])
 
@@ -34,7 +34,7 @@ def test_historical_cutoff_and_no_issue(env):
     svc = service(env)
     sample(env)
     day = later(D1, 90)
-    sell(env, 2, 2, later(day, 1))
+    sell(env, 2, 2, later(day, 1), cost=15)
     before = svc.report(later(day, -1))
     assert before["count"] == 0
     row, = svc.report(day)["rows"]
@@ -57,10 +57,10 @@ def test_historical_cutoff_and_no_issue(env):
 def test_depletion_restock_and_negative(env):
     svc = service(env)
     buy(env, 1, 10, 20, D0)
-    sell(env, 1, 10, D1)
+    sell(env, 1, 10, D1, cost=20)
     buy(env, 2, 5, 35, D3)
     buy(env, 3, 2, 12, D0, it=env["item2"])
-    sell(env, 3, 4, D1, it=env["item2"], allow=True)
+    sell(env, 3, 4, D1, it=env["item2"], allow=True, cost=12)
     assert svc.report(D2, days=1)["rows"] == []
     assert not svc.report(later(D3, 89))["rows"]
     row, = svc.report(later(D3, 90))["rows"]
@@ -74,8 +74,8 @@ def test_internal_transfer_stock_count_and_virtual(env):
                             "((SELECT max(seq)+1 FROM inv.warehouses),'مخزن الفرع') RETURNING id")
     it = env["item"]
     buy(env, 101, 30, 5, D0)
-    post(env, 101, [S(it, env["main"], -30), S(it, branch, 30, transfer_of=0)], D2, "transfer")
-    post(env, 2, [S(it, branch, -2)], D3, "stock_adjustment")
+    post(env, 101, [S(it, env["main"], -30, unit_cost=5), S(it, branch, 30, transfer_of=0)], D2, "transfer")
+    post(env, 2, [S(it, branch, -2, unit_cost=5)], D3, "stock_adjustment")
     day = later(D0, 90)
     r, = svc.report(day)["rows"]
     assert r["quantity"] == 28 and r["days"] == 90 and r["last_issue"] is None
@@ -197,7 +197,7 @@ def test_details_reject_new_issue_even_when_final_balance_is_unchanged(env):
     buy(env, 12, 25, 10, D0)
     report = svc.report(later(D0, 100))
     assert report["rows"][0]["last_issue"] is None
-    sell(env, 15, 3, D2)
+    sell(env, 15, 3, D2, cost=10)
     buy(env, 16, 3, 10, D3)
     with pytest.raises(BusinessError, match="حدّث التقرير"):
         svc.details(report, env["item"])
@@ -222,12 +222,12 @@ def random_stock(e, seed=7, docs=90):
         if shape == "buy":
             buy(e, 1000 + n, rng.randrange(1, 40), rng.randrange(5, 90), day, wh=wh, kind=kind, it=it)
         elif shape == "sell":
-            sell(e, 1000 + n, rng.randrange(1, 40), day, wh=wh, kind=kind, it=it, allow=True)
+            sell(e, 1000 + n, rng.randrange(1, 40), day, wh=wh, kind=kind, it=it, allow=True, cost=40)
         elif shape == "transfer":
             qty, other = rng.randrange(1, 15), e["main"] if wh == branch else branch
-            post(e, 1000 + n, [S(it, wh, -qty, kind), S(it, other, qty, kind, transfer_of=0)], day, "transfer", allow=True)
+            post(e, 1000 + n, [S(it, wh, -qty, kind, unit_cost=40), S(it, other, qty, kind, transfer_of=0)], day, "transfer", allow=True)
         else:
-            post(e, 1000 + n, [S(it, wh, -rng.randrange(1, 9), kind)], day, "stock_adjustment", allow=True)
+            post(e, 1000 + n, [S(it, wh, -rng.randrange(1, 9), kind, unit_cost=40)], day, "stock_adjustment", allow=True)
     return items, branch, unit
 
 

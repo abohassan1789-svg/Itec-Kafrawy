@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
+import fake_layers  # noqa: E402
 
 import psycopg  # noqa: E402
 
@@ -33,7 +34,6 @@ def timed(label, fn, rounds=ROUNDS):
 
 
 def main() -> None:
-    from app.config.paths import resource_root
     from app.database.db import Tx
     from app.repositories.stock_layer_repository import StockLayerRepository
     from app.repositories.stock_ledger_repository import StockLedgerRepository
@@ -42,7 +42,6 @@ def main() -> None:
     common.banner()
     db = common.open_db()
     common.login_admin(db)
-    script = resource_root() / "app/database/migrations/0079_stock_layers.sql"
     with db.transaction() as cur:
         tx = Tx(cur)
         tx.execute("SET LOCAL statement_timeout = 60000")
@@ -60,12 +59,8 @@ def main() -> None:
             ledger.post(tx, doc_type="purchase_invoice", source_id=serial[0], source_no="PERF", movement_date=day,
                         lines=[StockLine(item, wh, 7, kind, unit_cost="12.345678")], allow_negative=True)
 
-        if not tx.fetch_value("SELECT to_regclass('inv.stock_layers') IS NOT NULL"):
-            timed("سكريبت 0079", lambda: tx.execute(script.read_text(encoding="utf-8")), rounds=1)
-        tx.execute("ALTER TABLE inv.stock_movements DISABLE TRIGGER USER")
-        tx.execute("UPDATE inv.stock_movements SET layer_cost = 50 + id %% %s WHERE item_id = %s AND NOT is_virtual",
-                   [COSTS, item])
-        tx.execute("ALTER TABLE inv.stock_movements ENABLE TRIGGER USER")
+        timed("سكريبت 0079", lambda: fake_layers.apply_script(tx), rounds=1)
+        fake_layers.build(tx, [item], COSTS)
         repo, layers = StockLedgerRepository(db), StockLayerRepository(db)
         timed("تحديث أرصدة الصنف كلها مع كل حفظ", lambda: repo.refresh_balances(item, tx))
         timed("منها أسعار التكلفة بس (القراية من الدفتر)", lambda: tx.fetch_all(

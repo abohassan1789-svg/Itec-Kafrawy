@@ -22,14 +22,14 @@ def example(e):
     doc = e["service"].save_draft(None, data(e, [line(e, qty="3.125")]), post=True)
     e["service"].save_draft(None, data(e, [line(e, qty=2)]))
     buy(e, 50, 40, 15, D1)
-    sell(e, 50, 7, D1)
-    sell(e, 51, 5, D2)
+    sell(e, 50, 7, D1, cost=15)
+    sell(e, 51, 5, D2, cost=15)
     buy(e, 52, 9, 15, D1, kind="statement")
-    sell(e, 52, 4, D2, kind="statement")
+    sell(e, 52, 4, D2, kind="statement", cost=15)
     post(e, 1, [S(e["item"], e["main"], 2, unit_cost=15)], D2, "sales_return")
-    post(e, 2, [S(e["item"], e["main"], -1)], D2, "stock_adjustment")
-    post(e, 3, [S(e["item"], e["main"], -2)], D2, "purchase_return")
-    sell(e, 53, 3, D3)
+    post(e, 2, [S(e["item"], e["main"], -1, unit_cost=15)], D2, "stock_adjustment")
+    post(e, 3, [S(e["item"], e["main"], -2, unit_cost=15)], D2, "purchase_return")
+    sell(e, 53, 3, D3, cost=15)
     return doc
 
 
@@ -42,7 +42,7 @@ def ranked_sample(e):
             db.execute("UPDATE inv.items SET unit_id=%s WHERE id=%s", [uid, it])
         amount = max(2, 12-n) if n < 12 else n
         buy(e, 20+n, 40, 3, D1, it=it)
-        sell(e, 20+n, amount, D2, it=it)
+        sell(e, 20+n, amount, D2, it=it, cost=3)
     return uid
 
 
@@ -192,7 +192,7 @@ def test_rtl_percent_and_saved_columns(env, qapp):
 
     svc = service(env)
     buy(env, 1, 30, 5, D1)
-    sell(env, 2, 12, D1)
+    sell(env, 2, 12, D1, cost=5)
     a = TopIssuedItemsScreen(svc, today=D3)
     a.set_column_visible("issue", False)
     a.deleteLater()

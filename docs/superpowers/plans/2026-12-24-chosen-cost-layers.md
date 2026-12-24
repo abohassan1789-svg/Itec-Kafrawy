@@ -119,7 +119,7 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 - [x] تشغيلهم ← يفشلوا ← تنفيذ ← ينجحوا ← commit على فرع الشغل.
 - [x] القياس (`perf_tests/check_stock_layers.py`، جوه ROLLBACK): صنف عليه 4,980 حركة و100 سعر ← القايمة 0.6 مللي، وبتاريخ قديم 30 مللي، وتجميع الأسعار مع كل حفظ حوالي 35 مللي.
 
-### المرحلة 2: المحرك بالتكلفة المختارة
+### المرحلة 2: المحرك بالتكلفة المختارة ✅ 2026-12-24 (على فرع الشغل)
 
 **Files:** Modify `0079_stock_layers.sql` (لسه مااتنفّذش على DBITEC، فينفع يتعدّل لحد المرحلة 10)، `stock_ledger_service.py`, `stock_ledger_repository.py` · Test `tests/test_stock_ledger.py` (بيتحوّل) و`tests/test_cost_differences.py`
 
@@ -129,9 +129,11 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 
 **قواعد الحساب:** قيمة الخارج = `round(qty × cost, 2)`، وآخر خروج بيصفّر الطبقة بياخد قيمتها الباقية كلها. `kind_value_after` = مجموع الطبقات، و`avg_cost_after` بيفضل للعرض = القيمة ÷ الكمية. الأوضاع `average` و`current` ومنطق «الناقص اللي بيتصلّح بالشراء الجاي» بيتشالوا.
 
-- [ ] اختبارات: `test_chosen_cost_is_cogs` (شراء 10×100 و5×115، بيع 10 بتكلفة 100 ← القيمة −1,000 والباقي 5 وقيمته 575) · `test_same_price_purchase_joins_layer` · `test_cannot_exceed_layer_even_if_other_layers_have_stock` · `test_permission_allows_negative_layer` (رصيد 5، بيع 8 بتكلفة 100 ← القيمة −800 والرصيد −3، ومابيظهرش في القايمة) · `test_same_price_purchase_closes_negative_layer` (شراء 10×100 بعدها ← 7) · `test_other_price_purchase_leaves_negative_layer` · `test_unpost_purchase_already_sold_is_blocked` (الرسالة فيها 100 والكمية الناقصة) · `test_last_issue_takes_remaining_cents` (3 × 33.333333) · `test_two_devices_sell_last_unit` (واحد بس ينجح) · `test_issue_without_cost_is_refused`.
-- [ ] تشغيلهم ← يفشلوا ← تنفيذ ← تحويل `test_stock_ledger.py` ← `pytest tests/test_stock_ledger.py tests/test_stock_layers.py tests/test_stock_documents_locking.py` ينجح ← commit. اختبارات المستندات (بيع · مرتجعات · تحويل · جرد) هتفضل واقعة لحد المرحلتين 3 و5، وده يتكتب للمستخدم بصراحة.
-- [ ] تجهيز `erp_perf_test`: سكريبت في `perf_tests/` بيوزّع البيع الوهمي على أسعار الشراء الوهمية، وبعده قياس الترحيل وقراية القايمة.
+- [x] اختبارات: `test_chosen_cost_is_cogs` (شراء 10×100 و5×115، بيع 10 بتكلفة 100 ← القيمة −1,000 والباقي 5 وقيمته 575) · `test_same_price_purchase_joins_layer` · `test_cannot_exceed_layer_even_if_other_layers_have_stock` · `test_permission_allows_negative_layer` (رصيد 5، بيع 8 بتكلفة 100 ← القيمة −800 والرصيد −3، ومابيظهرش في القايمة) · `test_same_price_purchase_closes_negative_layer` (شراء 10×100 بعدها ← 7) · `test_other_price_purchase_leaves_negative_layer` · `test_unpost_purchase_already_sold_is_blocked` (الرسالة فيها 100 والكمية الناقصة) · `test_last_issue_takes_remaining_cents` (3 × 33.333333) · `test_two_devices_sell_last_unit` (واحد بس ينجح) · `test_issue_without_cost_is_refused`.
+- [x] تشغيلهم ← يفشلوا ← تنفيذ ← تحويل `test_stock_ledger.py` ← `pytest tests/test_stock_ledger.py tests/test_stock_layers.py tests/test_stock_documents_locking.py` ينجح ← commit. اختبارات المستندات (بيع · مرتجعات · تحويل · جرد) هتفضل واقعة لحد المرحلتين 3 و5، وده يتكتب للمستخدم بصراحة.
+- [x] تجهيز `erp_perf_test`: `perf_tests/fake_layers.py` بيوزّع البيع الوهمي على أسعار الشراء الوهمية (جوه ROLLBACK)، و`perf_tests/check_chosen_cost.py` بيقيس الترحيل وقراية القايمة قصاد كود المتوسط.
+- [x] **القياس** (`erp_perf_test` جوه ROLLBACK، نفس حالة الجدول للطريقتين، بالمللي: المتوسط ← المختارة بـ 100 سعر للصنف): بيع النهارده لصنف عادي 7 ← 20 · لأكتر صنف حركة (4,980) 309 ← 342 · فاتورة 50 صنف 527 ← 303 (الرقمين بيتذبذبوا: جولة تانية 270 ← 407) · بيع بتاريخ 2022 لأكتر صنف حركة 2,639 ← 2,260 · القايمة 0.8.
+- [x] **الاختبارات الواقعة** (متوقّعة لحد المرحلتين 3 و5): 310 من 1,945، [كشفهم بالاسم والسبب](2026-12-24-chosen-cost-stage2-failing-tests.md). مفيش غلط في المحرك: لما التكلفة اتملت لوحدها نجح 299، والـ 11 الباقيين بيختبروا حساب المتوسط نفسه ولازم يتكتبوا من جديد في مراحلهم.
 
 ### المرحلة 3: فاتورة البيع (من غير شاشة)
 
@@ -217,7 +219,7 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
   - **بيفضل:** المستخدمين والصلاحيات · بيانات الشركة والشعار · الإعدادات والحسابات الافتراضية والترقيم وتفضيلات الأعمدة · دليل الحسابات · الأصناف والمخازن · مهندسين المبيعات · العملاء والموردين والموظفين والبنوك وأوامر التوريد.
   - **بيتمسح ويتنقل من جديد:** المستندات والسندات والشيكات والمصروفات والجرد والتحويلات وقيودها وحركات المخزون وإقفال 2024 و2025.
   - **محتاج رد المستخدم (مش في الأكسس، عدّ 2026-12-24):** فاتورتين بيع · فاتورة شراء · 6 عملاء · مورد · والقيود اليدوي والأصول والإهلاك وصرف المهندسين لو موجودين.
-- [ ] نسخة احتياطية جديدة من DBITEC ← دمج فرع الشغل في `main` المحلي (`--ff-only`) ← الـ migrations ← نفس خطوات المرحلة 6 ← نفس المطابقة.
+- [ ] نسخة احتياطية جديدة من DBITEC ← دمج فرع الشغل في `main` المحلي (`--ff-only`) ← الـ migrations ← نفس خطوات المرحلة 6 ← نفس المطابقة ← `VALIDATE CONSTRAINT` للشروط التلاتة اللي في `0079` (`stock_movements_mode_chk` · `stock_movements_mode_rules` · `stock_movements_layer_chk`).
 - [ ] تجربة على البرنامج نفسه: بيع ومرتجع وتحويل وجرد من الشاشات وإلغاؤهم ← وقوف.
 - [ ] لو أي مطابقة وقعت: ترجع النسخة الاحتياطية و`main` لـ commit اللي قبل الدمج.
 

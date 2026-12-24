@@ -80,7 +80,7 @@ def test_dynamic_warehouses_and_snapshot(env):
     extra = db.fetch_value("INSERT INTO inv.warehouses (seq,name_ar) VALUES "
                            "((SELECT max(seq)+1 FROM inv.warehouses),'مخزن جديد') RETURNING id")
     buy(env, 1, 8, 12, D1, wh=extra)
-    post(env, 2, [S(env["item"], extra, -3),
+    post(env, 2, [S(env["item"], extra, -3, unit_cost=12),
                   S(env["item"], extra, 3, "statement", transfer_of=0)], D2, "transfer")
     res = svc.report(D5, item_id=env["item"])
     row, = res["rows"]
@@ -95,7 +95,7 @@ def test_multiple_virtual_warehouses_and_ties(env):
                                   "((SELECT max(seq)+1 FROM inv.warehouses),'وهمي إضافي',true) RETURNING id")
     buy(env, 1, 14, 10, D1)
     for doc, dest in enumerate((env["virtual"], extra), 2):
-        post(env, doc, [S(env["item"], env["main"], -6),
+        post(env, doc, [S(env["item"], env["main"], -6, unit_cost=10),
                         S(env["item"], dest, 6, transfer_of=0)], D2, "transfer")
     svc = ItemWarehouseBalancesService(env["db"])
     res = svc.report(D2, item_id=env["item"])

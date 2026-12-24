@@ -28,9 +28,9 @@ DROP = {"id", "created_at", "updated_at", "posted_at", "draft_no", "entry_id", "
         "source_id", "entity_id", "at", "pair_id", "logged_at"}
 
 
-def original(rel: str, name: str):
-    """الملف زي ما هو في آخر commit، متحمّل في الذاكرة."""
-    source = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=common.ROOT, capture_output=True, check=True).stdout
+def original(rel: str, name: str, ref: str = "HEAD"):
+    """الملف زي ما هو في آخر commit (أو في ``ref``)، متحمّل في الذاكرة."""
+    source = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=common.ROOT, capture_output=True, check=True).stdout
     module = types.ModuleType("original_" + Path(rel).stem)
     sys.modules[module.__name__] = module
     exec(compile(source.decode("utf-8"), "original:" + rel, "exec"), module.__dict__)

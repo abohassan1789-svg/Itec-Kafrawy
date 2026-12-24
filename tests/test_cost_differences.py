@@ -1,5 +1,5 @@
 """اختبارات «فروق التكلفة» (0056 + cost_difference_service + الشاشة — النموذج 1 والتفاصيل منبثقة):
-شراء بتاريخ قديم بعد بيع اترحّل ← فرق مستني · المطابقة (حسابات المخزون ↔ دفتر المخزون) قبل وبعد القيد · **قيد لكل مستند**
+قرش تقريب اتحرّك بعد مستند بتاريخ قديم (أو فرق متوسط قديم) ← فرق مستني · المطابقة (حسابات المخزون ↔ دفتر المخزون) قبل وبعد القيد · **قيد لكل مستند**
 (تكلفة المبيعات للبيع · «فروق تكلفة المخزون» للباقي) · الفرق الجديد بس بعد القيد · إلغاء القيد بالصلاحية · إلغاء ترحيل
 المستند الأصلي بيلغي قيد فروقه · الفاتورة المرحّلة بتتعدّل عادي بعد القيد (booked_value مابيتغيّرش) · المرتجع بياخد
 التكلفة الصح بعد القيد · الشاشة اتغيّرت (تحديث) · صافيه صفر · التاريخ والسنة المقفولة · الصلاحيات · **جهازين**."""
@@ -108,6 +108,13 @@ def move(env, doc, doc_id, lines, d, allow=False):
                                   lines=lines, allow_negative=allow)
 
 
+def drift(env, doc, doc_id, *booked):
+    """فرق مستني: القيمة اللي اتقيّدت غير قيمة الحركة دلوقتي (زي فروق المتوسط القديمة) — رقم لكل سطر."""
+    for line_no, value in enumerate(booked, start=1):
+        env["db"].execute("UPDATE inv.stock_movements SET booked_value = %s WHERE source_type = %s AND source_id = %s "
+                          "AND line_no = %s", [value, doc, doc_id, line_no])
+
+
 def pending(env, **kw):
     return {(r["source_type"], r["source_no"]): r["diff"] for r in env["service"].pending(**kw)}
 
@@ -181,17 +188,30 @@ def test_sales_return_takes_corrected_cost_after_booking(env):
     assert env["db"].fetch_value(cost_sql, [inv]) == D_("130")          # بعد القيد: التكلفة الصح
 
 
+def test_rounding_cent_moved_by_backdated_purchase(env):
+    """الفرق الوحيد اللي التكلفة المختارة بتطلّعه: اللي صفّر الرصيد خد قرش التقريب، ومابقاش الأخير بعد شراء قديم."""
+    cost = "33.333333"
+    move(env, "purchase_invoice", 1, [S(env["item"], env["main"], 3, unit_cost=cost)], D0)
+    for n in range(3):
+        move(env, "sales_invoice", 10 + n, [S(env["item"], env["main"], -1, unit_cost=cost)], D2)
+    assert pending(env) == {}
+    move(env, "purchase_invoice", 2, [S(env["item"], env["main"], 1, unit_cost=cost)], D1)
+    assert pending(env) == {("sales_invoice", "sales_invoice-12"): D_("-0.01")}
+    assert [m["amount"] for m in book_all(env, D4)] == [D_("-0.01")]
+    assert pending(env) == {}
+
+
 # ---- الفرق الجديد بس · إلغاء القيد ------------------------------------------------------------
 def test_only_new_difference_after_booking_and_cancel(env):
     move(env, "purchase_invoice", 1, [S(env["item"], env["main"], 10, unit_cost="100")], D0)
-    move(env, "sales_invoice", 10, [S(env["item"], env["main"], -5)], D3)
-    move(env, "purchase_invoice", 2, [S(env["item"], env["main"], 10, unit_cost="160")], D1)   # ← 650
+    move(env, "sales_invoice", 10, [S(env["item"], env["main"], -5, unit_cost="100")], D3)     # 500
+    drift(env, "sales_invoice", 10, "-350.00")
     first = book_all(env, D4)
     assert [m["amount"] for m in first] == [D_("150.00")]
-    move(env, "purchase_invoice", 3, [S(env["item"], env["main"], 10, unit_cost="250")], D2)   # ← (2600+2500)/30=170
-    assert pending(env) == {("sales_invoice", "sales_invoice-10"): D_("200.00")}              # الجديد بس (850 − 650)
+    drift(env, "sales_invoice", 10, "-150.00")
+    assert pending(env) == {("sales_invoice", "sales_invoice-10"): D_("200.00")}              # الجديد بس (350 − 150)
     assert env["db"].fetch_value("SELECT booked_value FROM inv.stock_movements WHERE source_type = 'sales_invoice'") \
-        == D_("-500.00")                                                                       # قيد المستند زي ما هو
+        == D_("-150.00")                                                                       # قيد المستند زي ما هو
     adj = env["db"].fetch_one("SELECT id, row_version FROM inv.cost_adjustments WHERE adj_no = 'CV-2026-00001'")
     env["service"].cancel(adj["id"], adj["row_version"])
     assert pending(env) == {("sales_invoice", "sales_invoice-10"): D_("350.00")}              # رجع يستنى كله
@@ -206,11 +226,10 @@ def test_only_new_difference_after_booking_and_cancel(env):
 
 def test_cost_decrease_and_variance_account(env):
     move(env, "purchase_invoice", 1, [S(env["item"], env["main"], 4, unit_cost="5050")], D0)
-    move(env, "purchase_invoice", 2, [S(env["item"], env["main"], 2, unit_cost="5500")], D1)
-    move(env, "sales_invoice", 10, [S(env["item"], env["main"], -1)], D2)         # بالمتوسط 5,200
-    move(env, "stock_adjustment", 20, [S(env["item"], env["main"], -1)], D2)      # عجز جرد 5,200
-    with env["db"].atomic() as tx:                                                  # إلغاء ترحيل الشراء القديم
-        env["ledger"].remove(tx, doc_type="purchase_invoice", source_id=2)
+    move(env, "sales_invoice", 10, [S(env["item"], env["main"], -1, unit_cost="5050")], D2)
+    move(env, "stock_adjustment", 20, [S(env["item"], env["main"], -1, unit_cost="5050")], D2)      # عجز جرد
+    drift(env, "sales_invoice", 10, "-5200.00")
+    drift(env, "stock_adjustment", 20, "-5200.00")
     assert pending(env) == {("sales_invoice", "sales_invoice-10"): D_("-150.00"),
                             ("stock_adjustment", "stock_adjustment-20"): D_("-150.00")}
     made = {m["source_no"]: m["id"] for m in book_all(env, D4)}
@@ -222,19 +241,21 @@ def test_cost_decrease_and_variance_account(env):
                                                              (var, D_("0.00"), D_("150.00"))}
 
 
-def test_negative_sale_corrected_by_purchase(env):
+def test_negative_sale_is_not_corrected_by_purchase(env):
+    """اللي اتباع من غير رصيد بتكلفته المختارة، والشراء اللي بعده (بنفس السعر أو غيره) مابيغيّرهاش."""
     move(env, "purchase_invoice", 1, [S(env["item"], env["main"], 10, unit_cost="100")], D0)
-    move(env, "sales_invoice", 10, [S(env["item"], env["main"], -10)], D1)
-    move(env, "sales_invoice", 11, [S(env["item"], env["main"], -2)], D2, allow=True)   # من غير رصيد بآخر متوسط
-    assert pending(env) == {}
+    move(env, "sales_invoice", 10, [S(env["item"], env["main"], -10, unit_cost="100")], D1)
+    move(env, "sales_invoice", 11, [S(env["item"], env["main"], -2, unit_cost="100")], D2, allow=True)
     move(env, "purchase_invoice", 2, [S(env["item"], env["main"], 5, unit_cost="120")], D3)
-    assert pending(env) == {("sales_invoice", "sales_invoice-11"): D_("40.00")}
+    move(env, "purchase_invoice", 3, [S(env["item"], env["main"], 5, unit_cost="100")], D3)
+    assert pending(env) == {}
 
 
 def test_zero_net_transfer_is_hidden_and_not_booked(env):
     move(env, "purchase_invoice", 1, [S(env["item"], env["main"], 10, unit_cost="100")], D0)
-    move(env, "transfer", 30, [S(env["item"], env["main"], -4), S(env["item"], env["branch"], 4, transfer_of=0)], D2)
-    move(env, "purchase_invoice", 2, [S(env["item"], env["main"], 10, unit_cost="160")], D1)
+    move(env, "transfer", 30, [S(env["item"], env["main"], -4, unit_cost="100"),
+                              S(env["item"], env["branch"], 4, transfer_of=0)], D2)
+    drift(env, "transfer", 30, "-300.00", "300.00")
     assert pending(env) == {}
     rows = env["service"].pending(show_zero=True)
     assert [(r["source_type"], r["diff"], r["account"]) for r in rows] == [
@@ -246,14 +267,14 @@ def test_zero_net_transfer_is_hidden_and_not_booked(env):
 # ---- الحماية ---------------------------------------------------------------------------------
 def _diff_setup(env):
     move(env, "purchase_invoice", 1, [S(env["item"], env["main"], 10, unit_cost="100")], D0)
-    move(env, "sales_invoice", 10, [S(env["item"], env["main"], -5)], D3)
-    move(env, "purchase_invoice", 2, [S(env["item"], env["main"], 10, unit_cost="160")], D1)
+    move(env, "sales_invoice", 10, [S(env["item"], env["main"], -5, unit_cost="100")], D3)
+    drift(env, "sales_invoice", 10, "-350.00")
     return env["service"].pending()[0]
 
 
 def test_stale_screen_is_rejected(env):
     row = _diff_setup(env)
-    move(env, "purchase_invoice", 3, [S(env["item"], env["main"], 10, unit_cost="250")], D2)   # بعد ما الشاشة اتفتحت
+    drift(env, "sales_invoice", 10, "-150.00")                                                  # بعد ما الشاشة اتفتحت
     with pytest.raises(BusinessError, match="تحديث"):
         env["service"].book([sel(row)], D4)
     assert env["db"].fetch_value("SELECT count(*) FROM inv.cost_adjustments") == 0

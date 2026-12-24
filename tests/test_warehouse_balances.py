@@ -86,7 +86,7 @@ def test_units_negative_idle_and_validation(env):
     db.execute("UPDATE inv.items SET unit_id=%s WHERE id=%s", [uid, other])
     item(db, "خدمة", service=True)
     buy(env, 1, 1, 15, D1)
-    sell(env, 2, 3, D2, allow=True)
+    sell(env, 2, 3, D2, allow=True, cost=15)
     buy(env, 3, 4, 12, D1, it=other)
     svc = WarehouseBalancesService(db)
     wh = env["main"]

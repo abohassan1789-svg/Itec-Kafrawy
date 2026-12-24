@@ -1,4 +1,5 @@
-"""SQL «دفتر المخزون» (``inv.stock_movements`` + ``inv.stock_balances`` + ``inv.item_costs`` — سكريبت 0043 + 0044).
+"""SQL «دفتر المخزون» (``inv.stock_movements`` + ``inv.stock_balances`` + ``inv.stock_layers`` + ``inv.item_costs`` —
+سكريبت 0043 + 0044 + 0079).
 
 * قفل صفوف الأصناف (``FOR NO KEY UPDATE`` بالترتيب — مفيش deadlock) قبل أي كتابة.
 * إضافة / مسح حركات مستند · قراية الحالة قبل يوم معيّن · حركات الصنف من يوم معيّن · حفظ اللي اتحسب.
@@ -64,38 +65,27 @@ class StockLedgerRepository:
                                   [data.get(c) for c in _MOVEMENT_COLUMNS]))
 
     # ---- إعادة الحساب ----------------------------------------------------------------
-    def chain_state_before(self, item_id: int, day: date, ex: Executor) -> dict[str, dict]:
-        """حالة كل نوع (فاتورة / بيان) آخر اليوم اللي قبل ``day`` (آخر حركة اتحسبت)."""
-        rows = ex.fetch_all(
-            "SELECT DISTINCT ON (stock_kind) stock_kind, kind_qty_after AS qty, kind_value_after AS value, "
-            "avg_cost_after AS avg FROM inv.stock_movements "
-            "WHERE item_id = %s AND movement_date < %s AND NOT is_virtual "
-            "ORDER BY stock_kind, movement_date DESC, day_seq DESC, id DESC", [item_id, day])
-        return {r["stock_kind"]: r for r in rows}
-
-    def warehouse_qty_before(self, item_id: int, day: date, ex: Executor) -> dict[tuple[int, str], Decimal]:
-        rows = ex.fetch_all(
-            "SELECT warehouse_id, stock_kind, sum(qty) AS qty FROM inv.stock_movements "
-            "WHERE item_id = %s AND movement_date < %s GROUP BY warehouse_id, stock_kind", [item_id, day])
-        return {(int(r["warehouse_id"]), r["stock_kind"]): r["qty"] for r in rows}
+    def layers_before(self, item_id: int, day: date, ex: Executor) -> list[dict]:
+        """كمية وقيمة كل (مخزن + نوع + سعر تكلفة) آخر اليوم اللي قبل ``day`` — من الدفتر نفسه."""
+        return ex.fetch_all(
+            "SELECT warehouse_id, stock_kind, layer_cost, is_virtual, sum(qty) AS qty, sum(value) AS value "
+            "FROM inv.stock_movements WHERE item_id = %s AND movement_date < %s "
+            "GROUP BY warehouse_id, stock_kind, layer_cost, is_virtual", [item_id, day])
 
     def movements_from(self, item_id: int, day: date, ex: Executor) -> list[dict]:
         return ex.fetch_all(
             "SELECT id, source_type, source_id, source_no, line_no, movement_date, warehouse_id, stock_kind, qty, "
-            "cost_mode, given_cost, pair_id, is_virtual, unit_cost, value, booked_value, kind_qty_after, "
-            "kind_value_after, avg_cost_after, wh_qty_after, day_seq "
-            "FROM inv.stock_movements WHERE item_id = %s AND movement_date >= %s ORDER BY movement_date, id",
+            "layer_cost, pair_id, is_virtual, unit_cost, value, kind_qty_after, kind_value_after, avg_cost_after, "
+            "wh_qty_after, day_seq FROM inv.stock_movements "
+            "WHERE item_id = %s AND movement_date >= %s ORDER BY movement_date, id",
             [item_id, day])
 
-    def previous_day(self, item_id: int, day: date, ex: Executor) -> date | None:
-        return ex.fetch_value("SELECT max(movement_date) FROM inv.stock_movements "
-                              "WHERE item_id = %s AND movement_date < %s AND NOT is_virtual", [item_id, day])
-
     def daily_qty(self, item_id: int, ex: Executor) -> list[dict]:
-        """صافي كل (مخزن + نوع) في كل يوم — مترتب بالتاريخ (للمقارنة بالرصيد قبل التعديل)."""
+        """صافي كل (مخزن + نوع + سعر تكلفة) في كل يوم — مترتب بالتاريخ (للمقارنة بالرصيد قبل التعديل)."""
         return ex.fetch_all(
-            "SELECT warehouse_id, stock_kind, movement_date, sum(qty) AS qty FROM inv.stock_movements "
-            "WHERE item_id = %s GROUP BY warehouse_id, stock_kind, movement_date ORDER BY movement_date", [item_id])
+            "SELECT warehouse_id, stock_kind, layer_cost, movement_date, sum(qty) AS qty FROM inv.stock_movements "
+            "WHERE item_id = %s GROUP BY warehouse_id, stock_kind, layer_cost, movement_date ORDER BY movement_date",
+            [item_id])
 
     def save_computed(self, movement_id: int, values: dict[str, Any], ex: Executor) -> None:
         sets = ", ".join(f"{c} = %s" for c in _COMPUTED)

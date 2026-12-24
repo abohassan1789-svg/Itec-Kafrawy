@@ -49,9 +49,9 @@ def test_order_paging_and_no_movements(env):
     svc = movement_service(env)
     it, wh = env["item"], env["main"]
     buy(env, 51, 12, 10, D1)
-    sell(env, 99, 4, D2)
+    sell(env, 99, 4, D2, cost=10)
     buy(env, 1, 6, 10, D2)
-    post(env, 3, [S(it, wh, -5), S(it, wh, 5, "statement", transfer_of=0)], D2, "transfer")
+    post(env, 3, [S(it, wh, -5, unit_cost=10), S(it, wh, 5, "statement", transfer_of=0)], D2, "transfer")
     both = svc.report(D2, D2, item_id=it)
     assert [r["balance"] for r in both["rows"]] == [8, 14, 9, 14]
     assert both["rows"][-1]["other_kind"] == "فاتورة"
