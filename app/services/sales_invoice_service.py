@@ -38,6 +38,7 @@ from app.repositories.sales_invoice_repository import STATUSES, SalesInvoiceRepo
 from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
+from app.services.cost_access import CostAccess
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
@@ -109,7 +110,7 @@ def calculate(lines: list[dict[str, Any]], *, discount_amount: Any = ZERO, price
     return calc
 
 
-class SalesInvoiceService:
+class SalesInvoiceService(CostAccess):
     # «الصرف الوهمي» (fake_dispatch_service) بيورث نفس الشغل بجدول وصلاحية ونوع مستند تاني.
     PERM = PERM
     DOC_TYPE = DOC_TYPE
@@ -128,27 +129,8 @@ class SalesInvoiceService:
 
     # ---- الصلاحيات الخاصة ---------------------------------------------------
     @classmethod
-    def can_show_cost(cls) -> bool:
-        return SESSION.can(f"{cls.PERM}.show_cost")
-
-    @classmethod
-    def can_pick_cost(cls) -> bool:
-        """بيسجّل أو بيعدّل الفاتورة ← قوايم أسعار التكلفة (قرار ق3)."""
-        return SESSION.can_any([f"{cls.PERM}.create", f"{cls.PERM}.edit"])
-
-    @classmethod
-    def can_see_cost_price(cls) -> bool:
-        """سعر التكلفة المختار على السطر: اللي بيسجّل الفاتورة بيشوفه (قرار ق3) · اللي بيعرض بس لازم «إظهار التكلفة
-        والربح» — وإجمالي التكلفة والربح بالصلاحية دي للكل."""
-        return cls.can_show_cost() or cls.can_pick_cost()
-
-    @classmethod
     def can_over_credit(cls) -> bool:
         return SESSION.can(f"{cls.PERM}.over_credit")
-
-    @classmethod
-    def can_negative(cls) -> bool:
-        return SESSION.can(f"{cls.PERM}.negative")
 
     # ---- قراية -------------------------------------------------------------
     def list_invoices(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",

@@ -791,11 +791,7 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             self.due_edit.setDate(self.date_edit.date().addDays(self._terms))
             if self._mode() == "single" and self._currency() != self._base:
                 self._refresh_rate()
-            chosen = self.cost_panel.cost()              # الرصيد بتاريخ الفاتورة، والمختار يفضل لو لسه عليه رصيد
-            self._load_costs(cost=chosen if self._sel >= 0 else None)      # وسعر السطر المفتوح بيفضل حتى لو من غير رصيد
-            if chosen is not None and self.cost_panel.has(chosen):
-                self.cost_panel.set_cost(chosen)
-                self._update_info()
+            self._reload_costs()
         self._changed()
 
     def _refresh_rate(self) -> None:
@@ -986,7 +982,7 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         if not self._can_pick:
             return " · ".join(parts), ""
         panel, unit = self.cost_panel, item["unit_name"]
-        rows, cost, negative = panel.rows(), panel.cost(), self.service.can_negative()
+        rows = panel.rows()
         if not rows:
             return "✖ " + panel.note_label.text(), "no"
         total = sum((r["qty"] for r in rows if r["qty"] > 0), ZERO)
@@ -994,12 +990,11 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             return " · ".join(["⚠ لا يوجد رصيد — المعروض آخر سعر شراء، والبيع مسموح بصلاحيتك", *parts]), "warn"
         text = (f"المتاح من «{self.add_kind.currentText()}» في «{self.add_wh.currentText()}»: {fmt_qty(total)} {unit} "
                 f"على {price_count(len(rows)).replace('سعران', 'سعرين')}")
-        if cost is not None and self.mode in EDITING:
-            need, have = _dec(self.add_qty.text()) * self._factor(), panel.available()
-            if need > have:
-                short = f"رصيد سعر التكلفة {panel.cost_edit.text()} هو {fmt_qty(max(have, ZERO))} {unit}، والمطلوب {fmt_qty(need)}"
-                return ((f"⚠ {short} — مسموح بصلاحيتك", "warn") if negative else (f"✖ {short}", "no"))
-            parts.insert(0, f"يبقى من هذا السعر: {fmt_qty(have - need)} {unit}")
+        if panel.cost() is not None and self.mode in EDITING:
+            after, level = self._after_text(unit)
+            if level:
+                return after, level
+            parts.insert(0, after)
         return " · ".join([text, *parts]), ""
 
     def _entry_values(self) -> dict[str, Any]:

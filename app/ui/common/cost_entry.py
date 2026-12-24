@@ -274,6 +274,14 @@ class CostEntryMixin:
         self.cost_panel.editable = self._panel_editable()
         self.cost_panel.load(rows, cost=cost, **self._panel_args)
 
+    def _reload_costs(self) -> None:
+        """تاريخ المستند اتغيّر ← الرصيد بتاريخه الجديد، والمختار يفضل لو لسه عليه رصيد (وسعر السطر المفتوح حتى من غيره)."""
+        chosen = self.cost_panel.cost()
+        self._load_costs(cost=chosen if self._sel >= 0 else None)
+        if chosen is not None and self.cost_panel.has(chosen):
+            self.cost_panel.set_cost(chosen)
+            self._update_info()
+
     def _recount(self) -> None:
         """سطور المستند اتغيّرت ← الرصيد في اللوحة، والمختار زي ما هو."""
         if self._can_pick and self._found:
@@ -343,7 +351,7 @@ class CostEntryMixin:
         item = self._items[int(ln["item_id"])]
         return (f"رصيد «{item['name']}» على سعر التكلفة {cost_text(_dec(ln[self.COST_KEY]))} هو "
                 f"{fmt_qty(max(have, ZERO))} {item['unit_name']}، والكمية المطلوبة {fmt_qty(need)} {item['unit_name']}.\n"
-                f"قلّل الكمية أو اختر سعر تكلفة آخر. {self.OVER_HINT}")
+                f"قلّل الكمية{'' if self._linked_cost()[0] else ' أو اختر سعر تكلفة آخر'}. {self.OVER_HINT}")
 
     def _over_in_table(self, row: int, **change: Any) -> bool:
         """الكمية أو الوحدة زادت في الجدول عن رصيد سعر السطر ← رسالة والتعديل مايتسجّلش."""
@@ -431,12 +439,12 @@ class CostEntryMixin:
         edit.selectAll()
 
     def _after_item(self) -> None:
-        """الصنف ← نوع البضاعة (الخدمي ← السعر على طول)."""
+        """الصنف ← نوع البضاعة (ولو مقفول ← سعر التكلفة، والخدمي ← السعر على طول)."""
         if self.SHOW_COSTS and self._entry_item_id():
             if self.add_kind.isEnabled():
                 self.add_kind.setFocus()
             else:
-                self._focus(self.add_price)
+                self._after_kind()
 
     def _after_kind(self) -> None:
         self._focus(self.cost_panel.cost_edit if self.cost_panel.needs_choice() else self.add_price)
@@ -449,6 +457,17 @@ class CostEntryMixin:
         text, level = (self.PICK_ITEM_TEXT, "") if item is None else self._info_text(item)
         self.info_label.setText(text)
         self.info_label.setStyleSheet(f"color:{INFO_COLORS[level]};")
+
+    def _after_text(self, unit: str) -> tuple[str, str]:
+        """رصيد السعر المختار بعد الكمية المكتوبة ← (النص، درجته)."""
+        cost, have = self.cost_panel.cost_edit.text(), self.cost_panel.available()
+        need = _dec(self.add_qty.text()) * self._factor()
+        if self.GOODS_IN:
+            return f"يصبح رصيد سعر التكلفة {cost}: {fmt_qty(have + need)} {unit}", ""
+        if need <= have:
+            return f"يبقى من هذا السعر: {fmt_qty(have - need)} {unit}", ""
+        short = f"رصيد سعر التكلفة {cost} هو {fmt_qty(max(have, ZERO))} {unit}، والمطلوب {fmt_qty(need)}"
+        return (f"⚠ {short} — مسموح بصلاحيتك", "warn") if self._may_exceed() else (f"✖ {short}", "no")
 
     def _factor_text(self, item: dict[str, Any]) -> list[str]:
         factor = self._factor()

@@ -177,7 +177,8 @@ class PurchaseReturnRepository:
         return self._x(ex).fetch_all(
             "SELECT pl.id, pl.invoice_id, pl.line_no, pl.item_id, pl.warehouse_id, pl.unit_id, pl.factor, pl.qty, "
             "pl.base_qty, pl.unit_price, pl.discount_pct, pl.tax_code_id, pl.tax_rate, pl.currency_code, pl.fx_rate, "
-            "pl.net_amount, pl.net_base, pl.unit_cost, v.invoice_no, v.invoice_date, v.status AS invoice_status, "
+            "pl.net_amount, pl.net_base, "
+            "CASE WHEN i.is_service THEN NULL ELSE pl.unit_cost END AS source_cost, v.invoice_no, v.invoice_date, v.status AS invoice_status, "
             "v.supplier_id, v.stock_kind, v.project_id, i.code AS item_code, i.name AS item_name, i.is_service, "
             "i.category_id, i.unit_id AS base_unit_id, bu.name_ar AS base_unit_name, u.name_ar AS unit_name, "
             f"w.name_ar AS warehouse_name, {_RETURNED} AS returned_qty "

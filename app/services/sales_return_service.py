@@ -35,6 +35,7 @@ from app.repositories.sales_return_repository import STATUSES, SalesReturnReposi
 from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
+from app.services.cost_access import CostAccess
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
@@ -52,7 +53,6 @@ DOC_TYPE = "sales_return"                # القيد + دفتر المخزون
 REFUND_DOC = "sales_refund"              # قيد الصرف النقدي
 ENTITY, ENTITY_LABEL = "sales.sales_returns", "مرتجع مبيعات"
 PERM = "sales.sales_returns"
-SHOW_COST = "sales.sales_invoices.show_cost"      # «إظهار التكلفة والربح» (نفس صلاحية فاتورة البيع)
 PAY_KINDS = {"credit": "آجل", "cash": "نقدي"}
 SOURCE_KINDS = {"treasury": "خزنة", "bank": "بنك"}
 COST_ROLES = ("المخزون", "تكلفة المبيعات")
@@ -79,7 +79,9 @@ def calculate(lines: list[dict[str, Any]], *, statement: bool = False, base_curr
     return calc
 
 
-class SalesReturnService:
+class SalesReturnService(CostAccess):
+    PERM = PERM
+
     def __init__(self, db: Database | None = None, repository: SalesReturnRepository | None = None,
                  invoices: SalesInvoiceRepository | None = None, ledger: StockLedgerService | None = None,
                  audit: AuditService | None = None, posting: PostingService | None = None) -> None:
@@ -90,25 +92,6 @@ class SalesReturnService:
         self.audit = audit or AuditService(self.db)
         self.posting = posting or PostingService(self.db)
         self.guard = ConcurrencyGuard(self.db)
-
-    @staticmethod
-    def can_show_cost() -> bool:
-        return SESSION.can(SHOW_COST)
-
-    @staticmethod
-    def can_pick_cost() -> bool:
-        """بيسجّل أو بيعدّل المرتجع ← قايمة أسعار التكلفة (قرار ق3)."""
-        return SESSION.can_any([f"{PERM}.create", f"{PERM}.edit"])
-
-    @classmethod
-    def can_see_cost_price(cls) -> bool:
-        """سعر التكلفة على السطر: اللي بيسجّل المرتجع بيشوفه وبيختاره (قرار ق3) · اللي بيعرض بس لازم «إظهار التكلفة
-        والربح» — وإجمالي التكلفة بالصلاحية دي للكل."""
-        return cls.can_show_cost() or cls.can_pick_cost()
-
-    @staticmethod
-    def can_negative() -> bool:
-        return SESSION.can(f"{PERM}.negative")
 
     # ---- قراية -------------------------------------------------------------
     def list_returns(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
@@ -490,12 +473,6 @@ class SalesReturnService:
         header = self._header(data, relaxed=True)
         calc = self._compute(header, self._lines(data.get("lines") or [], header, return_id=return_id, strict=False))
         return self._visible_calc(calc)
-
-    def _visible_calc(self, calc: dict) -> dict:
-        if self.can_see_cost_price():
-            return calc
-        return {**calc, "lines": [{k: v for k, v in line.items() if k not in ("source", "unit_cost")}
-                                  for line in calc["lines"]]}
 
     # ---- القيد -------------------------------------------------------------------
     @staticmethod

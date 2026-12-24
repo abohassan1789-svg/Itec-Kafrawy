@@ -284,7 +284,7 @@ def test_return_blocked_when_layer_sold(env, monkeypatch):
                            lines=[StockLine(env["item"], env["main"], -8, unit_cost="100")])
     no_negative(monkeypatch)
     data = ret(env, [rline(li[0], "3")])
-    assert any(c[0] == "no" and "اتصرفت" in c[1] and "100" in c[1] for c in s.review(data)["checks"])
+    assert any(c[0] == "no" and "والباقي صُرف" in c[1] and "100" in c[1] for c in s.review(data)["checks"])
     rid = s.save_draft(None, data)
     with pytest.raises(NegativeStockError):
         s.post(rid)
@@ -408,7 +408,7 @@ def test_sold_out_needs_negative_permission(env, monkeypatch):
     no_negative(monkeypatch)
     rid = s.save_draft(None, ret(env, [rline(li[0], "5")]))
     review = s.review(ret(env, [rline(li[0], "5")]), rid)
-    assert any(c[0] == "no" and "اتصرفت" in c[1] for c in review["checks"])
+    assert any(c[0] == "no" and "والباقي صُرف" in c[1] for c in review["checks"])
     with pytest.raises(NegativeStockError):
         s.post(rid)
     monkeypatch.undo()
@@ -500,7 +500,7 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     assert screen.lines_table.item(0, C_TOTAL).text() == "342.00" and screen.net_value.text() == "342.00"
     screen.add_qty.setText("8")
     screen.add_line()                                                                    # أكتر من الفاضل (7)
-    assert len(screen._lines) == 1 and "فاضل" in env["shown"][-1]
+    assert len(screen._lines) == 1 and "المتبقي" in env["shown"][-1]
     screen._on_row(0)
     assert screen.add_button.text().endswith("تحديث السطر") and screen.add_qty.text() == "3"
     screen.add_qty.setText("4")
@@ -515,7 +515,6 @@ def test_screen_from_invoice_add_update_save_post_unpost(env):
     screen.add_price.setText("40")
     screen.add_line()
     screen.note_no_edit.setText("CN-7")
-    screen._lines[1]["unit_cost"] = D_("50")                                             # لحد خانته في المرحلة 8
     screen.save()
     rec = screen.current_record
     assert screen.mode == "view" and rec["status"] == "draft" and len(rec["lines"]) == 2
@@ -569,7 +568,7 @@ def test_screen_return_all_cash_and_reasons(env):
 def test_returnable_invoices_and_picker_dialog(env, monkeypatch):
     from PySide6.QtCore import Qt
 
-    from app.ui.screens.purchase_returns_screen import InvoicePickerDialog, PurchaseReturnsScreen
+    from app.ui.screens.purchase_returns_screen import SUPPLIER, InvoicePickerDialog, PurchaseReturnsScreen
 
     s = env["service"]
     a, la = buy(env, [(env["item"], "10", "100"), (env["item2"], "4", "50")])
@@ -580,7 +579,7 @@ def test_returnable_invoices_and_picker_dialog(env, monkeypatch):
     assert [r["id"] for r in s.returnable_invoices(env["sup"], "invoice", keyword="لمبة")] == [a]
     assert s.returnable_invoices(stock_kind="statement") == []
     # الواجهة المنبثقة: الفواتير فوق ← الضغط على فاتورة بيعرض تفاصيلها تحت
-    dialog = InvoicePickerDialog(s, None, supplier_id=None, lock_supplier=False,
+    dialog = InvoicePickerDialog(s, SUPPLIER, party_id=None, lock_party=False,
                                  stock_kind="invoice", currency_code=None, exclude_return_id=None, used={})
     assert dialog.invoices.rowCount() == 2 and dialog.lines.rowCount() == 1           # أحدث فاتورة (B)
     dialog.invoices.setCurrentCell(1, 0)                                                # الفاتورة A
@@ -591,12 +590,12 @@ def test_returnable_invoices_and_picker_dialog(env, monkeypatch):
     assert {int(k): v[1] for k, v in dialog.picks.items()} == {la[0]["id"]: 10, la[1]["id"]: 2}
     dialog.lines.item(1, dialog.L_QTY).setText("9")                                     # أكتر من الفاضل
     QApplication.processEvents()
-    assert dialog.picks[la[1]["id"]][1] == 2 and "الفاضل 4" in env["shown"][-1]
+    assert dialog.picks[la[1]["id"]][1] == 2 and "المتبقي 4" in env["shown"][-1]
     dialog.invoices.setCurrentCell(0, 0)                                                # فاتورة مورد تاني
     dialog.pick_all()
     assert len(dialog.picks) == 2 and "لمورد واحد" in env["shown"][-1]
     dialog.apply()
-    assert dialog.result_supplier == env["sup"] and len(dialog.result) == 2
+    assert dialog.result_party == env["sup"] and len(dialog.result) == 2
     dialog.deleteLater()
 
     # الزرار في الشاشة: المورد بيتملى والأصناف بتنزل
@@ -660,7 +659,7 @@ def _enter(edit, text):
 def test_supplier_searched_on_demand(env, monkeypatch):
     """خانة المورد: Enter على الكود · مورد موقوف على مرتجع قديم · مورد جديد من جهاز تاني · فلتر نافذة الفواتير."""
     import app.ui.dialogs.lookup_dialog as lookup
-    from app.ui.screens.purchase_returns_screen import InvoicePickerDialog
+    from app.ui.screens.purchase_returns_screen import SUPPLIER, InvoicePickerDialog
 
     s, db = env["service"], env["db"]
     a, la = buy(env, [(env["item"], "10", "100")])
@@ -687,18 +686,18 @@ def test_supplier_searched_on_demand(env, monkeypatch):
     assert screen.supplier_edit.currentData() == fresh
     screen.cancel()
 
-    dialog = InvoicePickerDialog(s, None, supplier_id=env["sup"], lock_supplier=True, stock_kind="invoice",
+    dialog = InvoicePickerDialog(s, SUPPLIER, party_id=env["sup"], lock_party=True, stock_kind="invoice",
                                  currency_code=None, exclude_return_id=None, used={})
-    assert "(موقوف)" in dialog.supplier.text() and not dialog.supplier.isEnabled()
+    assert "(موقوف)" in dialog.party_edit.text() and not dialog.party_edit.isEnabled()
     assert [r["id"] for r in dialog._rows] == [a]
     dialog.deleteLater()
-    dialog = InvoicePickerDialog(s, None, supplier_id=None, lock_supplier=False, stock_kind="invoice",
+    dialog = InvoicePickerDialog(s, SUPPLIER, party_id=None, lock_party=False, stock_kind="invoice",
                                  currency_code=None, exclude_return_id=None, used={})
     assert {r["id"] for r in dialog._rows} == {a, b}
-    _enter(dialog.supplier, code[env["sup2"]])
+    _enter(dialog.party_edit, code[env["sup2"]])
     assert [r["id"] for r in dialog._rows] == [b]
-    dialog.supplier.clear()                                    # فاضية = كل الموردين
-    dialog.supplier.editingFinished.emit()
+    dialog.party_edit.clear()                                    # فاضية = كل الموردين
+    dialog.party_edit.editingFinished.emit()
     assert {r["id"] for r in dialog._rows} == {a, b}
     dialog.deleteLater()
     screen.close()
@@ -706,7 +705,7 @@ def test_supplier_searched_on_demand(env, monkeypatch):
 
 
 def test_screen_keeps_saved_cost(env):
-    """قبل خانة المرحلة 8: فتح المسودة وحفظها تاني مايضيّعش سعر التكلفة."""
+    """فتح المسودة وحفظها تاني مايضيّعش سعر التكلفة."""
     s = env["service"]
     buy(env, [(env["item"], "5", "100")])
     rid = s.save_draft(None, ret(env, [free_line(env, unit_cost="100")]))

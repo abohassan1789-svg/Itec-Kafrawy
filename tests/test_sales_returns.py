@@ -665,7 +665,7 @@ def test_returnable_count_equals_the_list(env):
 def test_screen_return_all_cash_and_picker_dialog(env, monkeypatch):
     from PySide6.QtCore import Qt
 
-    from app.ui.screens.sales_returns_screen import InvoicePickerDialog, SalesReturnsScreen
+    from app.ui.screens.sales_returns_screen import CUSTOMER, InvoicePickerDialog, SalesReturnsScreen
 
     s = env["service"]
     buy(env, qty="20", price="100")
@@ -675,7 +675,7 @@ def test_screen_return_all_cash_and_picker_dialog(env, monkeypatch):
     rows = s.returnable_invoices(stock_kind="invoice")
     assert [r["id"] for r in rows] == [b, a] and rows[1]["remaining_lines"] == 2
     assert [r["id"] for r in s.returnable_invoices(env["cust"], "invoice", keyword="لمبة")] == [a]
-    dialog = InvoicePickerDialog(s, None, customer_id=None, lock_customer=False,
+    dialog = InvoicePickerDialog(s, CUSTOMER, party_id=None, lock_party=False,
                                  stock_kind="invoice", currency_code=None, exclude_return_id=None, used={})
     assert dialog.invoices.rowCount() == 2 and dialog.lines.rowCount() == 1           # أحدث فاتورة (B)
     dialog.invoices.setCurrentCell(1, 0)
