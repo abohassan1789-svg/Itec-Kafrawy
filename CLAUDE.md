@@ -5,6 +5,12 @@
 2. **الأرشيف في [docs/status/](docs/status/)** ([history.md](docs/status/history.md) السجل · [database.md](docs/status/database.md) الـ migrations وهيكل الكود · [decisions.md](docs/status/decisions.md) القرارات وتفاصيل الشاشات والأسئلة) — **تقراه بـ Grep لما تحتاج تفصيلة، مش كامل.**
 3. لو محتاج تفاصيل: الخطة في [docs/01_access_study_and_plan.md](docs/01_access_study_and_plan.md)، والتصميم والصلاحيات في [docs/02_hrgad_design_and_security_study.md](docs/02_hrgad_design_and_security_study.md)، والأفكار المحاسبية وقرارات المستخدم في [docs/03_e3mareg_accounting_study.md](docs/03_e3mareg_accounting_study.md) (القسم 8 والقسم 9.5 = القرارات). **ماتقراش ملفات docs الكبيرة ولا `plan_data.json` كاملة** — Grep على اللي محتاجه واقرا السطور دي بس.
 
+## توفير الكونتكست (قرار المستخدم 2026-12-24)
+- **شاشة واحدة في الجلسة**، واللي بعدها في جلسة جديدة.
+- **ابدأ من خريطة الشاشة الجاية** [docs/status/next_screen.md](docs/status/next_screen.md) لو الشغل في شاشات التكلفة، وحدّثها لما الشاشة تخلص (أقل من 6 كيلوبايت).
+- **الملفات الكبيرة بالدالة المطلوبة بس:** أسماء الدوال بـ Grep، وبعدها سطورها. الشاشة اللي بتتعدّل هي بس اللي تتقرا كاملة، والمنطق اللي يتكرر في شاشتين يطلع في المشترك.
+- **مخرجات الأوامر قصيرة:** `tail` و`grep` و`cut`، والاختبارات بالفاشل بس.
+
 ## آخر كل تاسك
 - **حدّث «الحالة الحالية» و«الخطوة الجاية» في PROJECT_STATUS.md** (والأسئلة اللي لسه مفتوحة، وآخر 3 سطور «آخر التحديثات» بعناوينهم بس) — **خليه قصير: أقل من 12 كيلوبايت**، والتفاصيل الطويلة تروح الأرشيف.
 - **ضيف سطر السجل في [docs/status/history.md](docs/status/history.md) فوق** (التاريخ + اللي اتعمل + الملفات)، و**الـ migration الجديدة سطر في [docs/status/database.md](docs/status/database.md)**، وأي قرار أو تفاصيل شاشة في [docs/status/decisions.md](docs/status/decisions.md).
