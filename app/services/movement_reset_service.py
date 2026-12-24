@@ -3,7 +3,8 @@
 * كل جدول في القاعدة مكتوب هنا: **بيفضل** (``KEEP``) أو **بيتمسح** (``WIPE``). جدول جديد مش مكتوب ← الأداة بتقف.
 * المسح transaction واحدة: الجداول بتتقفل وتتفضّى، السنين المقفولة بتتفتح، والترقيم بيبدأ من 1 (كل مستنداته اتمسحت).
   بعدها **كل الـ FK بتتفحص**، ولو سطر واحد بيشاور على حاجة اتمسحت كل حاجة بترجع. وسطر في سجل التعديلات.
-* القاعدة الأساسية (اللي في ملف الاتصال) مابتتمسحش من غير **نسخة احتياطية منها من نفس اليوم** (ملف ``pg_dump -Fc``).
+* القاعدة الأساسية (``DBITEC`` واللي في ملف الاتصال) مابتتمسحش من غير **نسخة احتياطية منها من نفس اليوم** (ملف
+  ``pg_dump -Fc``)، والملف بيتقري كله الأول: النسخة المقطوعة أولها سليم بس مابترجعش.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from app.config.connection_config import DEFAULT_DB_NAME
 from app.config.settings import get_settings
 from app.database.db import Database, Executor, get_db
 from app.repositories.movement_reset_repository import MovementResetRepository
@@ -66,7 +68,7 @@ class MovementResetService:
         self.db = db or get_db()
         self.repo = repository or MovementResetRepository()
         self.audit = AuditService(self.db)
-        self.protected = protected or get_settings().db_name        # قاعدة الشغل
+        self.protected = {n.lower() for n in (protected or get_settings().db_name, DEFAULT_DB_NAME)}      # قاعدة الشغل
 
     def preview(self) -> dict[str, Any]:
         """اللي هيفضل واللي هيتمسح بالعدد — من غير أي كتابة."""
@@ -79,7 +81,7 @@ class MovementResetService:
         """المسح نفسه ← نفس بيانات ``preview`` (اللي كان موجود)."""
         self._admin()
         name = self.db.settings.db_name
-        if name.lower() == self.protected.lower():
+        if name.lower() in self.protected:
             self._check_backup(backup, name)
         with self.db.atomic() as tx:
             tx.execute("SET LOCAL statement_timeout = 0")
@@ -112,13 +114,19 @@ class MovementResetService:
         need = f"مسح «{db_name}» محتاج نسخة احتياطية منها من النهارده (pg_dump -Fc)"
         if backup is None or not Path(backup).is_file():
             raise BusinessError(f"{need} — اكتب مسارها.")
-        done = subprocess.run([pg_tool("pg_restore"), "--list", str(backup)], capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
-                              env={**os.environ, "LC_MESSAGES": "C"},
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+        def restore(*options: str) -> subprocess.CompletedProcess:
+            return subprocess.run([pg_tool("pg_restore"), *options, str(backup)], capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
+                                  env={**os.environ, "LC_MESSAGES": "C"},
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+        done = restore("--list")
         made = re.search(r"^; Archive created at (\d{4}-\d\d-\d\d)", done.stdout, re.M)
         name = re.search(r"^;\s+dbname: (.+?)\s*$", done.stdout, re.M)
         if done.returncode or not made or not name:
             raise BusinessError(f"{need} — الملف ده مش نسخة pg_dump سليمة.")
         if made[1] != dt.date.today().isoformat() or name[1] != db_name:
             raise BusinessError(f"{need} — الملف ده نسخة «{name[1]}» بتاريخ {made[1]}.")
+        if restore("--file", os.devnull).returncode:                    # بيقرا بيانات كل الجداول من غير ما يكتبها
+            raise BusinessError(f"{need} — الملف ده ناقص أو تالف.")

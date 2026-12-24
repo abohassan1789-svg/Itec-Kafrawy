@@ -70,10 +70,10 @@ class AccessCompareService:
                 reasons[a].add(why)
                 reasons[p].add(why)
         rows, unexplained = [], []
-        for key in sorted({*access, *program}, key=lambda k: (k[0], k[1] or "", k[2])):
+        for key in sorted({*access, *program, *planned_access, *planned_program}, key=lambda k: (k[0], k[1] or "", k[2])):
             a, p = access.get(key, ZERO), program.get(key, ZERO)
             row = {**self._item(items, key[0]), "kind": key[1], "cost": key[2], "access": a, "program": p, "diff": p - a,
-                   "value": (p * key[2]).quantize(Decimal("0.01")), "reasons": sorted(reasons.get(key, ())) if p != a else []}
+                   "planned": planned_program.get(key, ZERO), "value": (p * key[2]).quantize(Decimal("0.01")), "reasons": sorted(reasons.get(key, ())) if p != a else []}
             if a or p:
                 rows.append(row)
             # الكميات float في الأكسس ← فرق أقل من 0.001 في المجموع تقريب مش حركة

@@ -84,6 +84,15 @@ def test_movement_without_a_reason_is_shown(db):
     assert [(r["access_id"], r["cost"]) for r in result["unexplained"]] == [(11, 40)]
 
 
+def test_planned_layer_missing_from_the_program_is_not_explained(db):
+    """شراء بخصم مااتنقلش: سعر الأكسس شكله متفسّر بالخصم، بس التكلفة بعد الخصم مش موجودة في البرنامج."""
+    lost = {"id": 7, "inv_date": day(2025, 1, 7), "party_id": 5, "op_type1": "أجل", "kind": "فاتورة", "lines": [
+        {"id": 70, "item_id": 10, "qty": 10, "unit_price": 200.0}, {"id": 71, "item_id": 10, "qty": 1, "unit_price": -100.0}]}
+    result = AccessCompareService(db).stock({**DOCS, "purchase": [*DOCS["purchase"], lost]}, STOCK, [
+        *Q_STORE, (10, "فاتورة", 200.0, 10.0), (10, "فاتورة", -100.0, 1.0)])
+    assert [(r["access_id"], r["cost"], r["planned"]) for r in result["unexplained"]] == [(10, 190, 10)]
+
+
 def test_books_against_another_database(db):
     service = AccessCompareService(db)
     before = service.books()

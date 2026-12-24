@@ -29,6 +29,9 @@ _LOCAL = {
     "جرد": "inv.stock_counts WHERE access_ref IS NULL",
     "قيود يدوي": "acc.journal_entries WHERE source_type = 'manual' AND access_ref IS NULL",
     "أرصدة افتتاحية (سطور)": "acc.opening_balance_lines",
+    "أرصدة أول المدة لمهندسين المبيعات": "acc.journal_entries WHERE source_type = 'engineer_opening'",
+    "شيكات من الأكسس اتحركت من البرنامج": "cash.cheques c WHERE access_ref IS NOT NULL AND "
+                                          "(SELECT count(*) FROM cash.cheque_events e WHERE e.cheque_id = c.id) > 1",
     "أصول ثابتة": "acc.fixed_assets",
     "إهلاك (شهور)": "acc.depreciation_runs",
     "استبعاد أصول": "acc.asset_disposals",
@@ -40,7 +43,8 @@ _LOCAL = {
 _FROM_ACCESS = {
     "sales.sales_invoices": "access_id", "sales.sales_returns": "access_id", "purch.purchase_invoices": "access_id",
     "purch.purchase_returns": "access_id", "cash.customer_receipts": "access_ref", "cash.supplier_payments": "access_ref",
-    "cash.cheques": "access_ref", "exp.expenses": "access_ref", "inv.stock_transfers": "access_ref",
+    "cash.cheques": "access_ref", "cash.custody_disbursements": "access_ref", "cash.custody_settlements": "access_ref",
+    "exp.expenses": "access_ref", "inv.stock_transfers": "access_ref",
     "inv.stock_counts": "access_ref",
 }
 

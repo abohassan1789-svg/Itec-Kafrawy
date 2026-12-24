@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import datetime as dt
 import subprocess
+from dataclasses import replace
 
 import pytest
 
@@ -13,10 +14,13 @@ from app.database import migrator
 from app.security.session import SESSION
 from app.services.access_import_docs import AccessDocsImport
 from app.services.access_import_service import AccessImportService
+from app.services.access_import_cheques import AccessChequesImport
 from app.services.auth_service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
+from app.services.backup_service import pg_environment, pg_tool
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.movement_reset_service import KEEP, WIPE, MovementResetService
 from app.services.permissions_sync_service import PermissionsSyncService
+from app.services.sales_engineer_service import SalesEngineerService
 from app.services.sales_invoice_service import SalesInvoiceService
 from app.services.year_closing_service import YearClosingService
 from app.tools import reset_movements
@@ -44,7 +48,7 @@ def db(temp_db):
     temp_db.execute("INSERT INTO inv.items (seq, name, unit_id, tax_code_id, access_id) VALUES (1, 'صنف', "
                     "(SELECT id FROM inv.units WHERE is_default), (SELECT id FROM acc.tax_codes WHERE code = 'VAT14'), 10)")
     AccessImportService(temp_db).import_master({
-        "customers": [{"id": 1, "name": "عميل"}], "suppliers": [{"id": 5, "name": "مورد"}], "employees": [], "banks": [],
+        "customers": [{"id": 1, "name": "عميل"}], "suppliers": [{"id": 5, "name": "مورد"}], "employees": [], "banks": [{"id": 1, "name": "بنك"}],
         "projects": []})
     AccessDocsImport(temp_db).run(DOCS)
     year = temp_db.fetch_value("SELECT id FROM core.fiscal_years WHERE year_code = '2025'")
@@ -97,6 +101,22 @@ def test_imported_document_edited_in_the_program_is_shown(db):
     assert MovementResetService(db).preview()["local"] == {"مستندات من الأكسس اتعدّلت من البرنامج": 1}
 
 
+def test_work_that_will_not_come_back_is_listed(db):
+    """رصيد أول المدة للمهندس (قيده بيتمسح وهو بيفضل على كارته) وشيك الأكسس اللي اتحرك من البرنامج."""
+    SalesEngineerService(db).save_engineer(None, {"name_ar": "مهندس", "is_active": True, "opening_amount": "500",
+                                                  "opening_date": dt.date(2026, 1, 1)})
+    AccessChequesImport(db).run({"shikatCus": [{"id": n, "sanad_date": day(2026, 1, 1), "datesarf": day(2026, 1, 9), "party": 1,
+                                                "amount1": 50, "type1": "غير مدفوع", "BAnk": 1, "TypeHar": "شيك",
+                                                "NumberSH": str(n)} for n in (1, 2)], "shikatres": []})
+    with db.atomic() as tx:
+        tx.execute("SET LOCAL session_replication_role = replica")
+        tx.execute("INSERT INTO cash.cheque_events OVERRIDING SYSTEM VALUE "
+                   "SELECT * FROM jsonb_populate_record(NULL::cash.cheque_events, "
+                   "(SELECT to_jsonb(e) || '{\"id\": 999999, \"seq\": 999}' FROM cash.cheque_events e ORDER BY id LIMIT 1))")
+    assert MovementResetService(db).preview()["local"] == {
+        "أرصدة أول المدة لمهندسين المبيعات": 1, "شيكات من الأكسس اتحركت من البرنامج": 1}
+
+
 def test_broken_link_rolls_everything_back(db, monkeypatch):
     before = counts(db, WIPE)
     monkeypatch.setattr("app.services.movement_reset_service.WIPE", tuple(t for t in WIPE if t != "acc.journal_lines"))
@@ -142,6 +162,27 @@ def test_main_database_needs_backup_from_today(db, monkeypatch, tmp_path):
     listing["text"] = head.format(day=today, name=db.settings.db_name)
     service.reset(dump)
     assert db.fetch_value("SELECT count(*) FROM sales.sales_invoices") == 0
+
+
+def test_truncated_backup_is_refused(db, tmp_path):
+    """أول الملف سليم (فيه الاسم والتاريخ) وباقيه مقطوع ← الرجوع بيه مستحيل."""
+    dump = tmp_path / "copy.dump"
+    subprocess.run([pg_tool("pg_dump"), "-Fc", "-Z0", "-f", str(dump)], env=pg_environment(db.settings), check=True)
+    service = MovementResetService(db, protected=db.settings.db_name)
+    whole = dump.read_bytes()
+    dump.write_bytes(whole[:-300])
+    with pytest.raises(BusinessError, match="نسخة احتياطية"):
+        service.reset(dump)
+    dump.write_bytes(whole)
+    service.reset(dump)
+    assert db.fetch_value("SELECT count(*) FROM sales.sales_invoices") == 0
+
+
+def test_dbitec_is_protected_whatever_the_connection_file_says(db, monkeypatch):
+    monkeypatch.setattr("app.services.movement_reset_service.get_settings", lambda: replace(db.settings, db_name="copy"))
+    monkeypatch.setattr(db, "settings", replace(db.settings, db_name="dbitec"))
+    with pytest.raises(BusinessError, match="نسخة احتياطية"):
+        MovementResetService(db).reset()
 
 
 def test_tool_shows_only_without_apply(db, capsys):
