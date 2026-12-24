@@ -757,7 +757,8 @@ class StockCountsScreen(BaseScreen):
                                    (f"▼ {fmt_qty(diff)}", BAD) if diff < 0 else (f"▲ +{fmt_qty(diff)}", OK_COLOR))
                 grid.item(r, C_DIFF).setText(text)
                 grid.item(r, C_DIFF).setForeground(QColor(color))
-            need = bool(state.get("need_cost") or (cost is not None and not row.get("posted") and not self._virtual()))
+            need = bool(state.get("need_cost") or (cost is not None and not state.get("clears")   # كل سعر بيتصفّر لوحده
+                                                   and not row.get("posted") and not self._virtual()))
             self._set_input(cost_cell, editing and need and not blind)
             if need:
                 cost_cell.setText(inp["cost"])

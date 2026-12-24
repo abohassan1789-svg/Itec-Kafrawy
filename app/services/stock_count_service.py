@@ -3,9 +3,9 @@
 * **الجرد مستند لمخزن واحد**: لكل (صنف + نوع فاتورة / بيان) «الفعلي» بالوحدة الأساسية قصاد **الرصيد الدفتري**
   (من دفتر المخزون آخر يوم الجرد). الفرق = الفعلي − الدفتري: **عجز** خروج · **زيادة** دخول · المطابق مالوش حركة.
 * **الفرق بيتوزّع على أسعار التكلفة** (0084 — قرار المستخدم ق4 2026-12-24): العدّ للصنف كله زي ما هو، ومجموع التوزيع لازم
-  = الفرق. لوحده لو الصنف ليه سعر واحد أو الفعلي صفر (كل الأسعار بتتصفّر)؛ وإلا المستخدم بيكتب سعر واحد للفرق كله
-  (``unit_cost``) أو بيقسّمه (``costs``) — ومنه سعر جديد للزيادة، وقفل سعر رصيده بالسالب من سعر تاني. المسودة بتتحفظ من
-  غيره والترحيل بيطلبه.
+  = الفرق. لوحده لو الصنف ليه سعر واحد أو الرصيد هيبقى صفر (كل سعر بيتصفّر بسعره، حتى لو فيه سعر مكتوب)؛ وإلا
+  المستخدم بيكتب سعر واحد للفرق كله (``unit_cost``) أو بيقسّمه (``costs``) — ومنه سعر جديد للزيادة، وقفل سعر رصيده
+  بالسالب من سعر تاني. المسودة بتتحفظ من غيره والترحيل بيطلبه.
 * **اللي مااتعدّش بيفضل برصيده** — إلا لو «اللي مااتعدّش = صفر» (الجرد الشامل): الترحيل بيعمله سطر بصفر لوحده.
 * **«تسوية مباشرة»** (نوع من أنواع المستند، من غير جرد): السطر = صنف + نوع + كمية ± + السبب (تالف · كسر · عينات ·
   فرق عد · منتهي).
@@ -16,7 +16,8 @@
   الحركات: الزيادة مدين المخزون / دائن «تسوية جرد المخزون» والعجز العكس. **المخزن الوهمي كميات بس من غير قيد.**
 * الرصيد هيبقى بالسالب (جرد بتاريخ قديم واتصرف بعده) ← **ممنوع إلا بصلاحية «من غير رصيد»** للشاشة دي.
 * **«إلغاء الترحيل»** بالصلاحية في السنة المفتوحة: الحركات والقيد بيتمسحوا والجرد يرجع مسودة **برقمه**.
-* **«إظهار الدفتري»** (صلاحية): اللي مالوش الصلاحية بيعدّ «أعمى» — الخدمة مابترجّعلوش الدفتري ولا أسعار التكلفة.
+* **«إظهار الدفتري»** (صلاحية): اللي مالوش الصلاحية بيعدّ «أعمى» — الخدمة مابترجّعلوش الدفتري ولا أسعار التكلفة،
+  والتوزيع المحفوظ بيفضل زي ما هو طول ما الكمية مااتغيّرتش.
 * كل حاجة في ``sec.audit_log`` (الرأس + السطور اللي اتغيّرت).
 """
 
@@ -145,15 +146,16 @@ def line_state(*, direct: bool, book: Decimal, counted: Decimal | None = None, a
     """حالة سطر (للشاشة والمعاينة والترحيل — نفس الحسبة):
 
     ``layers`` = رصيد كل سعر تكلفة في المخزن · ``known`` = أسعار الصنف في الشركة (لو مالوش رصيد في المخزن) ·
-    ``split`` = توزيع المستخدم · ``typed_cost`` = سعر واحد مكتوب للفرق كله.
+    ``split`` = توزيع المستخدم · ``typed_cost`` = سعر واحد مكتوب للفرق كله (مابيتبصّلوش لو الرصيد هيبقى صفر: كل سعر
+    بيتصفّر بسعره، وإلا سعر يفضل بالموجب وسعر بالسالب).
 
     ``state`` = none (مااتعدّش) · match (مطابق) · short (عجز) · over (زيادة) · ``diff`` · ``after`` (الرصيد بعد
     الترحيل) · ``costs`` = توزيع الفرق ``[{"cost", "qty", "value"}]`` · ``cost`` (لو سعر واحد) و ``value`` (القيمة
-    بالإشارة) · ``need_cost`` = المستخدم لازم يختار السعر (خانة التكلفة بتتفتح) · ``error`` (بيمنع الترحيل) ·
-    ``warning`` · ``auto`` = اتحسب صفر من «اللي مااتعدّش».
+    بالإشارة) · ``need_cost`` = المستخدم لازم يختار السعر (خانة التكلفة بتتفتح) · ``clears`` = كل الأسعار
+    بتتصفّر لوحدها · ``error`` (بيمنع الترحيل) · ``warning`` · ``auto`` = اتحسب صفر من «اللي مااتعدّش».
     """
     out: dict[str, Any] = {"state": "none", "diff": None, "after": book, "costs": [], "cost": None, "value": ZERO,
-                           "need_cost": False, "error": "", "warning": "", "auto": False}
+                           "need_cost": False, "clears": False, "error": "", "warning": "", "auto": False}
     if direct:
         if adjust is None:
             return out
@@ -177,7 +179,8 @@ def line_state(*, direct: bool, book: Decimal, counted: Decimal | None = None, a
         else:
             pairs = _distribute(diff, out["after"], layers, known)
             out["need_cost"] = pairs is None
-            if typed_cost is not None:
+            out["clears"] = out["after"] == 0 and bool(layers)
+            if typed_cost is not None and not out["clears"]:
                 pairs = [(typed_cost, diff)]
             if pairs is None:
                 options = len(layers) or len(known)
@@ -507,9 +510,7 @@ class StockCountService:
                 continue
             line = entered.get(key)
             old = saved.get(key)
-            split = line["costs"] if line else ()
-            if not show and line is not None and old is not None and old["counted_qty"] == line["counted_qty"]:
-                split = old["costs"]                            # الأعمى مابيشوفش التوزيع المحفوظ، والترحيل بيمشي بيه
+            split = self._split(line, old) if line else ()
             state = line_state(
                 direct=direct, book=book_of(book.get(key, [])), counted=line["counted_qty"] if line else None,
                 adjust=line["adjust_qty"] if line else None, layers=book.get(key, []), known=known.get(key[0], ()),
@@ -732,6 +733,14 @@ class StockCountService:
         return ConcurrentEditError(f"{label}: الصنف ده اتعدّ (أو اتعدّل) من جهاز تاني بعد ما فتحت الجرد — دوس "
                                    "«تحديث» وشوف العدّ الجديد.")
 
+    @classmethod
+    def _split(cls, line: dict[str, Any], saved: dict[str, Any] | None) -> list[dict[str, Any]]:
+        """توزيع السطر: اللي جاي من الشاشة — إلا اللي مالوش «إظهار الدفتري»: شاشته مابيجيلهاش التوزيع، فطول ما الكمية
+        (الفعلي أو التسوية) زي المحفوظ التوزيع المحفوظ بيفضل."""
+        if cls.can_show_book() or saved is None or any(saved[k] != line[k] for k in ("counted_qty", "adjust_qty")):
+            return line["costs"]
+        return [{"cost": c["cost"], "qty": c["qty"]} for c in saved["costs"]]
+
     def _apply_line(self, tx: Executor, count_id: int, change: dict[str, Any],
                     book: dict[tuple[int, str], list[dict[str, Any]]]) -> tuple[dict | None, dict | None] | None:
         """تغيير سطر واحد بالإصدار اللي الشاشة شافته ← (قبل، بعد) أو ``None`` لو مفيش حاجة اتغيّرت."""
@@ -752,10 +761,11 @@ class StockCountService:
                 SESSION.user_id, tx)
             self.repository.replace_costs(new_id, change["costs"], tx)
             return None, self.repository.find_line(count_id, key[0], key[1], tx) or {"id": new_id}
+        costs = self._split(change, existing)
         same = not change["delete"] and all(
             (existing[k] is None) == (v is None) and (v is None or (
                 Decimal(existing[k]) == v if isinstance(v, Decimal) else existing[k] == v))
-            for k, v in values.items()) and change["costs"] == [
+            for k, v in values.items()) and costs == [
                 {"cost": c["cost"], "qty": c["qty"]} for c in existing["costs"]]
         if not version or int(version) != int(existing["row_version"]):
             if same:
@@ -770,7 +780,7 @@ class StockCountService:
         if not self.repository.update_line(int(existing["id"]), {**values, "seen_book_qty": seen},
                                            SESSION.user_id, tx, expected_version=existing["row_version"]):
             raise self._line_conflict(label)
-        self.repository.replace_costs(int(existing["id"]), change["costs"], tx)
+        self.repository.replace_costs(int(existing["id"]), costs, tx)
         return existing, self.repository.find_line(count_id, key[0], key[1], tx)
 
     def _post(self, tx: Executor, count_id: int, before: dict[str, Any],

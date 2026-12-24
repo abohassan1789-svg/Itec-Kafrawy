@@ -572,6 +572,25 @@ def test_same_price_purchase_closes_negative_layer(env):
     check_books(env)
 
 
+def test_closing_a_negative_layer_may_leave_a_rounding_cent(env):
+    """بيع بالسالب اتقفل على كذا فاتورة شراء: قيمة كل شراء = فلوس فاتورته، فقرش التقريب بيفضل على كمية صفر — من غير
+    فرق عن الأستاذ (مفيش «فروق تكلفة»)، وبيتصفّر مع أول خروج يصفّر الطبقة."""
+    cost = Decimal("33.333333")
+    pending = "SELECT count(*) FROM inv.stock_movements WHERE value <> booked_value"
+    sell(env, 10, 3, D1, allow=True, cost=cost)
+    bought = [buy(env, n, 1, cost, D2)[0]["value"] for n in (1, 2, 3)]
+    assert bought == [Decimal("33.33")] * 3                              # زي قيد الفاتورة بالظبط
+    c = cost_row(env)
+    assert (c["qty"], c["value"]) == (0, Decimal("-0.01"))
+    assert env["db"].fetch_value(pending) == 0
+    check_books(env)
+    buy(env, 4, 3, cost, D3)
+    assert sell(env, 11, 3, D3, cost=cost)[0]["value"] == Decimal("-99.99")
+    c = cost_row(env)
+    assert (c["qty"], c["value"]) == (0, Decimal("0.00")) and env["db"].fetch_value(pending) == 0
+    check_books(env)
+
+
 def test_other_price_purchase_leaves_negative_layer(env):
     buy(env, 1, 5, "100", D1)
     sell(env, 11, 8, D3, allow=True)
