@@ -122,7 +122,7 @@ def _inventory_note(days, movement_gap, adjustment):
             parts.append(f"حركة المخزون {direction} من حركة الأستاذ بمقدار {abs(movement_gap):,.2f} {when}")
     if adjustment:
         direction = "أعلى" if adjustment > 0 else "أقل"
-        parts.append(f"تقييم الرصيد بمتوسط التكلفة {direction} من صافي الحركات بمقدار {abs(adjustment):,.2f}")
+        parts.append(f"تقييم الرصيد بأسعار التكلفة {direction} من صافي الحركات بمقدار {abs(adjustment):,.2f}")
     return ". ".join(parts) + "."
 
 
@@ -130,7 +130,7 @@ def inventory(accounts, lines, stock, details=True):
     """``lines`` سطور الأستاذ، أو مجموعها لكل يوم في الملخص (``details=False``)."""
     scope, daily = stock["scope"], stock["daily"]
     valuation = StockValuationService.calculate(scope, stock["valuation"])
-    # الحركة بالقيمة الموقّعة، والتقييم النهائي بالمتوسط وتقريب كل رصيد للقرش.
+    # الحركة بالقيمة الموقّعة، والتقييم النهائي بسعر تكلفة كل رصيد وتقريبه للقرش.
     # ما ننسبش فرق تقييم لمستند بعينه من غير دليل.
     days = defaultdict(lambda: dict(detail=ZERO, amount=ZERO, has_stock=False, has_ledger=False))
     for row in daily:

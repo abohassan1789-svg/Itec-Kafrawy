@@ -8,8 +8,9 @@ from PySide6.QtCore import QDate, Qt
 from app.security.session import SESSION
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.warehouse_balances_service import WarehouseBalancesService
-from tests.test_cost_differences import D0, D1, D2, D3, average_gap, book_all, buy, env, qapp
-from tests.test_stock_transfers import buy as receive, data
+from tests.test_cost_differences import D0, D1, D2, D3, book_all, buy, drift, env, qapp, sell
+from tests.test_income_statement import entry
+from tests.test_stock_transfers import buy as receive, data, sell as issue
 from app.services.stock_transfer_service import StockTransferService
 
 
@@ -26,15 +27,24 @@ def sample(e):
         transfers.post(transfers.save_draft(None, data(e, [(e["item"], n)], to=e[dest], tk=kind, d=D1)))
 
 
+def booking_gap(e):
+    """10@130 و10@130 واتباع منهم 5 بـ 650، والأستاذ اتقيّد فيه 500 بس ← الأستاذ أعلى من المخزون بـ 150 لحد قيد الفروق."""
+    buy(e, 10, 130, D0)
+    buy(e, 10, 130, D1)
+    invoice = sell(e, 5, D2, cost="130")
+    entry(e["db"], D2, "فرق تكلفة المبيعات", [("1105", 150, 0), ("4101", 0, 150)])
+    drift(e, "sales_invoice", invoice, -500)
+
+
 def test_valuation_reconciles_as_of_requested_day(env):
     svc = service(env)
-    average_gap(env)
+    booking_gap(env)
     book_all(env, D3)
-    for day, expected in [(D0, (1000, 1000, 0)), (D1, (2600, 2600, 0)),
-                          (D2, (1950, 2100, -150)), (D3, (1950, 1950, 0))]:
+    for day, qty, expected in [(D0, 10, (1300, 1300, 0)), (D1, 20, (2600, 2600, 0)),
+                               (D2, 15, (1950, 2100, -150)), (D3, 15, (1950, 1950, 0))]:
         r = svc.report(day)
         assert (r["value"], r["accounts"], r["gap"]) == expected
-        assert r["rows"][0]["cost"] == (100 if day == D0 else 130)
+        assert [(x["cost"], x["qty"]) for x in r["rows"]] == [(130, qty)]
     assert env["service"].summary()["accounts"] == r["accounts"]
 
 
@@ -59,7 +69,8 @@ def test_real_warehouses_kinds_and_partial_scope(env):
             svc.report(D2, **invalid)
 
 
-def test_average_by_kind_rounding_and_negative_stock(env):
+def test_value_is_the_sum_of_costs_rounding_and_negative_stock(env):
+    """القيمة = كمية كل سعر × السعر (والتقريب لكل سطر)، مش الكمية × متوسط الشركة."""
     svc = service(env)
     receive(env, 1, 10, 15, d=D0)
     receive(env, 2, 10, 45, wh=env["branch"], d=D1)
@@ -67,10 +78,76 @@ def test_average_by_kind_rounding_and_negative_stock(env):
     assert svc.report(D0)["value"] == 150
     r = svc.report(D1)
     assert r["invoice"] == 600 and r["statement"] == Decimal("31.88")
-    assert sorted(x["value"] for x in r["rows"]) == [Decimal("31.88"), 300, 300]
-    from tests.test_stock_transfers import sell as issue
-    issue(env, 4, 12, env["main"], d=D2)
-    assert svc.report(D2, warehouse_id=env["main"], stock_kind="invoice")["value"] == -60
+    assert [(x["warehouse_id"], x["stock_kind"], x["cost"], x["value"]) for x in r["rows"]] == [
+        (env["main"], "invoice", 15, 150), (env["main"], "statement", 15, Decimal("31.88")),
+        (env["branch"], "invoice", 45, 450)]
+    issue(env, 4, 12, env["main"], d=D2, cost="15")
+    assert svc.report(D2, warehouse_id=env["main"], stock_kind="invoice")["value"] == -30
+
+
+def layered(e):
+    """كابل في الرئيسي 10@100 و5@160 ناقص 7 من الـ 160، وفي الفرع 4@100 · المفتاح 3@20 و−3@30 (الرصيد صفر)."""
+    receive(e, 1, 10, 100, d=D0)
+    receive(e, 2, 5, 160, d=D0)
+    receive(e, 3, 4, 100, wh=e["branch"], d=D0)
+    receive(e, 4, 3, 20, it=e["item2"], d=D0)
+    issue(e, 5, 7, e["main"], d=D1, cost="160")
+    issue(e, 6, 3, e["main"], it=e["item2"], d=D1, cost="30")
+
+
+def test_line_for_each_cost_and_the_negative_ones(env):
+    svc = service(env)
+    layered(env)
+    r = svc.report(D1)
+    assert [(x["item_id"], x["warehouse_id"], x["cost"], x["qty"], x["value"]) for x in r["rows"]] == [
+        (env["item"], env["main"], 100, 10, 1000), (env["item"], env["main"], 160, -2, -320),
+        (env["item"], env["branch"], 100, 4, 400),
+        # الصنف رصيده صفر، بس سعر عليه بضاعة وسعر بالسالب ← الاتنين ظاهرين وقيمتهم في الإجمالي.
+        (env["item2"], env["main"], 20, 3, 60), (env["item2"], env["main"], 30, -3, -90)]
+    assert (r["count"], r["value"]) == (2, 1050)
+    part = svc.report(D1, negative_only=True)
+    assert [(x["cost"], x["qty"]) for x in part["rows"]] == [(160, -2), (30, -3)]
+    assert (part["count"], part["value"], part["accounts"], part["gap"]) == (2, -410, None, None)
+    assert svc.report(D1, negative_only=True, warehouse_id=env["branch"])["rows"] == []
+    assert svc.report(D0, negative_only=True)["rows"] == []        # كان موجب في اليوم ده
+
+
+def test_warehouse_values_add_up_to_company_value(env):
+    """مجموع المخازن = قيمة الشركة = حساب المخزون، ولوحة المؤشرات (من الأرصدة الحالية) نفس السطور في كل يوم."""
+    from app.services.stock_valuation_service import StockValuationService
+
+    svc = service(env)
+    sample(env)
+    buy(env, 6, 130, D1)
+    sell(env, 2, D2, cost="130")
+    for day in (D0, D1, D2, D3):
+        r = svc.report(day)
+        alone = [svc.report(day, warehouse_id=w["id"])["value"] for w in svc.choices()[1]]
+        assert sum(alone) == sum(w["value"] for w in r["warehouses"]) == r["value"] == r["accounts"]
+        with env["db"].atomic() as tx:
+            current = StockValuationService.calculate(*svc.repository.current_in(tx, day))
+        assert current["rows"] == r["rows"] and current["value"] == r["value"]
+    assert r["value"] == 985 + 4 * 130
+
+
+def test_rounding_is_only_piastres_away_from_the_ledger(env):
+    """الأستاذ بيقرّب كل حركة، والتقييم بيقرّب رصيد كل سعر ← الفرق قروش ظاهرة في المطابقة، والقيمة = الكمية × السعر."""
+    svc = service(env)
+    cost = Decimal("33.333333")
+    receive(env, 1, 300, cost, d=D0)
+    for doc in range(2, 12):
+        issue(env, doc, 1, env["main"], d=D1, cost=cost)
+    r = svc.report(D1)
+    ledger = env["db"].fetch_value("SELECT sum(value) FROM inv.stock_movements")
+    assert (r["value"], ledger) == (Decimal("9666.67"), Decimal("9666.70"))
+
+
+def test_old_movements_without_a_cost_have_a_clear_message():
+    from app.services.stock_valuation_service import StockValuationService
+
+    old = dict(item_id=1, warehouse_id=1, stock_kind="invoice", qty=Decimal(5), cost=None)
+    with pytest.raises(BusinessError, match="بلا سعر تكلفة"):
+        StockValuationService.calculate({}, ([old], None))
 
 
 def test_permissions_before_queries(env):
@@ -114,7 +191,7 @@ def test_screen_details_paging_reconciliation_and_export(env, qapp, tmp_path, mo
         wb = load_workbook(path)
         rows = list(wb.active.values)
         assert len(rows) == 6 and rows[-1][-1] == 985
-        assert "متوسط التكلفة" not in rows[0] and len(wb.sheetnames) == 2
+        assert "سعر التكلفة" not in rows[0] and len(wb.sheetnames) == 2
         assert wb.worksheets[1].cell(wb.worksheets[1].max_row, 2).value == 0
         screen.item_edit.set_value(env["item2"])
         assert screen.result["value"] == 85 and not screen.match_panel.isVisible()
@@ -198,4 +275,37 @@ def test_bug01_invalid_valuation_filter_clears_breakdown(env, qapp, monkeypatch)
         edit.setDate(edit.date())
         assert screen.result and query.called and screen.export_button.isEnabled()
     finally:
+        screen.deleteLater()
+
+
+def test_negative_only_filter_on_the_screen(env, qapp, tmp_path, monkeypatch):
+    from app.ui.screens import stock_valuation_screen as ui
+
+    layered(env)
+    screen = ui.StockValuationScreen(service(env), today=D1)
+    screen.setAttribute(Qt.WA_DontShowOnScreen)
+    screen.resize(1366, 700)
+    screen.show()
+    qapp.processEvents()
+    try:
+        assert ("cost", "سعر التكلفة") in screen.COLUMNS and "متوسط" not in screen.LIST_TITLE
+        assert len(screen.table.rows) == 6 and screen.match_panel.isVisible()
+        screen.negative_check.setChecked(True)
+        assert [r.get("qty") for r in screen.table.rows] == [-2, -3, None]
+        assert screen.cards["value"].text() == "-410.00" and not screen.match_panel.isVisible()
+        assert screen.all_button.isVisible()
+        path = tmp_path / "negative.xlsx"
+        monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+        screen.export_excel()
+        assert load_workbook(path).sheetnames == [f"السالب فقط {D1:%d-%m-%Y}"]
+        request = screen._make_print_request()
+        assert request.filters["negative_only"] is True and "السالب فقط" in request.options["scope"]
+        screen.all_button.click()
+        assert not screen.negative_check.isChecked() and screen.match_panel.isVisible()
+        assert "السالب فقط" not in screen._make_print_request().options["scope"]
+        screen.negative_check.setChecked(True)
+        screen.reset()
+        assert not screen.negative_check.isChecked() and len(screen.table.rows) == 6
+    finally:
+        screen.close()
         screen.deleteLater()

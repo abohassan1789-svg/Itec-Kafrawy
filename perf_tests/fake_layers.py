@@ -9,6 +9,8 @@ from collections import defaultdict
 from decimal import ROUND_HALF_UP, Decimal
 
 CENT = Decimal("0.01")
+INDEXES = ("(item_id, stock_kind, movement_date, day_seq)", "(item_id, warehouse_id, stock_kind, movement_date)",
+           "(warehouse_id, movement_date)", "(movement_date)")
 
 
 def apply_scripts(tx, first: int, last: int) -> None:
@@ -58,3 +60,22 @@ def build(tx, items: list[int], costs: int) -> dict[str, int]:
          [(r["qty"] * chosen[r["id"]]).quantize(CENT, rounding=ROUND_HALF_UP) for r in rows]])
     tx.execute("ALTER TABLE inv.stock_movements ENABLE TRIGGER USER")
     return {"movements": len(rows), "over": over}
+
+
+def swap_movements(tx, costs: int) -> None:
+    """للتقارير (كل الأصناف): نسخة من جدول الحركات، كل حركة على سعر من ``costs``، وأرصدتها، مكان الأصلي لحد الـ ROLLBACK."""
+    names = [r["n"] for r in tx.fetch_all(
+        "SELECT attname AS n FROM pg_attribute WHERE attrelid = 'inv.stock_movements'::regclass AND attnum > 0 "
+        "AND NOT attisdropped ORDER BY attnum")]
+    values = ["CASE WHEN is_virtual THEN NULL ELSE (50 + id %% %s)::numeric(18,6) END AS layer_cost"
+              if n == "layer_cost" else n for n in names]
+    tx.execute(f"CREATE TABLE inv.priced_movements AS SELECT {', '.join(values)} FROM inv.stock_movements", [costs])
+    for columns in INDEXES:
+        tx.execute(f"CREATE INDEX ON inv.priced_movements {columns}")
+    tx.execute("ALTER TABLE inv.stock_movements RENAME TO plain_movements")
+    tx.execute("ALTER TABLE inv.priced_movements RENAME TO stock_movements")
+    tx.execute("INSERT INTO inv.stock_layers (item_id, warehouse_id, stock_kind, cost, qty) "
+               "SELECT item_id, warehouse_id, stock_kind, layer_cost, sum(qty) FROM inv.stock_movements "
+               "WHERE NOT is_virtual GROUP BY 1, 2, 3, 4 HAVING sum(qty) <> 0")
+    tx.execute("ANALYZE inv.stock_movements")
+    tx.execute("ANALYZE inv.stock_layers")

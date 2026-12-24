@@ -49,7 +49,7 @@ class _Valuation(ItemTable):
         day = self.r["scope"]["date_to"]
         frame(self.pdf, self.logo, page, title=self.TITLE, demo=self.demo,
               period=f"حتى نهاية يوم  {day:%d/%m/%Y}", side=("تفاصيل التقييم", "القيم بالجنيه المصري"),
-              scope=self.scope, status="الكمية × متوسط تكلفة النوع")
+              scope=self.scope, status="الكمية × سعر التكلفة")
 
     def _cards(self):
         r = self.r

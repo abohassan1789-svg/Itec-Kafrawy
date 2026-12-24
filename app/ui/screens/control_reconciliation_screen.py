@@ -31,7 +31,7 @@ MOVES = [("entry_date", "التاريخ"), ("entry_no", "القيد"), ("source_
 DAILY = [MOVES[0], ("description", "مستندات المخزون / البيان"), *MOVES[4:]]
 BALANCES = [("holder", "الطرف / الخزينة"), ("balance", "الرصيد")]
 STOCK = [("item", "الصنف"), ("warehouse", "المخزن"), ("kind", "النوع"), ("unit", "الوحدة"),
-         ("qty", "الكمية"), ("cost", "المتوسط"), ("value", "التقييم")]
+         ("qty", "الكمية"), ("cost", "سعر التكلفة"), ("value", "التقييم")]
 JOURNAL = [("code", "الحساب"), *MOVES[:3], ("description", "البيان"), ("debit", "مدين"), ("credit", "دائن"),
            ("amount", "الأثر على الرصيد")]
 COLORS = {"gap": (RED, "#FFF0F1"), "review": ("#8A5000", "#FFF6DD"), "ok": (GREEN, "#E7F7EC")}

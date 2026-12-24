@@ -4,7 +4,7 @@
 ``snapshot`` لتفاصيل حساب واحد وللإكسل: كل السطور.
 """
 from app.repositories.cost_difference_repository import INVENTORY_ACCOUNTS
-from app.repositories.stock_valuation_repository import StockValuationRepository
+from app.repositories.stock_valuation_repository import StockValuationRepository, company_scope
 
 # الربط بحساب السطر الأصلي مش مجموعة الطرف الحالية. UNION يمنع تكرار الحساب.
 CONTROLS = f"""
@@ -55,7 +55,7 @@ class ControlReconciliationRepository:
         tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
 
     def _stock(self, tx, day, documents):
-        scope = dict(date_to=day, warehouse_id=None, item_id=None, stock_kind=None, unit_id=None)
+        scope = company_scope(day)
         valuation = StockValuationRepository(self.db).valuation_in(tx, scope, reconcile=False)
         daily = tx.fetch_all(STOCK_DAYS.format(documents=DOCUMENTS if documents else ""), [day])
         return dict(scope=scope, valuation=valuation, daily=daily)

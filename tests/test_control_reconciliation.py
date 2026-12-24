@@ -15,14 +15,14 @@ from app.services.stock_valuation_service import StockValuationService
 from app.services.supplier_statement_service import SupplierStatementService
 from app.services.treasury_statement_service import TreasuryStatementService
 from app.services.voucher_service import VoucherService
-from tests.test_cost_differences import D0, D1, D2, D3, average_gap, book_all, buy, env, qapp
+from tests.test_cost_differences import D0, D1, D2, D3, book_all, buy, env, qapp
 from tests.helpers import check_custom_plans
 from tests.test_income_statement import entry
-from tests.test_stock_valuation import sample
+from tests.test_stock_valuation import booking_gap, sample
 
 
 def prepare(env):
-    average_gap(env)
+    booking_gap(env)
     db = env["db"]
     treasury = db.fetch_value("SELECT id FROM cash.treasuries WHERE code = 'TRS-001'")
     VoucherService("receipt", db).save_draft(None, dict(voucher_date=D2, party_id=env["cust"],
@@ -143,7 +143,7 @@ def test_inventory_note_distinguishes_unpaired_days_and_valuation(monkeypatch):
     assert "بلا حركة مخزون" in reason([], [posting], 0)
     assert "التقييم مطابق" == reason([movement], [posting], 100)
     note = reason([movement], [posting], 120)
-    assert "متوسط التكلفة أعلى" in note and "20.00" in note and "بلا قيد" not in note
+    assert "أسعار التكلفة أعلى" in note and "20.00" in note and "بلا قيد" not in note
     note = reason([movement], [dict(posting, entry_date=D1, amount=90)], 105)
     assert "عدد أيام الاختلاف 2" in note and "10.00" in note and "5.00" in note and "DOC-01" not in note
 
@@ -454,12 +454,12 @@ def test_bug02_opposite_entries_keep_viewed_lines_until_refresh(env, qapp, monke
         if single:
             screen.group_combo.setCurrentIndex(screen.group_combo.findData("inventory"))
         inspect()
-        assert seen == [3]
+        assert seen == [4]
         entry(other, D2, "إضافة", [("1105", 123, 0), ("4101", 0, 123)])
         entry(other, D2, "عكس", [("4101", 123, 0), ("1105", 0, 123)])
         assert service.report(**screen.filters()) == screen.result
         inspect()
-        assert seen == [3, 3]
+        assert seen == [4, 4]
         path.write_bytes(b"prior")
         screen.export_excel()
         if not single:
@@ -469,12 +469,12 @@ def test_bug02_opposite_entries_keep_viewed_lines_until_refresh(env, qapp, monke
         else:
             assert not prompts
         book = load_workbook(path)
-        assert book["سطور الأستاذ"].max_row == 4
+        assert book["سطور الأستاذ"].max_row == 5
         assert "تفاصيل محفوظة" in str(list(book.active.values))
         book.close()
         screen.run()
         inspect()
-        assert seen == [3, 3, 5]
+        assert seen == [4, 4, 6]
         screen.export_excel()
         book = load_workbook(path)
         assert book["سطور الأستاذ"].max_row >= 6

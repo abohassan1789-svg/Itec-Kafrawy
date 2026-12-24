@@ -29,7 +29,7 @@ def test_full_and_filtered(screen, env):
     screen.next_button.click()
     text = preview_pages(screen._make_preview())[0]
     for label in ("تقييم المخزون", "عدد الأصناف", "785.00", "200.00", "985.00", "متطابق",
-                  "مطابقة دفتر الأستاذ", "متوسط التكلفة", "21.25", "إجمالي التقييم"):
+                  "مطابقة دفتر الأستاذ", "سعر التكلفة", "21.25", "إجمالي التقييم"):
         assert label in text, text
     screen.warehouse_combo.setCurrentIndex(screen.warehouse_combo.findData(env["branch"]))
     screen.set_column_visible("cost", False)
@@ -37,7 +37,7 @@ def test_full_and_filtered(screen, env):
     screen.set_column_visible("cost", True)
     screen._all()
     text = preview_pages(dlg)[0]
-    assert "400.00" in text and "متوسط التكلفة" not in text and "مطابقة دفتر الأستاذ" not in text
+    assert "400.00" in text and "100.00" not in text and "مطابقة دفتر الأستاذ" not in text
 
 
 def test_pages_gap_empty(screen, env, tmp_path):

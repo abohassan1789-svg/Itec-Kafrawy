@@ -2,9 +2,9 @@
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
-    QDialog, QFileDialog, QLabel, QPushButton, QVBoxLayout,
+    QCheckBox, QDialog, QFileDialog, QLabel, QPushButton, QVBoxLayout,
 )
 
 from app.printing.stock_valuation import stock_valuation_pdf
@@ -34,9 +34,10 @@ def write_excel(path, result, columns):
     from openpyxl import Workbook
 
     book = Workbook()
-    date = result["scope"]["date_to"].strftime("%d-%m-%Y")
+    scope = result["scope"]
+    date = scope["date_to"].strftime("%d-%m-%Y")
 
-    book.active.title = "تقييم المخزون " + date
+    book.active.title = ("السالب فقط " if scope["negative_only"] else "تقييم المخزون ") + date
     fill_sheet(book.active, columns, [*result["rows"], total_row(result)])
     if result["accounts"] is not None:
         sheet = book.create_sheet("المطابقة " + date)
@@ -61,13 +62,13 @@ class StockValuationScreen(StockPrintMixin, ValuationReportBase):
     STOCK_PERMISSIONS = (StockValuationService.SHOW_COST,)
     TITLE = "تقييم المخزون"
     ICON = "📦"
-    LIST_TITLE = "تفاصيل التقييم بالجنيه · المخازن الحقيقية فقط · الكمية × متوسط تكلفة النوع"
+    LIST_TITLE = "تفاصيل التقييم بالجنيه · المخازن الحقيقية فقط · الكمية × سعر التكلفة"
     SINGLE_WAREHOUSE = True
     default_warehouse_index = 0
     CARDS = (("count", "عدد الأصناف", NAVY), ("invoice", "قيمة فاتورة", NAVY),
              ("statement", "قيمة بيان", NAVY), ("value", "إجمالي التقييم بالجنيه", GREEN))
     COLUMNS = [("item", "كود الصنف / الاسم"), ("warehouse", "المخزن"), ("kind", "النوع"), ("unit", "الوحدة"),
-               ("qty", "الكمية"), ("cost", "متوسط التكلفة"), ("value", "القيمة بالجنيه")]
+               ("qty", "الكمية"), ("cost", "سعر التكلفة"), ("value", "القيمة بالجنيه")]
     MONEY_START = 4
     LOCKED_COLUMNS = ("item", "value")
 
@@ -85,8 +86,28 @@ class StockValuationScreen(StockPrintMixin, ValuationReportBase):
             combo.addItem(w["name"], w["id"])
         combo.setCurrentIndex(max(0, combo.findData(current)))
 
+    def add_toolbar_buttons(self, layout):
+        super().add_toolbar_buttons(layout)
+        self.negative_check = QCheckBox("السالب فقط")        # سطر الفلاتر مليان على 1366
+        self.negative_check.setToolTip("أسعار التكلفة التي رصيدها بالسالب في المخزن · تُقفل من شاشة الجرد")
+        self.negative_check.toggled.connect(self.run)
+        layout.addWidget(self.negative_check)
+
+    def _show_all_costs(self):
+        with QSignalBlocker(self.negative_check):
+            self.negative_check.setChecked(False)
+
     def filters(self):
-        return dict(super().filters(), warehouse_id=self.warehouse_combo.currentData())
+        return dict(super().filters(), warehouse_id=self.warehouse_combo.currentData(),
+                    negative_only=self.negative_check.isChecked())
+
+    def print_scope(self):
+        extra = (self.negative_check.text(),) if self.negative_check.isChecked() else ()
+        return *super().print_scope(), *extra
+
+    def reset(self):
+        self._show_all_costs()
+        super().reset()
 
     def _all(self):
         self._ready = False
@@ -95,6 +116,7 @@ class StockValuationScreen(StockPrintMixin, ValuationReportBase):
             self.item_edit.set_value(0)
             self.stock_combo.setCurrentIndex(0)
             self.unit_combo.setCurrentIndex(0)
+            self._show_all_costs()
         finally:
             self._ready = True
         self.run()

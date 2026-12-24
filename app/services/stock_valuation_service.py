@@ -1,8 +1,8 @@
-"""تقييم المخازن الحقيقية حسب متوسط الصنف والنوع حتى نهاية اليوم."""
+"""تقييم المخازن الحقيقية حتى نهاية اليوم = مجموع (كمية كل سعر تكلفة × السعر)."""
 from decimal import ROUND_HALF_UP
 
 from app.database.db import get_db
-from app.repositories.stock_valuation_repository import StockValuationRepository
+from app.repositories.stock_valuation_repository import StockValuationRepository, company_scope
 from app.security.session import SESSION
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.permission_service import PermissionService
@@ -30,13 +30,14 @@ class StockValuationService:
         self.require_access()
         return self.repository.items(), [w for w in self.repository.warehouses() if not w["is_virtual"]]
 
-    def report(self, date_to, *, warehouse_id=None, item_id=None, stock_kind=None, unit_id=None):
+    def report(self, date_to, *, warehouse_id=None, item_id=None, stock_kind=None, unit_id=None,
+               negative_only=False):
         self.require_access()
         if stock_kind is not None and stock_kind not in KINDS:
             raise BusinessError("نوع المخزون غير معروف.")
         scope = dict(date_to=date_to, warehouse_id=warehouse_id, item_id=item_id, stock_kind=stock_kind,
-                     unit_id=unit_id)
-        full = all(v is None for v in (warehouse_id, item_id, stock_kind, unit_id))
+                     unit_id=unit_id, negative_only=negative_only)
+        full = scope == company_scope(date_to)
         data = self.repository.valuation(scope, full)
         if data is None:
             raise BusinessError("اختار مخزن حقيقي للتقييم.")
@@ -44,14 +45,15 @@ class StockValuationService:
 
     @staticmethod
     def calculate(scope, data):
-        rows, costs, accounts = data
+        rows, accounts = data
         groups = {}
         totals = dict.fromkeys(KINDS, ZERO)
         for r in rows:
             kind = r["stock_kind"]
-            cost = costs[r["item_id"], kind]
-            value = (r["qty"] * cost).quantize(CENT, rounding=ROUND_HALF_UP)
-            r.update(item=f"{r['code']} — {r['name']}", kind=KINDS[kind], cost=cost, value=value)
+            if r["cost"] is None:                  # حركات المتوسط القديمة قبل إعادة النقل
+                raise BusinessError("توجد حركات مخزون قديمة بلا سعر تكلفة، ويلزم إعادة نقل البيانات قبل عرض التقييم.")
+            value = (r["qty"] * r["cost"]).quantize(CENT, rounding=ROUND_HALF_UP)
+            r.update(item=f"{r['code']} — {r['name']}", kind=KINDS[kind], value=value)
             wh = r["warehouse_id"]
             if wh not in groups:
                 groups[wh] = dict(warehouse_id=wh, warehouse=r["warehouse"], invoice=ZERO, statement=ZERO, value=ZERO)

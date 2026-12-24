@@ -81,7 +81,7 @@ def detail(card: dict, filters: KpiFilters) -> tuple[str, str]:
         parts = ["قبل الضريبة", f"الهامش {margin}", f"عدد الأوامر {card['count']:,}"]
     elif key == "stock":
         units = [f"{quantity(u['qty'])} {u['unit']}" for u in card["units"]]
-        parts = [until, "بمتوسط التكلفة", *units[:UNITS_SHOWN]]
+        parts = [until, "بأسعار التكلفة", *units[:UNITS_SHOWN]]
         if len(units) > UNITS_SHOWN:
             parts.append(f"وحدات أخرى: {len(units) - UNITS_SHOWN}")
             tip = "\n".join(units)
