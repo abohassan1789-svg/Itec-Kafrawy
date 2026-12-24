@@ -204,5 +204,6 @@ class LoginWindow(QDialog):
             self.password.clear()
             (self.username if "المستخدم" in result.message else self.password).setFocus()
             return
+        self.default_admin_password = result.default_admin_password
         self.user = result.user
         self.accept()

@@ -13,6 +13,11 @@ from threading import RLock
 from typing import Any, Protocol
 
 
+def is_effective_admin(user: dict[str, Any] | None) -> bool:
+    """Administrator flags on a user record. Authentication is checked separately."""
+    return bool(user and (user.get("is_admin") or user.get("full_access")))
+
+
 class AuthorizationLoader(Protocol):
     settings: Any
 
@@ -34,7 +39,7 @@ class SessionContext:
             self._reader = load_authorization
             self._verified = True
             self._login_role = user.get("role_id")
-            self._protected = frozenset() if user.get("is_admin") or user.get("full_access") else frozenset(protected)
+            self._protected = frozenset() if is_effective_admin(user) else frozenset(protected)
             self.user = self._public(user)
             self._allowed = frozenset(allowed_codes)
             self.login_log_id = login_log_id
@@ -135,7 +140,7 @@ class SessionContext:
     @property
     def is_admin(self) -> bool:
         with self._lock:
-            return bool(self.is_authenticated and (self.user.get("is_admin") or self.user.get("full_access")))
+            return self.is_authenticated and is_effective_admin(self.user)
 
     def can(self, permission_code: str) -> bool:
         with self._lock:

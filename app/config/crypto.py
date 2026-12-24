@@ -1,9 +1,9 @@
 """تشفير كلمة سر قاعدة البيانات (نفس فكرة Hr GAD).
 
-كلمة السر عمرها ما بتتكتب على الديسك نص صريح. الناتج نص بيوصف نفسه:
+على ويندوز الحفظ الجديد لازم ينجح بـ DPAPI. خارج ويندوز Base64 مش تشفير.
 
 * ``dpapi:<base64>`` — Windows DPAPI على مستوى الجهاز (أي مستخدم على نفس الجهاز يقدر يفكّه).
-* ``plain:<base64>`` — احتياطي أخير لو DPAPI مش متاح (مش تشفير، تمويه بس، وبيتسجل تحذير).
+* ``plain:<base64>`` — صيغة قديمة على ويندوز، وللتطوير خارج ويندوز فقط.
 
 :func:`decrypt` بيفرّق بالبادئة، ولو النص من غير بادئة بيعتبره نص قديم صريح.
 """
@@ -38,7 +38,7 @@ def _dpapi_crypt(data: bytes, encrypt: bool) -> bytes:
     func = ctypes.windll.crypt32.CryptProtectData if encrypt else ctypes.windll.crypt32.CryptUnprotectData
     ok = func(
         ctypes.byref(blob_in), None, None, None, None,
-        _CRYPTPROTECT_LOCAL_MACHINE, ctypes.byref(blob_out),
+        (_CRYPTPROTECT_LOCAL_MACHINE if encrypt else 0) | 1, ctypes.byref(blob_out),
     )
     if not ok:
         raise OSError("فشل تشفير/فك تشفير DPAPI")
@@ -50,11 +50,17 @@ def _dpapi_crypt(data: bytes, encrypt: bool) -> bytes:
 
 def encrypt(secret: str | None) -> str:
     raw = (secret or "").encode("utf-8")
-    if dpapi_available():
+    if not raw:
+        return ""
+    if os.name == "nt" or dpapi_available():
         try:
-            return DPAPI_PREFIX + base64.b64encode(_dpapi_crypt(raw, encrypt=True)).decode("ascii")
-        except OSError as exc:
-            logger.warning("DPAPI غير متاح (%s) — كلمة السر هتتخزن مموّهة بس.", exc)
+            protected = _dpapi_crypt(raw, encrypt=True)
+            if not protected:
+                raise OSError
+            return DPAPI_PREFIX + base64.b64encode(protected).decode("ascii")
+        except Exception:
+            raise OSError("تعذّر تأمين كلمة المرور باستخدام Windows DPAPI. لم يتم الحفظ. "
+                          "راجع إعدادات ويندوز وأعد المحاولة على نفس الجهاز.") from None
     logger.warning("كلمة السر متخزنة base64 بس (مفيش DPAPI على الجهاز ده).")
     return PLAIN_PREFIX + base64.b64encode(raw).decode("ascii")
 
@@ -63,11 +69,11 @@ def decrypt(token: str | None) -> str:
     if not token:
         return ""
     if token.startswith(DPAPI_PREFIX):
-        return _dpapi_crypt(base64.b64decode(token[len(DPAPI_PREFIX):]), encrypt=False).decode("utf-8")
+        return _dpapi_crypt(base64.b64decode(token[len(DPAPI_PREFIX):], validate=True), encrypt=False).decode("utf-8")
     if token.startswith(PLAIN_PREFIX):
-        return base64.b64decode(token[len(PLAIN_PREFIX):]).decode("utf-8")
+        return base64.b64decode(token[len(PLAIN_PREFIX):], validate=True).decode("utf-8")
     return token
 
 
 def is_encrypted(token: str | None) -> bool:
-    return bool(token) and token.startswith((DPAPI_PREFIX, PLAIN_PREFIX))
+    return bool(token) and token.startswith(DPAPI_PREFIX)

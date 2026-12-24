@@ -24,7 +24,8 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+import tempfile
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -82,13 +83,17 @@ class ConnectionProfile:
     server_port: int = DEFAULT_PORT
     db_name: str = DEFAULT_DB_NAME
     db_user: str = "postgres"
-    db_password: str = ""  # في الذاكرة بس نص صريح، وبيتشفّر وقت الحفظ
+    db_password: str = field(default="", repr=False)  # في الذاكرة بس نص صريح، وبيتشفّر وقت الحفظ
     sslmode: str = "prefer"
     updated_at: str = ""
+    runtime_only: bool = False
+    password_issue: str = field(default="", compare=False)
 
     def validate(self) -> list[str]:
         """قائمة بالأخطاء بالعربي (فاضية = سليم)."""
         errors: list[str] = []
+        if self.password_issue == "unreadable" and not self.db_password:
+            errors.append("تعذّر فتح كلمة المرور المحفوظة. أعد إدخالها على الجهاز الحالي.")
         if not str(self.server_address).strip():
             errors.append("عنوان الخادم مطلوب.")
         try:
@@ -106,6 +111,8 @@ class ConnectionProfile:
         return errors
 
     def to_dict(self) -> dict[str, Any]:
+        if self.password_issue == "unreadable" and not self.db_password:
+            raise OSError("أعد إدخال كلمة المرور قبل الحفظ. الملف القديم لم يتغير.")
         return {
             "schema_version": SCHEMA_VERSION,
             "server": {"address": self.server_address, "port": int(self.server_port)},
@@ -114,6 +121,7 @@ class ConnectionProfile:
                 "user": self.db_user,
                 "password": crypto.encrypt(self.db_password),
                 "sslmode": self.sslmode,
+                "runtime_only": self.runtime_only,
             },
             "updated_at": self.updated_at or _now_iso(),
         }
@@ -122,17 +130,25 @@ class ConnectionProfile:
     def from_dict(cls, data: dict[str, Any]) -> "ConnectionProfile":
         server = data.get("server") or {}
         database = data.get("database") or {}
+        runtime = database.get("runtime_only", False) is not False
+        token = database.get("password") or ""
+        issue = ""
         try:
-            password = crypto.decrypt(database.get("password") or "")
+            password = crypto.decrypt(token)
+            if token and not token.startswith(crypto.DPAPI_PREFIX):
+                issue = "legacy"
         except Exception:
             # ملف من جهاز تاني (DPAPI مربوط بالجهاز) ← نسيبها فاضية والشاشة تطلبها.
             password = ""
+            issue = "unreadable"
         return cls(
             server_address=server.get("address") or "localhost",
             server_port=int(server.get("port") or DEFAULT_PORT),
             db_name=database.get("name") or DEFAULT_DB_NAME,
-            db_user=database.get("user") or "postgres",
+            db_user=database.get("user") or ("" if runtime else "postgres"),
             db_password=password,
+            password_issue=issue,
+            runtime_only=runtime,
             sslmode=database.get("sslmode") or "prefer",
             updated_at=data.get("updated_at") or "",
         )
@@ -169,14 +185,24 @@ def save(profile: ConnectionProfile, path: Path | None = None) -> Path:
     """يحفظ الملف (كتابة ذرّية). لو %ProgramData% مقفول يكتب جنب البرنامج."""
     profile.updated_at = _now_iso()
     payload = json.dumps(profile.to_dict(), indent=2, ensure_ascii=False)
-    targets = [path] if path is not None else [config_path(), _local_config_path()]
+    target_path = path if path is not None else config_path()
+    targets = [target_path]
+    # Never report success for a shadow copy that the next launch would ignore.
+    if path is None and not os.getenv("ITEC_CONFIG_PATH") and not target_path.exists():
+        targets.append(_local_config_path())
     last_error: Exception | None = None
     for target in dict.fromkeys(targets):  # من غير تكرار وبنفس الترتيب
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
-            tmp = target.with_suffix(target.suffix + ".tmp")
-            tmp.write_text(payload, encoding="utf-8")
-            os.replace(tmp, target)
+            stream = tempfile.NamedTemporaryFile(dir=target.parent, delete=False)
+            try:
+                with stream:
+                    stream.write(payload.encode("utf-8"))
+                os.replace(stream.name, target)
+            except OSError:
+                Path(stream.name).unlink(missing_ok=True)
+                raise
+            profile.password_issue = ""
             return target
         except OSError as exc:
             last_error = exc

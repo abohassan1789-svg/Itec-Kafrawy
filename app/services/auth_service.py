@@ -12,7 +12,7 @@ from typing import Any
 from app.database.db import Database, get_db
 from app.repositories.security_repository import AuthorizationReader, SecurityRepository
 from app.security.password_hasher import PasswordHasher
-from app.security.session import SESSION
+from app.security.session import SESSION, is_effective_admin
 from app.services.audit_service import device_name
 from app.services.permission_service import PermissionService
 
@@ -28,6 +28,7 @@ class LoginResult:
     ok: bool
     message: str = ""
     user: dict[str, Any] | None = None
+    default_admin_password: bool = False
 
 
 class AuthService:
@@ -98,7 +99,7 @@ class AuthService:
         SESSION.start(user, set(snapshot["codes"] or ()), log_id, protected=snapshot["protected"] or (),
                       load_authorization=AuthorizationReader(self.db, log_id))
         logger.info("دخول المستخدم %s", user["username"])
-        return LoginResult(True, "", user)
+        return LoginResult(True, "", user, is_effective_admin(user) and password == DEFAULT_ADMIN_PASSWORD)
 
     def logout(self) -> None:
         log_id, name = SESSION.end()

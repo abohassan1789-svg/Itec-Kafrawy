@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Callable
 
 from app.config.paths import resource_root
-from app.database.db import Database
+from app.database.db import Database, Tx
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ def discover(folder: Path | None = None) -> list[Migration]:
     return [found[v] for v in sorted(found)]
 
 
-def applied(db: Database) -> dict[int, str]:
+def applied(db: Database | Tx) -> dict[int, str]:
     rows = db.fetch_all("SELECT version, checksum FROM core.schema_migrations ORDER BY version")
     return {int(r["version"]): str(r["checksum"]).strip() for r in rows}
 
@@ -157,3 +157,12 @@ def migrate(db: Database, folder: Path | None = None, progress: ProgressFn | Non
 def current_version(db: Database) -> int:
     db.execute_script(_BOOTSTRAP_SQL)
     return int(db.fetch_value("SELECT COALESCE(MAX(version), 0) FROM core.schema_migrations") or 0)
+
+
+def verify_runtime(tx: Tx) -> int:
+    """Check the entire installed catalog without bootstrap, DDL or backups."""
+    tx.fetch_one("SELECT pg_advisory_xact_lock_shared(%s)", (_LOCK_KEY,))
+    expected = {m.version: m.checksum for m in discover()}
+    if not expected or applied(tx) != expected:
+        raise MigrationError("إصدار القاعدة غير مطابق. راجع مسؤول التحديث قبل التشغيل.")
+    return max(expected)

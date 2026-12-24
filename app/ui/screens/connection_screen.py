@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QFormLayout,
@@ -32,7 +33,7 @@ class ConnectionSettingsWidget(QWidget):
     def __init__(self, profile: cc.ConnectionProfile | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setLayoutDirection(Qt.RightToLeft)
-        self._profile = profile or cc.load() or cc.ConnectionProfile()
+        self._profile = profile or cc.load() or cc.ConnectionProfile(db_user="")
         self._build_ui()
         self._load_into_fields()
 
@@ -72,6 +73,8 @@ class ConnectionSettingsWidget(QWidget):
         form.addRow("المستخدم:", self.txt_user)
         form.addRow("كلمة المرور:", self.txt_password)
         form.addRow("وضع SSL:", self.cmb_ssl)
+        self.runtime = QCheckBox("تشغيل فقط على قاعدة مجهزة (بدون تهيئة أو تحديث)")
+        form.addRow(self.runtime)
         root.addWidget(frame)
 
         actions = QHBoxLayout()
@@ -99,6 +102,11 @@ class ConnectionSettingsWidget(QWidget):
         self.txt_user.setText(p.db_user)
         self.txt_password.setText(p.db_password)
         self.cmb_ssl.setCurrentText(p.sslmode)
+        self.runtime.setChecked(p.runtime_only)
+        if p.password_issue == "unreadable":
+            self._set_status(False, "تعذّر فتح كلمة المرور. أعد إدخالها قبل الحفظ.")
+        elif p.password_issue == "legacy":
+            self._set_status(False, "كلمة المرور محفوظة بصيغة قديمة غير مشفّرة. أعد الحفظ على ويندوز.")
 
     def collect(self) -> cc.ConnectionProfile:
         return cc.ConnectionProfile(
@@ -108,6 +116,8 @@ class ConnectionSettingsWidget(QWidget):
             db_user=self.txt_user.text().strip(),
             db_password=self.txt_password.text(),
             sslmode=self.cmb_ssl.currentText(),
+            runtime_only=self.runtime.isChecked(),
+            password_issue=self._profile.password_issue,
         )
 
     def _set_status(self, ok: bool, message: str) -> None:
@@ -125,7 +135,7 @@ class ConnectionSettingsWidget(QWidget):
         if errors:
             self._set_status(False, " | ".join(errors))
             return False
-        if require_reachable and not self.run_test():
+        if (require_reachable or profile.runtime_only) and not self.run_test():
             return False
         try:
             path = cc.save(profile)

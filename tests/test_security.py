@@ -554,3 +554,55 @@ def test_sec01_read_permissions_by_screen(sec_db):
         assert SESSION.is_authenticated
     finally:
         other.close()
+
+
+def test_stage2_optional_warning_and_rotation(sec_db):
+    from types import SimpleNamespace
+    from app.main import _admin_notices
+    from app.services.user_service import UserService
+
+    auth = AuthService(sec_db)
+    initial = auth.login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
+    startup = SimpleNamespace(superuser=True)
+    assert initial.ok and initial.default_admin_password
+    assert len(_admin_notices(initial, startup, sec_db.settings)) == 2
+    users = UserService(sec_db)
+    uid = initial.user["id"]
+    users.update_user(uid, users.get_user(uid), "test-only-rotation")
+    users.create_user({"username": "normal-stage2"}, DEFAULT_ADMIN_PASSWORD)
+    auth.logout()
+    assert not auth.login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+    changed = auth.login(DEFAULT_ADMIN_USERNAME, "test-only-rotation")
+    assert changed.ok and not changed.default_admin_password
+    assert not _admin_notices(changed, SimpleNamespace(superuser=False), sec_db.settings)
+    auth.logout()
+    normal = auth.login("normal-stage2", DEFAULT_ADMIN_PASSWORD)
+    assert normal.ok and not normal.default_admin_password
+    assert not _admin_notices(normal, startup, sec_db.settings)
+    auth.logout()
+
+
+def test_stage2_full_access_admin_notices(sec_db):
+    from types import SimpleNamespace
+    from app.main import _admin_notices
+    from app.services.user_service import UserService
+
+    auth = AuthService(sec_db)
+    login = auth.login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
+    assert login.ok
+    users = UserService(sec_db)
+    uid = login.user["id"]
+    users.update_user(uid, {**users.get_user(uid), "is_admin": False, "full_access": True})
+    users.create_user({"username": "ordinary-stage2"}, DEFAULT_ADMIN_PASSWORD)
+    auth.logout()
+    admin = auth.login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
+    assert admin.ok and SESSION.is_admin and not admin.user["is_admin"] and admin.user["full_access"]
+    startup = SimpleNamespace(superuser=True)
+    settings = SimpleNamespace(password_issue="legacy")
+    notices = _admin_notices(admin, startup, settings)
+    assert len(notices) == 3 and admin.default_admin_password
+    auth.logout()
+    ordinary = auth.login("ordinary-stage2", DEFAULT_ADMIN_PASSWORD)
+    assert ordinary.ok and not SESSION.is_admin and not ordinary.default_admin_password
+    assert not _admin_notices(ordinary, startup, settings)
+    auth.logout()
