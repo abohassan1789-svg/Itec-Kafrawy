@@ -19,7 +19,7 @@ from typing import Any
 
 from PySide6.QtCore import QItemSelectionModel, Qt, Signal
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QHeaderView, QLineEdit, QWidget
+from PySide6.QtWidgets import QComboBox, QHeaderView, QWidget
 
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
@@ -27,6 +27,7 @@ from app.services.stock_ledger_service import KINDS, NO_COST, fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING
 from app.ui.common.cost_panel import CostPanel, cost_text
+from app.ui.common.line_entry import LineEntryMixin
 from app.ui.screens.purchase_invoices_screen import MARK_COLORS, _cell, _dec, num
 
 ZERO = Decimal("0")
@@ -60,13 +61,14 @@ class KindCombo(QComboBox):
         super().keyPressEvent(event)
 
 
-class CostEntryMixin:
+class CostEntryMixin(LineEntryMixin):
     SHOW_COSTS = True                          # نوع البضاعة وسعر التكلفة واللوحة
     COST_KEY = "layer_cost"
     GOODS_IN = False
     NAME_COLUMN = 1
     COST_COLUMN = 4
     PICK_ITEM_TEXT = "اختر الصنف"
+    PICK_COST_TEXT = "اختر سعر التكلفة"
     PICK_ITEM_NOTE = "اختر الصنف لتظهر أسعاره التي عليها رصيد."
     NO_COSTS_NOTE = "لا يوجد رصيد لهذا الصنف في المخزن ونوع البضاعة المختارين."
     NO_COSTS_HINT = "\nالبيع بدون رصيد يحتاج إلى صلاحية «من غير رصيد»."
@@ -100,9 +102,6 @@ class CostEntryMixin:
         """«إضافة صنف» لسه زي السطر المفتوح (ما عدا سعر التكلفة)."""
         raise NotImplementedError
 
-    def _select_row(self, row: int) -> None:
-        raise NotImplementedError
-
     def _info_text(self, item: dict[str, Any]) -> tuple[str, str]:
         """سطر المعلومات تحت الخانات ← (النص، درجته في ``INFO_COLORS``)."""
         raise NotImplementedError
@@ -116,22 +115,17 @@ class CostEntryMixin:
 
     def _make_cost_fields(self) -> None:
         """خانات «نوع البضاعة» و«سعر التكلفة» و«الرصيد» (بعد ``_make_cost_panel``)."""
+        self._make_kind_field()
+        self._cost_boxes = [self._key_field("سعر التكلفة", self.cost_panel.cost_edit, 108),
+                            self._key_field("الرصيد", self.cost_panel.balance_edit, 96)]
+
+    def _make_kind_field(self) -> None:
         self.add_kind = KindCombo()
         for kind, name in KINDS.items():
             self.add_kind.addItem(name, kind)
         self.add_kind.currentIndexChanged.connect(self._load_costs)
         self.add_kind.entered.connect(self._after_kind)
         self.add_kind_box = self._key_field("نوع البضاعة", self.add_kind, 92)
-        self._cost_boxes = [self._key_field("سعر التكلفة", self.cost_panel.cost_edit, 108),
-                            self._key_field("الرصيد", self.cost_panel.balance_edit, 96)]
-
-    @staticmethod
-    def _entry_row(widgets: list[tuple[QWidget, int]], spacing: int = 8) -> QHBoxLayout:
-        row = QHBoxLayout()
-        row.setSpacing(spacing)
-        for widget, stretch in widgets:
-            row.addWidget(widget, stretch)
-        return row
 
     def _key_field(self, label: str, widget: QWidget, width: int) -> QWidget:
         """خانات اختيار التكلفة بخلفية خضرا فاتحة زي النموذج."""
@@ -183,11 +177,6 @@ class CostEntryMixin:
         return [{str(c): text(r, c) for c in visible} for r in range(self.lines_table.rowCount())]
 
     # ---- السطر --------------------------------------------------------------------------
-    def _units(self, item_id: Any) -> list[tuple[int, str, Decimal]]:
-        return self._choices["units"].get(int(item_id), []) if item_id else []
-
-    def _unit_factor(self, item_id: Any, unit_id: Any) -> Decimal:
-        return next((f for u, _n, f in self._units(item_id) if u == unit_id), Decimal("1"))
 
     def _factor(self) -> Decimal:
         return self._unit_factor(self._entry_item_id(), self.add_unit.currentData())
@@ -238,7 +227,7 @@ class CostEntryMixin:
             linked, fixed = self._linked_cost()
             if item is not None and item["is_service"]:
                 note = "صنف خدمي — لا مخزون له ولا تكلفة."
-            elif item is not None and self.add_wh.currentData():
+            elif item is not None and self._entry_place():
                 unit = item["unit_name"]
                 caption = self._panel_caption(item)
                 note = self.NO_COSTS_NOTE
@@ -318,6 +307,19 @@ class CostEntryMixin:
                 if len(left) == 1:
                     ln[self.COST_KEY] = left[0]["cost"]
         return True
+
+    def _recheck_costs(self, numbers: Any) -> list[int]:
+        """مكان رصيد السطور دي اتغيّر (النوع أو المخزن): السعر اللي مالوش رصيد في المكان الجديد بيتفضّى، والوحيد بيتحط، ولو
+        الأسعار مااتحملتش بيتفضّوا كلهم. بيرجّع أرقام السطور اللي سعرها اتغيّر."""
+        was = {n: self._lines[n].get(self.COST_KEY) for n in numbers}
+        if not self._fill_costs(was, drop_finished=True):
+            for n in was:
+                self._lines[n][self.COST_KEY] = None
+        return [n + 1 for n, cost in was.items() if cost is not None and self._lines[n][self.COST_KEY] != cost]
+
+    def _tell_changed_costs(self, title: str, changed: list[int]) -> None:
+        if changed:
+            messages.info(self, title, f"تغيّر سعر التكلفة في السطور: {'، '.join(map(str, changed))} — راجعها قبل الترحيل.")
 
     def _fill_missing_costs(self) -> None:
         """بداية تعديل مسودة فيها سطور من غير سعر تكلفة: الوحيد بيتحط، واللوحة على أول ناقص."""
@@ -401,7 +403,15 @@ class CostEntryMixin:
         elif self.cost_panel.needs_choice():
             self.cost_panel.cost_edit.setFocus()
         else:
-            self._focus(self.add_price)
+            self._after_cost()
+
+    def _after_cost(self) -> None:
+        """الخانة اللي بعد سعر التكلفة."""
+        self._focus(self.add_price)
+
+    def _entry_refused(self) -> None:
+        if self.cost_panel.needs_choice() and self._can_pick:
+            self.cost_panel.cost_edit.setFocus()
 
     def _entry_cost(self, line: dict[str, Any]) -> Decimal | None:
         """سعر التكلفة للسطر اللي في «إضافة صنف» بعد التأكد من رصيده. ``None`` = السطر كان ناقصه أصلًا ويفضل متعلّم."""
@@ -434,10 +444,6 @@ class CostEntryMixin:
         return True
 
     # ---- التنقّل والمعلومات --------------------------------------------------------------------
-    @staticmethod
-    def _focus(edit: QLineEdit) -> None:
-        edit.setFocus()
-        edit.selectAll()
 
     def _after_item(self) -> None:
         """الصنف ← نوع البضاعة (ولو مقفول ← سعر التكلفة، والخدمي ← السعر على طول)."""
@@ -448,7 +454,10 @@ class CostEntryMixin:
                 self._after_kind()
 
     def _after_kind(self) -> None:
-        self._focus(self.cost_panel.cost_edit if self.cost_panel.needs_choice() else self.add_price)
+        if self.cost_panel.needs_choice():
+            self._focus(self.cost_panel.cost_edit)
+        else:
+            self._after_cost()
 
     def _after_price(self) -> None:
         self._focus(self.add_qty)
@@ -469,6 +478,17 @@ class CostEntryMixin:
             return f"يبقى من هذا السعر: {fmt_qty(have - need)} {unit}", ""
         short = f"رصيد سعر التكلفة {cost} هو {fmt_qty(max(have, ZERO))} {unit}، والمطلوب {fmt_qty(need)}"
         return (f"⚠ {short} — مسموح بصلاحيتك", "warn") if self._may_exceed() else (f"✖ {short}", "no")
+
+    def _cost_info(self, item: dict[str, Any], parts: list[str]) -> tuple[str, str]:
+        """سطر المعلومات: السعر المختار ورصيده بعد الكمية، وبعدهم ``parts``."""
+        if not self._can_pick:
+            return " · ".join(parts), ""
+        if not self.cost_panel.rows():
+            return "✖ " + self.cost_panel.note_label.text(), "no"
+        text, level = "", ""
+        if self.mode in EDITING:
+            text, level = (self.PICK_COST_TEXT, "") if self.cost_panel.cost() is None else self._after_text(item["unit_name"])
+        return " · ".join([text, *parts] if text else parts), level
 
     def _factor_text(self, item: dict[str, Any]) -> list[str]:
         factor = self._factor()

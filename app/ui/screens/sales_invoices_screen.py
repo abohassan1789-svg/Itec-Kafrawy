@@ -54,7 +54,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QStackedWidget,
-    QTableWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -115,6 +114,9 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                ("customer_ref", "رقم أمر العميل"), ("total", "الإجمالي"), ("status", "الحالة")]
     # النصوص اللي بتتغيّر في «الصرف الوهمي» (fake_dispatches_screen بيورث الشاشة دي):
     NAME_COLUMN, COST_COLUMN = C_NAME, C_COST
+    ADD_TEXT = "＋ إضافة إلى الفاتورة"
+    MERGE_KEYS = ("item_id", "warehouse_id", "unit_id", "unit_price", "discount_pct", "tax_code_id", "currency_code",
+                  "fx_rate", "stock_kind", "layer_cost")
     PICK_ITEM_TEXT = "اختر الصنف — أو اضغط 🔍 لاختيار أكثر من صنف"
     SUBTITLE = "إذن الصرف — تخرج البضاعة من المخزن بسعر التكلفة المختار، ويُنشأ القيد تلقائيًا"
     NUMBER_LABEL = "رقم الفاتورة"
@@ -190,20 +192,6 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         hidden = self._build_list_box()          # الـ Base محتاجها (البحث F1 بنافذة لوحدها) — مابتبانش
         hidden.setParent(self)
         hidden.hide()
-
-    def _card(self, title: str) -> tuple[QFrame, QVBoxLayout, QHBoxLayout]:
-        card = QFrame()
-        card.setObjectName("card")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(12, 8, 12, 10)
-        layout.setSpacing(6)
-        head = QHBoxLayout()
-        label = QLabel(title)
-        label.setObjectName("sectionTitle")
-        head.addWidget(label)
-        head.addStretch(1)
-        layout.addLayout(head)
-        return card, layout, head
 
     def _build_title(self) -> QWidget:
         box = QWidget()
@@ -303,24 +291,6 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                                       "border-radius:8px; padding:5px 8px; font-weight:900; font-size:12px;")
         layout.addWidget(self.mode_badge)
         return bar
-
-    def _field(self, label: str, widget: QWidget, button=None) -> QWidget:
-        box = QWidget()
-        lay = QVBoxLayout(box)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(2)
-        caption = QLabel(label)
-        caption.setObjectName("fieldLabel")
-        lay.addWidget(caption)
-        if button is None:
-            lay.addWidget(widget)
-        else:
-            row = QHBoxLayout()
-            row.setSpacing(4)
-            row.addWidget(widget, 1)
-            row.addWidget(button)
-            lay.addLayout(row)
-        return box
 
     def _lookup_button(self, slot, tip: str = "") -> QPushButton:
         button = QPushButton("🔍")
@@ -519,19 +489,7 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.lines_hint = QLabel("")
         self.lines_hint.setObjectName("infoLabel")
         dh.addWidget(self.lines_hint)
-        self.lines_table = QTableWidget(0, len(HEADERS))
-        self.lines_table.setHorizontalHeaderLabels(HEADERS)
-        self.lines_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.lines_table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.lines_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.lines_table.setAlternatingRowColors(True)
-        self.lines_table.verticalHeader().setVisible(False)
-        self.lines_table.verticalHeader().setDefaultSectionSize(30)
-        header = self.lines_table.horizontalHeader()
-        self._fit_columns(True)
-        header.setMinimumSectionSize(48)
-        self.lines_table.setMinimumHeight(140)
-        self.lines_table.cellClicked.connect(self._on_row)
+        self._make_lines_table(HEADERS)
         self.lines_table.itemChanged.connect(self._on_cell_edited)
         self.lines_table.setColumnHidden(C_CUR, True)
         dl.addWidget(self.lines_table, 1)
@@ -615,18 +573,6 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.add_rate = QLineEdit()
         self.add_rate.setMaximumWidth(80)
         self.add_rate.setPlaceholderText("السعر")
-        self.add_button = QPushButton("＋ إضافة إلى الفاتورة")
-        self.add_button.setStyleSheet(button_qss("green"))
-        self.add_button.setFixedHeight(34)
-        self.add_button.clicked.connect(self.add_line)
-        self.clear_button = QPushButton("✎ تفريغ")
-        self.clear_button.setStyleSheet(button_qss("white"))
-        self.clear_button.setFixedHeight(34)
-        self.clear_button.clicked.connect(self.clear_entry)
-        self.remove_button = QPushButton("🗑 حذف الصنف")
-        self.remove_button.setStyleSheet(button_qss("white") + "QPushButton { color:#DC2626; }")
-        self.remove_button.setFixedHeight(34)
-        self.remove_button.clicked.connect(self.remove_line)
         item_box = self._field("الصنف", self.item_edit, self.item_button)
         item_box.setMinimumWidth(240)
         self.add_wh_box = self._field("المخزن", self.add_wh)
@@ -646,7 +592,7 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.info_label = QLabel("")
         self.info_label.setObjectName("infoLabel")
         self.info_label.setWordWrap(self.SHOW_COSTS)
-        buttons = [self.add_button, self.clear_button, self.remove_button]
+        buttons = self._make_entry_buttons()
         if self.SHOW_COSTS:                          # الصنف ← النوع ← التكلفة ← سعر البيع ← الكمية، وجنبهم لوحة الأسعار
             layout.addLayout(self._entry_row(what))
             layout.addLayout(self._entry_row([(self.add_kind_box, 0), *((box, 0) for box in self._cost_boxes),
@@ -728,18 +674,7 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
     def _item_allowed(i: dict[str, Any]) -> bool:
         return True
 
-    @staticmethod
-    def _set_combo(combo: QComboBox, value: Any, text: str | None = None) -> None:
-        index = combo.findData(value)
-        if index < 0 and value is not None and text:
-            combo.addItem(f"{text} (موقوف)", value)
-            index = combo.count() - 1
-        combo.setCurrentIndex(max(index, 0) if combo.count() else -1)
-
     # ---- الأحداث (الرأس) -----------------------------------------------------
-    def _editing(self) -> bool:
-        return self.mode in EDITING and not self._filling
-
     def _changed(self, *_args: Any) -> None:
         if not self._filling:
             self._timer.start()
@@ -1042,31 +977,6 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             line["layer_cost"] = self._entry_cost(line)
         return line
 
-    def add_line(self) -> None:
-        if self.mode not in EDITING:
-            return
-        try:
-            line = self._entry()
-        except BusinessError as exc:
-            messages.warn(self, "إضافة صنف", str(exc))
-            if self.cost_panel.needs_choice() and self._can_pick:
-                self.cost_panel.cost_edit.setFocus()
-            return
-        if 0 <= self._sel < len(self._lines):
-            self._lines[self._sel] = line
-        else:
-            same = next((ln for ln in self._lines if all(ln.get(k) == line.get(k) for k in (
-                "item_id", "warehouse_id", "unit_id", "unit_price", "discount_pct", "tax_code_id", "currency_code",
-                "fx_rate", "stock_kind", "layer_cost"))), None)
-            if same is not None:
-                same["qty"] = _dec(same["qty"]) + line["qty"]
-            else:
-                self._lines.append(line)
-        self.clear_entry()
-        self._show_lines()
-        self._refresh_review()
-        self.item_edit.setFocus()
-
     def add_items(self, item_ids: list[int]) -> int:
         """الاختيار المتعدد: كل صنف سطر جديد بالقيم الافتراضية في الجدول (ويتعدّل هناك) ← عدد اللي اتضاف."""
         if self.mode not in EDITING:
@@ -1113,14 +1023,6 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self._entry_buttons()
         self._load_costs()
 
-    def remove_line(self) -> None:
-        if self.mode not in EDITING or not 0 <= self._sel < len(self._lines):
-            return
-        del self._lines[self._sel]
-        self.clear_entry()
-        self._show_lines()
-        self._refresh_review()
-
     def _on_row(self, row: int, col: int = 0) -> None:
         if not 0 <= row < len(self._lines):
             return
@@ -1156,18 +1058,6 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self._entry_buttons()
         cost = ln.get("layer_cost")
         self._load_costs(cost=None if cost is None else _dec(cost))
-
-    def _entry_buttons(self) -> None:
-        editing = self.mode in EDITING
-        updating = 0 <= self._sel < len(self._lines)
-        self.add_button.setText("✎ تحديث السطر" if updating else "＋ إضافة إلى الفاتورة")
-        self.add_button.setStyleSheet(button_qss("blue" if updating else "green"))
-        self.clear_button.setText("＋ سطر جديد" if updating else "✎ تفريغ")
-        self.add_button.setEnabled(editing)
-        self.clear_button.setEnabled(editing)
-        self.remove_button.setEnabled(editing and updating)
-        if self.add_title is not None:
-            self.add_title.setText(f"🏷 تعديل السطر {self._sel + 1}" if updating else "🏷 إضافة صنف")
 
     # ---- التعديل في الجدول --------------------------------------------------------
     def _on_cell_edited(self, cell) -> None:  # noqa: ANN001 - QTableWidgetItem
@@ -1435,9 +1325,6 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                 self.item_edit, self.item_button, self.code_edit, self.add_wh, self.add_unit, self.add_kind, self.add_qty,
                 self.add_price, self.add_disc, self.add_tax, self.add_cur, self.add_rate]
 
-    def _record_status(self) -> str | None:
-        return (self.current_record or {}).get("status") if self.current_id is not None else None
-
     def set_mode(self, mode: str) -> None:
         super().set_mode(mode)
         self.cost_panel.set_editable(mode in EDITING)
@@ -1580,18 +1467,6 @@ class SalesInvoicesScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             self.report_error("تعذّر حفظ الرقم الإلكتروني", exc)
             return
         self.load(self.current_id)
-
-    def refresh_screen(self) -> None:
-        if self._load_choices():
-            self._filling = True
-            try:
-                self._fill_header_choices()
-                self._fill_add_choices()
-            finally:
-                self._filling = False
-        super().refresh_screen()
-        if self.current_id is None:
-            self._refresh_review()
 
     def open_lookup(self) -> None:
         if self.mode in EDITING:
