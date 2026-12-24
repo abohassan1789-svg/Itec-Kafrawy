@@ -1,6 +1,6 @@
 # خريطة الشاشة الجاية: الجرد (آخر شاشات المرحلة 8)
 
-> **اقرا الملف ده و[PROJECT_STATUS.md](../../PROJECT_STATUS.md) بس، وابدأ.** أي دالة تحتاجها: `sed -n` على سطورها لوحدها. ماتقراش `return_screen.py` ولا `sales_invoices_screen.py` ولا `cost_entry.py` كاملين.
+> **اقرا الملف ده بس، وابدأ** (آخر حالة في أول [CLAUDE.md](../../CLAUDE.md)، وبيتحمّل لوحده). أي دالة تحتاجها: `sed -n` على سطورها لوحدها. ماتقراش `return_screen.py` ولا `sales_invoices_screen.py` ولا `cost_entry.py` كاملين.
 > كل شاشة تخلص: الملف ده يتحدّث للي بعدها ويفضل أقل من 6 كيلوبايت.
 
 ## المشترك الجاهز: `app/ui/common/cost_entry.py` (`CostEntryMixin`) فوق `line_entry.py` (`LineEntryMixin`)
