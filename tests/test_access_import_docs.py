@@ -68,7 +68,7 @@ def fake() -> dict:
         ],
         "sales_return": [{"id": 3, "inv_date": D(2025, 1, 5), "party_id": 2, "op_type1": "أجل", "kind": None,
                           "project": None, "lines": [{"id": 1, "item_id": 10, "qty": 1.0, "unit_price": 150.0,
-                                                      "kind": "بيان"}]}],
+                                                      "kind": "بيان", "cost": 100.0}]}],
         "purchase_return": [{"id": 4, "inv_date": D(2025, 2, 1), "party_id": 5, "op_type1": "نقدى", "kind": "بيان",
                              "project": None, "lines": [{"id": 1, "item_id": 11, "qty": 1.0, "unit_price": 50.0,
                                                          "kind": "بيان"}]}],
@@ -105,6 +105,8 @@ def test_import_documents(db):
     # تكلفة كل سطر بيع من الأكسس (price5) · الصنف الموقوف رجع موقوف
     assert [r["layer_cost"] for r in db.fetch_all("SELECT l.layer_cost FROM sales.sales_invoice_lines l JOIN "
             "sales.sales_invoices s ON s.id = l.invoice_id ORDER BY s.access_id")] == [Decimal("100.023"), Decimal(50)]
+    back = db.fetch_one("SELECT l.unit_cost, l.stock_kind FROM sales.sales_return_lines l")          # والمرتجع كمان
+    assert (back["unit_cost"], back["stock_kind"]) == (Decimal(100), "statement")
     assert db.fetch_value("SELECT is_active FROM inv.items WHERE access_id = 11") is False
     unbalanced = db.fetch_value("SELECT count(*) FROM acc.journal_entries e WHERE status = 'posted' AND "
                                 "(SELECT sum(debit) - sum(credit) FROM acc.journal_lines WHERE entry_id = e.id) <> 0")

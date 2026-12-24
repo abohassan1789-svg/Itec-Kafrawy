@@ -54,7 +54,7 @@ from app.services.purchase_invoice_service import (
     fmt_rate,
     parse_number,
 )
-from app.services.stock_ledger_service import KINDS, MAX_COST, StockLedgerService, StockLine, fmt_qty
+from app.services.stock_ledger_service import KINDS, MAX_COST, NO_COST, StockLedgerService, StockLine, fmt_qty
 
 PAGE_SIZE = 50
 ZERO = Decimal("0")
@@ -65,7 +65,6 @@ DOC_TYPE = "sales_invoice"               # القيد (acc.posting_doc_types) + 
 RECEIPT_DOC = "sales_receipt"            # قيد القبض النقدي
 ENTITY, ENTITY_LABEL = "sales.sales_invoices", "فاتورة بيع"
 PERM = "sales.sales_invoices"
-NO_COST = "اختر سعر التكلفة"
 
 
 def invoice_label(row: dict[str, Any]) -> str:

@@ -676,6 +676,10 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
     def _on_kind(self, *_args: Any) -> None:
         statement = self.kind_combo.currentData() == "statement"
         self.add_tax.setEnabled(self.mode in EDITING and not statement and self._free())
+        if self._editing():
+            for ln in self._lines:                   # لحد خانة «نوع البضاعة» (المرحلة 8): السطر الحر بنوع المرتجع
+                if not ln.get("source_line_id") and ln.get("stock_kind") not in (None, self.kind_combo.currentData()):
+                    ln["stock_kind"], ln["unit_cost"] = None, None
         self._fill_invoices()
         self._changed()
 
@@ -901,7 +905,8 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
             self._lines[self._sel] = line
         else:
             same = next((ln for ln in self._lines if all(ln.get(k) == line.get(k) for k in (
-                "source_line_id", "item_id", "warehouse_id", "unit_id", "unit_price", "tax_code_id"))), None)
+                "source_line_id", "item_id", "warehouse_id", "unit_id", "unit_price", "tax_code_id", "stock_kind",
+                "unit_cost"))), None)
             if same is not None:
                 same["qty"] = _dec(same["qty"]) + line["qty"]
             else:
@@ -1317,7 +1322,8 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
             self._lines = [{"source_line_id": ln["source_line_id"], "item_id": int(ln["item_id"]),
                             "warehouse_id": ln["warehouse_id"], "unit_id": int(ln["unit_id"]),
                             "qty": Decimal(ln["qty"]), "unit_price": Decimal(ln["unit_price"]),
-                            "tax_code_id": ln["tax_code_id"], "invoice_no": ln.get("source_invoice_no"),
+                            "tax_code_id": ln["tax_code_id"], "stock_kind": ln.get("stock_kind"),
+                            "unit_cost": ln.get("unit_cost"), "invoice_no": ln.get("source_invoice_no"),
                             "customer_id": record["customer_id"] if ln["source_line_id"] else None}
                            for ln in record.get("lines") or []]
             self._sel = -1
@@ -1372,7 +1378,8 @@ class SalesReturnsScreen(InvoicePrintMixin, BaseScreen):
                 "currency_code": self._currency(), "fx_rate": self.rate_edit.text(),
                 "description": self.note_edit.text(),
                 "lines": [{k: ln.get(k) for k in ("source_line_id", "item_id", "warehouse_id", "unit_id", "qty",
-                                                  "unit_price", "tax_code_id")} for ln in self._lines]}
+                                                  "unit_price", "tax_code_id", "stock_kind", "unit_cost")}
+                          for ln in self._lines]}
 
     def save_record(self, payload: dict, record_id: Any) -> Any:
         return self.service.save_draft(record_id, payload,

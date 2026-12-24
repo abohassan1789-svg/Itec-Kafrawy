@@ -43,7 +43,8 @@ def sample(env):
     invoice(env, "purchase", [line(env, 100, 20), line(env, 70, code="EXEMPT")])
     invoice(env, "sales", [line(env, 200, 8), line(env, 150, code="VAT0"), line(env, 100, code="EXEMPT")], D1)
     common = dict(return_date=D2, warehouse_id=env["main"], currency_code="EGP")
-    SalesReturnService(db).save_draft(None, dict(common, customer_id=env["cust"], lines=[line(env, 200)]), post=True)
+    SalesReturnService(db).save_draft(None, dict(common, customer_id=env["cust"],
+                                                 lines=[line(env, 200) | {"unit_cost": 100}]), post=True)
     PurchaseReturnService(db).save_draft(None, dict(common, supplier_id=env["sup"], lines=[line(env, 100)]), post=True)
     fund(db)
     ExpenseService(db).save_draft(None, expense_data(db, "50", d=D3, has_vat=True), post=True)
@@ -227,7 +228,8 @@ def test_return_in_later_month_does_not_change_original(env):
     april = date(2026, 4, 1)
     SalesReturnService(db).save_draft(None, dict(
         return_date=april, warehouse_id=env["main"], currency_code="EGP",
-        customer_id=env["cust"], lines=[line(env, 200)]), post=True)
+        customer_id=env["cust"],
+                                                 lines=[line(env, 200) | {"unit_cost": 100}]), post=True)
     march = svc.report(D3)
     assert (march["output"], march["input"], march["net"]) == (56, 56, 0)
     result = svc.report(april)

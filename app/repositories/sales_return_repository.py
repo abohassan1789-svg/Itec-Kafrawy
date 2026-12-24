@@ -1,11 +1,11 @@
 """SQL «مرتجع المبيعات» (``sales.sales_returns`` + ``sales.sales_return_lines`` + ``sales.return_reasons`` —
-سكريبت 0053) — نفس شكل مرتجع المشتريات (``purchase_return_repository``) بس للعميل وفواتير البيع.
+سكريبت 0053 + 0081) — نفس شكل مرتجع المشتريات (``purchase_return_repository``) بس للعميل وفواتير البيع.
 
 * القائمة **بفلتر فترة وصفحات** (index على ``return_date``) · الرقم الكامل من الـ unique index.
 * الترحيل وإلغاؤه = تغيير ``status`` بس، والقاعدة بتصرف رقم SRT جوه قفل العدّاد وبتتأكد من حركات المخزون والقيد
   ومن إن الكمية المرتجعة لكل سطر فاتورة ≤ اللي اتباع (آخر الـ transaction).
-* ``invoice_lines_for`` = سطور فواتير البيع المرحّلة ومعاها **اللي رجع قبل كده** (من المرتجعات المرحّلة) و**تكلفة
-  الوحدة الأساسية اللي طلعت بيها** (``booked_value`` بتاع حركة السطر في دفتر المخزون ÷ كميتها).
+* ``invoice_lines_for`` = سطور فواتير البيع المرحّلة ومعاها **اللي رجع قبل كده** (من المرتجعات المرحّلة) و**نوع
+  البضاعة وسعر التكلفة** اللي على سطر البيع نفسه (البضاعة بترجعلهم).
 كل دالة بتاخد ``ex`` اختياري (``Tx`` من ``db.atomic()``).
 """
 
@@ -27,7 +27,7 @@ STATUSES = ("all", "draft", "posted")
 FIELDS = ("return_date", "customer_id", "customer_ref", "reason_id", "stock_kind", "pay_kind", "source_kind",
           "treasury_id", "bank_account_id", "warehouse_id", "project_id", "currency_code", "fx_rate", "net_amount",
           "vat_amount", "total_amount", "net_base", "vat_base", "total_base", "description")
-LINE_FIELDS = ("source_line_id", "item_id", "warehouse_id", "unit_id", "factor", "qty", "unit_price", "tax_code_id",
+LINE_FIELDS = ("source_line_id", "item_id", "warehouse_id", "stock_kind", "unit_id", "factor", "qty", "unit_price", "tax_code_id",
                "tax_rate", "currency_code", "fx_rate", "net_amount", "vat_amount", "total_amount", "net_base",
                "vat_base", "total_base", "unit_cost")
 
@@ -65,18 +65,6 @@ _LIST = f"""
 _RETURNED = f"""(SELECT coalesce(sum(x.base_qty), 0) FROM {LINES} x
                   JOIN {TABLE} r ON r.id = x.return_id AND r.status = 'posted'
                  WHERE x.source_line_id = sl.id AND r.id IS DISTINCT FROM %s)"""
-
-# تكلفة الوحدة الأساسية اللي السطر طلع بيها: حركة الفاتورة رقمها = ترتيب السطر بين السطور المخزنية (زي الترحيل)
-# — اللي اتقيّد في قيد الفاتورة + قيود «فروق التكلفة» المرحّلة عليها (0056: بعد قيد الفرق المرتجع بياخد التكلفة الصح).
-_SOURCE_COST = """(SELECT (m.booked_value + coalesce((SELECT sum(cl.diff) FROM inv.cost_adjustment_lines cl
-                                          JOIN inv.cost_adjustments ca ON ca.id = cl.adjustment_id
-                                         WHERE cl.movement_id = m.id AND ca.status = 'posted'), 0)) / m.qty
-                     FROM inv.stock_movements m
-                    WHERE m.source_type = 'sales_invoice' AND m.source_id = sl.invoice_id AND m.qty <> 0
-                      AND m.line_no = (SELECT count(*) FROM sales.sales_invoice_lines x
-                                         JOIN inv.items xi ON xi.id = x.item_id
-                                        WHERE x.invoice_id = sl.invoice_id AND NOT xi.is_service
-                                          AND x.line_no <= sl.line_no))"""
 
 
 class SalesReturnRepository:
@@ -185,7 +173,7 @@ class SalesReturnRepository:
     def invoice_lines_for(self, *, invoice_id: int | None = None, line_ids: list[int] | None = None,
                           exclude_return_id: int | None = None, ex: Executor | None = None) -> list[dict]:
         """سطور فواتير البيع (فاتورة معيّنة أو سطور معيّنة) + الصنف والوحدة + اللي رجع قبل كده بالوحدة الأساسية +
-        تكلفة الوحدة الأساسية اللي طلعت بيها (``source_cost`` — الخدمي / المسودة = NULL)."""
+        نوع البضاعة (``stock_kind`` السطر · ``invoice_kind`` الفاتورة) وسعر تكلفتها (``source_cost`` — الخدمي = NULL)."""
         if invoice_id is None and not line_ids:
             return []
         where, params = (("sl.invoice_id = %s", [invoice_id]) if invoice_id is not None
@@ -194,9 +182,9 @@ class SalesReturnRepository:
             "SELECT sl.id, sl.invoice_id, sl.line_no, sl.item_id, sl.warehouse_id, sl.unit_id, sl.factor, sl.qty, "
             "sl.base_qty, sl.unit_price, sl.discount_pct, sl.tax_code_id, sl.tax_rate, sl.currency_code, sl.fx_rate, "
             "sl.net_amount, sl.net_base, v.invoice_no, v.invoice_date, v.status AS invoice_status, "
-            "v.customer_id, v.stock_kind, v.project_id, i.code AS item_code, i.name AS item_name, i.is_service, "
+            "v.customer_id, v.stock_kind AS invoice_kind, sl.stock_kind, sl.layer_cost AS source_cost, v.project_id, i.code AS item_code, i.name AS item_name, i.is_service, "
             "i.category_id, i.unit_id AS base_unit_id, bu.name_ar AS base_unit_name, u.name_ar AS unit_name, "
-            f"w.name_ar AS warehouse_name, {_RETURNED} AS returned_qty, {_SOURCE_COST} AS source_cost "
+            f"w.name_ar AS warehouse_name, {_RETURNED} AS returned_qty "
             "FROM sales.sales_invoice_lines sl JOIN sales.sales_invoices v ON v.id = sl.invoice_id "
             "JOIN inv.items i ON i.id = sl.item_id JOIN inv.units u ON u.id = sl.unit_id "
             "JOIN inv.units bu ON bu.id = i.unit_id LEFT JOIN inv.warehouses w ON w.id = sl.warehouse_id "
@@ -320,11 +308,6 @@ class SalesReturnRepository:
         for n, line in enumerate(lines, start=1):
             ex.execute(f"INSERT INTO {LINES} ({cols}) VALUES ({marks})",
                        [return_id, n, *[line[k] for k in LINE_FIELDS]])
-
-    def set_line_costs(self, costs: dict[int, Decimal], ex: Executor) -> None:
-        """تكلفة رجوع الوحدة الأساسية لكل سطر (وقت الترحيل — والمرتجع لسه مسودة)."""
-        for line_id, cost in costs.items():
-            ex.execute(f"UPDATE {LINES} SET unit_cost = %s WHERE id = %s", [cost, line_id])
 
     def set_status(self, return_id: int, status: str, user_id: int | None, ex: Executor,
                    expected_version: int | None = None) -> int:

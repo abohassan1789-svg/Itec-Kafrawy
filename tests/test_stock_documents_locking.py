@@ -99,7 +99,7 @@ def test_sales_return_draft_and_new_sale_same_customer(env, other, how):  # noqa
             return returns.post(draft, expected_version=version)
         return returns.save_draft(draft, doc, expected_version=version, post=True)
 
-    assert run_two_devices((saved, returns.repository, "set_line_costs"), (lambda: sales.save_draft(None, data(env, [line(env)]), post=True), sales.repository,
+    assert run_two_devices((saved, returns.ledger.repository, "lock_items"), (lambda: sales.save_draft(None, data(env, [line(env)]), post=True), sales.repository,
                                                           "insert_invoice")) == ["ok", "ok"]
     assert stock(env) == before
 

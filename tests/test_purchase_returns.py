@@ -153,7 +153,7 @@ def test_calculate():
                     "fx_rate": D_("1"), "factor": D_("10")}])
     ln = c["lines"][0]
     assert (ln["net_amount"], ln["vat_amount"], ln["total_amount"]) == (D_("180.00"), D_("25.20"), D_("205.20"))
-    assert ln["base_qty"] == 20 and ln["unit_cost"] == D_("9")
+    assert ln["base_qty"] == 20 and "unit_cost" not in ln
     st = calculate([{"qty": D_("1"), "unit_price": D_("5"), "tax_rate": D_("14"), "currency_code": "USD",
                      "fx_rate": D_("48.5"), "factor": D_("1")}], statement=True)
     assert st["vat_amount"] == 0 and st["total_base"] == D_("242.50")

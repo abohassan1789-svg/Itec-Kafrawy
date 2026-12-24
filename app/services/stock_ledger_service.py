@@ -52,6 +52,7 @@ MAX_QTY = Decimal("999999999999")
 MAX_COST = Decimal("999999999999")
 MAX_LINES = 30000
 ZERO = Decimal("0")
+NO_COST = "اختر سعر التكلفة"
 _SAVED = ("unit_cost", "value", "kind_qty_after", "kind_value_after", "avg_cost_after", "wh_qty_after", "day_seq")
 
 
@@ -191,7 +192,7 @@ class StockLedgerService:
     @staticmethod
     def _cost(line: StockLine, label: str) -> Decimal:
         if line.unit_cost in (None, ""):
-            raise BusinessError(f"{label}: اختر سعر التكلفة.")
+            raise BusinessError(f"{label}: {NO_COST}.")
         cost = _decimal(line.unit_cost, "سعر التكلفة")
         if cost < 0:
             raise BusinessError(f"{label}: سعر التكلفة مينفعش يبقى بالسالب.")
@@ -508,6 +509,13 @@ class StockLedgerService:
         if stock_kind not in KINDS:
             raise BusinessError("نوع المخزون لازم «فاتورة» أو «بيان».")
         return self.layer_repository.layers(int(item_id), int(warehouse_id), stock_kind, on_date, ex=ex)
+
+    def all_costs(self, item_id: int, warehouse_id: int, stock_kind: str,
+                  ex: Executor | None = None) -> list[dict[str, Any]]:
+        """كل أسعار تكلفة الصنف في الشركة ورصيد كل سعر في المخزن والنوع دول (ومنها الصفر) — لاختيار سعر بضاعة داخلة."""
+        if stock_kind not in KINDS:
+            raise BusinessError("نوع المخزون لازم «فاتورة» أو «بيان».")
+        return self.layer_repository.all_costs(int(item_id), int(warehouse_id), stock_kind, ex=ex)
 
     def last_purchase_cost(self, item_id: int, ex: Executor | None = None) -> Decimal | None:
         return self.layer_repository.last_purchase_cost(int(item_id), ex=ex)

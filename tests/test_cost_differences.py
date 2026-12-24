@@ -188,14 +188,14 @@ def test_backdated_purchase_book_and_reconcile(env):
     assert env["service"].pending() == []
 
 
-def test_sales_return_takes_corrected_cost_after_booking(env):
-    from app.repositories.sales_return_repository import _SOURCE_COST
+def test_sales_return_cost_is_the_chosen_one_before_and_after_booking(env):
+    """المرتجع بياخد سعر التكلفة اللي على سطر البيع، وقيد الفروق مابيغيّرهوش."""
+    from app.services.sales_return_service import SalesReturnService
 
-    inv = average_gap(env)
-    cost_sql = f"SELECT {_SOURCE_COST} FROM sales.sales_invoice_lines sl WHERE sl.invoice_id = %s"
-    assert env["db"].fetch_value(cost_sql, [inv]) == D_("100")          # قبل القيد: تكلفة قيد الفاتورة
+    inv, returns = average_gap(env), SalesReturnService(env["db"])
+    assert [r["source_cost"] for r in returns.invoice_lines(inv)] == [D_("100")]
     book_all(env, D3)
-    assert env["db"].fetch_value(cost_sql, [inv]) == D_("130")          # بعد القيد: التكلفة الصح
+    assert [r["source_cost"] for r in returns.invoice_lines(inv)] == [D_("100")]
 
 
 def test_rounding_cent_moved_by_backdated_purchase(env):

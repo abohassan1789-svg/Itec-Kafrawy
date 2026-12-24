@@ -65,8 +65,8 @@ def _db_message(exc: psycopg.Error) -> BusinessError:
 
 
 def calculate(lines: list[dict[str, Any]], *, statement: bool = False, base_currency: str = "EGP") -> dict[str, Any]:
-    """الحسبة (من غير قاعدة): لكل سطر الصافي = الكمية × السعر ← الضريبة (البيان صفر) ← بالجنيه × سعر الصرف ←
-    تكلفة الخروج للوحدة الأساسية = الصافي بالجنيه ÷ الكمية الأساسية. مفيش خصم على المرتجع."""
+    """الحسبة (من غير قاعدة): لكل سطر الصافي = الكمية × السعر ← الضريبة (البيان صفر) ← بالجنيه × سعر الصرف.
+    مفيش خصم على المرتجع."""
     rows: list[dict[str, Any]] = []
     for line in lines:
         qty, price = Decimal(line["qty"]), Decimal(line["unit_price"])
@@ -78,7 +78,6 @@ def calculate(lines: list[dict[str, Any]], *, statement: bool = False, base_curr
         row = {**line, "net_amount": net, "vat_amount": vat, "total_amount": net + vat, "fx_rate": fx,
                "net_base": _r2(net * fx), "vat_base": _r2(vat * fx), "base_qty": base_qty}
         row["total_base"] = row["net_base"] + row["vat_base"]
-        row["unit_cost"] = (row["net_base"] / base_qty).quantize(STEP6, rounding=ROUND_HALF_UP) if base_qty else ZERO
         rows.append(row)
 
     def s(key: str) -> Decimal:
@@ -428,6 +427,8 @@ class PurchaseReturnService:
                          base_currency=self.invoices.base_currency())
         for key in ("net_amount", "vat_amount", "total_amount", "net_base", "vat_base", "total_base"):
             header[key] = calc[key]
+        for ln in calc["lines"]:                    # تكلفة الخروج للوحدة الأساسية = الصافي بالجنيه ÷ الكمية الأساسية
+            ln["unit_cost"] = (ln["net_base"] / ln["base_qty"]).quantize(STEP6, rounding=ROUND_HALF_UP)
         return calc
 
     def _clean(self, data: dict[str, Any], return_id: int | None) -> tuple[dict[str, Any], dict[str, Any]]:

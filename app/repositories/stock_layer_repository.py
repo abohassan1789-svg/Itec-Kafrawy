@@ -41,6 +41,16 @@ class StockLayerRepository:
             "SELECT cost, qty FROM free WHERE qty > 0 ORDER BY cost",
             [item_id, warehouse_id, stock_kind, on_date, on_date])
 
+    def all_costs(self, item_id: int, warehouse_id: int, stock_kind: str,
+                  ex: Executor | None = None) -> list[dict[str, Any]]:
+        """كل أسعار التكلفة اللي الصنف اتحرّك بيها في الشركة ``[{"cost", "qty"}]`` من الأرخص للأغلى، و``qty`` = رصيد السعر
+        دلوقتي في المخزن والنوع دول (ممكن صفر أو بالسالب) — للبضاعة اللي راجعة."""
+        return (ex if ex is not None else self.db).fetch_all(
+            "SELECT c.cost, coalesce(l.qty, 0) AS qty FROM (SELECT DISTINCT layer_cost AS cost FROM inv.stock_movements "
+            "  WHERE item_id = %s AND layer_cost IS NOT NULL) c "
+            "LEFT JOIN inv.stock_layers l ON l.item_id = %s AND l.warehouse_id = %s AND l.stock_kind = %s "
+            "  AND l.cost = c.cost ORDER BY c.cost", [item_id, item_id, warehouse_id, stock_kind])
+
     def last_purchase_cost(self, item_id: int, ex: Executor | None = None) -> Decimal | None:
         """تكلفة آخر شراء للصنف في الشركة كلها (بعد الخصم) — ولو مااتشراش: بضاعة أول المدة."""
         return (ex if ex is not None else self.db).fetch_value(
