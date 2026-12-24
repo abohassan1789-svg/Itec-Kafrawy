@@ -8,7 +8,7 @@
 - **أرصدة المخازن ✅ 2026-12-24** (نموذج 1 من `mockups/phase12/32_warehouse_balances_layers.html`): السطر زي ما هو، وخانة السعر فيها السعر أو «3 أسعار»، ونافذة الصنف والورقة المطبوعة بسطر لكل سعر (`price_lines` في `app/printing/warehouse_balances.py`)، والقيمة = تقييم المخزون لنفس المخزن واليوم.
 
 ## الباقي بالترتيب
-1. **الأصناف الراكدة** (`stagnant_items_repository.py`، 97 سطر، و`stagnant_items_service.py`) — مفيهاش خانة متوسط، فالمقترح من غير نماذج: القيمة بس تتحسب من الأسعار بـ `layer_value`. وهي آخر مستعمل لـ `average_costs` (`stock_count_repository.py` 126)، فالدالة واختبارها في `test_control_reconciliation.py` 363 يتشالوا، و`perf_tests/check_stock_reports.py` و`check_reconciliation.py` بيستعملوها كمان.
+1. **الأصناف الراكدة** (`stagnant_items_repository.py`، 97 سطر، و`stagnant_items_service.py`) — **3 نماذج الأول وقريبين جدًا من الشاشة الحالية** (طلب المستخدم 2026-12-24)، في جلسة جديدة. مفيهاش خانة متوسط، والقيمة تتحسب من الأسعار بـ `layer_value`. وهي آخر مستعمل لـ `average_costs` (`stock_count_repository.py` 126)، فالدالة واختبارها في `test_control_reconciliation.py` 363 يتشالوا، و`perf_tests/check_stock_reports.py` و`check_reconciliation.py` بيستعملوها كمان.
 2. **كشف التكاليف السالبة:** «السالب فقط» في تقييم المخزون بيطلّعه (407 سعر على البيانات المنقولة). يتسأل المستخدم: كفاية ولا عايز كشف لوحده؟
 3. إقفال السنة (`year_closing_service.py`) · نص «المتوسط»: `items_screen.py` 247 · `purchase_invoices_screen.py` 737 · `item_service.py` 126.
 4. أسئلة للمستخدم: «فروق التكلفة» تفضل ولا لأ · عمود «نوع البضاعة» في تقرير المبيعات · قروش التقريب في مطابقة التقييم (تحت).
