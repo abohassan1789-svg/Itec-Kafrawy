@@ -219,13 +219,6 @@ class StockCountRepository:
         rows = self._x(ex).fetch_all(_LINE + " WHERE l.count_id = %s ORDER BY i.seq, l.stock_kind", [count_id])
         return self._with_costs(rows, "SELECT id FROM inv.stock_count_lines WHERE count_id = %s", count_id, ex)
 
-    def find_line(self, count_id: int, item_id: int, stock_kind: str, ex: Executor,
-                  for_update: bool = False) -> dict | None:
-        rows = ex.fetch_all(
-            _LINE + " WHERE l.count_id = %s AND l.item_id = %s AND l.stock_kind = %s"
-            + (" FOR UPDATE OF l" if for_update else ""), [count_id, item_id, stock_kind])
-        return self._with_costs(rows, "SELECT %s::int", rows[0]["id"], ex)[0] if rows else None
-
     def _with_costs(self, rows: list[dict], ids_sql: str, param: int, ex: Executor | None) -> list[dict]:
         costs: dict[int, list[dict]] = {}
         for r in self._x(ex).fetch_all("SELECT line_id, cost, qty, is_auto FROM inv.stock_count_line_costs "

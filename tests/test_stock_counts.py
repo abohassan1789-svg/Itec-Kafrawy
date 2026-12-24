@@ -756,7 +756,7 @@ def test_blind_user_gets_no_book(env, monkeypatch):
 
 
 def test_blind_user_posts_a_saved_split_without_seeing_it(env, monkeypatch):
-    """اللي معاه «إظهار الدفتري» وزّع الفرق، والمستخدم الأعمى بيرحّل: المراجعة = الترحيل، ومن غير أي كمية أو سعر."""
+    """اللي معاه «إظهار الدفتري» وزّع الفرق، والمستخدم الأعمى بيرحّل: الرفض وقت الترحيل بس، ومن غير أي كمية أو سعر."""
     s = env["service"]
     buy(env, 1, 6, "100")
     buy(env, 2, 4, "115")
@@ -765,12 +765,10 @@ def test_blind_user_posts_a_saved_split_without_seeing_it(env, monkeypatch):
     deny(monkeypatch, "show_book")
     seen = data(env, [line(env["item"], "7", costs=[])])             # الشاشة بتاعته مافيهاش التوزيع
     assert s.review(seen, cid)["ready"]
-    review = s.review(seen, bare)
-    problem = next(c[1] for c in review["checks"] if c[0] == "no")
-    assert "إظهار الدفتري" in problem and "سعر تكلفة" not in problem
+    assert s.review(seen, bare)["ready"]                             # رسالة هنا بتقول له إن عدّه غير الدفتري
+    with pytest.raises(BusinessError, match="إظهار الدفتري"):
+        s.post(bare)
     sell(env, 9, 1, d=D2, cost="100")                                # الفرق اتغيّر بعد التوزيع
-    review = s.review(seen, cid)
-    assert not review["ready"] and "3" not in next(c[1] for c in review["checks"] if c[0] == "no")
     with pytest.raises(BusinessError, match="إظهار الدفتري") as refused:
         s.post(cid)
     assert "-3" not in str(refused.value) and "-2" not in str(refused.value)

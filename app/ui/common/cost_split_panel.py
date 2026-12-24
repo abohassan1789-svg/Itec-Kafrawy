@@ -85,10 +85,10 @@ class _Tile(QFrame):
             grid.addWidget(widget, row, 1, Qt.AlignLeft | Qt.AlignAbsolute)
         self.book_label.setObjectName("tileText")
 
-    def show_values(self, book: Decimal | None, share: Decimal, editable: bool) -> None:
+    def show_values(self, book: Decimal | None, share: Decimal, editable: bool, *, typing: bool = False) -> None:
         self.book = book
         self.share = share
-        if not self.edit.hasFocus() or self.panel.parse_qty_or_none(self.edit.text()) != (share or None):
+        if not (typing and self.edit.hasFocus()):
             self.edit.setText(fmt_qty(share) if share else "")
         self.edit.setEnabled(editable)
         self.price.setEnabled(editable)
@@ -112,9 +112,11 @@ class _Tile(QFrame):
         self.panel.read()
 
     def take(self) -> None:
-        """المتبقي كله على السعر ده."""
+        """المتبقي كله على السعر ده — والفرق اللي راح للسعر الوحيد لوحده بينتقل كله."""
         if not self.edit.isEnabled() or self.panel.error:
             return
+        if self.panel.auto:
+            self.panel.empty()
         share = self.share + self.panel.left
         self.edit.setText(fmt_qty(share) if share else "")
         self.panel.read()
@@ -132,18 +134,16 @@ class CostSplitPanel(QFrame):
         self._parse_qty, self._parse_cost = parse_qty, parse_cost
         self.tiles: list[_Tile] = []
         self.diff, self.left, self.error = ZERO, ZERO, ""
-        self.editable = False
+        self.editable = self.auto = False
+        self._key: Any = None
         self._columns = 0
         outer = QVBoxLayout(self)
         outer.setContentsMargins(12, 8, 12, 8)
         outer.setSpacing(5)
         title = QLabel("💰 توزيع الفرق على أسعار التكلفة")
         title.setObjectName("sectionTitle")
-        self.caption_label = QLabel("")
-        self.caption_label.setObjectName("infoLabel")
         head = QHBoxLayout()
         head.addWidget(title)
-        head.addWidget(self.caption_label)
         head.addStretch(1)
         outer.addLayout(head)
         row = QHBoxLayout()
@@ -212,18 +212,25 @@ class CostSplitPanel(QFrame):
 
     # ---- التحميل ---------------------------------------------------------------------------
     def load(self, rows: list[dict[str, Any]], shares: dict[Decimal, Decimal], diff: Decimal | None, *,
-             editable: bool = False, caption: str = "", note: str = "") -> None:
-        """``diff`` = ``None`` ← الصنف لسه مااتعدّش (الأسعار للعرض بس)."""
+             editable: bool = False, auto: bool = False, key: Any = None, texts: dict[Decimal, str] | None = None,
+             note: str = "") -> None:
+        """``diff`` = ``None`` ← الصنف لسه مااتعدّش (الأسعار للعرض بس) · ``auto`` = التوزيع اتعمل لوحده · ``key`` = الصنف
+        (نفسه ← الخانة اللي بتتكتب ماتتلمسش) · ``texts`` = المكتوب في الخانات لو فيه رقم غلط لسه مااتصلّحش."""
         known = {row["cost"] for row in rows}
         rows = [*rows, *({"cost": cost, "qty": ZERO} for cost in shares if cost not in known)]
         self.editable, self.diff = editable, diff if diff is not None else ZERO
-        self.error, self._note = "", note
-        self.caption_label.setText(caption)
+        self.error, self._note, self.auto = "", note, auto
+        typing, self._key = key is not None and key == self._key, key
         costs = [row["cost"] for row in rows]
         if costs != [tile.cost for tile in self.tiles]:
             self._build(costs)
         for tile, row in zip(self.tiles, rows):
-            tile.show_values(row["qty"], shares.get(row["cost"], ZERO), editable)
+            tile.show_values(row["qty"], shares.get(row["cost"], ZERO), editable, typing=typing)
+        if texts:
+            for tile in self.tiles:
+                if tile.edit.text() != texts.get(tile.cost, ""):
+                    tile.edit.setText(texts.get(tile.cost, ""))
+            self._parse()
         self.new_cost.setEnabled(editable)
         self.add_button.setEnabled(editable)
         for box, _caption, _value in self.sum_labels:
@@ -258,16 +265,24 @@ class CostSplitPanel(QFrame):
         return next(tile for tile in self.tiles if tile.cost == cost)
 
     def shares(self) -> list[dict[str, Decimal]]:
-        return [{"cost": tile.cost, "qty": tile.share} for tile in self.tiles if tile.share]
+        """التوزيع اللي المستخدم اختاره (التلقائي = فاضي)."""
+        return [] if self.auto else [{"cost": tile.cost, "qty": tile.share} for tile in self.tiles if tile.share]
 
-    def parse_qty_or_none(self, text: str) -> Decimal | None:
-        try:
-            return self._parse_qty(text)
-        except BusinessError:
-            return None
+    def texts(self) -> dict[Decimal, str]:
+        return {tile.cost: tile.edit.text() for tile in self.tiles}
+
+    def empty(self) -> None:
+        for tile in self.tiles:
+            tile.edit.clear()
+        self._parse()
 
     def read(self) -> None:
-        """الخانات ← النصيب والمتبقي."""
+        """المستخدم كتب: الخانات ← النصيب والمتبقي، و``changed``."""
+        self.auto = False
+        self._parse()
+        self.changed.emit()
+
+    def _parse(self) -> None:
         self.error = ""
         for tile in self.tiles:
             try:
@@ -277,7 +292,6 @@ class CostSplitPanel(QFrame):
                 continue
             tile.refresh()
         self._refresh()
-        self.changed.emit()
 
     def add_cost(self) -> None:
         """«سعر جديد»: خانة برصيد صفر — والسعر الموجود المؤشر بيروح لخانته."""
@@ -293,20 +307,20 @@ class CostSplitPanel(QFrame):
         self.new_cost.clear()
         if all(tile.cost != cost for tile in self.tiles):
             rows = [{"cost": tile.cost, "qty": tile.book} for tile in self.tiles] + [{"cost": cost, "qty": ZERO}]
-            texts = {tile.cost: tile.edit.text() for tile in self.tiles}
+            texts = self.texts()
             self._build([row["cost"] for row in rows])
             for tile, row in zip(self.tiles, rows):
                 tile.show_values(row["qty"], ZERO, True)
                 tile.edit.setText(texts.get(tile.cost, ""))
-            self.read()
+            self._parse()
+            self.changed.emit()                                   # سعر اتضاف من غير نصيب: التلقائي بيفضل تلقائي
         self.tile(cost).edit.setFocus()
 
     def clear_split(self) -> None:
         if not self.editable:
             return
-        for tile in self.tiles:
-            tile.edit.clear()
-        self.read()
+        self.empty()
+        self.changed.emit()
 
     def focus_first(self) -> None:
         """أول خانة فاضية (أو «سعر جديد» لو مفيش أسعار)."""
@@ -332,7 +346,7 @@ class CostSplitPanel(QFrame):
             caption.setStyleSheet(f"color:{color if box is self.sum_labels[2][0] else PLAIN}; font-size:12px;")
             value.setText(signed(number))
             value.setStyleSheet(f"color:{color}; font-size:15px; font-weight:900;")
-        self.clear_button.setEnabled(self.editable and any(tile.edit.text().strip() for tile in self.tiles))
+        self.clear_button.setEnabled(self.editable and not self.auto and any(tile.edit.text().strip() for tile in self.tiles))
         if self.error:
             self._say(self.error, BAD)
         elif self.editable and self.left:

@@ -25,6 +25,8 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Iterator
+from contextlib import contextmanager
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Sequence
@@ -40,7 +42,7 @@ from app.services.cost_access import CostAccess
 from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.permission_service import PermissionService, guarded_output
 from app.services.posting_service import PostingLine, PostingService
-from app.services.stock_ledger_service import KINDS, StockLedgerService, StockLine, fmt_qty
+from app.services.stock_ledger_service import KINDS, StockCostError, StockLedgerService, StockLine, fmt_qty
 
 PAGE_SIZE = 50
 ZERO = Decimal("0")
@@ -350,12 +352,8 @@ class StockCountService(CostAccess):
             row["value"] = posted["value"] if cost else None
         return row
 
-    def item_state(self, item_id: int, stock_kind: str, warehouse_id: int, count_date: dt.date) -> dict[str, Any]:
-        """صف جديد في جدول العدّ (صنف مش في الدفتر / سطر تسوية مباشرة): بيانات الصنف + الدفتري وأسعار التكلفة."""
-        return self.item_states([(item_id, stock_kind)], warehouse_id, count_date)[0]
-
     def item_states(self, keys: list[tuple[int, str]], warehouse_id: int, count_date: dt.date) -> list[dict]:
-        """``item_state`` لكذا صنف بتحقق واحد واستعلام واحد."""
+        """صفوف جديدة في جدول العدّ (أصناف مش في الدفتر / سطور تسوية مباشرة): بيانات الصنف + الدفتري وأسعار التكلفة."""
         PermissionService.require(f"{PERM}.view")
         ids = [int(i) for i, _ in keys]
         items = self.repository.items(ids)
@@ -554,8 +552,8 @@ class StockCountService(CostAccess):
             elif state["state"] == "over":
                 totals["over_n"] += 1
                 totals["over_value"] += state["value"]
-            if state["error"]:
-                errors.append(f"{state['label']}: {state['error'] if show else BLIND_ERROR}")
+            if state["error"] and show:                         # ظهورها واختفاؤها بيقول للأعمى الدفتري كام
+                errors.append(f"{state['label']}: {state['error']}")
             if state["warning"].startswith("الدفتري"):
                 changed += 1
             elif state["warning"]:
@@ -594,7 +592,8 @@ class StockCountService(CostAccess):
         if totals["over_n"]:
             checks.append(("info", f"أصناف فيها زيادة: {totals['over_n']}" +
                            ("" if virtual or not see else f" بقيمة {fmt(totals['over_value'])}")))
-        self._negative_check(checks, out["lines"], header, wh, count_id)
+        if show:
+            self._negative_check(checks, out["lines"], header, wh, count_id)
         year = self.repository.year_of(day)
         if year is None:
             checks.append(("no", f"لا توجد سنة مالية تشمل تاريخ {day:%d/%m/%Y}."))
@@ -766,48 +765,79 @@ class StockCountService(CostAccess):
         return {**line, "unit_cost": saved["unit_cost"],
                 "costs": [{"cost": c["cost"], "qty": c["qty"]} for c in saved["costs"]] if same else []}
 
+    @staticmethod
+    def _by_key(lines: list[dict[str, Any]]) -> dict[tuple[int, str], dict[str, Any]]:
+        return {(int(line["item_id"]), line["stock_kind"]): line for line in lines}
+
+    def _apply_lines(self, tx: Executor, count_id: int, changes: list[dict[str, Any]],
+                     saved: dict[tuple[int, str], dict[str, Any]],
+                     book: dict[tuple[int, str], list[dict[str, Any]]]) -> list[tuple[dict | None, dict | None]]:
+        """السطور اللي اتغيّرت ← ``[(قبل، بعد)]`` للسجل — قراية السطور مرة قبل ومرة بعد مش لكل سطر."""
+        done = [key for key in (self._apply_line(tx, count_id, c, saved, book) for c in changes) if key is not None]
+        after = self._by_key(self.repository.lines(count_id, ex=tx)) if done else {}
+        return [(saved.get(key), after.get(key)) for key in done]
+
     def _apply_line(self, tx: Executor, count_id: int, change: dict[str, Any],
-                    book: dict[tuple[int, str], list[dict[str, Any]]]) -> tuple[dict | None, dict | None] | None:
-        """تغيير سطر واحد بالإصدار اللي الشاشة شافته ← (قبل، بعد) أو ``None`` لو مفيش حاجة اتغيّرت."""
+                    saved: dict[tuple[int, str], dict[str, Any]],
+                    book: dict[tuple[int, str], list[dict[str, Any]]]) -> tuple[int, str] | None:
+        """تغيير سطر واحد بالإصدار اللي الشاشة شافته ← مفتاحه، أو ``None`` لو مفيش حاجة اتغيّرت."""
         key = (change["item_id"], change["stock_kind"])
-        label = change["label"]
-        existing = self.repository.find_line(count_id, key[0], key[1], tx, for_update=True)
+        label, version, existing = change["label"], change["row_version"], saved.get(key)
         change = self._with_saved_costs(change, existing)
-        version = change["row_version"]
-        values = {"counted_qty": change["counted_qty"], "adjust_qty": change["adjust_qty"],
-                  "reason": change["reason"], "unit_cost": change["unit_cost"]}
-        seen = book_of(book.get(key, []))
+        values = {k: change[k] for k in ("counted_qty", "adjust_qty", "reason", "unit_cost")}
+        seen, costs = book_of(book.get(key, [])), change["costs"]
         if existing is None:
             if change["delete"]:
                 return None                                       # الشاشة شايفاه فاضي (أو اتمسح خلاص)
             if version:
                 raise self._line_conflict(label, deleted=True)
-            new_id = self.repository.insert_line(
+            line_id = self.repository.insert_line(
                 count_id, {**values, "item_id": key[0], "stock_kind": key[1], "seen_book_qty": seen},
                 SESSION.user_id, tx)
-            self.repository.replace_costs(new_id, change["costs"], tx)
-            return None, self.repository.find_line(count_id, key[0], key[1], tx) or {"id": new_id}
-        costs = change["costs"]
-        same = not change["delete"] and all(
+            if costs:
+                self.repository.replace_costs(line_id, costs, tx)
+            return key
+        old_costs = [{"cost": c["cost"], "qty": c["qty"]} for c in existing["costs"]]
+        same = not change["delete"] and costs == old_costs and all(
             (existing[k] is None) == (v is None) and (v is None or (
                 Decimal(existing[k]) == v if isinstance(v, Decimal) else existing[k] == v))
-            for k, v in values.items()) and costs == [
-                {"cost": c["cost"], "qty": c["qty"]} for c in existing["costs"]]
+            for k, v in values.items())
         if not version or int(version) != int(existing["row_version"]):
             if same:
                 return None                                       # الجهاز التاني كتب نفس القيمة — مفيش تعارض
             raise self._line_conflict(label)
-        if change["delete"]:
-            if not self.repository.delete_line(int(existing["id"]), tx, expected_version=existing["row_version"]):
-                raise self._line_conflict(label)
-            return existing, None
         if same:
             return None
-        if not self.repository.update_line(int(existing["id"]), {**values, "seen_book_qty": seen},
-                                           SESSION.user_id, tx, expected_version=existing["row_version"]):
+        if change["delete"]:
+            touched = self.repository.delete_line(int(existing["id"]), tx, expected_version=existing["row_version"])
+        else:
+            touched = self.repository.update_line(int(existing["id"]), {**values, "seen_book_qty": seen},
+                                                  SESSION.user_id, tx, expected_version=existing["row_version"])
+        if not touched:
             raise self._line_conflict(label)
-        self.repository.replace_costs(int(existing["id"]), costs, tx)
-        return existing, self.repository.find_line(count_id, key[0], key[1], tx)
+        if not change["delete"] and (costs or old_costs):
+            self.repository.replace_costs(int(existing["id"]), costs, tx)
+        return key
+
+    @contextmanager
+    def _blind_refusal(self) -> Iterator[None]:
+        """رفض دفتر المخزون فيه الأصناف وأرصدتها ← رسالة عامة للي مالوش «إظهار الدفتري»."""
+        try:
+            yield
+        except StockCostError:
+            if self.can_show_book():
+                raise
+            raise BusinessError("الجرد يجعل رصيد أصناف بالسالب — يراجعه مستخدم له صلاحية «إظهار الدفتري».") from None
+
+    def _check_seen(self, tx: Executor, count_id: int, seen: dict[tuple[int, str], int] | None) -> None:
+        """السطور اللي الشاشة عرضتها على المستخدم (``seen`` = إصدار كل سطر) لسه هي اللي هتترحّل؟ سطر جهاز تاني مابيغيّرش
+        إصدار الرأس."""
+        if seen is None:
+            return
+        now = {(int(l["item_id"]), l["stock_kind"]): int(l["row_version"]) for l in self.repository.lines(count_id, ex=tx)}
+        if now != seen:
+            raise ConcurrentEditError("عُدّت أصناف في الجرد (أو عُدِّلت) من جهاز آخر بعد فتحه — اضغط «تحديث» وراجع العدّ "
+                                      "الجديد قبل الترحيل.")
 
     def _post(self, tx: Executor, count_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
@@ -848,7 +878,7 @@ class StockCountService(CostAccess):
                                typed_cost=line["unit_cost"], split=line["costs"], is_virtual=virtual)
             if state["error"]:
                 raise BusinessError(f"الصنف {line['item_code']} «{line['item_name']}» ({KINDS[line['stock_kind']]}): "
-                                    f"{state['error'] if self.can_show_book() else BLIND_ERROR}.")
+                                    f"{state['error']}." if self.can_show_book() else f"{BLIND_ERROR}.")
             self.repository.set_posted_values(int(line["id"]), state["after"] - state["diff"], state["diff"], tx)
             if virtual:
                 moves = [(None, state["diff"])] if state["diff"] else []
@@ -863,9 +893,10 @@ class StockCountService(CostAccess):
         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=count_id)
         v = self.repository.get_count(count_id, ex=tx)
         if stock:
-            moved = self.ledger.post(tx, doc_type=STOCK_DOC, source_id=count_id, source_no=v["count_no"],
-                                     movement_date=day, lines=stock,
-                                     allow_negative=SESSION.can(f"{PERM}.negative"))
+            with self._blind_refusal():
+                moved = self.ledger.post(tx, doc_type=STOCK_DOC, source_id=count_id, source_no=v["count_no"],
+                                         movement_date=day, lines=stock,
+                                         allow_negative=SESSION.can(f"{PERM}.negative"))
             values: list[tuple[Decimal, Any]] = []
             if not virtual:
                 for m in moved:
@@ -885,9 +916,10 @@ class StockCountService(CostAccess):
 
     # ---- حفظ مسودة / ترحيل / إلغاء ترحيل / مسح -------------------------------------
     def save_draft(self, count_id: int | None, data: dict[str, Any], expected_version: int | None = None,
-                   post: bool = False) -> int:
+                   post: bool = False, seen: dict[tuple[int, str], int] | None = None) -> int:
         """يحفظ المسودة: الرأس (بإصداره لو اتغيّر) + **السطور اللي اتغيّرت بس** (``data["lines"]`` — كل سطر
-        بالإصدار اللي الشاشة شافته) · ولو ``post`` يرحّلها في نفس الـ transaction (يا الاتنين يا ولا حاجة)."""
+        بالإصدار اللي الشاشة شافته) · ولو ``post`` يرحّلها في نفس الـ transaction (يا الاتنين يا ولا حاجة)، و``seen``
+        زي ``post``."""
         PermissionService.require(f"{PERM}.create" if count_id is None else f"{PERM}.edit")
         PermissionService.require(f"{PERM}.save")
         if post:
@@ -897,12 +929,12 @@ class StockCountService(CostAccess):
         changes = self._lines(data.get("lines") or [], direct)
         try:
             with self._writing() as tx:
-                before = None
+                before, saved = None, {}
                 if count_id is None:
                     count_id = self.repository.insert_count({**header, "user_id": SESSION.user_id}, ex=tx)
                 else:
                     count_id = int(count_id)
-                    before = self._lock(tx, count_id, None, draft_only=True)
+                    before = self._lock(tx, count_id, None, draft_only=True)     # كل اللي بيعدّوا بيستنوا القفل ده
                     if any(before[k] != header[k] for k in FIELDS):
                         self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=count_id)
                         if int(before["warehouse_id"]) != header["warehouse_id"] or \
@@ -911,9 +943,13 @@ class StockCountService(CostAccess):
                         updated = self.repository.update_count(count_id, header, ex=tx,
                                                                expected_version=expected_version)
                         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=count_id)
+                    if post:                                      # بعد مسح سطور المخزن أو النوع القديم
+                        self._check_seen(tx, count_id, seen)
                 book = self.repository.book_layers(header["warehouse_id"], header["count_date"],
                                                    [c["item_id"] for c in changes if not c["delete"]], ex=tx)
-                applied = [r for r in (self._apply_line(tx, count_id, c, book) for c in changes) if r is not None]
+                if before is not None and changes:
+                    saved = self._by_key(self.repository.lines(count_id, ex=tx))
+                applied = self._apply_lines(tx, count_id, changes, saved, book)
                 after = self.repository.get_count(count_id, ex=tx)
                 if before is None or applied or any(before[k] != after[k] for k in FIELDS):
                     self._record(tx, "create" if before is None else "update", count_id, before, after, applied)
@@ -924,11 +960,13 @@ class StockCountService(CostAccess):
                                       "العدّ الجديد.") from exc
         return int(count_id)
 
-    def post(self, count_id: int, expected_version: int | None = None) -> str:
-        """ترحيل مسودة محفوظة ← بيرجّع الرقم الرسمي."""
+    def post(self, count_id: int, expected_version: int | None = None,
+             seen: dict[tuple[int, str], int] | None = None) -> str:
+        """ترحيل مسودة محفوظة ← بيرجّع الرقم الرسمي. ``seen`` = ``{(الصنف، النوع): إصدار السطر}`` اللي المستخدم راجعه."""
         PermissionService.require(f"{PERM}.post")
         with self._writing() as tx:
             before = self._lock(tx, int(count_id), expected_version, draft_only=True)
+            self._check_seen(tx, int(count_id), seen)
             after = self._post(tx, int(count_id), before, expected_version)
         return after["count_no"]
 
@@ -938,8 +976,9 @@ class StockCountService(CostAccess):
         with self._writing() as tx:
             before = self._lock(tx, int(count_id), expected_version, posted_only=True)
             self.posting.unpost_document(tx, doc_type=DOC_TYPE, source_id=int(count_id))
-            self.ledger.remove(tx, doc_type=STOCK_DOC, source_id=int(count_id),
-                               allow_negative=SESSION.can(f"{PERM}.negative"))
+            with self._blind_refusal():
+                self.ledger.remove(tx, doc_type=STOCK_DOC, source_id=int(count_id),
+                                   allow_negative=SESSION.can(f"{PERM}.negative"))
             updated = self.repository.set_status(int(count_id), "draft", None, ex=tx,
                                                  expected_version=expected_version)
             self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=count_id)

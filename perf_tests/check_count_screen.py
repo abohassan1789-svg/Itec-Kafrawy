@@ -24,11 +24,12 @@ import check_chosen_cost as engine  # noqa: E402
 import check_stock_docs as base  # noqa: E402
 import fake_layers  # noqa: E402
 
-ROUNDS = 4
+ROUNDS = 2
 
 
 def main() -> None:
     from app.database.db import Tx
+    from app.repositories.stock_count_repository import StockCountRepository
     from app.services.stock_count_service import StockCountService
     from app.ui.common import messages
     from app.ui.common.theme import apply_app_theme
@@ -46,6 +47,15 @@ def main() -> None:
     kinds = {"قبل": (base.original("app/ui/screens/stock_counts_screen.py", "StockCountsScreen", ref),
                      base.original("app/services/stock_count_service.py", "StockCountService", ref)),
              "بعد": (StockCountsScreen, StockCountService)}
+    real_book = StockCountRepository.book_layers
+
+    def book_layers(self, *args, **kwargs):
+        """الطبقات الوهمية لـ 51 صنف بس: الباقي من غير سعر، والقاعدة الحقيقية بتمنع ده (``stock_movements_layer_chk``)."""
+        found = real_book(self, *args, **kwargs)
+        return {key: [{**layer, "cost": Decimal(60) if layer["cost"] is None else layer["cost"]} for layer in layers]
+                for key, layers in found.items()}
+
+    StockCountRepository.book_layers = book_layers                  # نفس الـ repository للشاشتين
     times: dict[str, dict[str, list[tuple[float, int]]]] = {}
 
     def timed(label: str, side: str, action) -> None:

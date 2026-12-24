@@ -93,7 +93,8 @@ HEADERS = ["الكود", "الصنف", "النوع", "الوحدة", "الدفت
 NUM_COLS = (C_BOOK, C_COUNT, C_DIFF, C_COST, C_VALUE)
 BOOK_COLS, COST_COLS = (C_BOOK, C_DIFF), (C_COST, C_VALUE)
 NO_STATE: dict[str, Any] = {"state": "none", "diff": None, "after": None, "costs": [], "cost": None, "value": ZERO,
-                            "need_cost": False, "clears": False, "error": "", "warning": "", "auto": False}
+                            "need_cost": False, "clears": False, "error": "", "warning": "", "auto": False, "left": ZERO,
+                            "need": False, "entered": False}
 
 
 def _signed_money(value: Decimal) -> str:
@@ -139,7 +140,10 @@ class _CountGrid(QTableWidget):
         super().keyPressEvent(event)
 
     def closeEditor(self, editor, hint) -> None:  # noqa: ANN001 - Qt
+        here = self.indexAt(editor.geometry().center()).row() == self.currentRow()
         super().closeEditor(editor, QAbstractItemDelegate.NoHint)
+        if not here:                                  # المستخدم راح لسطر تاني والخلية مفتوحة: Qt بيبعت نفس إشارة Enter
+            return
         if hint in (QAbstractItemDelegate.EditNextItem, QAbstractItemDelegate.SubmitModelCache):
             self.step(True)
         elif hint == QAbstractItemDelegate.EditPreviousItem:
@@ -158,6 +162,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
     LOCKED_YEAR_NOTE = "لا يمكن تعديل الجرد ولا إلغاء ترحيله."
 
     _direct_grid = False                                          # الجدول معروض بشكل «تسوية مباشرة»
+    _painted = False                                              # الجدول محسوب على وضع التعديل ولا العرض
 
     def __init__(self, service: StockCountService | None = None, parent: QWidget | None = None) -> None:
         self.service = service or StockCountService()
@@ -451,7 +456,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         try:
             self.warehouse.setCurrentIndex(self.warehouse.findData(warehouse_id))
             self.date_edit.setDate(_qdate(day))
-            if self._direct() != (count_type == "direct"):
+            if self.type_combo.currentData() != count_type:
                 self.type_combo.setCurrentIndex(self.type_combo.findData(count_type))
                 self.zero_check.setVisible(count_type != "direct")
         finally:
@@ -477,9 +482,11 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
                     self, "تغيير النوع", "التغيير بين «جرد» و«تسوية مباشرة» يمسح ما كُتب. هل تريد المتابعة؟"):
                 self._restore_header()
                 return
-            if direct:
+            if self._reload_sheet(keep=False) and direct:
                 self.zero_check.setChecked(False)
-            self._reload_sheet(keep=False)
+        elif self._sheet_key is not None:                         # دوري / سنوي / جزئي: نفس الجدول
+            self._sheet_key = (*self._sheet_key[:2], self.type_combo.currentData())
+        self.update_extra_buttons()
         self._changed()
 
     def _on_date(self, *_args: Any) -> None:
@@ -507,10 +514,14 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
                 "costs": tuple((c["cost"], c["qty"]) for c in row["costs"]),
                 "reason": combo.currentData() if combo is not None else ""}
 
-    def _reload_sheet(self, keep: bool) -> None:
-        """يجيب صفوف الجدول من جديد (مخزن / تاريخ / نوع اتغيّر) — ``keep`` = اللي اتكتب يفضل. السيرفر واقع ← الجدول والرأس
-        يفضلوا زي ما كانوا."""
-        edits = {self._key(row): self._inputs(r) for r, row in enumerate(self.rows)
+    def _current_key(self) -> tuple[int, str] | None:
+        return self._key(self.rows[self._sel]) if 0 <= self._sel < len(self.rows) else None
+
+    def _reload_sheet(self, keep: bool, current: tuple[int, str] | None = None) -> bool:
+        """يجيب صفوف الجدول من جديد (مخزن / تاريخ / نوع اتغيّر) — ``keep`` = اللي اتكتب يفضل بإصدار السطر اللي
+        اتكتب عليه (عدّ جهاز تاني بعده = تعارض). السيرفر واقع ← ``False`` والجدول والرأس يفضلوا زي ما كانوا."""
+        edits = {self._key(row): {**self._inputs(r), "row_version": row["row_version"], "bad": row["_bad"],
+                                  "texts": row["_texts"]} for r, row in enumerate(self.rows)
                  if self._key(row) in self._dirty} if keep else {}
         wid, day = self.warehouse.currentData(), _pydate(self.date_edit.date())
         ctype = self.type_combo.currentData() or "periodic"
@@ -524,15 +535,17 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             messages.show_error(self, "تعذّر تحميل الأصناف", exc)
             if self._sheet_key is not None:
                 self._restore_header()
-                return
-            rows = []
+                return False
+            self._fill_grid()
+            return False
         self._read_access()
-        current = self._key(self.rows[self._sel]) if 0 <= self._sel < len(self.rows) else None
+        current = current or self._current_key()
         self.rows, self._sheet_key = rows, (wid, day, ctype)
         self._direct_grid = ctype == "direct"
         self._dirty = set()
         self._fill_grid(edits, current)
         self._changed()
+        return True
 
     def _cell(self, text: str, numeric: bool = False) -> QTableWidgetItem:
         item = QTableWidgetItem(text)
@@ -544,11 +557,14 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         """خلايا السطر · ``edit`` = اللي كان مكتوب عليه قبل ما الجدول يتحمّل من جديد."""
         grid, direct = self.grid, self._direct_grid
         saved = row["adjust_qty"] if direct else row["counted_qty"]
-        row["_cost"], row["_known"], row["_bad"] = num(row["unit_cost"]), None, ""
+        row["_cost"], row["_known"] = num(row["unit_cost"]), None
+        row["_bad"], row["_texts"] = "", None                     # رقم غلط في خانة توزيع، والمكتوب في الخانات
         row["_orig"] = {"qty": "" if saved is None else signed(saved) if direct else fmt_qty(saved), "cost": row["_cost"],
                         "costs": tuple((c["cost"], c["qty"]) for c in row["costs"]),
                         "reason": row.get("reason") or ("damaged" if direct else "")}
         now = edit or row["_orig"]
+        if edit:
+            row["row_version"], row["_bad"], row["_texts"] = edit["row_version"], edit["bad"], edit["texts"]
         row["_cost"], row["costs"] = now["cost"], [{"cost": c, "qty": q} for c, q in now["costs"]]
         name = row["item_name"] + ("" if row.get("item_active", True) else " (موقوف)")
         cells = {C_CODE: ltr(row["item_code"]), C_NAME: name, C_KIND: KINDS[row["stock_kind"]], C_UNIT: row["unit_name"],
@@ -610,6 +626,14 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         self.add_button.setText("＋ إضافة صنف" if direct else "＋ صنف غير موجود في الدفتر")
         for chip in self.row_buttons.buttons()[:-1]:
             chip.setVisible(not direct and (chip.property("value") != "diff" or not blind))
+        if self.row_filter != "all" and self.row_buttons.checkedButton().isHidden():
+            self._use_all_rows()
+
+    def _use_all_rows(self) -> None:
+        """زرار الفلتر الشغّال اختفى ← «الكل»."""
+        self.row_filter = "all"
+        self.row_buttons.buttons()[0].setChecked(True)
+        self._apply_filter()
 
     def _style_input(self, item: QTableWidgetItem, on: bool) -> None:
         flags = Qt.ItemIsEnabled | Qt.ItemIsSelectable
@@ -645,12 +669,14 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             state = self._state(r, qty)
         except BusinessError as exc:
             state = {**NO_STATE, "state": "bad", "error": str(exc)}
-        state["entered"] = bool(text) and (state["state"] == "bad" or qty is not None)
+        state["entered"] = state["state"] != "bad" and qty is not None
         state["left"] = ZERO if row["posted"] or not self._see_cost or self._virtual() else _left(state)
+        state["need"] = bool(state["left"] or row["_bad"])
         self._states[r] = state
         was, self._filling = self._filling, True
         try:
             self._style_input(entry, editing)
+            entry.setToolTip(state["error"] if state["state"] == "bad" else "")
             combo = grid.cellWidget(r, C_REASON)
             if combo is not None:
                 combo.setEnabled(editing)
@@ -667,7 +693,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
                 cell.setText(("⚠ " if state["warning"] or state["auto"] else "") + word)
                 cell.setForeground(QColor(color))
                 cell.setToolTip(self._note(state)[0])
-            word, color = self._cost_word(state)
+            word, color = ("⚠ رقم غير صحيح", BAD) if row["_bad"] else self._cost_word(state)
             cell = grid.item(r, C_COST)
             cell.setText(word)
             cell.setForeground(QColor(color))
@@ -692,11 +718,11 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
     def _paint_row(self, r: int) -> None:
         """السطر المحتاج توزيع بلون · خانة الكتابة بلون · السطر المفتوح بلون التحديد (لون الخلية بيغطّيه)."""
         state, selected = self._states[r], r == self._sel
-        need = not selected and not self._blind() and (state.get("left") or state["error"])
+        need = not selected and (state["state"] == "bad" or (not self._blind() and (state["need"] or state["error"])))
         editable = self.mode in EDITING and not self.rows[r]["posted"]
         for c in range(len(HEADERS)):
             self.grid.item(r, c).setBackground(
-                INPUT_BG if editable and c == self._input_column else NEED_BG if need else QBrush())
+                INPUT_BG if editable and c == self._input_column and state["state"] != "bad" else NEED_BG if need else QBrush())
 
     def _refresh_rows(self) -> None:
         was, updates = self._sel, self.grid.updatesEnabled()
@@ -711,6 +737,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         finally:
             self._sel = was
             self.grid.setUpdatesEnabled(updates)
+        self._painted = self.mode in EDITING
         self._show_need()
         self._show_item()
 
@@ -722,11 +749,11 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             self._filling = was
 
     def _show_need(self) -> None:
-        n = sum(1 for s in self._states if s.get("left"))
+        n = sum(1 for s in self._states if s["need"])
         self.need_chip.setText(f"⚠ تحتاج توزيعًا {n:,}")
         self.need_chip.setVisible(n > 0 and not self._blind())
         if not n and self.need_chip.isChecked():
-            self.row_buttons.buttons()[0].click()
+            self._use_all_rows()
 
     def _apply_filter(self, *_args: Any) -> None:
         text, mode = self.row_search.text().strip().lower(), self.row_filter
@@ -737,7 +764,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             elif hit and mode == "un":
                 hit = not state["entered"] and not self._direct_grid
             elif hit and mode == "need":
-                hit = bool(state["left"])
+                hit = state["need"]
             self.grid.setRowHidden(r, not hit)
 
     def _on_row_filter(self, chip: QPushButton) -> None:
@@ -763,7 +790,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         if self._filling or item.column() != self._input_column:
             return
         row = self.rows[item.row()]
-        row["costs"], row["_bad"] = [], ""                        # التوزيع القديم كان على فرق تاني
+        row["costs"], row["_bad"], row["_texts"] = [], "", None   # التوزيع القديم كان على فرق تاني
         self._row_changed(item.row())
 
     def _on_reason(self, combo: QComboBox) -> None:
@@ -785,19 +812,18 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         old, self._sel = self._sel, r
         for row in (old, r):
             if 0 <= row < len(self.rows):
-                self.rows[row]["_bad"] = ""                       # رقم غلط اتساب في خانة التوزيع: آخر توزيع سليم بيفضل
                 self._paint_quietly(row)
         self._show_item()
 
     def _on_clicked(self, r: int, c: int) -> None:
-        if c == C_COST and self.mode in EDITING and self._states[r].get("left"):
+        if c == C_COST and self.mode in EDITING and self._states[r]["need"]:
             self.split_panel.focus_first()
 
     def _show_item(self) -> None:
         """كارت الصنف المحدد وكارت توزيع فرقه."""
         found = 0 <= self._sel < len(self.rows)
         row = self.rows[self._sel] if found else {}
-        state = self._states[self._sel] if found else {**NO_STATE, "left": ZERO}
+        state = self._states[self._sel] if found else NO_STATE
         book, diff, value = row.get("book_qty"), state["diff"], state["value"]
         self.item_title.set_full(f"{row['item_name']} · {KINDS[row['stock_kind']]} · {row['unit_name']}" if found else "")
         text = self.grid.item(self._sel, self._input_column).text() if found else ""
@@ -841,9 +867,12 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             rows = self._all_costs(row)
         else:
             rows = layers
-        self.split_panel.load(rows, shares, diff, editable=editable, note=self._split_note(row, state, closing))
+        auto = editable and bool(diff) and not (state["need_cost"] or row["costs"] or row["_cost"])
+        self.split_panel.load(rows, shares, diff, editable=editable, auto=auto, key=self._key(row),
+                              texts=row["_texts"] if row["_bad"] and editable else None,
+                              note=self._split_note(row, state, closing, auto))
 
-    def _split_note(self, row: dict[str, Any], state: dict[str, Any], closing: bool) -> str:
+    def _split_note(self, row: dict[str, Any], state: dict[str, Any], closing: bool, auto: bool) -> str:
         if row["posted"]:
             return "" if state["diff"] or state["costs"] else "الصنف مطابق، ولا توجد له حركة."
         if state["diff"] is None:
@@ -853,7 +882,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         if not state["diff"]:
             return "الصنف مطابق: يمكن إقفال السعر السالب من سعر آخر، والمجموع صفر." if closing else \
                 "الصنف مطابق، ولا يوجد فرق للتوزيع."
-        if not state["need_cost"] and not row["costs"] and not row["_cost"]:
+        if auto:
             return "الفرق كله على سعر التكلفة الوحيد، ولا يحتاج إلى توزيع."
         return ""
 
@@ -873,18 +902,16 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         if not 0 <= self._sel < len(self.rows):
             return
         row, panel = self.rows[self._sel], self.split_panel
-        row["_bad"] = panel.error
+        known = {c["cost"] for c in self._all_costs(row)}
+        row["_known"] = [*row["_known"], *({"cost": tile.cost, "qty": ZERO} for tile in panel.tiles
+                                           if tile.cost not in known)]            # السعر الجديد يفضل ظاهر
+        row["_bad"], row["_texts"] = panel.error, panel.texts() if panel.error else None
         if not panel.error:
             shares = panel.shares()
             whole = len(shares) == 1 and bool(panel.diff) and not panel.left
             row["_cost"] = num(shares[0]["cost"]) if whole else ""
             row["costs"] = [] if whole else sorted(shares, key=lambda c: c["cost"])
-            known = {c["cost"] for c in self._all_costs(row)}
-            row["_known"] = [*row["_known"], *({"cost": tile.cost, "qty": ZERO} for tile in panel.tiles
-                                               if tile.cost not in known)]        # السعر الجديد يفضل ظاهر
-            self._row_changed(self._sel)
-        else:
-            self._changed()
+        self._row_changed(self._sel)
 
     def _on_card_qty(self, text: str) -> None:
         if 0 <= self._sel < len(self.rows) and self.mode in EDITING:
@@ -892,7 +919,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
 
     def _after_qty(self) -> None:
         """Enter في «الفعلي»: التوزيع لو ناقص، وإلا الصنف اللي بعده."""
-        if self.mode in EDITING and 0 <= self._sel < len(self.rows) and self._states[self._sel]["left"]:
+        if self.mode in EDITING and 0 <= self._sel < len(self.rows) and self._states[self._sel]["need"]:
             self.split_panel.focus_first()
         else:
             self.next_item()
@@ -903,7 +930,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
 
     def _go_missing(self) -> bool:
         """أول صنف فرقه لسه مااتوزّعش."""
-        r = next((r for r, s in enumerate(self._states) if s["left"] and not self.grid.isRowHidden(r)), None)
+        r = next((r for r, s in enumerate(self._states) if s["need"] and not self.grid.isRowHidden(r)), None)
         if r is None:
             return False
         self.select_row(r)
@@ -929,7 +956,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
                 cell, text = self.grid.item(r, C_COUNT), fmt_qty(qty)
                 if cell.text().strip() != text:
                     cell.setText(text)
-                    self.rows[r]["costs"], self.rows[r]["_bad"] = [], ""
+                    self.rows[r]["costs"], self.rows[r]["_bad"], self.rows[r]["_texts"] = [], "", None
                 self._mark(r)
         finally:
             self._filling = False
@@ -984,7 +1011,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             for row in rows:
                 r = len(self.rows)
                 self.rows.append(row)
-                self._states.append({**NO_STATE, "left": ZERO, "entered": False})
+                self._states.append({**NO_STATE})
                 self.grid.insertRow(r)
                 self._make_row(r, row)
         finally:
@@ -1037,14 +1064,32 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             self._clear_review()
             return
         self._review = self._run_review()
-        access = self._show_book, self._see_cost
-        self._read_access()                                       # المراجعة هي اللي بتجيب الصلاحيات الحالية
-        if access != (self._show_book, self._see_cost):
-            self._reload_sheet(keep=True)
+        self._sync_access()                                       # المراجعة هي اللي بتجيب الصلاحيات الحالية
         if self._blind():
             self._show_progress()
         else:
             self._show_review(self._review, self._record_status() == "posted")
+
+    def _sync_access(self) -> None:
+        """الصلاحية اتغيّرت والشاشة مفتوحة: اللي مابقاش يشوفه بيتشال من الجدول فورًا (حتى لو التحميل فشل بعدها)."""
+        access = self._show_book, self._see_cost
+        self._read_access()
+        if access == (self._show_book, self._see_cost):
+            return
+        for row in self.rows:
+            if not self._show_book:
+                row.update(book_qty=None, seen_book_qty=None, diff_qty=None)
+            if not self._see_cost:
+                row.update(layers=None, known_costs=(), costs=[], unit_cost=None, cost=None, value=None, _cost="", _known=None,
+                           _bad="", _texts=None, _orig={**row["_orig"], "cost": "", "costs": ()})
+        self._apply_columns()
+        self._refresh_rows()
+        if self.can("view"):
+            self._reload_sheet(keep=True)
+
+    def refresh_screen(self) -> None:
+        super().refresh_screen()
+        self._sync_access()
 
     def _show_progress(self) -> None:
         """الجرد الأعمى: اتعدّ كام بس، والمشاكل اللي بتمنع الترحيل لو مالوش الصلاحية (الخدمة بتشيل منها الأرقام)."""
@@ -1052,6 +1097,9 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         self.review_title.setText("تقدّم العدّ")
         total, counted = len(self._states), sum(1 for s in self._states if s["entered"])
         problems = [] if self._show_book else [c for c in self._review["checks"] if c[0] == "no"]
+        bad = sum(1 for s in self._states if s["state"] == "bad")
+        if bad:
+            problems.append(("no", f"كميات غير صحيحة: {bad:,}"))
         self._show_checks([*problems, ("ok", f"تم عدّ {counted:,} من {total:,}"),
                            ("info", f"أصناف لم تُعدّ: {total - counted:,}"),
                            ("info", "الرصيد الدفتري والفروق وأسعار التكلفة غير ظاهرة.")])
@@ -1076,7 +1124,8 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             self.edit_button.setEnabled(self.edit_button.isEnabled() and self._is_editable_record())
             self.delete_button.setEnabled(self.delete_button.isEnabled() and self._is_editable_record()
                                           and not rec.get("count_no"))
-        self._refresh_rows()
+        if self._painted != (mode in EDITING):                    # الجدول لسه محسوب على الوضع التاني
+            self._refresh_rows()
         self._changed()
 
     def update_extra_buttons(self) -> None:
@@ -1108,7 +1157,9 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             return
         self._reload_choices()
         super().edit_record()                                      # بيجيب الجرد من جديد
-        if self.mode == "edit" and not self._is_editable_record():  # جهاز تاني رحّله في الوقت ده
+        if self.mode == "edit" and self._sheet_key is None:        # الجدول ماتحمّلش (الرسالة ظهرت)
+            self.set_mode("view")
+        elif self.mode == "edit" and not self._is_editable_record():  # جهاز تاني رحّله في الوقت ده
             self.load(self.current_id)
             messages.warn(self, "تعديل", "الجرد مرحّل — ألغِ ترحيله أولًا لتعديله.")
 
@@ -1124,12 +1175,17 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             return None
         text = "ستُسجَّل الفروق في المخازن والقيد، ولا يُعدَّل الجرد بعدها إلا بـ «إلغاء الترحيل»."
         notes = [t for s, t in review["checks"] if s == "warn"]
-        if not self._blind():
+        if self._blind():                                         # من غير أي تلميح للفروق
+            uncounted = review["totals"]["uncounted"] if self.zero_check.isChecked() else 0
+            notes = [f"أصناف لم تُعدّ: {uncounted:,} — ستُحسب صفرًا (عجز بكل رصيدها)."] if uncounted else []
+        else:
             t = review["totals"]
             text = f"عجز: {t['short_n']:,} · زيادة: {t['over_n']:,} · مطابق: {t['match']:,}\n\n{text}"
-        elif self._show_book:
-            notes = []                                            # «إخفاء الدفتري» متعلّم: من غير تلميح للفروق
         return "\n\n".join([text, *("⚠ " + n for n in notes)])
+
+    def _seen_lines(self) -> dict[tuple[int, str], int]:
+        """السطور المحفوظة اللي ظاهرة للمستخدم وإصدارها — الترحيل بيقف لو جهاز تاني غيّرها."""
+        return {self._key(row): int(row["row_version"]) for row in self.rows if row["row_version"]}
 
     def post_count(self) -> None:
         if not self.valid_document_dates() or not self.post_button.isEnabled():
@@ -1145,7 +1201,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
                 return
             try:
                 saved = self.service.save_draft(None if self.mode == "new" else int(self.current_id), payload,
-                                                expected_version=self.current_version, post=True)
+                                                expected_version=self.current_version, post=True, seen=self._seen_lines())
             except ConcurrentEditError as exc:
                 self.on_conflict(exc)
                 return
@@ -1155,14 +1211,14 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             self.current_id = saved
             self.mode = "view"
         else:
-            if not self.load(self.current_id):                    # آخر عدّ (جهاز تاني ممكن يكون زوّد سطور)
+            if not self.load(self.current_id) or self._sheet_key is None:   # آخر عدّ (جهاز تاني ممكن يكون زوّد سطور)
                 return
             question = self._post_question()
             if question is None or not messages.ask_yes_no(
                     self, "ترحيل", f"هل تريد ترحيل الجرد {count_label(self.current_record or {})}؟\n{question}"):
                 return
             try:
-                self.service.post(int(self.current_id), expected_version=self.current_version)
+                self.service.post(int(self.current_id), expected_version=self.current_version, seen=self._seen_lines())
             except Exception as exc:  # noqa: BLE001
                 self.report_error("تعذّر الترحيل", exc)
                 return
@@ -1289,12 +1345,9 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             self._fill_header_choices(record)
         finally:
             self._filling = False
-        if self._sheet_doc != record["id"]:                        # السيرفر واقع: جدول مستند تاني مايفضلش تحت الرأس ده
-            self.rows, self._sheet_key = [], None
-        self._sheet_doc = record["id"]
-        self._reload_sheet(keep=False)
-
-    _sheet_doc: Any = None
+        current = self._current_key()
+        self.rows, self._dirty, self._sheet_key = [], set(), None  # السيرفر واقع ← فاضي، مش العدّ القديم تحت الرأس ده
+        self._reload_sheet(keep=False, current=current)
 
     def clear_form(self) -> None:
         self._filling = True
@@ -1313,7 +1366,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
             self.warehouse.setCurrentIndex(self.warehouse.findData(first["id"]) if first else -1)
         finally:
             self._filling = False
-        self.rows, self._dirty, self._sheet_key, self._sheet_doc = [], set(), None, None
+        self.rows, self._dirty, self._sheet_key = [], set(), None
         self._direct_grid = False
         self._fill_grid()
         self._clear_review()

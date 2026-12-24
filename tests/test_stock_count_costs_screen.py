@@ -37,9 +37,11 @@ COST = "sales.sales_invoices.show_cost"
 
 
 @pytest.fixture()
-def make(env):  # noqa: F811
+def make(env, monkeypatch):  # noqa: F811
+    from app.ui.common import messages
     from app.ui.screens.stock_counts_screen import StockCountsScreen
 
+    monkeypatch.setattr(messages, "ask_conflict", lambda _p, exc: env["shown"].append(messages.error_text(exc)))
     opened = []
 
     def build(new=True, day=D2, direct=False):
@@ -554,3 +556,314 @@ def test_nothing_is_cut_on_a_small_screen(env, make):
     for tile in screen.split_panel.tiles:
         assert tile.edit.width() >= 60
     assert screen.grid.viewport().height() >= 7 * screen.grid.rowHeight(0)
+
+
+# ---- من المراجعة المستقلة ------------------------------------------------------------------------
+@pytest.mark.parametrize("counted", ["183", "189", "190", "191"])
+def test_blind_review_does_not_reveal_the_book(env, make, monkeypatch, counted):
+    """رسالة «وزّع الفرق» كانت بتختفي لما الأعمى يكتب الرصيد بالظبط."""
+    three(env)
+    deny(monkeypatch, "show_book")
+    review = env["service"].review(data(env, [line(env["item"], counted)]))
+    assert review["ready"] and not [c for c in review["checks"] if c[0] != "ok"]
+
+
+def test_blind_review_does_not_reveal_a_later_issue(env, monkeypatch):
+    buy(env, 1, 10, "20")
+    sell(env, 2, 6, d=D3, cost="20")
+    deny(monkeypatch, "show_book", "negative")
+    seen = {n: env["service"].review(data(env, [line(env["item"], str(n))]))["checks"] for n in (3, 6)}
+    assert seen[3] == seen[6]
+    with pytest.raises(BusinessError, match="إظهار الدفتري") as refused:
+        env["service"].save_draft(None, data(env, [line(env["item"], "3")]), post=True)
+    assert "ITM" not in str(refused.value) and "كابل" not in str(refused.value)
+
+
+def test_blind_post_of_an_unsplit_item_names_no_item(env, monkeypatch):
+    three(env)
+    deny(monkeypatch, "show_book")
+    with pytest.raises(BusinessError, match="إظهار الدفتري") as refused:
+        env["service"].save_draft(None, data(env, [line(env["item"], "183")]), post=True)
+    assert "ITM" not in str(refused.value) and "كابل" not in str(refused.value)
+
+
+def test_failed_sheet_stops_the_post_and_clears_the_old_table(env, make, monkeypatch):
+    """جهاز تاني خلّى الفعلي 0، والجدول ماتحمّلش وقت الترحيل: كان بيسأل بالعدّ القديم ويرحّل الجديد."""
+    three(env)
+    s = env["service"]
+    cid = s.save_draft(None, data(env, [line(env["item"], "190")]))
+    screen = make(new=False)
+    screen.load(cid)
+    version = saved(env, cid)[(env["item"], "invoice")]["row_version"]
+    s.save_draft(cid, data(env, [line(env["item"], "0", row_version=version)]))
+    with monkeypatch.context() as m:
+        m.setattr(s, "sheet", broken)
+        screen.post_count()
+        assert screen.rows == [] and screen.current_record["status"] == "draft"
+        screen.edit_record()
+        assert screen.mode == "view"                                        # تعديل من غير جدول = لأ
+    assert qty_at(env) == 190
+
+
+def test_cancel_during_an_outage_does_not_show_the_unsaved_count(env, make, monkeypatch):
+    three(env)
+    cid = env["service"].save_draft(None, data(env, [line(env["item"], "190")]))
+    screen = make(new=False)
+    screen.load(cid)
+    screen.edit_record()
+    count(screen, "0")
+    monkeypatch.setattr(env["service"], "sheet", broken)
+    screen.cancel()
+    assert screen.rows == []
+
+
+def test_date_change_does_not_hide_a_conflict(env, make, monkeypatch):
+    three(env)
+    s = env["service"]
+    asked = []
+    from app.ui.common import messages
+
+    monkeypatch.setattr(messages, "ask_conflict", lambda _p, exc: asked.append(str(exc)) and False)
+    cid = s.save_draft(None, data(env, [line(env["item"], "190")]))
+    screen = make(new=False)
+    screen.load(cid)
+    screen.edit_record()
+    count(screen, "0")
+    version = saved(env, cid)[(env["item"], "invoice")]["row_version"]
+    s.save_draft(cid, data(env, [line(env["item"], "188", row_version=version)]))
+    screen.date_edit.setDate(QDate(D3.year, D3.month, D3.day))
+    assert cell(screen, "C_COUNT") == "0"
+    screen.save()
+    assert asked and saved(env, cid)[(env["item"], "invoice")]["counted_qty"] == 188
+
+
+def test_hidden_filter_does_not_stay_on(env, make):
+    three(env)
+    buy(env, 1, 5, "20", it=env["item2"])
+    screen = make()
+    chips = {c.property("value"): c for c in screen.row_buttons.buttons()}
+    count(screen, "183")
+    chips["diff"].click()
+    assert screen.grid.isRowHidden(1)
+    screen.blind_check.setChecked(True)
+    assert not screen.grid.isRowHidden(1)
+    screen.blind_check.setChecked(False)
+    chips["un"].click()
+    screen.type_combo.setCurrentIndex(screen.type_combo.findData("direct"))
+    screen.add_row(env["item"], "invoice")
+    screen._apply_filter()
+    assert not screen.grid.isRowHidden(0)
+
+
+@pytest.mark.parametrize("who", ["choice", "permission"])
+def test_blind_post_still_warns_about_uncounted_items(env, make, monkeypatch, who):
+    from app.ui.common import messages
+
+    buy(env, 1, 5, "20")
+    buy(env, 2, 7, "20", it=env["item2"])
+    if who == "permission":
+        deny(monkeypatch, "show_book")
+    screen = make()
+    screen.blind_check.setChecked(who == "choice")
+    screen.zero_check.setChecked(True)
+    screen.select_row(0)
+    screen.grid.item(0, screen._input_column).setText("5")
+    asked = []
+    monkeypatch.setattr(messages, "ask_yes_no", lambda _p, _t, text: asked.append(text) and False)
+    screen.post_count()
+    assert "لم تُعدّ: 1" in asked[-1] and "صفر" in asked[-1]
+
+
+@pytest.mark.parametrize("editing", [True, False])
+def test_post_refuses_lines_the_screen_did_not_show(env, make, monkeypatch, editing):
+    """جهاز تاني ضاف صنف بعد ما الشاشة اتحمّلت: الترحيل يقف ويوريه الأول."""
+    from app.ui.common import messages
+
+    s = env["service"]
+    buy(env, 1, 10, "20")
+    buy(env, 2, 5, "20", it=env["item2"])
+    cid = s.save_draft(None, data(env, [line(env["item"], "10")]))
+    screen = make(new=False)
+    screen.load(cid)
+
+    def other_device():
+        s.save_draft(cid, data(env, [line(env["item2"], "1")]))
+        return True
+
+    monkeypatch.setattr(messages, "ask_conflict", lambda *_a: False)
+    if editing:
+        screen.edit_record()
+        other_device()
+    else:
+        monkeypatch.setattr(messages, "ask_yes_no", lambda *_a: other_device())
+    screen.post_count()
+    assert s.get_count(cid)["status"] == "draft" and qty_at(env, it=env["item2"]) == 5
+
+
+def test_bad_count_is_marked_in_the_blind_count(env, make):
+    three(env)
+    screen = make()
+    screen.blind_check.setChecked(True)
+    screen.grid.item(0, screen._input_column).setText("12x")
+    assert "ليس رقمًا" in screen.grid.item(0, screen._input_column).toolTip()
+    screen._refresh_review()
+    assert "تم عدّ 0 من 1" in screen.checks_label.text() and "غير صحيحة: 1" in screen.checks_label.text()
+
+
+def test_single_cost_can_be_erased_and_moved(env, make):
+    buy(env, 1, 10, "20")
+    screen = make()
+    count(screen, "15")
+    panel = screen.split_panel
+    assert not panel.clear_button.isEnabled()                               # التلقائي مافيهوش حاجة تتفرّغ
+    panel.new_cost.setText("25")
+    panel.add_cost()
+    panel.tile(D(25)).take()                                                # الفرق كله ينتقل للسعر الجديد
+    assert pairs(screen) == [(D(25), 5)]
+    panel.clear_split()
+    edit = panel.tile(D(20)).edit
+    screen.show()
+    screen.activateWindow()
+    edit.setFocus()
+    edit.setText("")
+    edit.textEdited.emit("")
+    if edit.hasFocus():
+        assert edit.text() == ""                                            # الخانة ماتتمليش وهو بيمسح
+    share(screen, 20, "3")
+    share(screen, 25, "2")
+    assert pairs(screen) == [(D(20), 3), (D(25), 2)] and panel.left == 0
+
+
+def test_bad_share_stays_on_its_item(env, make):
+    """رقم غلط واتنقل لصنف تاني أو الجدول اتحسب من جديد: يفضل ظاهر على صنفه، والحفظ يقف."""
+    three(env)
+    buy(env, 1, 5, "20", it=env["item2"])
+    screen = make()
+    count(screen, "183")
+    share(screen, "149.76", "-7س")
+    screen.zero_check.setChecked(True)
+    screen.zero_check.setChecked(False)
+    assert screen.split_panel.tile(D("149.76")).edit.text() == "-7س" and screen.split_panel.error
+    screen.select_row(1)
+    assert "غير صحيح" in cell(screen, "C_COST") and not screen.split_panel.error
+    screen.save()
+    assert screen.mode == "new" and "ليس رقمًا" in env["shown"][-1]
+    screen.select_row(0)
+    share(screen, "149.76", "-7")
+    screen.save()
+    assert screen.mode == "view"
+
+
+def test_losing_view_hides_what_was_loaded(env, make, remote_reader):
+    three(env)
+    cid = env["service"].save_draft(None, data(env, [line(env["item"], "183", unit_cost="156.81")]))
+    revoke = remote_reader(f"{PERM}.view", f"{PERM}.show_book", f"{PERM}.edit", f"{PERM}.save")
+    screen = make(new=False)
+    screen.load(cid)
+    revoke(f"{PERM}.show_book")
+    revoke(f"{PERM}.view")
+    screen.refresh_screen()
+    screen._refresh_review()
+    text = all_text(screen)
+    assert "156.81" not in text and "190" not in text
+    assert not any(row.get("layers") or row.get("book_qty") for row in screen.rows)
+
+
+def test_refused_type_change_restores_the_whole_header(env, make, monkeypatch):
+    from app.ui.common import messages
+
+    three(env)
+    screen = make()
+    screen.type_combo.setCurrentIndex(screen.type_combo.findData("annual"))
+    screen.zero_check.setChecked(True)
+    count(screen, "183")
+    with monkeypatch.context() as m:
+        m.setattr(messages, "ask_yes_no", lambda *_a: False)
+        screen.type_combo.setCurrentIndex(screen.type_combo.findData("direct"))
+        assert screen.type_combo.currentData() == "annual"
+    with monkeypatch.context() as m:
+        m.setattr(env["service"], "sheet", broken)
+        screen.type_combo.setCurrentIndex(screen.type_combo.findData("direct"))
+    assert screen.type_combo.currentData() == "annual" and screen.zero_check.isChecked()
+    assert cell(screen, "C_COUNT") == "183"
+
+
+def test_import_opens_when_the_type_changes(env, make):
+    three(env)
+    screen = make(direct=True)
+    assert not screen.import_button.isEnabled()
+    screen.type_combo.setCurrentIndex(screen.type_combo.findData("periodic"))
+    assert screen.import_button.isEnabled()
+
+
+def test_saving_does_not_read_line_by_line(env):
+    s, db = env["service"], env["db"]
+    ids = [env["item"], *(item(db, f"صنف {n}") for n in range(19))]
+    for n, it in enumerate(ids):
+        buy(env, n + 1, 10, "20", it=it)
+
+    def statements(items):
+        from app.database import db as module
+
+        real, seen = module.Tx.fetch_all, []
+        module.Tx.fetch_all = lambda self, *a, **k: (seen.append(1), real(self, *a, **k))[1]
+        try:
+            s.save_draft(None, data(env, [line(i, "9") for i in items]))
+        finally:
+            module.Tx.fetch_all = real
+        return len(seen)
+
+    assert statements(ids) <= statements(ids[:1]) + 1
+
+
+def test_table_is_computed_once_when_opened(env, make, monkeypatch):
+    three(env)
+    cid = env["service"].save_draft(None, data(env, [line(env["item"], "183")]))
+    screen = make(new=False)
+    calls, real = [], screen._refresh_rows
+    monkeypatch.setattr(screen, "_refresh_rows", lambda: (calls.append(1), real()))
+    screen.load(cid)
+    assert len(calls) == 1
+    screen.edit_record()
+    assert len(calls) == 3                                                  # النسخة الجديدة، وبعدها فتح الخانات
+
+
+@pytest.mark.parametrize("change", ["warehouse", "type"])
+def test_draft_moved_to_another_place_can_be_posted_at_once(env, make, change):
+    """سطور المخزن (أو النوع) القديم بتتمسح مع الحفظ — مش «عدّ من جهاز تاني»."""
+    buy(env, 1, 10, "20")
+    buy(env, 2, 4, "30", wh=env["branch"])
+    cid = env["service"].save_draft(None, data(env, [line(env["item"], "9")]))
+    screen = make(new=False)
+    screen.load(cid)
+    screen.edit_record()
+    if change == "warehouse":
+        screen.warehouse.setCurrentIndex(screen.warehouse.findData(env["branch"]))
+        count(screen, "3")
+    else:
+        screen.type_combo.setCurrentIndex(screen.type_combo.findData("direct"))
+        screen.add_row(env["item"], "invoice")
+        count(screen, "-2")
+    screen.post_count()
+    assert screen.current_record["status"] == "posted", env["shown"]
+    assert (qty_at(env), qty_at(env, wh=env["branch"])) == ((10, 3) if change == "warehouse" else (8, 4))
+
+
+def test_grid_and_cards_stay_on_the_same_item(env, make):
+    """الانتقال لصنف والخلية اللي قبله لسه مفتوحة للكتابة: السطر المحدد = الصنف اللي في الكارت."""
+    items = [env["item"], env["item2"], env["item3"]]
+    for n, it in enumerate(items):
+        buy(env, n * 2 + 1, 10, "20", it=it)
+        buy(env, n * 2 + 2, 10, "30", it=it)
+    screen = make()
+    screen.show()
+    QApplication.processEvents()
+    for r in (0, 2, 1):
+        screen.select_row(r)
+        screen.grid.item(r, screen._input_column).setText("18")
+        screen.split_panel.tiles[0].take()
+        chosen = [index.row() for index in screen.grid.selectionModel().selectedRows()]
+        assert (screen.grid.currentRow(), chosen, screen._sel) == (r, [r], r)
+        QApplication.processEvents()
+        chosen = [index.row() for index in screen.grid.selectionModel().selectedRows()]
+        assert (screen.grid.currentRow(), chosen, screen._sel) == (r, [r], r)
