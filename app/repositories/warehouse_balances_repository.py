@@ -1,4 +1,4 @@
-"""أرصدة مخزن واحد ومتوسطات الجرد في نفس لقطة القراءة."""
+"""أرصدة مخزن واحد ورصيد كل سعر تكلفة فيه في نفس لقطة القراءة."""
 from app.repositories.stock_count_repository import StockCountRepository
 from app.repositories.warehouse_report_repository import _PRIOR, _SCOPE, WarehouseReportRepository
 
@@ -42,5 +42,5 @@ class WarehouseBalancesRepository(WarehouseReportRepository):
             """, scope)
             costs = None
             if allow_cost and not warehouse["is_virtual"]:
-                costs = counts.average_costs([r["id"] for r in rows], scope["end"], ex=tx)
+                costs = counts.book_layers(scope["wh"], scope["end"], [scope["item"]] if scope["item"] else None, ex=tx)
         return warehouse, rows, costs

@@ -27,6 +27,7 @@ BLUE, CARRY_BG, ZEBRA, DIM = map(toColor, ("#1D4ED8", "#EFF6FF", "#FAFBFC", "#94
 STOCK, OUT, END_BG = map(toColor, ("#203D5C", "#91363F", "#E5F6EB"))
 # سطر إجمالي كل وحدة تحت جداول الأصناف.
 TOTAL_BG = toColor("#142947")
+GROUP_BG, GROUP_INK, GROUP_END = map(toColor, ("#D6E6F7", "#163A63", "#CFEBD8"))   # رأس مجموعة الصنف
 
 # المسافات من فوق الصفحة: الجدول بعد خط الفلاتر · البطاقات في أول صفحة بس · آخر مكان للجدول فوق التذييل.
 TABLE_TOP, CARDS_HEIGHT, BOTTOM = 88, 58, 548
@@ -109,7 +110,8 @@ def table_head(pdf, y, columns, height, band, border):
 
 
 class ItemNames:
-    """عمود الصنف: الكود ثم الاسم، والاسم الطويل بيتلف على كذا سطر. السطور بتتحسب وقت رسم صفحتها بس."""
+    """عمود الصنف: الكود ثم الاسم، والاسم الطويل بيتلف على كذا سطر. السطور بتتحسب وقت رسم صفحتها بس.
+    الصف اللي فيه ``group`` (رأس مجموعة) بخط عريض وبلون ``GROUP_INK``."""
 
     def __init__(self, rows, width):
         self.rows, self.width, self.cache = rows, width, {}
@@ -117,9 +119,10 @@ class ItemNames:
     def lines(self, index):
         if index not in self.cache:
             row = self.rows[index]
-            room = self.width - 2 * PAD - stringWidth(row["code"], FONTS[0], 9) - 8
-            fits = stringWidth(row["name"], FONTS[0], 10) <= room * .85
-            self.cache[index] = ([row["name"]], False) if fits else (wrap(row["name"], room, 10), True)
+            bold = bool(row.get("group"))
+            room = self.width - 2 * PAD - stringWidth(row["code"], FONTS[bold], 9) - 8
+            fits = stringWidth(row["name"], FONTS[bold], 10) <= room * .85
+            self.cache[index] = ([row["name"]], False) if fits else (wrap(row["name"], room, 10, bold), True)
         return self.cache[index]
 
     def height(self, index):
@@ -129,10 +132,11 @@ class ItemNames:
         """right: يمين عمود الصنف (أول عمود من اليمين لو مش متحدد)."""
         row, (lines, prepared) = self.rows[index], self.lines(index)
         base = y - (height - LEADING * len(lines)) / 2 - LEADING + 3
-        text(pdf, right - PAD, base, row["code"], 9, MUTED)
-        right -= PAD + stringWidth(row["code"], FONTS[0], 9) + 8
+        bold = bool(row.get("group"))
+        text(pdf, right - PAD, base, row["code"], 9, GROUP_INK if bold else MUTED, bold)
+        right -= PAD + stringWidth(row["code"], FONTS[bold], 9) + 8
         for n, line in enumerate(lines):
-            text(pdf, right, base - n * LEADING, line, 10, INK, prepared=prepared)
+            text(pdf, right, base - n * LEADING, line, 10, GROUP_INK if bold else INK, bold, prepared=prepared)
 
 
 def frame(pdf, logo, page, *, title, period, side, scope, status, status_color=MUTED, note="", demo=False):
@@ -214,12 +218,13 @@ class ItemTable:
 
     التقرير بيحدد: ``layout(columns)`` اللي بيحط ``keys`` و``widths`` · ``_head(y)``
     · ``_cells(y, height, row, ink)`` (ink لون سطر الإجمالي) · ``_cards()`` · ``_header(page)`` · ``_closing(y)``.
-    وممكن يغيّر: ``NAME_KEY`` (عمود الصنف، مش لازم أول عمود) · ``_shade`` · ``_label_span`` · ``_total_label``.
+    وممكن يغيّر: ``NAME_KEY`` (عمود الصنف، مش لازم أول عمود) · ``_shade`` · ``_label_span`` · ``_total_label`` · ``_keep``.
     """
     TITLE = ""
     NAME_KEY = "name"
     HEAD, TOTAL, EMPTY = 40, 20, 30
     EMPTY_TEXT = "مفيش أصناف مطابقة للاختيارات"
+    LINES = None        # عدد السطور المطبوعة لعدّاد التقدّم، لو أكتر من صفوف التقرير
 
     def __init__(self, pdf, result, logo, columns, scope, demo, cancelled):
         self.pdf, self.r, self.logo, self.scope, self.demo, self.cancelled = pdf, result, logo, scope, demo, cancelled
@@ -249,6 +254,10 @@ class ItemTable:
     def _shade(self, index):
         """خلفية الصف: زيبرا سطر بسطر."""
         return ZEBRA if index % 2 else WHITE
+
+    def _keep(self, index):
+        """صف مايتسابش آخر الصفحة من غير اللي بعده."""
+        return False
 
     def _label_span(self):
         """عدد الأعمدة من اليمين اللي كلام سطر الإجمالي ممدود عليها."""
@@ -291,7 +300,7 @@ class ItemTable:
 
     def draw(self):
         pages = paginate(self._height, len(self.rows) or 1, TABLE_TOP + CARDS_HEIGHT + self.HEAD,
-                         TABLE_TOP + self.HEAD, tail=self.tail)
+                         TABLE_TOP + self.HEAD, tail=self.tail, keep=self._keep)
         for page, (start, end, last) in enumerate(pages):
             if page:
                 self.pdf.showPage()
@@ -299,7 +308,7 @@ class ItemTable:
             y = self._head(H - (self._cards() if not page else TABLE_TOP))
             if not self.rows:
                 y = self._empty(y)
-            for index in tracked(range(start, min(end, len(self.rows)))):
+            for index in tracked(range(start, min(end, len(self.rows))), self.LINES):
                 y = self._row(y, index)
             if last:
                 self._tail(y)

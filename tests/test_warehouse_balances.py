@@ -8,12 +8,16 @@ from PySide6.QtTest import QTest
 
 from app.repositories.stock_count_repository import StockCountRepository
 from app.security.session import SESSION
+from app.services.company_service import CompanyService
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.item_warehouse_balances_service import ItemWarehouseBalancesService
+from app.services.stock_valuation_service import StockValuationService
 from app.services.warehouse_balances_service import WarehouseBalancesService
 from app.ui.common import messages
 from app.ui.screen_registry import SCREEN_FACTORIES
+from tests.helpers import render_pages
 from tests.test_stock_ledger import D1, D2, D3, D4, D5, buy, env, item, sell
+from tests.test_stock_valuation import layered
 from tests.test_warehouse_report import populate, qapp
 
 
@@ -42,36 +46,123 @@ def test_reconcile_across_warehouses_and_year_activity(env):
     assert main["totals"][0]["value"] == Decimal("1171.88")
 
 
-def test_historical_average_by_kind_across_real_warehouses(env):
+def test_price_by_kind_from_the_warehouse_itself_as_of_the_day(env):
+    """السعر والقيمة من بضاعة المخزن نفسه: شراء الفرع بسعر تاني مابيغيّرش قيمة الرئيسي."""
     svc = WarehouseBalancesService(env["db"])
     buy(env, 1, 10, 15, D1)
     buy(env, 2, 5, 20, D1, kind="statement")
     buy(env, 3, 10, 25, D2, wh=env["branch"])
-    buy(env, 4, 10, 50, D2, wh=env["branch"])
-    buy(env, 5, 2, 100, D5)
+    buy(env, 4, 2, 100, D5)
     filters = dict(warehouse_id=env["main"], item_id=env["item"])
-    before, = svc.report(D1, **filters)["rows"]
-    assert before["invoice_cost"] == 15 and before["value"] == 250
-    after, = svc.report(D2, **filters)["rows"]
-    assert after["invoice_cost"] == 30 and after["statement_cost"] == 20
-    assert after["invoice_value"] == 300 and after["statement_value"] == 100
-    assert after["value"] == 400
+    for day in (D1, D2):
+        row, = svc.report(day, **filters)["rows"]
+        assert (row["invoice_cost"], row["statement_cost"]) == (15, 20)
+        assert (row["invoice_value"], row["statement_value"], row["value"]) == (150, 100, 250)
     statement, = svc.report(D2, stock_kind="statement", **filters)["rows"]
     assert statement["value"] == 100 and "invoice_cost" not in statement
-    assert svc.report(D5, **filters)["rows"][0]["invoice_cost"] == Decimal("34.375")
+    after, = svc.report(D5, **filters)["rows"]
+    assert (after["invoice_cost"], after["invoice_value"], after["value"]) == ("سعران", 350, 450)
+    assert [tuple(c.values()) for c in after["invoice_costs"]] == [(15, 10, 150), (100, 2, 200)]
+    assert after["statement_cost"] == 20
+
+
+def test_layers_match_stock_valuation_with_negative_and_zero_balance(env):
+    """سعرين وسعر بالسالب وصنف رصيده صفر عليه سعر موجب وسعر سالب = تقييم المخزون لنفس المخزن واليوم والنوع."""
+    svc = WarehouseBalancesService(env["db"])
+    layered(env)
+    buy(env, 20, 3, "0.333", D2, kind="statement")
+    cable, switch = svc.report(D2, warehouse_id=env["main"])["rows"]
+    assert (cable["invoice"], cable["invoice_cost"], cable["invoice_value"], cable["value"]) == (8, "سعران", 680, 681)
+    assert [c["value"] for c in cable["invoice_costs"]] == [1000, -320]
+    assert (switch["ending"], switch["invoice_cost"], switch["value"]) == (0, "سعران", -30)
+    assert (switch["statement_costs"], switch["statement_cost"], switch["statement_value"]) == ([], None, 0)
+    valuation = StockValuationService(env["db"])
+    for day in (D1, D2):
+        for wh in (env["main"], env["branch"]):
+            for kind in (None, "invoice", "statement"):
+                filters = dict(warehouse_id=wh, stock_kind=kind, item_id=env["item"] if day == D1 else None)
+                mine, ref = svc.report(day, **filters), valuation.report(day, **filters)
+                assert sum(t["value"] for t in mine["totals"]) == ref["value"]
+                assert [(r["id"], k, c["cost"], c["qty"], c["value"]) for r in mine["rows"] for k in mine["kinds"]
+                        for c in r[k + "_costs"]] == [
+                    (r["item_id"], r["stock_kind"], r["cost"], r["qty"], r["value"]) for r in ref["rows"]]
+
+
+def test_old_movements_without_a_price_have_a_clear_message(env, monkeypatch):
+    svc = WarehouseBalancesService(env["db"])
+    old = {(env["item"], "invoice"): [dict(cost=None, qty=Decimal(5))]}
+    monkeypatch.setattr(StockCountRepository, "book_layers", lambda *a, **kw: old)
+    with pytest.raises(BusinessError, match="بلا سعر تكلفة"):
+        svc.report(D1, warehouse_id=env["main"])
+
+
+def test_screen_print_and_excel_show_the_number_of_prices(env, qapp, monkeypatch, tmp_path):
+    from app.ui.screens import warehouse_balances_screen as ui
+
+    CompanyService(env["db"]).seed_logo()
+    layered(env)
+    dialogs, path = [], tmp_path / "prices.xlsx"
+    monkeypatch.setattr(messages, "info", lambda *a: None)
+    monkeypatch.setattr(messages, "show_error", lambda _p, _t, e: pytest.fail(str(e)))
+    monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+    monkeypatch.setattr(ui.QDialog, "exec", lambda dlg: dialogs.append(dlg.findChildren(ui.DataTable)[0]))
+    screen = ui.WarehouseBalancesScreen(WarehouseBalancesService(env["db"]), today=D2)
+    try:
+        table, keys = screen.table, [key for key, _ in screen.COLUMNS]
+
+        def cell(row, key):
+            return table.item(row, keys.index(key))
+        assert not any("متوسط" in title for _key, title in screen.COLUMNS) and "متوسط" not in screen.count_label.text()
+        assert cell(0, "invoice_cost").text() == "سعران" and cell(0, "invoice_cost").font().underline()
+        assert cell(0, "invoice_cost").foreground().color().name().upper() == ui.RED.upper()    # فيهم سعر بالسالب
+        assert cell(0, "statement_cost").text() == "—" and cell(2, "invoice_cost").text() == ""
+        assert (cell(1, "ending").text(), screen.cards["value"].text()) == ("0", "650.00")
+        table.cellClicked.emit(0, 0)
+        rows = dialogs[0].rows
+        assert [(r["name"], r.get("cost"), r["qty"], r["value"]) for r in rows] == [
+            ("فاتورة", 100, 10, 1000), ("فاتورة", 160, -2, -320), ("بيان", None, 0, 0), ("الإجمالي", None, 8, 680)]
+        assert [t for _k, t in dialogs[0].columns] == ["النوع", "سعر التكلفة", "الكمية", "القيمة بالجنيه"]
+        # الصلاحية اتسحبت والشاشة مفتوحة: كمية النوع بس، من غير تقسيمها على الأسعار.
+        with monkeypatch.context() as m:
+            m.setattr(WarehouseBalancesService, "can_show_cost", lambda *_: False)
+            table.cellClicked.emit(0, 0)
+        assert [(r["name"], r["qty"]) for r in dialogs[1].rows] == [("فاتورة", 8), ("بيان", 0), ("الإجمالي", 8)]
+        assert dialogs[1].columnCount() == 2
+        screen.export_excel()
+        sheet = list(load_workbook(path).active.values)
+        assert sheet[1][keys.index("invoice_cost")] == "سعران" and sheet[1][keys.index("statement_cost")] is None
+        text = "\n".join(render_pages(screen, env["db"], tmp_path / "prices.pdf"))
+        assert "سعران" not in text and "متوسط" not in text and "650.00" in text     # الورقة بالأسعار نفسها
+        for value in ("100.00", "1,000.00", "160.00", "-320.00", "680.00", "20.00", "30.00", "-90.00", "-30.00"):
+            assert value in text, value
+        screen.warehouse_combo.setCurrentIndex(screen.warehouse_combo.findData(env["branch"]))
+        assert cell(0, "invoice_cost").text() == "100.00" and not cell(0, "invoice_cost").font().underline()
+        screen.export_excel()
+        assert list(load_workbook(path).active.values)[1][keys.index("invoice_cost")] == 100
+        for doc, cost in ((21, 110), (22, 120)):
+            buy(env, doc, 1, cost, D2, wh=env["branch"])
+        screen.run()
+        assert cell(0, "invoice_cost").text() == "3 أسعار"
+        assert cell(0, "invoice_cost").foreground().color().name().upper() == "#1559A2"
+        screen.warehouse_combo.setCurrentIndex(screen.warehouse_combo.findData(env["main"]))
+        screen.item_edit.set_value(env["item2"])     # رصيده صفر وقيمته بالسالب: الإشارة قبل الرقم في الإجمالي والكارت
+        assert cell(1, "value").text() == screen.cards["value"].text() == ui.ltr("-30.00")
+    finally:
+        screen.close()
+        screen.deleteLater()
 
 
 def test_no_cost_data_or_query_for_virtual_or_unauthorized(env, monkeypatch):
     populate(env)
     svc = WarehouseBalancesService(env["db"])
-    monkeypatch.setattr(StockCountRepository, "average_costs", lambda *a, **kw: pytest.fail("cost query"))
+    monkeypatch.setattr(StockCountRepository, "book_layers", lambda *a, **kw: pytest.fail("cost query"))
     for wh in (env["virtual"], env["main"]):
         if wh == env["main"]:
             SESSION.start({"id": 1}, {svc.PERM + ".view", svc.PERM + ".export"})
         res = svc.report(D5, warehouse_id=wh)
         assert not res["show_cost"]
         for row in res["rows"] + res["totals"]:
-            assert not any(k.endswith(("cost", "value")) for k in row)
+            assert not any(k.endswith(("cost", "costs", "value")) for k in row)
     SESSION.reload_permissions({svc.SHOW_COST, "rep.warehouse_report.view"})
     with pytest.raises(PermissionDenied):
         svc.report(D1, warehouse_id=env["main"])
@@ -168,7 +259,7 @@ def test_screen_filters_details_columns_and_excel(remote_reader, qapp, env, monk
         screen.export_excel()
         sheet = list(load_workbook(path).active.values)
         assert len(sheet) == 4 and sheet[-1][-1] == 1171.88
-        assert "متوسط التكلفة فاتورة" not in sheet[0] and "متوسط التكلفة بيان" in sheet[0]
+        assert "سعر التكلفة فاتورة" not in sheet[0] and "سعر التكلفة بيان" in sheet[0]
         assert sheet[1][-1] == 1140 and sheet[2][-1] == 31.88
         screen.warehouse_combo.setCurrentIndex(screen.warehouse_combo.findData(env["virtual"]))
         assert screen.shown_keys() == ["name", "unit", "invoice", "statement", "ending"]

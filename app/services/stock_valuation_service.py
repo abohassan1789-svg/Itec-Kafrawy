@@ -1,12 +1,10 @@
 """تقييم المخازن الحقيقية حتى نهاية اليوم = مجموع (كمية كل سعر تكلفة × السعر)."""
-from decimal import ROUND_HALF_UP
-
 from app.database.db import get_db
 from app.repositories.stock_valuation_repository import StockValuationRepository, company_scope
 from app.security.session import SESSION
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.permission_service import PermissionService
-from app.services.warehouse_balances_service import CENT, WarehouseBalancesService
+from app.services.warehouse_balances_service import WarehouseBalancesService, layer_value
 from app.services.warehouse_report_service import KINDS, ZERO
 
 
@@ -50,9 +48,7 @@ class StockValuationService:
         totals = dict.fromkeys(KINDS, ZERO)
         for r in rows:
             kind = r["stock_kind"]
-            if r["cost"] is None:                  # حركات المتوسط القديمة قبل إعادة النقل
-                raise BusinessError("توجد حركات مخزون قديمة بلا سعر تكلفة، ويلزم إعادة نقل البيانات قبل عرض التقييم.")
-            value = (r["qty"] * r["cost"]).quantize(CENT, rounding=ROUND_HALF_UP)
+            value = layer_value(r)
             r.update(item=f"{r['code']} — {r['name']}", kind=KINDS[kind], value=value)
             wh = r["warehouse_id"]
             if wh not in groups:

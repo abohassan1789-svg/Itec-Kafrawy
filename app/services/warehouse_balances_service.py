@@ -7,10 +7,18 @@ from app.repositories.warehouse_balances_repository import WarehouseBalancesRepo
 from app.security.session import SESSION
 from app.services.errors import BusinessError
 from app.services.permission_service import PermissionService
+from app.services.stock_ledger_service import price_count
 from app.services.warehouse_report_service import KINDS, ZERO
 
 CENT = Decimal("0.01")
 QUANTITIES = ("invoice", "statement", "opening", "received", "issued", "ending")
+
+
+def layer_value(layer):
+    """قيمة رصيد سعر تكلفة واحد = الكمية × السعر لأقرب قرش (لأرصدة المخزن وتقييم المخزون)."""
+    if layer["cost"] is None:                      # حركات المتوسط القديمة قبل إعادة النقل
+        raise BusinessError("توجد حركات مخزون قديمة بلا سعر تكلفة، ويلزم إعادة نقل البيانات قبل عرض قيمة المخزون.")
+    return (layer["qty"] * layer["cost"]).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 class WarehouseBalancesService:
@@ -52,11 +60,13 @@ class WarehouseBalancesService:
             if costs is not None:
                 row["value"] = ZERO
                 for kind in kinds:
-                    avg = costs.get((row["id"], kind), ZERO)
-                    row[f"{kind}_cost"] = avg
-                    value = (avg * row[kind]).quantize(CENT, rounding=ROUND_HALF_UP)
-                    row[f"{kind}_value"] = value
-                    row["value"] += value
+                    layers = [dict(c, value=layer_value(c)) for c in costs.get((row["id"], kind), ())]
+                    row[f"{kind}_costs"] = layers
+                    # خانة السعر: السعر نفسه لو واحد، و«3 أسعار» لو أكتر، وفاضية من غير رصيد.
+                    row[f"{kind}_cost"] = (price_count(len(layers)) if len(layers) > 1 else
+                                           layers[0]["cost"] if layers else None)
+                    row[f"{kind}_value"] = sum((c["value"] for c in layers), ZERO)
+                    row["value"] += row[f"{kind}_value"]
             uid = row["unit_id"]
             if uid not in totals:
                 totals[uid] = dict.fromkeys(keys, ZERO)

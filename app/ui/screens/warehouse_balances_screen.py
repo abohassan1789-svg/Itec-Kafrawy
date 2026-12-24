@@ -16,7 +16,7 @@ from app.ui.common.theme import GREEN
 from app.ui.screens.account_statement_screen import CHIP_STYLE, ltr
 from app.ui.screens.stock_report_base import NAVY, RED, StockBalanceBase, StockPrintMixin, qty
 
-LABELS = {"": "الكمية", "_cost": "متوسط التكلفة", "_value": "القيمة"}
+LABELS = {"": "الكمية", "_cost": "سعر التكلفة", "_value": "القيمة"}
 GROUPS = {"invoice": ("#2C527C", "#E7EFF8"), "statement": ("#916222", "#FFF2DB")}
 COST_KEYS = {"invoice_cost", "invoice_value", "statement_cost", "statement_value", "value"}
 
@@ -53,7 +53,7 @@ class BalanceHeader(QHeaderView):
                 fg, bg = GROUPS[kind]
                 label = LABELS[key[len(kind):]]
                 if painter.fontMetrics().horizontalAdvance(label) > width - 5:
-                    label = "المتوسط" if key.endswith("_cost") else label
+                    label = "السعر" if key.endswith("_cost") else label
                 paint(QRect(x, half, width, height - half), label, bg, fg)
             else:
                 if key == "value" and width < painter.fontMetrics().horizontalAdvance(title) + 6:
@@ -165,7 +165,9 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
     @staticmethod
     def format_cell(key, value, row):
         if value is None:
-            return ""
+            return "—" if key + "s" in row else ""       # صنف من غير رصيد على أي سعر · والإجمالي مالوش سعر
+        if isinstance(value, str) and key.endswith("cost"):   # «3 أسعار»
+            return value
         if key == "name":
             return f"{row['code']}   {value}" if "code" in row else value
         if key == "unit":
@@ -215,6 +217,8 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
                 if row.get("total"):
                     cell.setBackground(QColor("#142947"))
                     cell.setForeground(QColor("white"))
+                    if key not in ("name", "unit") and (row.get(key) or ZERO) < 0:
+                        cell.setText(ltr(cell.text()))
                 elif key == "name":
                     cell.setBackground(QColor("white"))
                     cell.setForeground(QColor("#1559A2" if "code" in row else NAVY))
@@ -222,7 +226,13 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
                     if key in ("ending", "value"):
                         cell.setBackground(QColor("#E5F6EB"))
                         cell.setForeground(QColor(GREEN))
-                    if key != "unit" and row.get(key, ZERO) < 0:
+                    layers = row.get(key + "s") or ()
+                    if len(layers) > 1:                  # «3 أسعار»: بشكل رابط لأن الضغط بيفتحهم
+                        font = cell.font()
+                        font.setUnderline(True)
+                        cell.setFont(font)
+                        cell.setForeground(QColor(RED if any(c["qty"] < 0 for c in layers) else "#1559A2"))
+                    elif key != "unit" and (row.get(key) or ZERO) < 0:
                         cell.setForeground(QColor(RED))
                         cell.setText(ltr(cell.text()))
                 if row.get("total") or key in ("ending", "value"):
@@ -248,7 +258,9 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
             self.cards[key].setToolTip("\n".join(parts))
         value = self.cards["value"]
         value.parentWidget().setVisible(res["show_cost"])
-        value.setText(f"{sum(t['value'] for t in totals):,.2f}" if res["show_cost"] and count else "—")
+        total = sum(t["value"] for t in totals) if res["show_cost"] and count else None
+        text = "—" if total is None else f"{total:,.2f}"
+        value.setText(ltr(text) if text.startswith("-") else text)
         status = "✓ الأرصدة مطابقة لحركة المخزن" if res["balanced"] else "فرق في الأرصدة"
         equations = [t["unit"] + "  " + ltr(f"{qty(t['opening'])} + {qty(t['received'])} − "
                                            f"{qty(t['issued'])} = {qty(t['ending'])}") for t in totals]
@@ -263,7 +275,7 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
         elif res["warehouse"]["is_virtual"]:
             note += "   •   المخزن الوهمي كميات بس"
         elif res["show_cost"]:
-            note += "   •   كل نوع بمتوسط تكلفته في تاريخ الرصيد"
+            note += "   •   القيمة = الكمية × سعر التكلفة   •   اضغط على الصنف لعرض أسعاره"
         self.count_label.setText(note)
 
     def _click(self, i, column):
@@ -273,7 +285,6 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
         res = self.result
         dialog = QDialog(self)
         dialog.setWindowTitle("تفصيل رصيد الصنف")
-        dialog.resize(750, 430)
         layout = QVBoxLayout(dialog)
         title = QLabel(f"{row['code']}   ·   {row['name']}   ·   {row['unit']}")
         title.setTextFormat(Qt.PlainText)
@@ -281,12 +292,15 @@ class WarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
         title.setStyleSheet(f"color:{NAVY};font-weight:bold;font-size:18px;")
         layout.addWidget(title)
         layout.addWidget(QLabel(f"{res['warehouse']['name_ar']}   •   الرصيد في {res['scope']['end']:%d/%m/%Y}"))
-        cols = [("name", "النوع"), ("ending", "الكمية")]
-        if res["show_cost"] and self.service.can_show_cost():
-            cols.extend([("cost", "متوسط التكلفة"), ("value", "القيمة بالجنيه")])
-        rows = [dict(name=KINDS[k], ending=row[k], cost=row.get(k + "_cost"), value=row.get(k + "_value"))
-                for k in res["kinds"]]
-        rows.append(dict(name="الإجمالي", total=True, ending=row["ending"], value=row.get("value")))
+        cols = [("name", "النوع"), ("qty", "الكمية")]
+        show_cost = res["show_cost"] and self.service.can_show_cost()
+        if show_cost:
+            cols[1:] = [("cost", "سعر التكلفة"), ("qty", "الكمية"), ("value", "القيمة بالجنيه")]
+        # سطر لكل سعر، والنوع اللي مالوش رصيد على أي سعر سطر واحد.
+        rows = [dict(layer, name=KINDS[k]) for k in res["kinds"]
+                for layer in (show_cost and row[k + "_costs"]) or [dict(qty=row[k], value=row.get(k + "_value"))]]
+        rows.append(dict(name="الإجمالي", total=True, qty=row["ending"], value=row.get("value")))
+        dialog.resize(750, min(640, 430 + 30 * max(0, len(rows) - 5)))    # سطر الإجمالي يبان مع الأسعار الكتير
         detail = DataTable(cols, formatter=self.format_cell)
         detail.set_rows(rows)
         detail.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
