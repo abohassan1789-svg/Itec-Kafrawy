@@ -119,9 +119,11 @@ class CostDifferenceService:
         return rows
 
     def doc_types(self) -> list[dict]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.doc_types()
 
     def items(self) -> list[dict]:
+        PermissionService.require(f"{PERM}.view")
         return [{**r, "code": item_code(r["seq"])} for r in self.repository.items()]
 
     # ---- القيد ------------------------------------------------------------------------

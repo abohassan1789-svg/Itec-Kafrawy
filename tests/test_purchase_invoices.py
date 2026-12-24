@@ -593,3 +593,53 @@ def test_supplier_searched_on_demand(env, monkeypatch):
     screen.cancel()
     screen.close()
     screen.deleteLater()
+
+
+def test_sec01_expired_search(env):
+    from app.services.errors import PermissionDenied
+    from app.ui.screens.purchase_invoices_screen import InvoiceSearchDialog
+
+    svc = env["service"]
+    dialog = InvoiceSearchDialog(svc)
+    from app.services.user_service import UserService
+
+    UserService(env["db"]).create_user({"username": "second", "is_admin": True}, "pw")
+    other = Database(env["db"].settings)
+    try:
+        other.execute("UPDATE sec.app_users SET is_active=false WHERE id=%s", [SESSION.user_id])
+        dialog._go(1)
+        assert not dialog.table.rows and env["shown"] and not SESSION.is_authenticated
+        for read in (lambda: svc.count_invoices(D1, D3),
+                     lambda: svc.list_invoices(D1, D3), lambda: svc.get_invoice(1), svc.choices):
+            with pytest.raises(PermissionDenied):
+                read()
+    finally:
+        other.close()
+        dialog.deleteLater()
+
+
+def test_sec01_document_export(env, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QFileDialog
+
+    screen = _screen(env)
+    from app.services.user_service import UserService
+
+    UserService(env["db"]).create_user({"username": "second", "is_admin": True}, "pw")
+    other = Database(env["db"].settings)
+    target = tmp_path / "invoice.xlsx"
+
+    def choose(*args):
+        other.execute("UPDATE sec.app_users SET is_active=false WHERE id=%s", [SESSION.user_id])
+        return str(target), ""
+
+    try:
+        screen.new_record()
+        screen.supplier_edit.set_value(env["sup"])
+        _add(screen, env["item"], "10", "100")
+        assert screen._lines and screen.can("export")
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", choose)
+        screen.export_excel()
+        assert not target.exists() and not SESSION.is_authenticated
+    finally:
+        other.close()
+        screen.deleteLater()

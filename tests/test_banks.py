@@ -589,3 +589,66 @@ def test_menu_and_registry():
     assert group.title == "الخزائن والبنوك" and [t.code for t in group.targets] == ["treasuries", "banks", "cash_transfers"]
     assert reg.find_target("cash", "banks").name_ar == "البنوك"
     assert "banks" in SCREEN_FACTORIES
+
+
+def test_sec01_bank_choices(env, remote_reader):
+    from app.services.errors import PermissionDenied
+
+    svc = env["service"]
+    revoke = remote_reader("cash.banks.view", "cash.banks.create")
+    screen = make_screen(env["db"])
+    try:
+        revoke()
+        account = new_account(env["db"], "110203", "بعد الإيقاف")
+        screen.new_record()
+        assert account not in screen._free_accounts
+        for read in (svc.new_defaults, svc.free_accounts, svc.currencies, svc.active_banks, svc.chart_rows):
+            with pytest.raises(PermissionDenied):
+                read()
+    finally:
+        screen.deleteLater()
+
+
+def test_choice_failure_clears_and_retry_recovers(env, monkeypatch, caplog):
+    from app.ui.common import messages
+    notices = []
+    monkeypatch.setattr(messages, "warn", lambda parent, title, text: notices.append(text))
+    screen = make_screen(env["db"])
+
+    def fail(*args, **kwargs):
+        raise OSError("synthetic-private-marker")
+
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(screen.banks, "account_form", fail)
+            screen.new_record()
+            assert screen.mode == "view" and not screen._free_accounts and not screen._banks and not screen.currency.count() and not screen.bank_combo.count()
+            assert len(notices) == 1 and "الخادم" in notices[0]
+            assert "synthetic-private-marker" not in notices[0] + caplog.text
+            assert "OSError" in caplog.text
+        screen.new_record()
+        assert screen.mode == "new"
+    finally:
+        screen.deleteLater()
+
+
+def test_bug04_bank_defaults_error(env, monkeypatch, caplog):
+    from app.ui.screens.banks_screen import BankListScreen
+    from app.ui.common import messages
+    notices = []
+    monkeypatch.setattr(messages, "warn", lambda parent, title, text: notices.append(text))
+    screen = BankListScreen(env["service"])
+
+    def fail():
+        raise RuntimeError("synthetic-bank-marker")
+
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(screen.banks, "new_bank_defaults", fail)
+            screen.new_record()
+            assert screen.mode == "view" and len(notices) == 1 and "الخادم" in notices[0]
+            assert "synthetic-bank-marker" not in notices[0] + caplog.text
+        screen.new_record()
+        assert screen.mode == "new" and screen.code_edit.text()
+    finally:
+        screen.deleteLater()

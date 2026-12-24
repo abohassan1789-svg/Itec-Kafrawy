@@ -133,7 +133,7 @@ def test_permissions_and_validation(env, monkeypatch):
             fn()
 
 
-def test_screen_paging_details_and_export(env, qapp, monkeypatch, tmp_path):
+def test_screen_paging_details_and_export(remote_reader, env, qapp, monkeypatch, tmp_path):
     from app.ui.screens import stagnant_items_screen as ui
     from app.ui.screen_registry import SCREEN_FACTORIES
     from app.ui.dialogs.lookup_dialog import LookupDialog
@@ -142,6 +142,7 @@ def test_screen_paging_details_and_export(env, qapp, monkeypatch, tmp_path):
     sample(env)
     svc = service(env)
     monkeypatch.setattr(ui, "PAGE_SIZE", 1)
+    revoke = remote_reader(svc.PERM + ".view", svc.PERM + ".export", svc.SHOW_COST)
     s = ui.StagnantItemsScreen(svc, today=later(D3, 100))
     s.setAttribute(Qt.WA_DontShowOnScreen)
     s.resize(1280, 740)
@@ -175,16 +176,16 @@ def test_screen_paging_details_and_export(env, qapp, monkeypatch, tmp_path):
         assert s.result["count"] == 2 and s.days_edit.value() == 90
         s.source_combo.setCurrentIndex(s.source_combo.findData("never"))
         assert s.result["count"] == 1
-        SESSION.start({"id": 1}, {svc.PERM + ".view", svc.PERM + ".export"})
+        revoke(svc.SHOW_COST)
         s.export_excel()
         assert "value" not in s.shown_keys() and s.cards["value"].parentWidget().isHidden()
         wb = load_workbook(path)
         for sheet in wb:
             assert "القيمة" not in str(list(sheet.values))
-        SESSION.reload_permissions({svc.PERM + ".view"})
+        revoke(svc.PERM + ".export")
         monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *a: pytest.fail("export"))
         s.export_excel()
-        SESSION.reload_permissions(set())
+        revoke(svc.PERM + ".view")
         s.run()
         assert s.result is None and not s.table.rows
     finally:

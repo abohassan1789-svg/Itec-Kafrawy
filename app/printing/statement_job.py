@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from contextlib import nullcontext
+from copy import deepcopy
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, field
 
@@ -12,12 +13,21 @@ from app.database.db import Database
 from app.security.session import SESSION
 from app.printing.batches import active
 from app.services.company_service import CompanyService
-from app.services.errors import PermissionDenied
 from app.services.permission_service import PermissionService
 
 
 def _session():
-    return SESSION.user_id, SESSION.login_log_id
+    return SESSION.identity
+
+
+def displayed_report(result):
+    """Detached, complete screen result. Worker authorization and rendering stay unchanged."""
+    snapshot = deepcopy(result)
+
+    def load(_service, **_filters):
+        return snapshot
+
+    return load
 
 
 def _all_statement_rows(service, **filters):
@@ -37,14 +47,8 @@ class StatementRequest:
     owner: tuple = field(default_factory=_session, init=False)
 
     def authorize(self):
-        if self.owner != _session():
-            raise PermissionDenied()
-        for action in ("view", "export"):
-            PermissionService.require(f"{self.service_type.PERM}.{action}")
-        # الصلاحيات التي تغيّر نطاق "الكل" يجب أن تظل كما كانت عند الضغط.
-        for code, granted in self.scope_permissions:
-            if SESSION.can(code) != granted:
-                raise PermissionDenied()
+        PermissionService.require(f"{self.service_type.PERM}.view", f"{self.service_type.PERM}.export",
+                                  owner=self.owner, scope=self.scope_permissions, settings=self.settings)
 
     def build(self, first_page, cancelled) -> bytes:
         self.authorize()

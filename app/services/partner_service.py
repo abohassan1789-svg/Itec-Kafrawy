@@ -72,36 +72,43 @@ class PartnerService:
     # ---- قراية -------------------------------------------------------------
     def list_partners(self, keyword: str = "", status: str = "all", page: int = 1,
                       page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_partners(keyword.strip(), status, page_size, offset)
 
     def count_partners(self, keyword: str = "", status: str = "all") -> dict:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_partners(keyword.strip(), status)
         return {k: int(row[k]) for k in ("total", "active", "inactive")}
 
     def share_totals(self, exclude_id: int | None = None) -> dict[str, Any]:
         """مجموع نسب الشركاء النشطين (``exclude_id`` = الشريك اللي بيتعدّل — عشان الشاشة تجمع اللي مكتوب)."""
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.share_totals(None if exclude_id is None else int(exclude_id))
         return {"profit": Decimal(row["profit"]), "loss": Decimal(row["loss"]),
                 "capital": Decimal(row["capital"]), "partners": int(row["partners"])}
 
     def lookup_partners(self) -> list[dict[str, Any]]:
         """نافذة البحث F1: كل الشركاء (لحد ``LOOKUP_LIMIT``)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_partners("", "all", LOOKUP_LIMIT, 0)
 
     def get_partner(self, partner_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_partner(int(partner_id))
 
     def account_hint(self) -> str:
         """للشاشة في وضع «جديد»: الحساب هيتعمل فين."""
+        PermissionService.require(f"{PERM}.view")
         parent = self.repository.account_parent()
         if parent is None:
             return "مفيش حساب رئيسي «جاري الشركاء» في الدليل"
         return f"هيتعمل لوحده تحت «{parent['code']} {parent['name_ar']}»"
 
     def new_defaults(self) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         return {"code": self.repository.suggested_code(), "is_active": True, "partner_type": "general",
                 "profit_percent": Decimal("0"), "loss_percent": Decimal("0"), "subscribed_capital": Decimal("0")}
 

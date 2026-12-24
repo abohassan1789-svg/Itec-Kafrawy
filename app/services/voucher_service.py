@@ -141,6 +141,7 @@ class VoucherService:
     # ---- قراية -------------------------------------------------------------
     def list_vouchers(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                       keyword: str = "", page: int = 1, page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.kind.perm}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_vouchers(self.kind.code, date_from, date_to, status, keyword.strip(),
@@ -148,6 +149,7 @@ class VoucherService:
 
     def count_vouchers(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                        keyword: str = "") -> dict[str, Any]:
+        PermissionService.require(f"{self.kind.perm}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_vouchers(self.kind.code, date_from, date_to, status, keyword.strip())
         return {"total": int(row["total"]), "drafts": int(row["drafts"]), "posted": int(row["posted"]),
@@ -166,6 +168,7 @@ class VoucherService:
         return row
 
     def get_voucher(self, voucher_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.kind.perm}.view")
         row = self._load(int(voucher_id))
         if row is not None:
             row["label"] = voucher_label(row)
@@ -177,6 +180,7 @@ class VoucherService:
     def choices(self) -> dict[str, Any]:
         """الخزائن · الحسابات البنكية · أوامر التوريد · العملات
         (الموقوف بيرجع عشان السند القديم يتعرض)."""
+        PermissionService.require(f"{self.kind.perm}.view")
         return {"treasuries": self.repository.treasury_choices(),
                 "banks": self.repository.bank_account_choices(),
                 "projects": self.repository.project_choices(),
@@ -185,10 +189,12 @@ class VoucherService:
 
     def parties(self, party_id: int | None = None) -> list[dict[str, Any]]:
         """خانة العميل (القبض) أو المورد (الصرف): كلهم (وقت البحث بس) أو واحد."""
+        PermissionService.require(f"{self.kind.perm}.view")
         return self.repository.party_choices(self.kind.code, party_id=party_id)
 
     def rate_for(self, currency_code: str, day: dt.date) -> Decimal | None:
         """سعر العملة بتاريخ السند (الأساسية = 1 · مفيش سعر متسجل = ``None``)."""
+        PermissionService.require(f"{self.kind.perm}.view")
         code = str(currency_code or "").strip().upper()
         if not code or code == self.base_currency:
             return Decimal("1")
@@ -323,6 +329,7 @@ class VoucherService:
     def open_invoices(self, party_id: Any, currency_code: str, keyword: str = "", page: int = 1,
                       page_size: int | None = PAGE_SIZE, order: str = "due") -> list[dict[str, Any]]:
         """فواتير الطرف الآجلة المرحّلة اللي لسه عليها متبقي **بعملة السند** (بالتوتال) — الأقدم الأول."""
+        PermissionService.require(f"{self.kind.perm}.view")
         pid = self._id(party_id)
         if pid is None or not currency_code:
             return []
@@ -332,6 +339,7 @@ class VoucherService:
                                          limit=page_size, offset=offset, kind=self.kind.code)
 
     def count_open_invoices(self, party_id: Any, currency_code: str, keyword: str = "") -> dict[str, Any]:
+        PermissionService.require(f"{self.kind.perm}.view")
         pid = self._id(party_id)
         if pid is None or not currency_code:
             return {"total": 0, "remaining": ZERO}
@@ -362,6 +370,7 @@ class VoucherService:
     def allocation_details(self, party_id: Any, currency_code: str,
                            allocations: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """بيانات الفواتير اللي في التوزيع للعرض تحت السند (الرقم · الاستحقاق · الإجمالي · المرتجع · المسدد · المتبقي)."""
+        PermissionService.require(f"{self.kind.perm}.view")
         ik, code = self.ik, self.kind.code
         ids = [int(a[ik]) for a in allocations if self._id(a.get(ik))]
         dues = self.repository.dues_for(ids, str(currency_code or "").upper(), kind=code)
@@ -426,6 +435,7 @@ class VoucherService:
     # ---- معاينة القيد والأرصدة (للشاشة وهي بتكتب — من غير كتابة) -----------------------------
     def preview(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         """سطور القيد اللي هيتعمل (الحساب · مدين · دائن) — أي نقص ← ``BusinessError`` بالعربي."""
+        PermissionService.require(f"{self.kind.perm}.view")
         v = self._clean(data)
         rows = self._allocation_rows(v)
         lines = self.posting.build(self.kind.doc_type, self._posting_lines(v, rows), project_id=v["project_id"])
@@ -457,6 +467,7 @@ class VoucherService:
         سند بعملة تانية: المبلغ بيتحوّل بسعره (``amount_base``) ومعاه **للعلم بس** رصيد المورد والخزنة بالعملة دي
         (``party_fc`` / ``source_fc``). ``party_effect`` = اللي هيتقفل من حساب المورد بالجنيه (من معاينة القيد —
         التوزيع بسعر الفواتير)؛ من غيره = المبلغ × سعر السند."""
+        PermissionService.require(f"{self.kind.perm}.view")
         try:
             value = parse_money(amount, "المبلغ")
         except BusinessError:
@@ -506,6 +517,7 @@ class VoucherService:
         """سند الصرف أكبر من رصيد الخزنة / البنك (+ حد الجاري المدين) ← رسالة تحذير (مش منع)."""
         if self.is_receipt:
             return None
+        PermissionService.require(f"{self.kind.perm}.view")
         v = self._clean(data)
         source_id = v["treasury_id"] or v["bank_account_id"]
         b = self.balances(v["party_id"], v["source_kind"], source_id, v["amount"], currency_code=v["currency_code"],
@@ -654,4 +666,5 @@ class VoucherService:
 
     def entry_for(self, voucher_id: int) -> dict[str, Any] | None:
         """قيد السند المرحّل بسطوره (لمعاينة القيد في الشاشة)."""
+        PermissionService.require(f"{self.kind.perm}.view")
         return self.posting.entry_for(self.kind.doc_type, int(voucher_id))

@@ -37,14 +37,22 @@ class UserService:
 
     # ---- قراية -------------------------------------------------------------
     def list_users(self, keyword: str = "", include_inactive: bool = False) -> list[dict[str, Any]]:
+        PermissionService.require("sys.users.view")
         return [self._public(u) for u in self.repository.list_users(keyword, include_inactive)]
 
     def get_user(self, user_id: int) -> dict[str, Any] | None:
+        PermissionService.require("sys.users.view")
         user = self.repository.get_user(user_id)
         return self._public(user) if user else None
 
     def get_user_photo(self, user_id: int) -> tuple[bytes | None, str | None]:
+        PermissionService.require("sys.users.view")
         return self.repository.get_user_photo(user_id)
+
+    def login_filter_users(self) -> list[dict]:
+        PermissionService.require("sys.login_logs.view")
+        return [{key: u[key] for key in ("id", "username", "full_name")}
+                for u in self.repository.list_users(include_inactive=True)]
 
     def list_login_logs(self, **filters) -> list[dict[str, Any]]:
         PermissionService.require("sys.login_logs.view")
@@ -63,9 +71,11 @@ class UserService:
         return rows
 
     def list_user_logins(self, user_id: int, limit: int = 100) -> list[dict[str, Any]]:
+        PermissionService.require("sys.users.view")
         return self.repository.list_login_logs(user_id=user_id, limit=limit)
 
     def list_roles_for_combo(self) -> list[dict[str, Any]]:
+        PermissionService.require("sys.users.view")
         return self.repository.list_roles(active_only=True)
 
     @staticmethod
@@ -104,7 +114,7 @@ class UserService:
 
     # ---- إضافة / تعديل -----------------------------------------------------
     def create_user(self, data: dict[str, Any], password: str) -> int:
-        PermissionService.require("sys.users.create")
+        PermissionService.require("sys.users.create", "sys.users.save")
         username = (data.get("username") or "").strip()
         if not username:
             raise BusinessError("اسم المستخدم مطلوب.")
@@ -128,7 +138,7 @@ class UserService:
     def update_user(self, user_id: int, data: dict[str, Any], password: str | None = None,
                     expected_version: int | None = None) -> None:
         """``expected_version`` = الإصدار اللي الشاشة فتحت بيه المستخدم (لو جهاز تاني حفظ قبلك ← تعارض)."""
-        PermissionService.require("sys.users.edit")
+        PermissionService.require("sys.users.edit", "sys.users.save")
         clean = self._clean(data)
         with self.db.atomic() as tx:
             current = self.repository.get_user(user_id, ex=tx, for_update=True)

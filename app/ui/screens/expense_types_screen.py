@@ -296,9 +296,7 @@ class ExpenseTypesScreen(BaseScreen):
     def _load_choices(self, exclude_id: int | None = None, keep_parent: dict | None = None) -> None:
         """بتتحمّل من جديد مع «جديد» و«تعديل» (عشان اللي اتضاف من جهاز تاني يظهر)."""
         try:
-            accounts = self.service.usable_accounts()
-            parents = self.service.account_parents()
-            types = self.service.parent_choices(exclude_id)
+            accounts, parents, types = self.service.form_choices(exclude_id)
         except Exception:  # noqa: BLE001 - الرسالة بتطلع مع تحميل الشجرة
             accounts, parents, types = [], [], []
         self._usable = {a["id"]: a for a in accounts}

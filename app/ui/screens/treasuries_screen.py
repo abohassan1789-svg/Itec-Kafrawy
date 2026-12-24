@@ -253,9 +253,7 @@ class TreasuriesScreen(BaseScreen):
     def _load_choices(self, keep_currency: str | None = None) -> None:
         """بتتحمّل من جديد مع «جديد» و«تعديل» (عشان اللي اتضاف من جهاز تاني يظهر)."""
         try:
-            currencies = self.treasuries.currencies()
-            treasurers = self.treasuries.treasurers()
-            accounts = self.treasuries.free_accounts()
+            currencies, treasurers, accounts = self.treasuries.form_choices()
         except Exception:  # noqa: BLE001 - الرسالة بتطلع مع تحميل القائمة
             currencies, treasurers, accounts = [], [], []
         self.currency.blockSignals(True)

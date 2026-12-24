@@ -149,3 +149,39 @@ def test_units_and_opening_inside_range(env):
     assert sum(t["opening_stock"] for t in result["totals"]) == 10
     assert svc.report(D2, D5, item_id=env["item"])["rows"][0]["opening"] == 10
     assert svc.report(D1, D1)["rows"] == []
+
+
+@pytest.mark.parametrize("action", ["page", "lookup", "filter", "relogin"])
+def test_sec01_stock_callbacks(qapp, env, remote_reader, monkeypatch, action):
+    from app.services.auth_service import AuthService, DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD
+    from app.ui.dialogs.lookup_dialog import LookupDialog
+
+    svc = populate(env)
+    revoke = remote_reader(svc.PERM + ".view")
+    monkeypatch.setattr(ui, "PAGE_SIZE", 1)
+    screen = ui.WarehouseReportScreen(svc, today=D5)
+    calls = []
+
+    def inspect(dialog):
+        calls.append(True)
+        assert dialog.table.rows
+        revoke(svc.PERM + ".view")
+        dialog.search.setText("0")
+        assert not dialog.table.rows and not dialog.all_rows
+        return 0
+
+    try:
+        assert screen.result and screen.next_button.isEnabled()
+        monkeypatch.setattr(LookupDialog, "exec", inspect)
+        if action == "relogin":
+            assert AuthService(env["db"]).login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+        elif action != "filter":
+            revoke(svc.PERM + ".view")
+        if action in ("page", "relogin"):
+            screen.next_button.click()
+        else:
+            screen.open_lookup()
+        assert bool(calls) == (action == "filter")
+        assert screen.result is None and not screen.table.rows
+    finally:
+        screen.deleteLater()

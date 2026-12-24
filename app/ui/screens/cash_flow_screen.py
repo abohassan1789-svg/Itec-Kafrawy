@@ -34,6 +34,7 @@ CARDS = (("opening", "رصيد أول المدة", "#1E3A5F", "#1E3A5F", "#FFFFF
 
 
 class CashFlowScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
+    DATE_FILTERS = True
     MODULE = "rep"
     TARGET = "cash_flow"
     TITLE = "قائمة التدفقات النقدية"
@@ -247,7 +248,7 @@ class CashFlowScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         self.result = None
         self._applied = self.filters()
@@ -290,7 +291,8 @@ class CashFlowScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
     def refresh_list(self) -> None:
         self.table.clearSpans()
         self._apply_columns()
-        super().refresh_list()
+        if not super().refresh_list():
+            self.result = None
         self.update_extra_buttons()
         if not self._ready:
             return
@@ -423,16 +425,18 @@ class CashFlowScreen(ReportPrintMixin, ColumnChooserMixin, BaseScreen):
             messages.show_error(self, "تعذّر فتح القيد", exc)
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or not self.result:
             return
         res = self.result
         title = f"{self.TITLE} {res['date_from']:%d-%m-%Y} — {res['date_to']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             full = self.service.report(page_size=None, **self._applied)
-            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"], self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"], self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

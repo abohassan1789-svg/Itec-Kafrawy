@@ -111,7 +111,7 @@ class PartnerTransactionsScreen(BaseScreen):
         self._timer.setSingleShot(True)
         self._timer.setInterval(250)
         self._timer.timeout.connect(self._refresh_side)
-        self._load_choices()
+        self._load_choices(initial=True)
         super().__init__(parent)
         self.save_button.setText("حفظ مسودة")
         self.save_button.setMinimumWidth(self.save_button.fontMetrics().horizontalAdvance("حفظ مسودة") + 30)
@@ -430,11 +430,16 @@ class PartnerTransactionsScreen(BaseScreen):
             self.show_empty()
 
     # ---- الاختيارات -------------------------------------------------------------
-    def _load_choices(self) -> None:
+    def _load_choices(self, *, initial=False) -> bool:
         try:
             self._choices = self.service.choices()
-        except Exception:  # noqa: BLE001 - الرسالة بتطلع مع تحميل القائمة
-            pass
+        except messages.CHOICE_ERRORS as exc:
+            self._choices = {key: [] for key in self._choices}
+            if not initial:
+                self._set_lookups(self.current_record)
+            messages.choice_failure(None if initial else self, "اختيارات حركات الشركاء", exc)
+            return False
+        return True
 
     def partner_rows(self) -> list[tuple[int, str, str]]:
         """الإيداع وزيادة رأس المال للنشطين بس — والسحب كمان للي خرج (ياخد رصيده)."""
@@ -523,6 +528,9 @@ class PartnerTransactionsScreen(BaseScreen):
                 "bank_account_id": value if source == "bank" else None, "amount": self.amount_edit.text()}
 
     def _refresh_side(self) -> None:
+        if not self.can_view_now():
+            self._clear_side()
+            return
         self._timer.stop()
         rec = self.current_record or {}
         editing = self.mode in EDITING
@@ -712,7 +720,8 @@ class PartnerTransactionsScreen(BaseScreen):
                                       and year_open and rec.get("status") == "posted")
 
     def new_record(self) -> None:
-        self._load_choices()
+        if not self._load_choices():
+            return
         super().new_record()
         if self.mode != "new":
             return
@@ -729,7 +738,8 @@ class PartnerTransactionsScreen(BaseScreen):
     def edit_record(self) -> None:
         if self.current_id is None or not self.can("edit"):
             return
-        self._load_choices()
+        if not self._load_choices():
+            return
         super().edit_record()
         if self.mode == "edit" and not self._is_editable_record():
             self.load(self.current_id)
@@ -741,6 +751,8 @@ class PartnerTransactionsScreen(BaseScreen):
     # ---- الترحيل / إلغاء الترحيل ------------------------------------------------------
     def _confirm(self, data: dict[str, Any]) -> bool:
         """التحذيرات (السحب أكبر من الجاري · الخزنة مش مكفية · المدفوع أكبر من المكتتب · خسارة والفترة كسبانة)."""
+        if not self.can_view_now():
+            return False
         try:
             warnings = self._warnings(data)
         except Exception:  # noqa: BLE001 - الحفظ نفسه هيطلّع الغلط
@@ -753,6 +765,8 @@ class PartnerTransactionsScreen(BaseScreen):
         return self.service.save_distribution if self.is_dist else self.service.save_txn
 
     def post_doc(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         if self.mode in EDITING:

@@ -94,6 +94,7 @@ class EngineerReportBase(StockReportBase):
             edit.setCalendarPopup(True)
             edit.setKeyboardTracking(False)
             edit.dateChanged.connect(self.run)
+            edit.rejectedDate.connect(self._invalid_date)
             row.addWidget(QLabel(label))
             row.addWidget(edit)
         self.period_buttons = QButtonGroup(self)
@@ -288,9 +289,17 @@ class EngineerReportBase(StockReportBase):
         self.check.setStyleSheet(f"background:{back};color:{color};padding:6px;font-weight:bold;")
 
     # ---- العرض -----------------------------------------------------------------------------------
+    def _invalid_date(self, message):
+        self._clear_result()
+        self.count_label.setText(message)
+
     def run(self) -> None:
         if not self._ready:
             return
+        for edit in (self.from_edit, self.to_edit):
+            if edit.date_error:
+                self._invalid_date(edit.date_error)
+                return
         self._mark_period()
         scope = self.filters()
         if scope["date_from"] > scope["date_to"]:
@@ -313,7 +322,7 @@ class EngineerReportBase(StockReportBase):
         self.export_button.setEnabled(False)
 
     def _allowed(self) -> bool:
-        if self.result and not self.can("view"):
+        if self.result and not self.can_view_now():
             self._clear_result()
         return self.result is not None
 
@@ -354,16 +363,18 @@ class EngineerReportBase(StockReportBase):
         raise NotImplementedError
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self._allowed() or not self.export_button.isEnabled() or not self.can("export"):
             return
         r = self.result
         name = f"{self.TITLE} {r['date_from']:%d-%m-%Y} — {r['date_to']:%d-%m-%Y}.xlsx"
         path, _ = QFileDialog.getSaveFileName(self, self.TEXT["export"], name, "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or self.result is not r or not self.can("export"):
             return
         try:
             self.service.require_access(export=True)
-            self.write_excel(path if path.lower().endswith(".xlsx") else path + ".xlsx")
+            with self.export_file(path if path.lower().endswith('.xlsx') else path + '.xlsx', owner) as staged:
+                self.write_excel(str(staged))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, self.TEXT["export_error"], exc)
             return

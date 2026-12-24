@@ -69,7 +69,7 @@ from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
 from app.ui.common.data_table import DataTable
-from app.ui.common.date_edit import DateEdit
+from app.ui.common.date_edit import DateEdit, valid_input_dates
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit
@@ -1063,6 +1063,8 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.lines_hint.setText(f"{len(self._lines)} صنف · اضغط على سطر عشان تعدّله تحت")
 
     def _refresh_review(self) -> None:
+        if not self.same_viewer():
+            return
         self._timer.stop()
         try:
             data = self.collect()
@@ -1185,6 +1187,8 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         return "\n".join(f"✖ {b}" for b in bad)
 
     def post_invoice(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         self._refresh_review()
@@ -1261,12 +1265,13 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
             self.item_edit.set_value(dialog.selected_id)
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or not self._lines:
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل",
                                               f"{invoice_label(self.current_record or {'draft_no': ''})}.xlsx",
                                               "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         rows = []
         for r in range(self.lines_table.rowCount()):
@@ -1274,7 +1279,8 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
                          for c in range(len(HEADERS))})
         columns = [(str(c), h) for c, h in enumerate(HEADERS) if not self.lines_table.isColumnHidden(c)]
         try:
-            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v)
+            export_rows_to_excel(Path(path), self.TITLE, columns, rows, lambda _k, v, _r: v,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
@@ -1362,6 +1368,8 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self._refresh_review()
 
     def collect(self) -> dict:
+        self.date_edit.require_valid()
+        self.due_edit.require_valid()
         kind, _sep, sid = str(self.source_combo.currentData() or "").partition(":")
         source = (kind or None, int(sid) if sid else None)
         mode = self._mode()
@@ -1456,14 +1464,22 @@ class InvoiceSearchDialog(QDialog):
         return "" if value is None else str(value)
 
     def _args(self) -> tuple:
+        self.date_from.require_valid()
+        self.date_to.require_valid()
         return (_pydate(self.date_from.date()), _pydate(self.date_to.date()), self.status.currentData(),
                 self.keyword.text().strip())
 
     def _go(self, page: int) -> None:
-        counts = self.service.count_invoices(*self._args())
-        pages = max(1, -(-counts["total"] // PAGE_SIZE))
-        self.page = min(max(1, page), pages)
-        rows = self.service.list_invoices(*self._args(), page=self.page)
+        try:
+            counts = self.service.count_invoices(*self._args())
+            pages = max(1, -(-counts["total"] // PAGE_SIZE))
+            self.page = min(max(1, page), pages)
+            rows = self.service.list_invoices(*self._args(), page=self.page)
+        except Exception as exc:  # noqa: BLE001
+            self.table.set_rows([])
+            self.count.clear()
+            messages.show_error(self, "تعذّر البحث", exc)
+            return
         self.table.set_rows(rows)
         if rows:
             self.table.select_index(0)
@@ -1473,6 +1489,8 @@ class InvoiceSearchDialog(QDialog):
         self.next_button.setEnabled(self.page < pages)
 
     def _choose(self) -> None:
+        if not valid_input_dates(self):
+            return
         record_id = self.table.current_id()
         if record_id is None:
             return

@@ -49,9 +49,12 @@ def preview_text(screen, env):
         dlg.deleteLater()
 
 
-def test_button_whole_period_and_permissions(screen, env, monkeypatch):
+def test_button_whole_period_and_permissions(screen, env, monkeypatch, request):
     view, export = "rep.expenses_report.view", "rep.expenses_report.export"
     SESSION.start({"id": SESSION.user_id}, {view, export})
+    screen = make_screen(env)
+    request.addfinalizer(screen.deleteLater)
+    set_year(screen)
     assert screen.result["pages"] == 2
     screen._go_page(2)
     assert screen.print_button.isEnabled()

@@ -277,3 +277,71 @@ def test_sales_engineer_search(env, qapp, monkeypatch, tmp_path):
         s.close()
         s.deleteLater()
         qapp.processEvents()
+
+
+def test_sec01_profit_page(env, qapp, remote_reader):
+    from app.ui.screens.project_profitability_screen import ProjectProfitabilityScreen
+
+    setup_orders(env)
+    svc = ProjectProfitabilityService(env["db"])
+    revoke = remote_reader(svc.PERM + ".view")
+    screen = ProjectProfitabilityScreen(svc, today=Y1)
+    try:
+        assert screen.table.rows
+        revoke(svc.PERM + ".view")
+        screen.refresh_list()
+        assert screen.result is None and not screen.table.rows
+    finally:
+        screen.deleteLater()
+
+
+def test_perf01_project_search_filters_before_detail_fetch(env, monkeypatch):
+    from app.repositories import project_profitability_repository as repo
+
+    setup_orders(env)
+    db = env["db"]
+    db.execute("UPDATE acc.projects SET name='أمر توريد' WHERE code='Itec-901'")
+    svc = ProjectProfitabilityService(db)
+    original = svc.repository.lines
+    fetched = []
+
+    def capture(*args, **kwargs):
+        rows = original(*args, **kwargs)
+        fetched.append([r["code"] for r in rows])
+        return rows
+
+    monkeypatch.setattr(svc.repository, "lines", capture)
+    options = dict(keyword="  iTEC-901 إمر  ", engineer=NO_ENGINEER, customer_id=0, status="open", sort="cost")
+    expected = svc.report(Y0, Y1, **options)
+    assert expected["profit"] == 1600 and fetched == [["Itec-901", "Itec-901"]]
+    assert not svc.report(Y0, Y1, keyword="لا يوجد")["lines"] and len(fetched) == 1
+    with db.atomic():
+        assert svc.report(Y0, Y1, **options) == expected
+        assert len(fetched[-1]) > 2
+    monkeypatch.setattr(repo, "SEARCH_LIMIT", 1)
+    assert svc.report(Y0, Y1, **options) == expected
+    assert len(fetched[-1]) > 2
+
+
+def test_perf01_project_rename_between_search_and_lines(env, monkeypatch):
+    from app.database.db import Database
+
+    setup_orders(env)
+    db = env["db"]
+    svc = ProjectProfitabilityService(db)
+    other = Database(db.settings)
+    original = svc.repository.lines
+    expected = svc.report(Y0, Y1, keyword="تركيب")
+
+    def rename(*args, **kwargs):
+        assert other.execute("UPDATE acc.projects SET name='اسم جديد' WHERE code='Itec-901'") == 1
+        return original(*args, **kwargs)
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(svc.repository, "lines", rename)
+            assert svc.report(Y0, Y1, keyword="تركيب") == expected
+        assert not svc.report(Y0, Y1, keyword="تركيب")["rows"]
+        assert svc.report(Y0, Y1, keyword="اسم جديد")["profit"] == 1600
+    finally:
+        other.close()

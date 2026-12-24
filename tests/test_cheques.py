@@ -534,9 +534,11 @@ def test_0039_fixes_old_lines(temp_db, tmp_path):
     temp_db.execute("INSERT INTO core.fiscal_years (year_code, start_date, end_date) VALUES "
                     "('2026', '2026-01-01', '2026-12-31')")
     AuthService(temp_db).seed_admin()
-    PermissionsSyncService(temp_db).sync()
+    # The historical fixture is intentionally on 0038. Current clients must not
+    # sync permissions there. Exercise the migration with the original SQL below.
     SESSION.clear()
-    assert AuthService(temp_db).login(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD).ok
+    with pytest.raises(migrator.MigrationError):
+        PermissionsSyncService(temp_db).sync()
     try:
         acc = {r["code"]: r["id"] for r in temp_db.fetch_all("SELECT id, code FROM acc.accounts")}
         cust = customer(temp_db)
@@ -575,5 +577,100 @@ def test_step_dialog_opens_for_real(env):
             assert values["event_date"] >= D and dialog.entry.rowCount() >= (0 if event == "endorse" else 2)
             dialog.reject()
             dialog.deleteLater()
+    finally:
+        screen.close()
+
+
+def test_sec01_cheque_timer(env, remote_reader, monkeypatch):
+    from app.services.errors import PermissionDenied
+
+    db = env["db"]
+    payload = cout(db)
+    perm = env["cout"].kind.perm
+    revoke = remote_reader(perm + ".view", perm + ".create")
+    screen = make_screen(db, "out")
+    try:
+        screen.new_record()
+        screen.party_edit.set_value(supplier(db))
+        screen.cheque_no.setText("0012001")
+        screen.bank_edit.set_value(account(db))
+        screen.amount_edit.setText("4000")
+        screen.description.setText("توريد")
+        screen._refresh_side()
+        assert "مش هيكفي" in screen.warn_label.text()
+        revoke()
+        monkeypatch.setattr(screen.service, "_bank_short", lambda *a: pytest.fail("new balance"))
+        screen._timer.timeout.emit()
+        assert not screen.warn_label.text() or screen.warn_label.isHidden()
+        with pytest.raises(PermissionDenied):
+            screen.service.warnings(payload)
+    finally:
+        screen.deleteLater()
+
+
+@pytest.mark.parametrize("event,prior,status,entries", [
+    ("deposit", "", "under_collection", 1), ("deposit", "bounce", "under_collection", 1),
+    ("collect", "", "collected", 2), ("collect", "deposit", "collected", 1),
+    ("collect", "bounce", "collected", 2), ("bounce", "deposit", "bounced", 1),
+    ("endorse", "", "endorsed", 1), ("return", "", "returned", 1),
+    ("return", "bounce", "returned", 0), ("clear", "", "cleared", 1), ("cancel", "", "cancelled", 1),
+])
+def test_bug01_step_modal_rejects_old_date(env, monkeypatch, event, prior, status, entries):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QDialogButtonBox
+    from app.ui.screens.cheques_screen import StepDialog
+
+    db = env["db"]
+    direction = "out" if event in ("clear", "cancel") else "in"
+    service = env["c" + direction]
+    cid = service.save_draft(None, (cout if direction == "out" else cin)(db), post=True)
+    if prior:
+        service.do_step(cid, "deposit", DUE, bank_account_id=account(db))
+    if prior == "bounce":
+        service.do_step(cid, "bounce", DUE)
+    screen = make_screen(db, direction)
+    screen.open_cheque(cid)
+
+    def state():
+        return (row(db, cid), service.events(cid), db.fetch_value("SELECT count(*) FROM acc.journal_entries"),
+                db.fetch_value("SELECT count(*) FROM acc.journal_lines"))
+
+    attempts = []
+    def execute(dialog):
+        edit = dialog.date_edit
+        edit.setDate(qd(dt.date(2026, 4, 11)))
+        if event == "endorse":
+            dialog.supplier_edit.set_party(supplier(db))
+        edit.setCurrentSection(edit.Section.DaySection)
+        QTest.keyClicks(edit, "31/04/2026")
+        assert edit.date_error
+        ok = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Ok)
+        ok.click()
+        attempts.append(dialog.result())
+        if len(attempts) == 2:
+            assert not dialog.result()
+            edit.setCurrentSection(edit.Section.DaySection)
+            QTest.keyClicks(edit, "12/04/2026")
+            ok.click()
+        return dialog.result()
+
+    monkeypatch.setattr(StepDialog, "exec", execute)
+    def run():
+        if event in ("clear", "collect"):
+            screen.complete_cheque()
+        else:
+            screen.run_step(event, event)
+
+    try:
+        before = state()
+        run()
+        assert state() == before and attempts == [0]
+        assert "31/04/2026" in env["shown"][-1]
+        run()
+        record, events, journals, _ = state()
+        assert record["status"] == status, env["shown"]
+        assert journals == before[2] + entries
+        assert len(events) == len(before[1]) + max(1, entries)
+        assert last_event(db, cid)["event_date"] == dt.date(2026, 4, 12)
     finally:
         screen.close()

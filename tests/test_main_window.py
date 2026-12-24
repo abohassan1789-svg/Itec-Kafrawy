@@ -315,3 +315,13 @@ def test_close_button_is_blocked_and_logout_checks_editing(qapp, monkeypatch):
     assert w.request_logout() is True
     assert w.auth_service.logged_out == 1 and w.infos[-1] == "تم تسجيل الخروج بنجاح"
     assert not w.isVisible() and quit_calls == [1]
+
+
+def test_remote_revocation_before_open(qapp, monkeypatch):
+    from unittest.mock import Mock
+
+    SESSION.start(ADMIN, set(), 42, load_authorization=Mock(return_value=None))
+    window = make_window(qapp, monkeypatch)
+    assert window.open_screen("users") is None
+    assert window.infos and not SESSION.is_authenticated
+    window.deleteLater()

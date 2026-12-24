@@ -85,6 +85,7 @@ class OpeningBalanceService:
     # ---- قراية -------------------------------------------------------------
     def get_document(self) -> dict[str, Any] | None:
         """الرأس + الإجماليات + ملخص الأقسام (عدد اللي ليهم رصيد · مدين · دائن) + حساب الفرق."""
+        PermissionService.require(f"{PERM}.view")
         header = self.repository.header()
         if header is None:
             return None
@@ -108,6 +109,7 @@ class OpeningBalanceService:
 
     def section_rows(self, section: str) -> list[dict[str, Any]]:
         """القسم: كل الخزائن / البنوك / العملاء … برصيدهم (الفاضي = مالوش رصيد) · «حسابات تانية» = سطورها."""
+        PermissionService.require(f"{PERM}.view")
         if section not in SECTIONS:
             raise BusinessError("القسم ده مش معروف.")
         if section == "oth":
@@ -118,6 +120,7 @@ class OpeningBalanceService:
 
     def stock_rows(self) -> list[dict[str, Any]]:
         """قسم «📦 المخزون» قراية بس: سطر لكل (صنف + مخزن + نوع) بقيمته (``account_id`` فاضي ← مايتعدّلش هنا)."""
+        PermissionService.require(f"{PERM}.view")
         account = self.stock.inventory_account() or {}
         rows = []
         for l in self.stock.lines():
@@ -131,6 +134,7 @@ class OpeningBalanceService:
         return rows
 
     def lines(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.lines()
 
     @staticmethod
@@ -619,6 +623,7 @@ class OpeningBalanceService:
 
     # ---- اختيارات «حسابات تانية» ----------------------------------------------------
     def choices(self) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         from app.repositories.journal_repository import JournalRepository  # noqa: PLC0415
 
         journal = JournalRepository(self.db)
@@ -629,6 +634,7 @@ class OpeningBalanceService:
 
     def parties(self, kind: str, party_id: int | None = None) -> list[dict[str, Any]]:
         """خانة الطرف في «حسابات تانية»: كلهم (وقت البحث بس) أو واحد."""
+        PermissionService.require(f"{PERM}.view")
         from app.repositories.journal_repository import JournalRepository  # noqa: PLC0415
 
         return JournalRepository(self.db).party_choices(kind, party_id=party_id)

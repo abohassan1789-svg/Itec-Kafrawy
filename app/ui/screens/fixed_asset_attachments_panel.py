@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.security.session import SESSION
 from app.services.errors import ConcurrentEditError
 from app.services.fixed_asset_attachment_service import (
     CATEGORIES,
@@ -354,9 +355,10 @@ class AssetAttachmentsPanel(QWidget):
         row = self.selected()
         if row is None or not self.service.can_view():
             return
+        owner = SESSION.identity
         target, _ = QFileDialog.getSaveFileName(self, "حفظ نسخة من المرفق", row["file_name"],
                                                 f"{row['file_ext'].upper()} (*.{row['file_ext']})")
-        if not target:
+        if not target or owner != SESSION.identity:
             return
         try:
             self.service.save_copy(int(row["id"]), target)

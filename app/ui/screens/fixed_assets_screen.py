@@ -876,6 +876,10 @@ class FixedAssetsScreen(BaseScreen):
 
     def _refresh_side(self) -> None:
         """الكروت + مجمع أول المدة المقترح + جدول الإهلاك + القيد + التنبيهات."""
+        if not self.can_view_now():
+            self._clear_side()
+            self.alert_label.hide()
+            return
         self._timer.stop()
         rec = self.current_record or {}
         editing = self.mode in EDITING
@@ -993,7 +997,7 @@ class FixedAssetsScreen(BaseScreen):
         """تنبيهات وانت بتعدّل: الرصيد مش مكفي (النقدي) · مسلسل متكرر · مقارنة «المتسجّل» برصيد الحساب."""
         lines: list[str] = []
         blocked = False
-        if editing and not self._admin_edit:
+        if editing and not self._admin_edit and self.same_viewer():
             try:
                 state = self.service.funds_state(data)
                 lines += self.service.warnings(data, asset_id=self.current_id)
@@ -1190,6 +1194,8 @@ class FixedAssetsScreen(BaseScreen):
 
     # ---- الترحيل / إلغاء الترحيل --------------------------------------------------
     def _confirm_post(self, data: dict[str, Any]) -> bool:
+        if not self.can_view_now():
+            return False
         try:
             state = self.service.funds_state(data)
             warnings = self.service.warnings(data, asset_id=self.current_id)
@@ -1207,6 +1213,8 @@ class FixedAssetsScreen(BaseScreen):
         return True
 
     def post_asset(self) -> None:
+        if not self.valid_document_dates():
+            return
         if not self.post_button.isEnabled():
             return
         if self.mode in EDITING:
@@ -1284,14 +1292,16 @@ class FixedAssetsScreen(BaseScreen):
             self.load(dialog.selected_id)
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export"):
             return
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{self.TITLE}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             rows = self.service.list_assets(page_size=None)
-            export_rows_to_excel(Path(path), self.TITLE, self.COLUMNS, rows, self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.COLUMNS, rows, self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
@@ -1483,10 +1493,16 @@ class FixedAssetSearchDialog(QDialog):
         return self.category.currentData(), self.status.currentData(), self.keyword.text().strip()
 
     def _go(self, page: int) -> None:
-        counts = self.service.count_assets(*self._args())
-        self.pages = max(1, -(-counts["total"] // PAGE_SIZE))
-        self.page = min(max(1, page), self.pages)
-        rows = self.service.list_assets(*self._args(), page=self.page, page_size=PAGE_SIZE)
+        try:
+            counts = self.service.count_assets(*self._args())
+            self.pages = max(1, -(-counts["total"] // PAGE_SIZE))
+            self.page = min(max(1, page), self.pages)
+            rows = self.service.list_assets(*self._args(), page=self.page, page_size=PAGE_SIZE)
+        except Exception as exc:  # noqa: BLE001
+            self.table.set_rows([])
+            self.count.clear()
+            messages.show_error(self, "تعذّر البحث", exc)
+            return
         self.table.set_rows(rows)
         cols = [k for k, _t in FixedAssetsScreen.COLUMNS]
         for r, row in enumerate(rows):

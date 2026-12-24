@@ -61,7 +61,7 @@ from app.services.errors import BusinessError, ConcurrentEditError
 from app.ui.common import messages
 from app.ui.common.base_screen import MODE_NAMES, BaseScreen, export_rows_to_excel
 from app.ui.common.data_table import DataTable
-from app.ui.common.date_edit import DateEdit
+from app.ui.common.date_edit import DateEdit, valid_input_dates
 from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.purchase_invoices_screen import QSS as _PURCHASE_QSS
@@ -989,6 +989,8 @@ class AssetDisposalsScreen(BaseScreen):
             self.load(self.doc["id"])
 
     def save_draft(self) -> None:
+        if not self.valid_document_dates():
+            return
         if self.posted:
             return
         try:
@@ -1014,6 +1016,8 @@ class AssetDisposalsScreen(BaseScreen):
         messages.info(self, "إعادة حساب", f"✔ اتحسب {doc_label(self.doc)} من جديد.")
 
     def post_doc(self) -> None:
+        if not self.valid_document_dates():
+            return
         d = self.doc
         if not d or d["status"] != "draft":
             return
@@ -1062,13 +1066,14 @@ class AssetDisposalsScreen(BaseScreen):
         self.new_doc()
 
     def export_excel(self) -> None:
+        owner = self.export_owner()
         calc = (self.state or {}).get("calc") or {}
         rows = calc.get("lines") or []
         if not self.can("export") or not rows:
             return
         title = f"{self.TITLE} {(self.doc or {}).get('doc_no') or ''}".strip()
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         columns = [("code", "الكود"), ("name_ar", "الأصل"), ("category_name", "الفئة"), ("cost", "التكلفة"),
                    ("accum_before", "المجمع لحد آخر ترحيل"), ("depr_amount", "إهلاك لحد البيع"),
@@ -1083,7 +1088,8 @@ class AssetDisposalsScreen(BaseScreen):
             return str(value or "")
 
         try:
-            export_rows_to_excel(Path(path), title, columns, rows, fmt)
+            export_rows_to_excel(Path(path), title, columns, rows, fmt,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
@@ -1168,14 +1174,22 @@ class AssetDisposalSearchDialog(QDialog):
         self.keyword.setFocus()
 
     def _args(self) -> tuple:
+        self.date_from.require_valid()
+        self.date_to.require_valid()
         return (_pydate(self.date_from.date()), _pydate(self.date_to.date()), self.status.currentData(),
                 self.keyword.text().strip(), self.kind.currentData())
 
     def _go(self, page: int) -> None:
-        total = self.service.count_docs(*self._args())
-        self.pages = max(1, -(-total // PAGE_SIZE))
-        self.page = min(max(1, page), self.pages)
-        rows = self.service.list_docs(*self._args(), page=self.page, page_size=PAGE_SIZE)
+        try:
+            total = self.service.count_docs(*self._args())
+            self.pages = max(1, -(-total // PAGE_SIZE))
+            self.page = min(max(1, page), self.pages)
+            rows = self.service.list_docs(*self._args(), page=self.page, page_size=PAGE_SIZE)
+        except Exception as exc:  # noqa: BLE001
+            self.table.set_rows([])
+            self.count.clear()
+            messages.show_error(self, "تعذّر البحث", exc)
+            return
         self.table.set_rows(rows)
         self.table.clearSelection()
         self.count.setText(f"{total:,} مستند · صفحة {self.page} من {self.pages}")
@@ -1187,6 +1201,8 @@ class AssetDisposalSearchDialog(QDialog):
         self.choose_button.setEnabled(self.table.current_id() is not None and bool(self.table.selectedItems()))
 
     def _choose(self) -> None:
+        if not valid_input_dates(self):
+            return
         if not self.table.selectedItems():
             return
         record_id = self.table.current_id()

@@ -108,6 +108,7 @@ def _main_window_opener(key: str) -> Any:
 
 
 class AccountStatementScreen(BaseScreen):
+    DATE_FILTERS = True
     MODULE = "acc"
     TARGET = "account_statement"
     TITLE = "كشف الحساب ودفتر الأستاذ"
@@ -142,8 +143,7 @@ class AccountStatementScreen(BaseScreen):
     def has_action(self, action: str) -> bool:
         return action == "export" or super().has_action(action)
 
-    def can(self, action: str) -> bool:
-        return super().can("view" if action == "export" else action)
+    EXPORT_ACTION = "view"
 
     # ---- البناء ------------------------------------------------------------
     def build_form(self, box: QGroupBox) -> None:
@@ -383,7 +383,7 @@ class AccountStatementScreen(BaseScreen):
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         f = self.filters()
         if f["target_id"] is None:
@@ -434,7 +434,8 @@ class AccountStatementScreen(BaseScreen):
 
     def refresh_list(self) -> None:
         self.table.clearSpans()
-        super().refresh_list()
+        if not super().refresh_list():
+            self.result = None
         self._paint_rows()
         self._update_header()
         self._fit_columns()
@@ -562,17 +563,19 @@ class AccountStatementScreen(BaseScreen):
 
     # ---- تصدير إكسل (الكشف كله — مش الصفحة بس) --------------------------------------
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or self.result is None:
             return
         t = self.result["target"]
         title = f"كشف حساب {t['code']} {t['name']}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx".replace("/", "-"),
                                               "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             full = self.service.statement(page=1, page_size=None, **self.filters())
-            export_rows_to_excel(Path(path), "كشف الحساب", self.COLUMNS, full["rows"], self.format_cell)
+            export_rows_to_excel(Path(path), "كشف الحساب", self.COLUMNS, full["rows"], self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

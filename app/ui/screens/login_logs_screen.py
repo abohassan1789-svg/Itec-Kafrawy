@@ -61,7 +61,7 @@ class LoginLogsScreen(BaseScreen):
         self.user_filter = QComboBox()
         self.user_filter.addItem("الكل", None)
         try:
-            for user in self.users.list_users(include_inactive=True):
+            for user in self.users.login_filter_users():
                 label = user["username"] + (f" — {user['full_name']}" if user.get("full_name") else "")
                 self.user_filter.addItem(label, int(user["id"]))
         except Exception as exc:  # noqa: BLE001

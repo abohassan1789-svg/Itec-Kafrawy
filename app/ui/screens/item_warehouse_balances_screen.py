@@ -79,6 +79,7 @@ class DistributionDelegate(QStyledItemDelegate):
 
 
 class ItemWarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
+    DATE_FILTERS = True
     TARGET = "item_warehouse_balances"
     TITLE = "أرصدة الأصناف في كل المخازن"
     ICON = "📊"
@@ -131,6 +132,12 @@ class ItemWarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
         self.export_button.setEnabled(False)
 
     def run(self):
+        if not self.prepare_report_dates():
+            self._clear_result()
+            return
+        if not self.same_viewer():
+            self._clear_result()
+            return
         if not self._ready:
             return
         try:
@@ -167,7 +174,7 @@ class ItemWarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
         return value or "—"
 
     def refresh_list(self):
-        if not self._ready or not self.result:
+        if not self._ready or not self.result or not self._stock_access():
             return
         res = self.result
         count = len(res["rows"])
@@ -239,6 +246,8 @@ class ItemWarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
                     cell.setFont(font)
 
     def _click(self, i, column):
+        if not self._stock_access():
+            return
         row = self.table.rows[i]
         if row.get("total"):
             return
@@ -275,11 +284,12 @@ class ItemWarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
         dialog.deleteLater()
 
     def export_excel(self):
+        owner = self.export_owner()
         if not self.can("export") or not self.result or not self.result["rows"]:
             return
         title = f"{self.TITLE} {self.result['scope']['end']:%d-%m-%Y}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx", "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         columns = []
         for key, caption in self.shown_columns():
@@ -297,7 +307,8 @@ class ItemWarehouseBalancesScreen(StockPrintMixin, StockBalanceBase):
 
         try:
             rows = self.result["rows"] + self.result["totals"]
-            export_rows_to_excel(Path(path), self.TITLE, columns, rows, excel_value)
+            export_rows_to_excel(Path(path), self.TITLE, columns, rows, excel_value,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

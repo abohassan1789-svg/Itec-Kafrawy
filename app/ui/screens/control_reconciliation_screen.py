@@ -1,6 +1,6 @@
 """مطابقة حسابات الرقابة · النموذج الأول «ملخص الحسابات»."""
 import csv
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
@@ -11,9 +11,10 @@ from PySide6.QtWidgets import (
 )
 
 from app.printing.control_reconciliation import reconciliation_pdf
+from app.printing.statement_job import displayed_report
 from app.security.session import SESSION
 from app.services.control_reconciliation_service import STATES, ControlReconciliationService
-from app.services.errors import PermissionDenied
+from app.services.errors import BusinessError, PermissionDenied
 from app.services.warehouse_report_service import PAGE_SIZE
 from app.ui.common import messages
 from app.ui.common.data_table import DataTable
@@ -64,8 +65,16 @@ def write_excel(path, result, columns):
     sheet.append([])
     sheet.append(["حتى نهاية يوم", result["day"]])
     sheet.append(["بالجنيه المصري", "التفصيلي − الأستاذ"])
+    if result.get("summary_only"):
+        sheet.append(["ملخص العرض فقط • أعد العرض لتصدير التفاصيل الحالية"])
+        book.save(path)
+        return
+    if result.get("viewed_only"):
+        sheet.append(["تفاصيل الحسابات المفتوحة فقط • باقي الحسابات في الملخص"])
+    if result.get("detail_note"):
+        sheet.append([result["detail_note"]])
     sheets = {}
-    for row in result["rows"]:
+    for row in result.get("detail_rows", result["rows"]):
         for title, headers, records in sections(row):
             if not records:
                 continue
@@ -101,11 +110,28 @@ def format_cell(key, value, row):
     return ltr(f"{value:,.2f}") if isinstance(value, Decimal) else str(value)
 
 
+def detail_guard(screen, tabs, dialog, label, *required):
+    def check_access():
+        if screen.can_view_now(*required):
+            return True
+        for i in range(tabs.count()):
+            page = tabs.widget(i)
+            page.records = []
+            page.table.set_rows([])
+            page.count.clear()
+        label.clear()
+        dialog.reject()
+        screen._clear_result()
+        return False
+    return check_access
+
+
 class DetailPage(QWidget):
     """عرض التفاصيل على صفحات من نفس النتيجة، من غير إعادة استعلام عند التنقل."""
 
-    def __init__(self, headers, records):
+    def __init__(self, headers, records, check_access):
         super().__init__()
+        self.check_access = check_access
         self.records = records
         self.page = 1
         layout = QVBoxLayout(self)
@@ -125,9 +151,13 @@ class DetailPage(QWidget):
             b.setStyleSheet(CHIP_STYLE)
             bar.addWidget(b)
         layout.addLayout(bar)
-        self.show_page(1)
+        self._render(1)
 
     def show_page(self, page):
+        if self.check_access():
+            self._render(page)
+
+    def _render(self, page):
         rows = [r for r in self.records if r["change"]] if self.only.isChecked() else self.records
         self.page = page
         start = (page-1)*PAGE_SIZE
@@ -165,6 +195,11 @@ class ControlReconciliationScreen(PrintableReport):
     def __init__(self, service=None, parent=None, prefs=None, today=None):
         super().__init__(service or ControlReconciliationService(), parent, prefs, today)
 
+    def _print_loader(self):
+        if not self._allowed(export=True):
+            raise BusinessError("أعد عرض المطابقة قبل الطباعة.")
+        return displayed_report(self.result)
+
     def _print_scope(self, filters):
         if filters["group"] not in (None, "inventory"):
             return ()
@@ -186,6 +221,7 @@ class ControlReconciliationScreen(PrintableReport):
         self.date_edit.setKeyboardTracking(False)
         self.date_edit.setLayoutDirection(Qt.LeftToRight)
         self.date_edit.dateChanged.connect(self.run)
+        self.date_edit.rejectedDate.connect(lambda _: self.run())
         self.group_combo = QComboBox()
         self.status_combo = QComboBox()
         self.status_combo.addItem("كل الحالات", None)
@@ -237,6 +273,7 @@ class ControlReconciliationScreen(PrintableReport):
         self.query.selectAll()
 
     def _clear_result(self):
+        self._viewed = {}
         super()._clear_result()
         self.check.hide()
         self.check.clear()
@@ -247,6 +284,9 @@ class ControlReconciliationScreen(PrintableReport):
             self.timer.start()
 
     def refresh_screen(self):
+        if not self.same_viewer():
+            self._clear_result()
+            return
         try:
             groups = self.service.groups()
         except PermissionDenied:
@@ -280,9 +320,18 @@ class ControlReconciliationScreen(PrintableReport):
         if not self._ready:
             return
         self.timer.stop()
+        if not self.same_viewer():
+            self._clear_result()
+            return
+        if self.date_edit.date_error:
+            self._clear_result()
+            self.count_label.setText(self.date_edit.date_error)
+            return
+        self._viewed = {}
         self.shown_filters = self.filters()
         try:
             self.result = self.service.report(**self.shown_filters)
+            self.shown_scope = self._print_scope(self.shown_filters)
         except Exception as exc:
             self._clear_result()
             messages.show_error(self, "تعذّر عرض المطابقة", exc)
@@ -293,8 +342,15 @@ class ControlReconciliationScreen(PrintableReport):
     def _allowed(self, export=False):
         if not self.result:
             return False
+        if not self.same_viewer():
+            self._clear_result()
+            return False
         try:
             self.service.require_access(stock=self.result["stock"], export=export)
+            if self.filters() != self.shown_filters or self.shown_scope != self._print_scope(self.shown_filters):
+                self._clear_result()
+                self.count_label.setText("تغيّر نطاق المطابقة. أعد العرض.")
+                return False
         except PermissionDenied:
             self._clear_result()
             return False
@@ -344,15 +400,25 @@ class ControlReconciliationScreen(PrintableReport):
         self.count_label.setText(f"صفحة {self.page} من {pages}  •  الإجماليات لكل الصفحات  •  اضغط على الحساب أو المبلغ للتفاصيل"
                                  if count else "مفيش حسابات عليها حركة مطابقة للفلاتر.")
 
+    @staticmethod
+    def _same_summary(shown, detailed):
+        # Only summaries are loaded on opening. Compare every displayed field,
+        # including the note and account code, before attaching fresh drill-downs.
+        return {k: v for k, v in shown.items() if k != "account_id"} == {
+            k: v for k, v in detailed.items() if k not in ("lines", "movements")}
+
     def _details(self, index, column):
         if not self._allowed():
             return
         row = self.table.rows[index]
         if row.get("total"):
             return
+        shown = row
+        key = (shown["kind"], shown["account_id"])
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:                                      # السطور بتتسحب للحساب ده بس، وقت ما المستخدم يطلبها
-            row, error = self.service.details(self.result["day"], row), None
+            row = self._viewed[key][0] if key in self._viewed else self.service.details(self.result["day"], row)
+            error = None
         except Exception as exc:
             error = exc
         finally:
@@ -363,6 +429,11 @@ class ControlReconciliationScreen(PrintableReport):
         if not row:
             messages.info(self, self.TITLE, "الحساب مابقاش عليه حركة. اعرض المطابقة من جديد.")
             return
+        if not self._allowed() or not self._same_summary(shown, row):
+            messages.info(self, self.TITLE, "تغيّرت بيانات المطابقة. أعد العرض قبل فتح التفاصيل.")
+            return
+        if key not in self._viewed:
+            self._viewed[key] = (row, datetime.now().astimezone())
         dialog = QDialog(self)
         dialog.setWindowTitle(f"{row['item']}  •  حتى {self.result['day']:%d/%m/%Y}")
         dialog.resize(min(1230, self.width()), min(590, self.height()))
@@ -373,8 +444,12 @@ class ControlReconciliationScreen(PrintableReport):
         label.setStyleSheet(f"color:{color};background:{bg};font-weight:bold;padding:10px;")
         layout.addWidget(label)
         tabs = QTabWidget()
+        required = (self.service.SHOW_COST,) if row["kind"] == "inventory" else ()
+
+        check_access = detail_guard(self, tabs, dialog, label, *required)
         for title, headers, records in sections(row):
-            tabs.addTab(DetailPage(headers, records), title)
+            tabs.addTab(DetailPage(headers, records, check_access), title)
+        tabs.currentChanged.connect(lambda _index: check_access())
         layout.addWidget(tabs, 1)
         hint = ("حركة المخزون بالقيمة اليومية، وأي فرق عن تقييم الرصيد بيظهر في آخر سطر."
                 if row["kind"] == "inventory" else "الحركات بإشارة طبيعة الحساب")
@@ -390,21 +465,51 @@ class ControlReconciliationScreen(PrintableReport):
         dialog.exec()
         dialog.deleteLater()
 
+    def _excel_snapshot(self, shown, owner):
+        """Keep opened details until refresh. Never combine two conflicting snapshots."""
+        viewed = [self._viewed.get((row["kind"], row["account_id"])) for row in shown["rows"]]
+        cached = [item[0] for item in viewed if item]
+        if len(cached) != len(viewed):
+            full = self.service.report(**self.shown_filters, details=True)
+            if not self._allowed(export=True) or self.result is not shown:
+                return None
+            pairs = list(zip(shown["rows"], full["rows"]))
+            same = len(pairs) == len(viewed) == len(full["rows"]) and all(
+                self._same_summary(a, b) for a, b in pairs)
+            if same and all(not item or item[0] == row for item, row in zip(viewed, full["rows"])):
+                return dict(full, detail_note=f"تفاصيل مطابقة للعرض وقت التصدير {datetime.now().astimezone():%Y-%m-%d %H:%M:%S %z}")
+            offer = "الملخص وتفاصيل الحسابات المفتوحة فقط" if cached else "الملخص المعروض فقط بدون أوراق التفاصيل"
+            if not messages.ask_yes_no(self, self.TITLE, "تغيّرت بيانات المطابقة. أعد العرض لتصدير التفاصيل الحالية.\n"
+                                        f"هل تريد حفظ {offer}؟"):
+                return None
+            if owner != self.export_owner() or self.result is not shown or not self._allowed(export=True):
+                return None
+            if not cached:
+                return dict(shown, summary_only=True)
+        times = [item[1] for item in viewed if item]
+        note = f"تفاصيل محفوظة وقت العرض من {min(times):%Y-%m-%d %H:%M:%S %z} إلى {max(times):%Y-%m-%d %H:%M:%S %z}"
+        return dict(shown, detail_rows=cached, viewed_only=len(cached) < len(viewed), detail_note=note)
+
     def export_excel(self):
+        owner = self.export_owner()
         if not self._allowed() or not self.can("export") or not self.result["count"]:
             return
         r = self.result
         path, selected = QFileDialog.getSaveFileName(self, "تصدير المطابقة", f"{self.TITLE} {r['day']}",
                                                     "Excel (*.xlsx);;CSV (*.csv)")
-        if not path or self.result is not r or not self._allowed(export=True):
+        if not path or owner != self.export_owner() or self.result is not r or not self._allowed(export=True):
             return
         try:
             as_csv = path.lower().endswith(".csv") or (selected.startswith("CSV") and not path.lower().endswith(".xlsx"))
             ext = ".csv" if as_csv else ".xlsx"
             writer = write_csv if as_csv else write_excel
-            if not as_csv:                        # الإكسل فيه سطور كل الحسابات
-                r = self.service.report(**self.shown_filters, details=True)
-            writer(path if path.lower().endswith(ext) else path + ext, r, self.shown_columns())
+            if not as_csv:
+                r = self._excel_snapshot(r, owner)
+                if r is None:
+                    return
+            target = path if path.lower().endswith(ext) else path + ext
+            with self.export_file(target, owner, needs_cost=r["stock"]) as staged:
+                writer(str(staged), r, self.shown_columns())
         except Exception as exc:
             messages.show_error(self, "تعذّر التصدير", exc)
             return

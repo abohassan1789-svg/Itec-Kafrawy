@@ -80,7 +80,6 @@ def linked_account(account, lines):
 
 def linked_totals(account, totals, examples):
     """نفس نتيجة ``linked_account`` من مجاميع القاعدة (سطر لكل طرف) من غير سحب السطور."""
-    kind = account["kind"]
     by_holder = defaultdict(lambda: ZERO)
     missing = 0
     ledger = unlinked = ZERO
@@ -172,11 +171,12 @@ class ControlReconciliationService:
 
     @classmethod
     def require_access(cls, *, stock=False, export=False):
-        PermissionService.require(cls.PERM + ".view")
+        codes = [cls.PERM + ".view"]
         if stock:
-            PermissionService.require(cls.SHOW_COST)
+            codes.append(cls.SHOW_COST)
         if export:
-            PermissionService.require(cls.PERM + ".export")
+            codes.append(cls.PERM + ".export")
+        PermissionService.require(*codes)
 
     @classmethod
     def groups(cls):

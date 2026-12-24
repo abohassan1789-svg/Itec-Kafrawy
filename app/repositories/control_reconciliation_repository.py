@@ -101,7 +101,7 @@ class ControlReconciliationRepository:
         with self.db.atomic() as tx:
             self._begin(tx)
             controls = tx.fetch_all(CONTROLS, [list(groups), account_id, account_id])
-            lines = tx.fetch_all(f"""
+            lines = tx.fetch_all("""
                 SELECT l.account_id, e.entry_date, e.entry_no, e.source_no, l.debit, l.credit,
                        coalesce(nullif(btrim(l.description), ''), e.description) AS description,
                        cu.code || ' — ' || cu.name_ar AS customers,

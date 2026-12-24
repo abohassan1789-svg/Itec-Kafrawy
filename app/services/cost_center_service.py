@@ -59,9 +59,11 @@ class CostCenterService:
 
     # ---- قراية -------------------------------------------------------------
     def list_centers(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_centers()
 
     def get_center(self, center_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.get_center(int(center_id))
 
     def subtree_ids(self, center_id: int) -> list[int]:
@@ -124,6 +126,7 @@ class CostCenterService:
 
     def branch_plan(self, center_id: int) -> dict[str, Any]:
         """اللي هيحصل لو فرّعنا المركز الفرعي ده (من غير ما يتحفظ حاجة): «العام» + المركز الجديد."""
+        PermissionService.require(f"{PERM}.view")
         center = self.repository.get_center(int(center_id))
         self._branch_checks(center)
         general_code = self._free_code(center, [])

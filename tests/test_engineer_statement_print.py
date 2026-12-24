@@ -220,7 +220,7 @@ def test_wrong_period_disables_the_button(screen):
     assert not screen.print_button.isEnabled()
 
 
-def test_printing_needs_the_export_permission(screen):
+def test_printing_needs_the_export_permission(screen, make):
     view = "rep.engineer_statement.view"
     request = screen._make_print_request()
     try:
@@ -230,7 +230,41 @@ def test_printing_needs_the_export_permission(screen):
         with pytest.raises(PermissionDenied):
             request.build(None, lambda: False)
         SESSION.start({"id": SESSION.user_id, "username": "x", "is_admin": False}, {view, "rep.engineer_statement.export"})
+        screen = make()
         screen.run()
         assert screen.print_button.isEnabled()
     finally:
         SESSION.start({"id": 1, "username": "admin", "is_admin": True}, set())
+
+
+def test_bug02_second_connection_keeps_screen_excel_pdf_together(make, books, pages, tmp_path, monkeypatch):
+    from openpyxl import load_workbook
+    from PySide6.QtWidgets import QFileDialog
+    from app.database.db import Database
+
+    db = books["db"]
+    remote = Database(db.settings)
+    user = {"id": SESSION.user_id, "username": "limited"}
+    try:
+        CompanyService(db).seed_logo()
+        SESSION.start(user, {"rep.engineer_statement.view", "rep.engineer_statement.export"})
+        s = make()
+        assert s.result["balance"] == 9500
+        entry(remote, "2026-03-12", "تسوية", [(payable(remote), 125, 0, {"engineer_id": books["eng"]}),
+                                            ("110101", 0, 125)])
+        assert s.service.report(**s.filters())["balance"] == 9375
+        path = tmp_path / "frozen.xlsx"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+        s.export_excel()
+        totals = next(r for r in load_workbook(path).active.values if r[0] == "الإجمالي")
+        assert totals[7] == s.result["balance"] == 9500
+        text = " ".join(pages(s))
+        assert "9,500.00" in text and "9,375.00" not in text
+        s.run()
+        assert s.result["balance"] == s.result["ledger"] == 9375
+        assert "9,375.00" in " ".join(pages(s))
+        s.export_excel()
+        assert next(r for r in load_workbook(path).active.values if r[0] == "الإجمالي")[7] == 9375
+    finally:
+        remote.close()
+        SESSION.start({"id": user["id"], "username": "admin", "is_admin": True}, set())

@@ -188,6 +188,7 @@ class PurchaseInvoiceService:
     def list_invoices(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                       keyword: str = "", supplier_id: int | None = None, page: int = 1,
                       page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_invoices(date_from, date_to, status, keyword.strip(), supplier_id,
@@ -195,11 +196,13 @@ class PurchaseInvoiceService:
 
     def count_invoices(self, date_from: dt.date | None, date_to: dt.date | None, status: str = "all",
                        keyword: str = "", supplier_id: int | None = None) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_invoices(date_from, date_to, status, keyword.strip(), supplier_id)
         return {**{k: int(row[k]) for k in ("total", "drafts", "posted")}, "total_base": Decimal(row["total_base"])}
 
     def get_invoice(self, invoice_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_invoice(int(invoice_id))
         if row is not None:
             row["label"] = invoice_label(row)
@@ -209,6 +212,7 @@ class PurchaseInvoiceService:
     def choices(self) -> dict[str, Any]:
         """كل اللي الشاشة محتاجاه: المخازن · الأصناف بوحداتها (``units[item_id]`` = [(unit_id، الاسم،
         المعامل)] — الأساسية الأول) · أكواد الضريبة · العملات · الخزائن والبنوك · أوامر التوريد."""
+        PermissionService.require(f"{PERM}.view")
         items = self.repository.item_choices()
         units: dict[int, list[tuple[int, str, Decimal]]] = {
             int(i["id"]): [(int(i["unit_id"]), i["unit_name"], ONE)] for i in items}
@@ -222,14 +226,17 @@ class PurchaseInvoiceService:
 
     def suppliers(self, supplier_id: int | None = None) -> list[dict[str, Any]]:
         """خانة المورد: كل الموردين (وقت البحث بس) أو مورد واحد."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.supplier_choices(supplier_id=supplier_id)
 
     def rate_on(self, currency_code: str, day: dt.date) -> Decimal | None:
         """سعر الصرف بتاريخ الفاتورة (آخر سعر في اليوم ده أو قبله — الأساسية = 1)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.rate_on(str(currency_code), day)
 
     def supplier_defaults(self, supplier_id: int, invoice_date: dt.date) -> dict[str, Any]:
         """لما المورد يتختار: العملة وسعرها · الاستحقاق (التاريخ + مدة السداد) · كود الضريبة لو 0% (مستورد / معفي)."""
+        PermissionService.require(f"{PERM}.view")
         s = self.repository.supplier(int(supplier_id))
         if s is None:
             raise BusinessError("المورد مش موجود (ممكن يكون اتمسح).")
@@ -247,12 +254,14 @@ class PurchaseInvoiceService:
     def item_info(self, item_id: int, warehouse_id: int | None, stock_kind: str = "invoice",
                   exclude_id: int | None = None) -> dict[str, Any]:
         """لخانة «إضافة صنف»: المتاح في المخزن · آخر تكلفة شراء والمتوسط (للوحدة الأساسية بالجنيه)."""
+        PermissionService.require(f"{PERM}.view")
         kind = stock_kind if stock_kind in KINDS else "invoice"
         last = self.repository.last_costs([int(item_id)], exclude_id=exclude_id).get(int(item_id))
         return {"available": self.ledger.available(int(item_id), warehouse_id, kind) if warehouse_id else None,
                 "last_cost": last, "avg": self.ledger.average_cost(int(item_id), kind)}
 
     def supplier_balance(self, supplier_id: int) -> dict[str, Any]:
+        PermissionService.require(f"{PERM}.view")
         sid = int(supplier_id)
         return {"base": self.repository.supplier_balance(sid),
                 "by_currency": self.repository.supplier_balance_by_currency(sid)}
@@ -482,6 +491,7 @@ class PurchaseInvoiceService:
         """المراجعة (من غير كتابة): ``checks`` = [(ok / no / warn / info، النص)] · ``lines`` = غلط / تنبيه كل سطر ·
         ``stock`` = الرصيد والمتوسط قبل / بعد · ``entry`` / ``payment`` = القيدين · ``supplier`` = رصيده قبل / بعد ·
         ``calc`` = الحسبة · ``ready`` = مفيش ✖."""
+        PermissionService.require(f"{PERM}.view")
         checks: list[tuple[str, str]] = []
         out: dict[str, Any] = {"checks": checks, "lines": {}, "stock": [], "entry": None, "payment": None,
                                "supplier": None, "calc": None, "ready": False}
@@ -752,13 +762,16 @@ class PurchaseInvoiceService:
 
     def entry_for(self, invoice_id: int) -> dict[str, Any] | None:
         """قيد الفاتورة المرحّلة بسطوره."""
+        PermissionService.require(f"{PERM}.view")
         return self.posting.entry_for(DOC_TYPE, int(invoice_id))
 
     def payment_entry_for(self, invoice_id: int) -> dict[str, Any] | None:
         """قيد الصرف النقدي (لو نقدية)."""
+        PermissionService.require(f"{PERM}.view")
         return self.posting.entry_for(PAY_DOC, int(invoice_id))
 
     def movements(self, invoice_id: int) -> list[dict]:
+        PermissionService.require(f"{PERM}.view")
         return self.repository.movements(int(invoice_id))
 
 

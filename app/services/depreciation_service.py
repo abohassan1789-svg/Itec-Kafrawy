@@ -197,9 +197,11 @@ class DepreciationService:
 
     # ---- قراية للشاشة --------------------------------------------------------------
     def runs(self) -> list[dict[str, Any]]:
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.runs()
 
     def get_run(self, run_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
         return self.repository.get_run(int(run_id))
 
     def last_run(self) -> dict[str, Any] | None:
@@ -222,6 +224,7 @@ class DepreciationService:
 
     def months(self) -> list[dt.date]:
         """شهور السنين المالية كلها (للاختيار) + أي شهر عليه مستند."""
+        PermissionService.require(f"{self.PERM}.view")
         out: set[dt.date] = set()
         for y in self.repository.open_years():
             out.update(_months(month_start(y["start_date"]), month_start(y["end_date"])))
@@ -230,6 +233,7 @@ class DepreciationService:
 
     def month_state(self, period: dt.date) -> dict[str, Any]:
         """كل اللي الشاشة محتاجاه لشهر: المستند (لو موجود) · صفوف الأصول · اللي مش داخلين · القيد · المسموح."""
+        PermissionService.require(f"{self.PERM}.view")
         period = month_start(period)
         run = next((r for r in self.repository.runs() if r["period"] == period), None)
         last = self.repository.last_run()
@@ -275,6 +279,7 @@ class DepreciationService:
         return state
 
     def entry_for(self, run_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{self.PERM}.view")
         return self.posting.entry_for(DOC_TYPE, int(run_id))
 
     # ---- مساعدات الكتابة ---------------------------------------------------------------

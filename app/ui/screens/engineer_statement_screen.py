@@ -14,7 +14,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QLabel, QVBoxLayout
 
 from app.printing.engineer_statement import statement_pdf
-from app.printing.statement_job import StatementRequest
+from app.printing.statement_job import StatementRequest, displayed_report
 from app.repositories.engineer_payment_repository import PAYMENT_DOC
 from app.repositories.project_profitability_repository import COMMISSION_DOC
 from app.services.engineer_statement_service import (
@@ -143,6 +143,9 @@ class EngineerStatementScreen(ReportPrintMixin, EngineerReportBase):
         return dict(date_from=_pydate(self.from_edit.date()), date_to=_pydate(self.to_edit.date()), engineer_id=self._picked(self.engineer_edit))
 
     def run(self) -> None:
+        if self._ready and not self.same_viewer():
+            self._clear_result()
+            return
         if self._ready and self.engineer_edit.currentData() is None:         # كلام مالوش مهندس ← مايتعرضش كشف الكل مكانه
             self._clear_result()
             self.count_label.setText(self.TEXT["bad_party"])
@@ -269,8 +272,11 @@ class EngineerStatementScreen(ReportPrintMixin, EngineerReportBase):
         self.engineer_edit.resolve()                             # كلام مكتوب والخانة لسه ماتسابتش
         if self.engineer_edit.currentData() is None:
             raise BusinessError(self.TEXT["bad_party"])
-        service = type(self.service)
-        return StatementRequest(settings=self.service.db.settings, service_type=service, load=service.report, filters=self.filters(),
+        filters = self.filters()
+        if not self._allowed() or any(self.result[k] != value for k, value in filters.items()):
+            raise BusinessError("أعد عرض الكشف قبل الطباعة.")
+        return StatementRequest(settings=self.service.db.settings, service_type=type(self.service),
+                                load=displayed_report(self.result), filters=filters,
                                 columns=tuple(self.shown_columns()), render=statement_pdf, options=dict(cards=self.CARDS))
 
     # ---- الإكسل -----------------------------------------------------------------------------------

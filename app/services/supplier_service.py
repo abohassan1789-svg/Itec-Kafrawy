@@ -52,20 +52,24 @@ class SupplierService:
     # ---- قراية -------------------------------------------------------------
     def list_suppliers(self, keyword: str = "", status: str = "all", group_id: int | None = None,
                        page: int = 1, page_size: int | None = PAGE_SIZE) -> list[dict[str, Any]]:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         offset = (max(1, int(page)) - 1) * page_size if page_size else 0
         return self.repository.list_suppliers(keyword.strip(), status, group_id, page_size, offset)
 
     def count_suppliers(self, keyword: str = "", status: str = "all", group_id: int | None = None) -> dict:
+        PermissionService.require(f"{PERM}.view")
         status = status if status in STATUSES else "all"
         row = self.repository.count_suppliers(keyword.strip(), status, group_id)
         return {k: int(row[k]) for k in ("total", "active", "inactive", "no_tax")}
 
     def lookup_suppliers(self) -> list[dict[str, Any]]:
         """نافذة البحث F1: كل الموردين (لحد ``LOOKUP_LIMIT``)."""
+        PermissionService.require(f"{PERM}.view")
         return self.repository.list_suppliers("", "all", None, LOOKUP_LIMIT, 0)
 
     def get_supplier(self, supplier_id: int) -> dict[str, Any] | None:
+        PermissionService.require(f"{PERM}.view")
         row = self.repository.get_supplier(int(supplier_id))
         if row is not None:                                # خانة «رصيد أول المدة» (مستند الأرصدة الافتتاحية)
             opening = self.opening.party_balance("supplier", int(supplier_id))

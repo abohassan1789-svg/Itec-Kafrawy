@@ -22,12 +22,12 @@ from PySide6.QtWidgets import (
 
 from app.services.errors import BusinessError
 from app.services.kpi_dashboard_service import (
-    BALANCES, FILTERS, MONTHLY, PAGE_SIZE, TRADE, WHY_BLOCKED, KpiDashboardService, KpiFilters,
+    FILTERS, MONTHLY, PAGE_SIZE, WHY_BLOCKED, KpiDashboardService, KpiFilters,
 )
 from app.ui.common import kpi_report
 from app.ui.common.kpi_charts import LOSS, MonthsPanel, quoted
 from app.ui.common.kpi_feed import KpiFeed
-from app.ui.common.theme import BORDER_CARD, GREEN, TEXT_MUTED, WARNING_BG, WARNING_TEXT, toolbar_button_style
+from app.ui.common.theme import GREEN, TEXT_MUTED, WARNING_BG, WARNING_TEXT, toolbar_button_style
 from app.ui.screens import account_statement_screen as opening
 from app.ui.screens.account_statement_screen import CHIP_STYLE, ltr
 from app.ui.screens.daily_summary_screen import button, label, money

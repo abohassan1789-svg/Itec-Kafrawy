@@ -222,3 +222,26 @@ def test_invoice_movements_in_dialog(env, qapp, monkeypatch):
         s.close()
         s.deleteLater()
         qapp.processEvents()
+
+
+@pytest.mark.parametrize("action", ["details", "page"])
+def test_sec01_cached_debt(env, remote_reader, monkeypatch, action):
+    from app.ui.screens import debt_aging_screen as ui
+
+    end = D1 + dt.timedelta(days=91)
+    for customer in ("cust", "cust2"):
+        sell(env, [(env["item"], "1", "100")], cust=env[customer], due=D1)
+    revoke = remote_reader("rep.debt_aging.view")
+    monkeypatch.setattr(ui, "PAGE_SIZE", 1)
+    screen = ui.DebtAgingScreen(DebtAgingService(env["db"]), today=end)
+    try:
+        assert screen.result["rows"]
+        revoke("rep.debt_aging.view")
+        monkeypatch.setattr(ui.QDialog, "exec", lambda *_: pytest.fail("stale detail"))
+        if action == "details":
+            screen._details(0, 0)
+        else:
+            screen.next_button.click()
+        assert screen.result is None and not screen.table.rows
+    finally:
+        screen.deleteLater()

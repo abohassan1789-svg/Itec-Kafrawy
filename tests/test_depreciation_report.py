@@ -199,3 +199,20 @@ def test_no_runs_and_unposting(ui):
     finally:
         s.close()
         s.deleteLater()
+
+
+def test_sec01_depreciation_page(ui, remote_reader):
+    from app.ui.screens.depreciation_report_screen import DepreciationReportScreen
+
+    add_asset(ui, "طابعة")
+    depreciate(ui, MAR, APR)
+    svc = DepreciationReportService(ui["db"])
+    revoke = remote_reader(svc.PERM + ".view")
+    screen = DepreciationReportScreen(svc)
+    try:
+        assert screen.table.rows
+        revoke(svc.PERM + ".view")
+        screen._page(1)
+        assert screen.result is None and not screen.table.rows
+    finally:
+        screen.deleteLater()

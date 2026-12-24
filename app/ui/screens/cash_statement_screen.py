@@ -103,6 +103,7 @@ def amount(value: Any) -> str:
 class CashStatementScreen(ColumnChooserMixin, BaseScreen):
     """الأساس المشترك — الكلاس اللي بيورث بيحدد كل اللي تحت ده (والـ ``COLUMNS`` بتتبني من ``columns()``)."""
 
+    DATE_FILTERS = True
     MODULE = "rep"
     EXIT_LAST = True
     # COLUMNS = التاريخ · (الخزنة / الحساب) · نوع المستند · رقمه · البيان · الطرف · داخل · خارج · الرصيد
@@ -532,7 +533,7 @@ class CashStatementScreen(ColumnChooserMixin, BaseScreen):
 
     # ---- البيانات ----------------------------------------------------------
     def fetch_rows(self, keyword: str) -> list[dict]:
-        if not self._ready:
+        if not self._ready or self.invalid_filters():
             return []
         self.result = None
         self.result = self.service.statement(page=self.page, page_size=PAGE_SIZE, **self.filters())
@@ -595,7 +596,8 @@ class CashStatementScreen(ColumnChooserMixin, BaseScreen):
     def refresh_list(self) -> None:
         self.table.clearSpans()
         self._apply_columns()                     # قبل ملي الجدول: format_cell بيكتب الكلام في المرساة
-        super().refresh_list()
+        if not super().refresh_list():
+            self.result = None
         if not self._ready:                       # وقت البناء (قبل الكروت والملخص)
             return
         self._paint_rows()
@@ -809,6 +811,7 @@ class CashStatementScreen(ColumnChooserMixin, BaseScreen):
 
     # ---- تصدير إكسل (الكشف كله — مش الصفحة بس — بالأعمدة اللي ظاهرة) -----------------------
     def export_excel(self) -> None:
+        owner = self.export_owner()
         if not self.can("export") or self.result is None:
             return
         res = self.result
@@ -817,11 +820,12 @@ class CashStatementScreen(ColumnChooserMixin, BaseScreen):
         title = f"{self.TITLE} {name}"
         path, _ = QFileDialog.getSaveFileName(self, "تصدير إكسل", f"{title}.xlsx".replace("/", "-"),
                                               "Excel (*.xlsx)")
-        if not path:
+        if not path or owner != self.export_owner() or not self.can("export"):
             return
         try:
             full = self.service.statement(page=1, page_size=None, **self.filters())
-            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"], self.format_cell)
+            export_rows_to_excel(Path(path), self.TITLE, self.shown_columns(), full["rows"], self.format_cell,
+                                 before_save=self.export_guard(owner))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return

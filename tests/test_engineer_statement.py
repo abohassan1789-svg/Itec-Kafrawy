@@ -232,3 +232,28 @@ def test_permission_is_its_own(books):
         SESSION.start({"id": 1, "username": "admin", "is_admin": True}, set())
 
 
+
+
+def test_bug03_existing_view_policy_for_commission_base(env):
+    """Existing statement view permission includes the commission basis."""
+    from tests.test_engineer_commissions import cost
+    db, e = env["db"], engineer(env["db"], "اختبار التفويض")
+    pid = order(env, eng=e, percent=8, basis="profit")
+    sale(env, pid, "2026-01-10", 1000)
+    cost(env, pid, "2026-01-10", 250)
+    commission(db, pid, JAN)
+    service = statements(db)
+    try:
+        SESSION.start({"id": 1, "username": "limited"}, {"rep.engineer_statement.view"})
+        assert not SESSION.can("rep.project_profitability.view")
+        assert not SESSION.can("sales.sales_invoices.show_cost")
+        row, = service.report(*YEAR)["rows"]
+        assert row["profit"] == 750 and row["period_amount"] == 60
+        assert "750.00" in service.detail(row)[0]
+        with pytest.raises(PermissionDenied):
+            service.require_access(export=True)
+        SESSION.reload_permissions({"rep.project_profitability.view"})
+        with pytest.raises(PermissionDenied):
+            service.detail(row)
+    finally:
+        SESSION.start({"id": 1, "username": "admin", "is_admin": True}, set())
