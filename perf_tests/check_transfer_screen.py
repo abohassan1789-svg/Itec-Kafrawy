@@ -24,12 +24,13 @@ import check_chosen_cost as engine  # noqa: E402
 import check_stock_docs as base  # noqa: E402
 import fake_layers  # noqa: E402
 
-ROUNDS = 3
+ROUNDS = 6
 
 
 def main() -> None:
     from app.database.db import Tx
     from app.services.stock_transfer_service import StockTransferService
+    from app.ui.common import messages
     from app.ui.common.theme import apply_app_theme
     from app.ui.screens.stock_transfers_screen import StockTransfersScreen
 
@@ -38,6 +39,7 @@ def main() -> None:
     app = QApplication.instance() or QApplication([])
     apply_app_theme(app)
     common.banner()
+    messages.info = messages.warn = lambda *_args: None              # رسالة الشاشة بتستنى حد يقفلها
     db = common.open_db()
     common.login_admin(db)
     kinds = {"قبل": (base.original("app/ui/screens/stock_transfers_screen.py", "StockTransfersScreen", ref),
@@ -93,8 +95,7 @@ def main() -> None:
             assert screen.lines_table.rowCount() == 50
             timed("«تعديل»", side, screen.edit_record)
             timed("المراجعة والجدول · 50 سطر", side, screen._refresh_review)
-            combo = screen.from_wh
-            timed("تغيير مخزن «من» · 50 سطر", side, lambda: (combo.setCurrentIndex(combo.findData(other)), screen._refresh_review()))
+            timed("عكس المخزنين · 50 سطر", side, lambda: (screen._swap(), screen._refresh_review()))
             screen.cancel()
             timed("«تحويل جديد»", side, screen.new_record)
             if new:
