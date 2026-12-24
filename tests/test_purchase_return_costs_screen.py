@@ -747,6 +747,8 @@ def test_picker_keeps_the_invoice_open_after_picking(env):
                                  currency_code="EGP", exclude_return_id=None, used={})
     dialog.pick_all()                                                                 # من غير الضغط على الفاتورة الأول
     assert dialog.lines.rowCount() == 2 and "PUR-2026-00001" in dialog.detail_title.text()
+    assert [(dialog.lines.item(r, dialog.L_KIND).text(), dialog.lines.item(r, dialog.L_COST).text())
+            for r in range(2)] == [("فاتورة", "100.00"), ("فاتورة", "50.00")]
     dialog.deleteLater()
 
 

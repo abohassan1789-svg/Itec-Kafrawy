@@ -32,9 +32,10 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.purchase_return_service import PAGE_SIZE
-from app.services.stock_ledger_service import fmt_qty
+from app.services.stock_ledger_service import KINDS, fmt_qty
 from app.ui.common import messages
 from app.ui.common.cost_entry import cost_qss
+from app.ui.common.cost_panel import cost_text
 from app.ui.common.date_edit import valid_input_dates
 from app.ui.common.document_style import (
     QSS as INVOICE_QSS,
@@ -94,7 +95,7 @@ class InvoicePickerDialog(QDialog):
     فترة · بحث · صفحات) — والضغط على فاتورة بيعرض تفاصيلها تحت: ✔ لكل صنف + «المرتجع» (الفاضي = الفاضل كله).
     الاختيار بيفضل محفوظ وانت بتتنقّل بين الفواتير، و«إضافة المختار» بيرجّع كل الأصناف المختارة للمرتجع."""
 
-    (L_CHECK, L_CODE, L_NAME, L_WH, L_UNIT, L_BOUGHT, L_BEFORE, L_LEFT, L_QTY, L_PRICE) = range(10)
+    (L_CHECK, L_CODE, L_NAME, L_KIND, L_COST, L_WH, L_UNIT, L_BOUGHT, L_BEFORE, L_LEFT, L_QTY, L_PRICE) = range(12)
 
     def __init__(self, service: Any, party: ReturnParty, parent: QWidget | None = None, *,
                  party_id: int | None, lock_party: bool, stock_kind: str,
@@ -170,11 +171,12 @@ class InvoicePickerDialog(QDialog):
         self.detail_title = QLabel("☰ تفاصيل الفاتورة")
         self.detail_title.setObjectName("sectionTitle")
         ll.addWidget(self.detail_title)
-        headers = ["✔", "رقم الصنف", "اسم الصنف", "المخزن", "الوحدة", party.moved, "أُرجع سابقًا", "المتبقي",
-                   "↩ المرتجع", "السعر"]
+        headers = ["✔", "رقم الصنف", "اسم الصنف", "نوع البضاعة", "سعر التكلفة", "المخزن", "الوحدة", party.moved,
+                   "أُرجع سابقًا", "المتبقي", "↩ المرتجع", "السعر"]
         self.lines = QTableWidget(0, len(headers))
         self.lines.setHorizontalHeaderLabels(headers)
         self._table_look(self.lines, stretch=self.L_NAME)
+        self.lines.setColumnHidden(self.L_COST, not service.can_see_cost_price())
         self.lines.setEditTriggers(QAbstractItemView.AllEditTriggers)
         self.lines.itemChanged.connect(self._on_line_item)
         ll.addWidget(self.lines, 1)
@@ -277,7 +279,9 @@ class InvoicePickerDialog(QDialog):
                                   f"{inv['invoice_date']:%d-%m-%Y}")
         self._loading = True
         t = self.lines
+        t.setColumnHidden(self.L_COST, not self.service.can_see_cost_price())     # بعد النداء: الصلاحية اتراجعت من القاعدة
         t.setRowCount(len(self._lines))
+        costs = {ln["source_cost"] for ln in self._lines if ln.get("source_cost") is not None}
         for r, ln in enumerate(self._lines):
             factor = Decimal(ln["factor"])
             left = self._left(ln)
@@ -287,14 +291,18 @@ class InvoicePickerDialog(QDialog):
             check.setFlags((Qt.ItemIsUserCheckable | Qt.ItemIsEnabled) if ok else Qt.ItemIsUserCheckable)
             check.setCheckState(Qt.Checked if pick else Qt.Unchecked)
             t.setItem(r, self.L_CHECK, check)
-            cells = [(self.L_CODE, ln["item_code"]), (self.L_NAME, ln["item_name"] + (" (خدمي)" if ln["is_service"] else "")),
+            cost = ln.get("source_cost")
+            cells = [(self.L_KIND, "—" if ln["is_service"] else KINDS[ln["stock_kind"]]),
+                     (self.L_COST, "—" if cost is None else cost_text(cost, costs)),
+                     (self.L_CODE, ln["item_code"]), (self.L_NAME, ln["item_name"] + (" (خدمي)" if ln["is_service"] else "")),
                      (self.L_WH, ln["warehouse_name"] or "—"), (self.L_UNIT, ln["unit_name"]),
                      (self.L_BOUGHT, fmt_qty(Decimal(ln["qty"]))),
                      (self.L_BEFORE, fmt_qty(Decimal(ln["returned_qty"] or 0) / factor)),
                      (self.L_LEFT, fmt_qty(left / factor)),
                      (self.L_PRICE, f"{money(ln['source_price'])} {ln['currency_code']}")]
             for c, text in cells:
-                t.setItem(r, c, _cell(str(text), number=c in (self.L_BOUGHT, self.L_BEFORE, self.L_LEFT, self.L_PRICE),
+                t.setItem(r, c, _cell(str(text), number=c in (self.L_COST, self.L_BOUGHT, self.L_BEFORE, self.L_LEFT,
+                                                               self.L_PRICE),
                                       bold=c == self.L_LEFT, color=None if ok else "#94A3B8"))
             qty = QTableWidgetItem(num(pick[1]) if pick else "")
             qty.setTextAlignment(Qt.AlignLeft | Qt.AlignAbsolute | Qt.AlignVCenter)

@@ -144,6 +144,50 @@ def test_whole_invoice_and_picker_bring_their_costs(env, make, monkeypatch):
     assert screen.current_record["status"] == "posted" and layers(env) == [(100, 5), (200, 5)], env["shown"]
 
 
+def picker(env):
+    from app.ui.dialogs.return_dialogs import InvoicePickerDialog
+    from app.ui.screens.sales_returns_screen import CUSTOMER
+
+    return InvoicePickerDialog(env["service"], CUSTOMER, party_id=env["cust"], lock_party=True, stock_kind="invoice",
+                               currency_code="EGP", exclude_return_id=None, used={})
+
+
+def test_picker_tells_the_same_item_apart_by_kind_and_cost(env):
+    """نفس الصنف في سطرين من نفس الفاتورة: «نوع البضاعة» و«سعر التكلفة» هم الفرق الوحيد بينهم."""
+    buy(env, qty="5", price="100")
+    buy(env, qty="5", price="90.004", kind="statement")
+    buy(env, qty="5", price="90.001", kind="statement")
+    env["sales"].save_draft(None, {
+        "invoice_date": D1, "customer_id": env["cust"], "warehouse_id": env["main"], "currency_code": "EGP", "due_date": D1,
+        "lines": [{"item_id": env["item"], "qty": "1", "unit_price": "150", "stock_kind": k, "layer_cost": c}
+                  for k, c in (("invoice", "100"), ("statement", "90.004"), ("statement", "90.001"))]
+        + [{"item_id": env["svc"], "qty": "1", "unit_price": "500"}]}, post=True)
+    dialog = picker(env)
+    t = dialog.lines
+    heads = [t.horizontalHeaderItem(c).text() for c in range(t.columnCount())]
+    kind, cost = heads.index("نوع البضاعة"), heads.index("سعر التكلفة")
+    assert [(t.item(r, kind).text(), t.item(r, cost).text()) for r in range(4)] == [
+        ("فاتورة", "100.00"), ("بيان", "90.004"), ("بيان", "90.001"), ("—", "—")]
+    assert not t.isColumnHidden(kind) and not t.isColumnHidden(cost)
+    dialog.deleteLater()
+
+
+def test_picker_hides_the_cost_once_it_is_revoked(env, remote_reader):
+    """اللي بيعرض بس مابيشوفش السعر، واللي صلاحيته اتسحبت والنافذة مفتوحة يستخبى عنه مع أول فاتورة يضغطها."""
+    from app.ui.dialogs.return_dialogs import InvoicePickerDialog as Picker
+
+    buy(env, qty="5", price="137")
+    sell(env, [(env["item"], "2", "150")], lines_cost="137")
+    revoke = remote_reader(f"{PERM}.view", f"{PERM}.create")
+    dialog = picker(env)
+    assert not dialog.lines.isColumnHidden(Picker.L_COST) and dialog.lines.item(0, Picker.L_COST).text() == "137.00"
+    revoke(f"{PERM}.create")
+    dialog._show_invoice(0)
+    assert dialog.lines.isColumnHidden(Picker.L_COST) and not dialog.lines.isColumnHidden(Picker.L_KIND)
+    assert dialog.lines.item(0, Picker.L_COST).text() == "—"
+    dialog.deleteLater()
+
+
 def test_open_line_can_move_between_invoice_and_free(env, make):
     buy(env, qty="5", price="100")
     buy(env, qty="5", price="200")
