@@ -132,12 +132,18 @@ class StockLedgerRepository:
             ex.execute("UPDATE inv.stock_movements SET booked_value = value WHERE id = ANY(%s)", [movement_ids])
 
     def refresh_balances(self, item_id: int, ex: Executor) -> None:
-        """الأرصدة الحالية من الدفتر نفسه (المخازن · والمتوسط من آخر حركة اتحسبت)."""
+        """الأرصدة الحالية من الدفتر نفسه (المخازن · أسعار التكلفة · والمتوسط من آخر حركة اتحسبت)."""
         ex.execute("DELETE FROM inv.stock_balances WHERE item_id = %s", [item_id])
         ex.execute(
             "INSERT INTO inv.stock_balances (item_id, warehouse_id, stock_kind, qty) "
             "SELECT item_id, warehouse_id, stock_kind, sum(qty) FROM inv.stock_movements WHERE item_id = %s "
             "GROUP BY item_id, warehouse_id, stock_kind HAVING sum(qty) <> 0", [item_id])
+        ex.execute("DELETE FROM inv.stock_layers WHERE item_id = %s", [item_id])
+        ex.execute(
+            "INSERT INTO inv.stock_layers (item_id, warehouse_id, stock_kind, cost, qty) "
+            "SELECT item_id, warehouse_id, stock_kind, layer_cost, sum(qty) FROM inv.stock_movements "
+            "WHERE item_id = %s AND layer_cost IS NOT NULL "
+            "GROUP BY item_id, warehouse_id, stock_kind, layer_cost HAVING sum(qty) <> 0", [item_id])
         ex.execute("DELETE FROM inv.item_costs WHERE item_id = %s", [item_id])
         ex.execute(
             "INSERT INTO inv.item_costs (item_id, stock_kind, qty, value, avg_cost, last_date) "

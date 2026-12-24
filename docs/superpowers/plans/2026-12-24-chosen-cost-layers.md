@@ -44,6 +44,7 @@
 ## Global Constraints
 
 - **`main` المحلي = البرنامج اللي المستخدم شغال عليه.** مايتحدّثش بكود الطريقة الجديدة إلا في المرحلة 10، لما البرنامج يفتح ويسجّل صح على DBITEC. المراحل 1–9 على فرع الشغل، وعليها commit لكل مرحلة. اللي ينفع يدخل `main` قبلها: التوثيق والنماذج بس.
+- **النقل مش مستني ملف العميل** (تأكيد المستخدم 2026-12-24): لما الشغل يخلص بننقل ملف الأكسس الموجود (25-06-2026) من جديد بالطريقة الجديدة، ولما الجديد يوصل يتعاد بيه.
 - لو `main` اتحدّث بشغل تاني في النص: `git rebase main` لفرع الشغل قبل المرحلة اللي بعدها، وأرقام الـ migrations تتراجع.
 - التجربة على قواعد مؤقتة (الاختبارات) ونسخة مؤقتة للنقل بتتمسح بعدها. DBITEC مابتتغيّرش قبل المرحلة 10. مفيش push غير لما المستخدم يقول.
 - **اختبارات المتوسط بتتحوّل للطريقة الجديدة** (القديمة محفوظة في الـ tag). ممنوع مسح اختبار بيغطّي سلوك لسه موجود (القفل · السالب · الترتيب · القيود · الصلاحيات): بيتعدّل بتكلفة مختارة. اللي بيتشال هو اللي بيختبر حساب المتوسط نفسه، ويتكتب اسمه في الـ commit.
@@ -103,22 +104,24 @@ DBITEC فيها 7,914 حركة بيع بالمتوسط من غير تكلفة م
 - [x] نسخة كاملة من DBITEC في `E:\PostGre\Backups\Itec\DBITEC_average-cost_20261224_055652.dump`، واترجعت في قاعدة مؤقتة وطلعت مطابقة لـ DBITEC: محتوى كل الـ 105 جدول، وإجمالي مدين/دائن اليومية، وقيمة المخزون.
 - [x] خطوات الرجوع في [decisions.md](../../status/decisions.md) (Grep على «الرجوع للمتوسط»).
 
-### المرحلة 1: جدول أرصدة التكلفة
+### المرحلة 1: جدول أرصدة التكلفة ✅ 2026-12-24 (على فرع الشغل)
 
 **Files:** Create `0079_stock_layers.sql`, `stock_layer_repository.py` · Test `tests/test_stock_layers.py`
 
 **Interfaces — Produces:**
 - جدول `inv.stock_layers (item_id, warehouse_id, stock_kind, cost numeric(18,6), qty numeric(18,6), PRIMARY KEY (item_id, warehouse_id, stock_kind, cost))` من غير الوهمي وبنود الصفر، وفهرس على `warehouse_id`.
-- عمود `inv.stock_movements.layer_cost numeric(18,6)`: طبقة الحركة، والتحويل الداخل بياخد طبقة الخارج. فهرس `(item_id, stock_kind, layer_cost, movement_date)`. شرط «إجباري لغير الوهمي» يبقى `NOT VALID` عشان الحركات القديمة لحد النقل.
+- عمود `inv.stock_movements.layer_cost numeric(18,6)`: طبقة الحركة. trigger في القاعدة بيحطه من `given_cost`، والتحويل الداخل بياخد طبقة الخارج، ومابيتعدّلش. من غير فهرس جديد: `stock_movements_wh_idx` الموجود كفّى في القياس. شرط «إجباري لغير الوهمي» (`NOT VALID` عشان الحركات القديمة) بيدخل مع المرحلة 2، لأن المتوسط لسه شغال على الفرع.
+- الكتابة في `StockLedgerRepository.refresh_balances` مع باقي الأرصدة، و`StockLayerRepository` قراية بس.
 - مفيش وضع حركة جديد: الخارج بتكلفة مختارة = `given_out` الموجود (مرتجع المشتريات شغال بيه).
 - `StockLayerRepository.layers(item_id: int, warehouse_id: int, stock_kind: str, on_date: date | None = None, ex=None) -> list[dict]` = `[{"cost", "qty"}]` الموجب بس، من الأرخص للأغلى. بتاريخ: أقل رصيد من اليوم ده لقدّام.
 
-- [ ] اختبارات: `test_layers_hide_zero_balance` (100×5 و200×12 و105×0 ← `[(100, 5), (200, 12)]`) · `test_layers_split_by_warehouse_and_kind` · `test_layers_on_old_date_use_lowest_later_balance` (شراء 10 يوم 1، بيع 7 يوم 10 ← المتاح يوم 5 = 3).
-- [ ] تشغيلهم ← يفشلوا ← تنفيذ ← ينجحوا ← commit على فرع الشغل.
+- [x] اختبارات (10): `test_layers_hide_zero_balance` (100×5 و200×12 و105×0 ← `[(100, 5), (200, 12)]`) · `test_layers_split_by_warehouse_and_kind` · `test_layers_on_old_date_use_lowest_later_balance` (شراء 10 يوم 1، بيع 7 يوم 10 ← المتاح يوم 5 = 3).
+- [x] تشغيلهم ← يفشلوا ← تنفيذ ← ينجحوا ← commit على فرع الشغل.
+- [x] القياس (`perf_tests/check_stock_layers.py`، جوه ROLLBACK): صنف عليه 4,980 حركة و100 سعر ← القايمة 0.6 مللي، وبتاريخ قديم 30 مللي، وتجميع الأسعار مع كل حفظ حوالي 35 مللي.
 
 ### المرحلة 2: المحرك بالتكلفة المختارة
 
-**Files:** Modify `stock_ledger_service.py`, `stock_ledger_repository.py` · Test `tests/test_stock_ledger.py` (بيتحوّل) و`tests/test_cost_differences.py`
+**Files:** Modify `0079_stock_layers.sql` (لسه مااتنفّذش على DBITEC، فينفع يتعدّل لحد المرحلة 10)، `stock_ledger_service.py`, `stock_ledger_repository.py` · Test `tests/test_stock_ledger.py` (بيتحوّل) و`tests/test_cost_differences.py`
 
 **Interfaces:**
 - Consumes: المرحلة 1.
