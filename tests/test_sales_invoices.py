@@ -1042,7 +1042,7 @@ def test_sec01_cost_and_order_lookups_recheck_permissions(env, remote_reader):
     views = {f"{PERM}.view": sales.orders, "sales.sales_returns.view": returns.orders,
              "purch.purchase_returns.view": back.orders, "purch.purchase_invoices.view": bills.orders,
              "inv.stock_counts.view": lambda: counts.item_states([(it, "invoice")], wh, D3)}
-    revoke = remote_reader(*lists, *views, "inv.stock_transfers.view")
+    revoke = remote_reader(*lists, *views, "inv.stock_transfers.view", "inv.stock_counts.edit")
     for calls in (lists, views):
         for code, call in calls.items():
             call()

@@ -1,37 +1,28 @@
-# خريطة الشاشة الجاية: الجرد (آخر شاشات المرحلة 8)
+# خريطة الشغل الجاي: المرحلة 9 «التقارير» (سعر التكلفة المختار)
 
-> **اقرا الملف ده بس، وابدأ** (آخر حالة في أول [CLAUDE.md](../../CLAUDE.md)، وبيتحمّل لوحده). أي دالة تحتاجها: `sed -n` على سطورها لوحدها. ماتقراش `return_screen.py` ولا `sales_invoices_screen.py` ولا `cost_entry.py` كاملين.
-> كل شاشة تخلص: الملف ده يتحدّث للي بعدها ويفضل أقل من 6 كيلوبايت.
+> **اقرا الملف ده بس، وابدأ** (آخر حالة في أول [CLAUDE.md](../../CLAUDE.md)). أي دالة تحتاجها: `sed -n` على سطورها لوحدها. كل تقرير يخلص: الملف ده يتحدّث ويفضل أقل من 6 كيلوبايت.
+> المرحلة 9 **بموافقة المستخدم** قبل البداية، وتقرير واحد في المرة، وأي شكل جديد بـ 5 نماذج الأول.
 
-## المشترك الجاهز: `app/ui/common/cost_entry.py` (`CostEntryMixin`) فوق `line_entry.py` (`LineEntryMixin`)
-الشاشة بتورث `CostEntryMixin`، وتنادي `_init_costs()` قبل البناء، وتحط `_make_cost_panel()` و`_make_cost_fields()` (و`_make_kind_field()` لو النوع على السطر).
+## المطلوب (القسم «المرحلة 9» في [الخطة](../superpowers/plans/2026-12-24-chosen-cost-layers.md))
+1. **قيمة المخزن = مجموع طبقاته** (`inv.stock_layers`: صنف · مخزن · نوع · سعر · كمية)، مش الكمية × متوسط الشركة. الاختبار الواقع المتوقّع هنا: `tests/test_stock_valuation.py::test_average_by_kind_rounding_and_negative_stock`.
+2. تقييم المخزون يعرض سطور التكاليف تحت الصنف · كشف «التكاليف اللي رصيدها بالسالب» (بتتقفل من شاشة الجرد والصنف مطابق).
+3. أسئلة للمستخدم: «فروق التكلفة» تفضل ولا لأ · عمود «نوع البضاعة» في تقرير المبيعات.
+4. اختبار `test_warehouse_values_add_up_to_company_value`: مجموع المخازن = قيمة الشركة = حساب المخزون 1105.
+5. نص «بالمتوسط» يتشال من الشاشات والطباعة.
 
-| الشاشة بتكتب | معناه |
+## الملفات (صغيرة، تتقرا كاملة)
+| الملف | السطور |
 |---|---|
-| `COST_KEY` · `GOODS_IN` · `MERGE_KEYS` · `ADD_TEXT` | اسم السعر على السطر · البضاعة داخلة · السطر اللي بيتجمّع · نص الزرار |
-| `_cost_rows(place)` · `_cost_rows_many(places)` | أسعار (الصنف، المخزن، النوع) من الخدمة |
-| `_entry` · `_entry_unchanged` · `_select_row` · `clear_entry` · `_info_text` · `_show_lines` | السطر المكتوب والمفتوح والجدول |
-| `_place` · `_entry_place` · `_has_stock` · `_panel_caption` | لو رصيد السطور من رأس المستند (زي التحويلات) |
-| `_search_dialog` (`DocumentSearchDialog`) · `_document_label` | «🔍 بحث» والإكسل |
+| `app/repositories/stock_valuation_repository.py` · `app/ui/screens/stock_valuation_screen.py` | 67 · 197 |
+| `app/repositories/warehouse_balances_repository.py` · `app/ui/screens/warehouse_balances_screen.py` | 46 · 336 |
+| `app/repositories/stagnant_items_repository.py` | 97 |
 
-| الجاهز | بيعمل إيه |
-|---|---|
-| `_load_costs(cost=)` · `_reload_costs()` · `_recount()` | تحميل اللوحة · التاريخ اتغيّر · السطور اتغيّرت (من غير استعلام) |
-| `_entry_cost(line)` · `_over_text` · `_after_text(unit)` | سعر السطر بعد فحص رصيده · رسالة التخطي · الرصيد بعد الكمية |
-| `_fill_costs(rows, drop_finished=)` · `_fill_missing_costs` · `_go_missing` | الوحيد بيتحط (`False` = السيرفر واقع) · الناقص |
-| `_cost_settled()` قبل الحفظ والترحيل | السعر الظاهر = اللي هيتسجّل |
-| `_recheck_costs(rows)` · `_tell_changed_costs` · `_open_cost()` | المكان اتغيّر · سعر السطر المفتوح لو الكارت لسه على صنفه |
-| `_sync_cost_visibility` · `_cost_cell` · `export_excel` | الصلاحية والعمود والإكسل |
-| `_fit_columns(False/True)` حوالين ملء الجدول · `_tint_rows` | السرعة · لون السطر المفتوح |
+نص «المتوسط» في الشاشات: `control_reconciliation_screen.py` 34 · `items_screen.py` 247 · `kpi_screen_base.py` 84 · `purchase_invoices_screen.py` 737 · `stock_valuation_screen.py` 64 و70 · `warehouse_balances_screen.py` 19 و56 و266 و286. وفي الخدمات: `item_service.py` 126 · `control_reconciliation_service.py` 133 · وراجع `year_closing_service.py` و`kpi_dashboard_service.py`.
 
-الصلاحيات: الخدمة تورث `CostAccess` (`app/services/cost_access.py`). **`require_any(view, create, edit)` = العرض ومعاه إضافة أو تعديل** (أول واحدة إجبارية).
+## الجاهز
+- الأسعار: `StockLedgerService.layers_many` (بتاريخ = أقل رصيد من اليوم ده لقدّام) · `balances_many` (دلوقتي، ومنه السالب) · `StockCountRepository.book_layers(مخزن، يوم)` = رصيد كل سعر آخر اليوم لكل أصناف المخزن باستعلام واحد.
+- الصلاحية: `CostAccess.can_see_cost_price` · `cost_text` (`cost_panel.py`) لعرض السعر.
+- القياس: `perf_tests/check_stock_reports.py`، والطبقات الوهمية من `fake_layers.py` جوه ROLLBACK. قاعدة القياس واقفة عند `0074`، والأصناف اللي `fake_layers` ماجهّزهاش من غير سعر (زي ما `check_count_screen.py` بيعالجها).
 
-## الجرد: `stock_counts_screen.py` (1,384 سطر) — 10 نماذج الأول لنافذة توزيع الفرق
-- الخدمة: `cost_choices(item_id, stock_kind, warehouse_id, count_date)` سطر 363 · السطر بسعر واحد `unit_cost` أو توزيع `costs = [{"cost", "qty"}]`.
-- في الشاشة: `_update_row` 698 · `_line_data` 943 · `_reload_sheet` 578 · «نافذة التوزيع» مكانها سطر 848.
-
-## مشاكل طلعت في كل شاشة لحد دلوقتي (اختبار لكل واحدة)
-تغيير المخزن أو النوع أو التاريخ والسطر مفتوح · السيرفر واقع (تحميل الأسعار · «تحديث») · ساب خانة السعر من غير Enter · صنف أو مخزن موقوف على مستند قديم · صنف اتسجّل من جهاز تاني · اللي بيرحّل من غير ما يشوف السعر · السعر في الرسايل والإكسل بعد سحب الصلاحية · مستند مرحّل رصيده خلص · نص مقصوص على 1366×700 · سعر صنف على صنف تاني في الكارت · السعر في رسايل الرفض (الكتابة جوه `with self._writing() as tx` من `CostAccess`) · المراجعة غير كلام الحفظ أو الترحيل (صنف موقوف، حركة بعد التاريخ، معامل وحدة اتغيّر) · استعلام لكل سطر.
-سكريبت القياس: رسايل الشاشة (`messages.info`) بتوقفه، سكّتها.
-
-مثال للاختبارات: `grep -n "^def test" tests/test_purchase_return_costs_screen.py`، وبعدها الاختبار المطلوب بس.
+## مشاكل طلعت في الشاشات قبل كده (اختبار لكل واحدة لو تنطبق)
+السيرفر واقع وقت التحميل والبيانات القديمة تحت عنوان جديد · الصلاحية اتسحبت والشاشة مفتوحة · السعر أو الدفتري في رسالة أو تلميح أو إكسل · رسالة بتظهر وتختفي بتكشف الرقم المخفي · «-5» بتبان «5-» في الجملة العربي (`_NumberDelegate` في الجدول و`\u200e` في النص) · استعلام لكل سطر · نص مقصوص على 1366×700. والاختبار اللي ممكن يفتح نافذة لازم يسكّتها، وإلا بيقف للأبد.
