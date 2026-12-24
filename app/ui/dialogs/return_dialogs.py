@@ -41,6 +41,7 @@ from app.ui.common.date_edit import valid_input_dates
 from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.purchase_invoices_screen import (
     QSS as INVOICE_QSS,
+    SUPPLIER_COLUMNS,
     _cell,
     _date_edit,
     _dec,
@@ -82,9 +83,9 @@ class ReturnParty:
         return [("return_no", "رقم المرتجع"), ("return_date", "التاريخ"), (self.name_key, self.name),
                 (self.note_key, self.note_label), ("total", "الإجمالي"), ("status", "الحالة")]
 
-    def fetch(self, service: Any) -> Callable[..., list[dict]]:
+    def search_field(self, placeholder: str, service: Any) -> PartyEdit:
         """خانة الطرف (``service.customers`` / ``suppliers``)."""
-        return getattr(service, f"{self.key}s")
+        return PartyEdit(placeholder, getattr(service, f"{self.key}s"), self.plural, columns=SUPPLIER_COLUMNS)
 
     def open_invoices(self, service: Any) -> Callable[..., list[dict]]:
         """فواتير الطرف اللي لسه فيها حاجة ترجع (``service.customer_invoices`` / ``supplier_invoices``)."""
@@ -121,7 +122,7 @@ class InvoicePickerDialog(QDialog):
         self.resize(1100, 680)
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
-        self.party_edit = PartyEdit(f"كل {party.plural}", party.fetch(service), party.plural)
+        self.party_edit = party.search_field(f"كل {party.plural}", service)
         self.party_edit.set_party(party_id)
         party_find = self.party_edit.search_button()
         for w in (self.party_edit, party_find):

@@ -15,8 +15,9 @@ from typing import Any
 from app.printing.returns import purchase_return_pdf
 from app.services.purchase_return_service import PurchaseReturnService
 from app.services.return_print_service import PurchaseReturnPrintService
-from app.ui.common.return_screen import C_COST, C_NAME, C_PRICE, C_SRC, C_TOTAL, FREE, HEADERS, ReturnScreen
-from app.ui.dialogs.return_dialogs import InvoicePickerDialog, ReasonsDialog, ReturnParty
+from app.ui.common import messages
+from app.ui.common.return_screen import ReturnScreen
+from app.ui.dialogs.return_dialogs import ReturnParty
 from app.ui.screens.purchase_invoices_screen import _pydate
 
 SUPPLIER = ReturnParty(
@@ -75,14 +76,28 @@ class PurchaseReturnsScreen(ReturnScreen):
         super()._on_date()
 
     def _on_kind(self, *_args: Any) -> None:
-        """النوع على المستند كله ← أسعار السطور الحرة بتتراجع: اللي مالوش رصيد في النوع الجديد بيتفضّى، والوحيد بيتحط."""
-        if self._editing():
-            self._fill_costs([n for n, ln in enumerate(self._lines) if not ln["source_line_id"]], drop_finished=True)
-        self._set_combo(self.add_kind, self.kind_combo.currentData())
+        editing = self._editing()
+        changed = self._recheck_free_costs() if editing else []
+        was, self._loading_entry = self._loading_entry, True      # تحميل واحد للأسعار بعد ما الفواتير تتحدّث
+        try:
+            self._set_combo(self.add_kind, self.kind_combo.currentData())
+        finally:
+            self._loading_entry = was
         super()._on_kind()
-        if self._editing() and self._sel >= 0:
-            self._load_costs(cost=self._lines[self._sel]["unit_cost"])
+        if editing and self._free():
+            self._load_costs(cost=self._lines[self._sel]["unit_cost"] if self._sel >= 0 else None)
+        if changed:
+            messages.info(self, "نوع البضاعة", f"تغيّر سعر التكلفة في السطور: {'، '.join(map(str, changed))} — "
+                                               "راجعها قبل الترحيل.")
+
+    def _recheck_free_costs(self) -> list[int]:
+        """النوع على المستند كله ← أسعار السطور الحرة بتتراجع: اللي مالوش رصيد في النوع الجديد بيتفضّى، والوحيد بيتحط،
+        ولو الأسعار مااتحملتش بيتفضّوا كلهم. بيرجّع أرقام السطور اللي سعرها اتغيّر."""
+        free = {n: ln["unit_cost"] for n, ln in enumerate(self._lines) if not ln["source_line_id"]}
+        if not self._fill_costs(free, drop_finished=True):
+            for n in free:
+                self._lines[n]["unit_cost"] = None
+        return [n + 1 for n, cost in free.items() if cost is not None and self._lines[n]["unit_cost"] != cost]
 
 
-__all__ = ["C_COST", "C_NAME", "C_PRICE", "C_SRC", "C_TOTAL", "FREE", "HEADERS", "InvoicePickerDialog",
-           "PurchaseReturnsScreen", "ReasonsDialog", "SUPPLIER"]
+__all__ = ["PurchaseReturnsScreen", "SUPPLIER"]

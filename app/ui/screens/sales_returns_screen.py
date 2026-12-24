@@ -17,8 +17,8 @@ from app.printing.returns import sales_return_pdf
 from app.services.return_print_service import SalesReturnPrintService
 from app.services.sales_return_service import SalesReturnService
 from app.ui.common.party_edit import drop_other_order, fill_order_customer
-from app.ui.common.return_screen import C_COST, C_KIND, C_NAME, C_PRICE, C_SRC, C_TOTAL, FREE, HEADERS, ReturnScreen
-from app.ui.dialogs.return_dialogs import InvoicePickerDialog, ReturnParty
+from app.ui.common.return_screen import ReturnScreen
+from app.ui.dialogs.return_dialogs import ReturnParty
 
 CUSTOMER = ReturnParty(
     key="customer", one="عميل", name="العميل", plural="العملاء", note_key="customer_ref", note_label="رقم مرجع العميل",
@@ -99,5 +99,4 @@ class SalesReturnsScreen(ReturnScreen):
         self.tax_no_edit.clear()
 
 
-__all__ = ["C_COST", "C_KIND", "C_NAME", "C_PRICE", "C_SRC", "C_TOTAL", "CUSTOMER", "FREE", "HEADERS",
-           "InvoicePickerDialog", "SalesReturnsScreen"]
+__all__ = ["CUSTOMER", "SalesReturnsScreen"]

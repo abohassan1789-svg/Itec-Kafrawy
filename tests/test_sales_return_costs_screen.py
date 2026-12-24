@@ -66,7 +66,7 @@ def branch(env):
 
 def free(screen, item_id=None):
     """«من غير فاتورة» + الصنف."""
-    from app.ui.screens.sales_returns_screen import FREE
+    from app.ui.common.return_screen import FREE
 
     screen._set_combo(screen.inv_combo, FREE)
     if item_id:
@@ -112,7 +112,8 @@ def test_linked_line_takes_the_invoice_cost_and_kind(env, make):
 
 
 def test_whole_invoice_and_picker_bring_their_costs(env, make, monkeypatch):
-    from app.ui.screens.sales_returns_screen import C_COST, C_KIND, InvoicePickerDialog
+    from app.ui.common.return_screen import C_COST, C_KIND
+    from app.ui.dialogs.return_dialogs import InvoicePickerDialog
 
     buy(env, qty="5", price="100")
     buy(env, qty="5", price="200")
@@ -302,7 +303,7 @@ def two_missing(env):
 
 
 def test_draft_without_costs_walks_the_missing_lines(env, make):
-    from app.ui.screens.sales_returns_screen import C_COST
+    from app.ui.common.return_screen import C_COST
 
     buy(env, env["item2"], qty="9", price="22")
     rid = two_missing(env)
@@ -378,7 +379,7 @@ def test_balance_follows_every_change_in_the_lines(env, make):
 
 def test_open_line_never_points_at_another_one(env, make):
     """تغيير العميل أو النوع والسطر المربوط مفتوح تحت ← «إضافة صنف» بتفضى، والتحديث مايروحش لسطر تاني."""
-    from app.ui.screens.sales_returns_screen import FREE
+    from app.ui.common.return_screen import FREE
 
     buy(env, qty="10", price="100")
     sell(env, [(env["item"], "4", "150")])
@@ -484,7 +485,7 @@ def test_table_is_filled_without_measuring_every_cell(env, make, monkeypatch):
     monkeypatch.setattr(screen.lines_table, "setItem", lambda r, c, x: (modes.add(header.sectionResizeMode(c)), real(r, c, x)))
     screen._show_lines()
     assert modes == {QHeaderView.Fixed}
-    from app.ui.screens.sales_returns_screen import C_NAME, C_PRICE
+    from app.ui.common.return_screen import C_NAME, C_PRICE
 
     assert header.sectionResizeMode(C_PRICE) == QHeaderView.ResizeToContents
     assert header.sectionResizeMode(C_NAME) == QHeaderView.Stretch
@@ -495,7 +496,7 @@ def test_columns_texts_and_export(env, make, tmp_path, monkeypatch):
     from openpyxl import load_workbook
     from PySide6.QtWidgets import QFileDialog, QLabel, QWidget
 
-    from app.ui.screens import sales_returns_screen as m
+    from app.ui.common import return_screen as m
 
     buy(env, qty="5", price="100")
     screen = make()
@@ -520,7 +521,7 @@ def test_columns_texts_and_export(env, make, tmp_path, monkeypatch):
     ((f"{PERM}.view", "sales.sales_invoices.show_cost"), True, False),
     ((f"{PERM}.view",), False, False)])
 def test_who_sees_the_cost(env, make, remote_reader, codes, price, panel):
-    from app.ui.screens.sales_returns_screen import C_COST
+    from app.ui.common.return_screen import C_COST
 
     buy(env, qty="5", price="137")
     _i, lines = sell(env, [(env["item"], "2", "150")])
@@ -544,7 +545,7 @@ def test_who_sees_the_cost(env, make, remote_reader, codes, price, panel):
 
 
 def test_revoked_user_does_not_read_the_cost_in_messages(env, make, remote_reader):
-    from app.ui.screens.sales_returns_screen import C_NAME
+    from app.ui.common.return_screen import C_NAME
 
     buy(env, qty="5", price="100")
     rid = env["service"].save_draft(None, ret(env, [free_line(env, unit_cost="137")]))      # سعر الصنف ماعرفوش ← تنبيه

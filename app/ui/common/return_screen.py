@@ -68,7 +68,7 @@ from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_for
 from app.ui.common.cost_entry import CostEntryMixin
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
-from app.ui.common.party_edit import PartyEdit, order_edit, order_settled
+from app.ui.common.party_edit import order_edit, order_settled
 from app.ui.dialogs.return_dialogs import QSS, InvoicePickerDialog, ReasonsDialog, ReturnParty, ReturnSearchDialog
 from app.ui.screens.purchase_invoices_screen import (
     MARK_COLORS,
@@ -353,8 +353,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.number_edit.setToolTip(f"الرقم الرسمي ({self.NUMBER_SAMPLE}) يصدر مع أول ترحيل — وللمسودة رقم مؤقت")
         self.date_edit = _date_edit()
         self.date_edit.dateChanged.connect(self._on_date)
-        self.party_edit = PartyEdit(f"اكتب كود أو اسم {self.PARTY.name}… ثم Enter", self.PARTY.fetch(self.service),
-                                    self.PARTY.plural)
+        self.party_edit = self.PARTY.search_field(f"اكتب كود أو اسم {self.PARTY.name}… ثم Enter", self.service)
         self.party_edit.value_changed.connect(self._on_party)
         self.party_button = self._small_button("🔍", self.party_edit.open_search)
         self.project_edit = order_edit(self._orders)
@@ -788,6 +787,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                 rows = []
             for r in rows:
                 self._src_lines[int(r["id"])] = r
+                self._learn_item(r)
                 left = self._left(r)
                 self.src_combo.addItem(f"{r['item_code']} — {r['item_name']}", int(r["id"]))
                 self.src_combo.setItemData(self.src_combo.count() - 1,
@@ -802,6 +802,17 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             self._start_free()
         else:
             self._recount()
+
+    def _learn_item(self, src: dict[str, Any]) -> None:
+        """صنف في الفاتورة اتسجّل على جهاز تاني بعد فتح الشاشة ← بياناته من سطرها لحد «تحديث»."""
+        item_id = int(src["item_id"])
+        if item_id not in self._items:
+            self._items[item_id] = {"id": item_id, "code": src["item_code"], "name": src["item_name"],
+                                    "unit_id": src["base_unit_id"], "unit_name": src["base_unit_name"],
+                                    "is_service": src["is_service"]}
+            units = {int(src["base_unit_id"]): (src["base_unit_name"], Decimal("1"))}
+            units.setdefault(int(src["unit_id"]), (src["unit_name"], Decimal(src["factor"])))
+            self._choices["units"][item_id] = [(unit_id, *unit) for unit_id, unit in units.items()]
 
     def _start_free(self) -> None:
         """من سطر فاتورة لـ «بدون فاتورة»: الوحدات من الصنف الحر، والسطر الجديد بالقيم الافتراضية."""
@@ -938,7 +949,10 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         if not item_id:
             return
         base_price, rate = self._price(item_id)[0], self._rate()
-        if base_price:                                   # من غير سعر صرف: فاضي أحسن من رقم بعملة تانية
+        if not base_price:                               # سعر الصنف اللي قبله مايفضلش · والمكتوب باليد يفضل
+            if self.add_price.text() == self._auto_price:
+                self.add_price.clear()
+        else:                                            # من غير سعر صرف: فاضي أحسن من رقم بعملة تانية
             self.add_price.setText(num((Decimal(base_price) * self._factor() / rate).quantize(Decimal("0.01")))
                                    if rate > 0 else "")
         self._auto_price = self.add_price.text()
@@ -1102,6 +1116,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         if dialog.result_currency and dialog.result_currency != self._currency():
             self._set_combo(self.currency_combo, dialog.result_currency)
         for src, qty in dialog.result:
+            self._learn_item(src)
             self._put_line({**self._source_line(src), "qty": qty})
         self._fill_invoices()
         self.clear_entry()

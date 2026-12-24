@@ -201,9 +201,9 @@ def test_quantity_limit_and_multi_invoices_and_free_line(env):
     s, db = env["service"], env["db"]
     _a, la = buy(env, [(env["item"], "10", "100")])
     _b, lb = buy(env, [(env["item2"], "4", "50")])
-    with pytest.raises(BusinessError, match="أكتر من اللي فاضل"):
+    with pytest.raises(BusinessError, match="أكثر من المتبقي"):
         s.save_draft(None, ret(env, [rline(la[0], "11")]))
-    with pytest.raises(BusinessError, match="أكتر من اللي فاضل"):                      # سطرين من نفس الفاتورة
+    with pytest.raises(BusinessError, match="أكثر من المتبقي"):                      # سطرين من نفس الفاتورة
         s.save_draft(None, ret(env, [rline(la[0], "6"), rline(la[0], "5")]))
     r1 = s.save_draft(None, ret(env, [rline(la[0], "6"), rline(lb[0], "1"),
                                       {"item_id": env["item2"], "qty": "1", "unit_price": "40", "unit_cost": "50",
@@ -212,10 +212,10 @@ def test_quantity_limit_and_multi_invoices_and_free_line(env):
     assert [ln["source_invoice_no"] for ln in rec["lines"]] == ["PUR-2026-00001", "PUR-2026-00002", None]
     assert stock(env) == 4 and stock(env, env["item2"]) == 2
     assert s.invoice_lines(_a)[0]["remaining_base"] == 4
-    with pytest.raises(BusinessError, match="فاضل 4"):
+    with pytest.raises(BusinessError, match="المتبقي 4"):
         s.save_draft(None, ret(env, [rline(la[0], "5")]))
     # المورد التاني / النوع التاني
-    with pytest.raises(BusinessError, match="لمورد تاني"):
+    with pytest.raises(BusinessError, match="لمورد آخر"):
         s.save_draft(None, ret(env, [rline(la[0], "1")], sup=env["sup2"]))
     with pytest.raises(BusinessError, match="نفس النوع"):
         s.save_draft(None, ret(env, [rline(la[0], "1")], stock_kind="statement"))
@@ -284,7 +284,7 @@ def test_return_blocked_when_layer_sold(env, monkeypatch):
                            lines=[StockLine(env["item"], env["main"], -8, unit_cost="100")])
     no_negative(monkeypatch)
     data = ret(env, [rline(li[0], "3")])
-    assert any(c[0] == "no" and "والباقي صُرف" in c[1] and "100" in c[1] for c in s.review(data)["checks"])
+    assert any(c[0] == "no" and "رصيد سعر التكلفة" in c[1] and "100" in c[1] for c in s.review(data)["checks"])
     rid = s.save_draft(None, data)
     with pytest.raises(NegativeStockError):
         s.post(rid)
@@ -396,7 +396,7 @@ def test_usd_return_at_invoice_rate(env):
     assert rec["lines"][0]["fx_rate"] == D_("48.3") and rec["total_base"] == D_("5506.20")   # 100 × 1.14 × 48.3 (بسعر الفاتورة)
     sup_line = [r for r in entry(db, "purchase_return", rid) if r["debit"]][0]
     assert (sup_line["currency_code"], sup_line["amount_fc"]) == ("USD", D_("114.00"))
-    with pytest.raises(BusinessError, match="نفس العملة"):
+    with pytest.raises(BusinessError, match="بنفس العملة"):
         s.save_draft(None, ret(env, [rline(li[0], "1")], sup=env["usd_sup"]))
 
 
@@ -408,7 +408,7 @@ def test_sold_out_needs_negative_permission(env, monkeypatch):
     no_negative(monkeypatch)
     rid = s.save_draft(None, ret(env, [rline(li[0], "5")]))
     review = s.review(ret(env, [rline(li[0], "5")]), rid)
-    assert any(c[0] == "no" and "والباقي صُرف" in c[1] for c in review["checks"])
+    assert any(c[0] == "no" and "رصيد سعر التكلفة" in c[1] for c in review["checks"])
     with pytest.raises(NegativeStockError):
         s.post(rid)
     monkeypatch.undo()
@@ -440,7 +440,7 @@ def test_two_devices_post_returns_on_same_invoice(env):
     r1 = s.save_draft(None, ret(env, [rline(li[0], "6")]))
     r2 = s.save_draft(None, ret(env, [rline(li[0], "6")]))
     s.post(r1)
-    with pytest.raises(BusinessError, match="فاضل|أكتر"):
+    with pytest.raises(BusinessError, match="المتبقي"):
         s.post(r2)
     assert s.get_return(r2)["status"] == "draft"
     # نفس المرتجع من جهازين: الإصدار القديم بيترفض
@@ -454,12 +454,12 @@ def test_reasons_add_rename_delete(env):
     s = env["service"]
     rid = s.save_reason(None, "  صلاحية منتهية ")
     assert any(r["name_ar"] == "صلاحية منتهية" for r in s.reasons())
-    with pytest.raises(BusinessError, match="موجود قبل كده"):
+    with pytest.raises(BusinessError, match="مسجّل من قبل"):
         s.save_reason(None, "صلاحية منتهية")
     s.save_reason(rid, "منتهي الصلاحية", True)
     _i, li = buy(env, [(env["item"], "10", "100")])
     s.save_draft(None, ret(env, [rline(li[0], "1")], reason_id=rid))
-    with pytest.raises(BusinessError, match="موقوف"):
+    with pytest.raises(BusinessError, match="أوقفه"):
         s.delete_reason(rid)
     s.save_reason(rid, "منتهي الصلاحية", False)
     assert not next(r for r in s.reasons() if r["id"] == rid)["is_active"]
@@ -482,7 +482,7 @@ def _screen(env):
 
 
 def test_screen_from_invoice_add_update_save_post_unpost(env):
-    from app.ui.screens.purchase_returns_screen import C_NAME, C_SRC, C_TOTAL, FREE
+    from app.ui.common.return_screen import C_NAME, C_SRC, C_TOTAL, FREE
 
     _a, la = buy(env, [(env["item"], "10", "100"), (env["item2"], "4", "50")])
     screen = _screen(env)
@@ -554,7 +554,7 @@ def test_screen_return_all_cash_and_reasons(env):
     screen.supplier_edit.set_value(env["sup"])
     assert screen.inv_combo.count() == 1                                                  # مفيش حاجة فاضلة
     screen.cancel()
-    from app.ui.screens.purchase_returns_screen import ReasonsDialog
+    from app.ui.dialogs.return_dialogs import ReasonsDialog
 
     dialog = ReasonsDialog(env["service"], screen)
     dialog.name_edit.setText("صلاحية منتهية")
@@ -568,7 +568,8 @@ def test_screen_return_all_cash_and_reasons(env):
 def test_returnable_invoices_and_picker_dialog(env, monkeypatch):
     from PySide6.QtCore import Qt
 
-    from app.ui.screens.purchase_returns_screen import SUPPLIER, InvoicePickerDialog, PurchaseReturnsScreen
+    from app.ui.dialogs.return_dialogs import InvoicePickerDialog
+    from app.ui.screens.purchase_returns_screen import SUPPLIER, PurchaseReturnsScreen
 
     s = env["service"]
     a, la = buy(env, [(env["item"], "10", "100"), (env["item2"], "4", "50")])
@@ -659,7 +660,8 @@ def _enter(edit, text):
 def test_supplier_searched_on_demand(env, monkeypatch):
     """خانة المورد: Enter على الكود · مورد موقوف على مرتجع قديم · مورد جديد من جهاز تاني · فلتر نافذة الفواتير."""
     import app.ui.dialogs.lookup_dialog as lookup
-    from app.ui.screens.purchase_returns_screen import SUPPLIER, InvoicePickerDialog
+    from app.ui.dialogs.return_dialogs import InvoicePickerDialog
+    from app.ui.screens.purchase_returns_screen import SUPPLIER
 
     s, db = env["service"], env["db"]
     a, la = buy(env, [(env["item"], "10", "100")])

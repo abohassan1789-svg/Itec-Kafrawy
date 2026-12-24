@@ -295,17 +295,17 @@ class CostEntryMixin:
             self._lines[self._sel][self.COST_KEY] = self.cost_panel.cost()
             self._timer.start()
 
-    def _fill_costs(self, numbers: Any, *, drop_finished: bool = False) -> None:
+    def _fill_costs(self, numbers: Any, *, drop_finished: bool = False) -> bool:
         """السطور اللي من غير تكلفة: الصنف اللي ليه سعر واحد بياخده، واللي ليه كذا سعر يستنى المستخدم.
-        ``drop_finished`` (تكرار الفاتورة) = السعر اللي رصيده خلص بيتفضّى الأول."""
+        ``drop_finished`` = السعر اللي رصيده خلص بيتفضّى الأول. ``False`` = الأسعار مااتحملتش والسطور زي ما هي."""
         rows = [n for n in numbers if self._has_stock(self._lines[n])]
         if not rows or not self._can_pick:
-            return
+            return True
         try:
             found = self._cost_rows_many(list({self._place(self._lines[n]) for n in rows}))
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر تحميل أسعار التكلفة", exc)
-            return
+            return False
         if drop_finished:
             for n in rows:
                 if self._lines[n].get(self.COST_KEY) not in [r["cost"] for r in found[self._place(self._lines[n])]]:
@@ -317,6 +317,7 @@ class CostEntryMixin:
                 left = self._balances(place, found[place], n)
                 if len(left) == 1:
                     ln[self.COST_KEY] = left[0]["cost"]
+        return True
 
     def _fill_missing_costs(self) -> None:
         """بداية تعديل مسودة فيها سطور من غير سعر تكلفة: الوحيد بيتحط، واللوحة على أول ناقص."""

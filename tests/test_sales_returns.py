@@ -575,7 +575,8 @@ def test_reasons_add_rename_delete_and_closed_year(env):
 
 # ---- الشاشة -----------------------------------------------------------------
 def test_screen_from_invoice_add_update_save_post_unpost(env):
-    from app.ui.screens.sales_returns_screen import C_NAME, C_SRC, C_TOTAL, FREE, SalesReturnsScreen
+    from app.ui.common.return_screen import C_NAME, C_SRC, C_TOTAL, FREE
+    from app.ui.screens.sales_returns_screen import SalesReturnsScreen
 
     buy(env, qty="10", price="100")
     buy(env, env["item2"], qty="10", price="20")
@@ -665,7 +666,8 @@ def test_returnable_count_equals_the_list(env):
 def test_screen_return_all_cash_and_picker_dialog(env, monkeypatch):
     from PySide6.QtCore import Qt
 
-    from app.ui.screens.sales_returns_screen import CUSTOMER, InvoicePickerDialog, SalesReturnsScreen
+    from app.ui.dialogs.return_dialogs import InvoicePickerDialog
+    from app.ui.screens.sales_returns_screen import CUSTOMER, SalesReturnsScreen
 
     s = env["service"]
     buy(env, qty="20", price="100")

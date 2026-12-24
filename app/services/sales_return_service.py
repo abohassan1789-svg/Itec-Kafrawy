@@ -154,14 +154,6 @@ class SalesReturnService(CostAccess):
         PermissionService.require(f"{PERM}.view")
         return self.invoices.rate_on(str(currency_code), day)
 
-    def customer_defaults(self, customer_id: int, day: dt.date) -> dict[str, Any]:
-        PermissionService.require(f"{PERM}.view")
-        c = self.invoices.customer(int(customer_id))
-        if c is None:
-            raise BusinessError("العميل مش موجود (ممكن يكون اتمسح).")
-        return {"currency_code": c["currency_code"], "fx_rate": self.rate_on(c["currency_code"], day),
-                "tax_reg_no": c["tax_reg_no"], "is_cash": bool(c["is_system"])}
-
     def customer_invoices(self, customer_id: int, stock_kind: str | None = None,
                           currency_code: str | None = None, exclude_return_id: int | None = None) -> list[dict]:
         """فواتير العميل المرحّلة اللي لسه فيها حاجة ترجع ومعاها ``remaining_lines`` (عدد السطور دي)."""
@@ -217,10 +209,6 @@ class SalesReturnService(CostAccess):
         المرتجع (قرار ق3، من غير صلاحية الربح)."""
         PermissionService.require_any(f"{PERM}.view", f"{PERM}.create", f"{PERM}.edit")
         return self.ledger.all_costs(int(item_id), int(warehouse_id), stock_kind)
-
-    def customer_balance(self, customer_id: int) -> Decimal:
-        PermissionService.require(f"{PERM}.view")
-        return self.invoices.customer_balance(int(customer_id))
 
     # ---- أسباب المرتجع (المستخدم بيزوّد ويعدّل) -------------------------------------
     def save_reason(self, reason_id: int | None, name: str, is_active: bool = True) -> int:

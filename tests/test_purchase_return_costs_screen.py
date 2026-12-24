@@ -126,7 +126,8 @@ def test_linked_line_stops_at_what_is_left_of_its_cost(env, make, monkeypatch):
 
 
 def test_whole_invoice_and_picker_bring_their_costs(env, make, monkeypatch):
-    from app.ui.screens.purchase_returns_screen import C_COST, InvoicePickerDialog
+    from app.ui.common.return_screen import C_COST
+    from app.ui.dialogs.return_dialogs import InvoicePickerDialog
 
     iid, _l = buy(env, [(env["item"], "2", "100"), (env["item"], "2", "200"), (env["svc"], "1", "500")])
     screen = make()
@@ -304,7 +305,7 @@ def two_missing(env):  # noqa: F811
 
 
 def test_draft_without_costs_walks_the_missing_lines(env, make):
-    from app.ui.screens.purchase_returns_screen import C_COST
+    from app.ui.common.return_screen import C_COST
 
     rid = two_missing(env)
     stocked(env, ("9", "22"), it=env["item2"])
@@ -378,7 +379,7 @@ def test_balance_follows_every_change_in_the_lines(env, make):
 
 def test_open_line_never_points_at_another_one(env, make):
     """تغيير المورد أو النوع والسطر المربوط مفتوح تحت ← «إضافة صنف» بتفضى، والتحديث مايروحش لسطر تاني."""
-    from app.ui.screens.purchase_returns_screen import FREE
+    from app.ui.common.return_screen import FREE
 
     buy(env, [(env["item"], "10", "100")])
     screen = make()
@@ -468,7 +469,7 @@ def test_lost_connection_keeps_the_return(env, make, monkeypatch):
 
 
 def test_table_is_read_only_and_filled_without_measuring_every_cell(env, make, monkeypatch):
-    from app.ui.screens.purchase_returns_screen import C_NAME, C_PRICE
+    from app.ui.common.return_screen import C_NAME, C_PRICE
 
     stocked(env, ("5", "100"))
     screen = make()
@@ -488,7 +489,7 @@ def test_columns_texts_and_export(env, make, tmp_path, monkeypatch):
     from openpyxl import load_workbook
     from PySide6.QtWidgets import QFileDialog, QLabel, QWidget
 
-    from app.ui.screens import purchase_returns_screen as m
+    from app.ui.common import return_screen as m
 
     stocked(env, ("5", "100"))
     screen = make()
@@ -498,7 +499,7 @@ def test_columns_texts_and_export(env, make, tmp_path, monkeypatch):
     assert shown == ["اسم الصنف", "سعر التكلفة", "الكمية", "السعر", "الفاتورة الأصلية", "قبل الضريبة", "الضريبة", "الإجمالي"]
     free(screen, env["item"])
     texts = [w.text() for w in screen.findChildren(QLabel)] + [
-        w.toolTip() for w in screen.findChildren(QWidget) if w is not screen.review_label]      # ده كلام المراجعة من الخدمة
+        w.toolTip() for w in screen.findChildren(QWidget)]
     old = ("متوسط", "المتاح في", "بتطلع", "اللي", "العميل", "من غير فاتورة")
     assert not [x for x in texts if any(word in x for word in old)]
     screen.save()
@@ -514,7 +515,7 @@ def test_columns_texts_and_export(env, make, tmp_path, monkeypatch):
     ((f"{PERM}.view", "sales.sales_invoices.show_cost"), True, False),
     ((f"{PERM}.view",), False, False)])
 def test_who_sees_the_cost(env, make, remote_reader, codes, price, panel):
-    from app.ui.screens.purchase_returns_screen import C_COST
+    from app.ui.common.return_screen import C_COST
 
     _i, lines = buy(env, [(env["item"], "5", "137")])
     rid = env["service"].save_draft(None, ret(env, [free_line(env, price="99", unit_cost="137"),
@@ -538,7 +539,7 @@ def test_who_sees_the_cost(env, make, remote_reader, codes, price, panel):
 
 
 def test_revoked_user_does_not_read_the_cost_in_messages(env, make, remote_reader):
-    from app.ui.screens.purchase_returns_screen import C_NAME
+    from app.ui.common.return_screen import C_NAME
 
     stocked(env, ("5", "137"))
     rid = env["service"].save_draft(None, ret(env, [free_line(env, "9", unit_cost="137")]))      # أكتر من الرصيد
@@ -738,7 +739,8 @@ def test_invoice_number_is_never_cut_by_the_supplier_reference(env, make):
 
 
 def test_picker_keeps_the_invoice_open_after_picking(env):
-    from app.ui.screens.purchase_returns_screen import SUPPLIER, InvoicePickerDialog
+    from app.ui.dialogs.return_dialogs import InvoicePickerDialog
+    from app.ui.screens.purchase_returns_screen import SUPPLIER
 
     buy(env, [(env["item"], "5", "100"), (env["item2"], "2", "50")])
     dialog = InvoicePickerDialog(env["service"], SUPPLIER, party_id=env["sup"], lock_party=True, stock_kind="invoice",
@@ -756,3 +758,98 @@ def test_posted_line_shows_its_cost_when_nothing_is_left(env, make, monkeypatch)
     screen.load(rid)
     screen._on_row(0)
     assert prices(screen) == [(100, 0)] and "✖" not in screen.info_label.text()
+
+
+# ---- من المراجعة المستقلة (2026-12-24) ---------------------------------------------------------------------
+def test_poster_without_cost_access_can_post(env, make, remote_reader):
+    """عرض وترحيل بس: السعر مخفي عنه، والمرتجع الكامل يترحّل من غير «اختر سعر التكلفة»."""
+    stocked(env, ("5", "137"))
+    rid = env["service"].save_draft(None, ret(env, [free_line(env, unit_cost="137")]))
+    remote_reader(f"{PERM}.view", f"{PERM}.post")
+    screen = make(new=False)
+    screen.load(rid)
+    assert "✔ جاهز" in screen.review_label.text() and NO_COST not in screen.review_label.toolTip()
+    screen.post_return()
+    assert screen.current_record["status"] == "posted" and stock(env) == 4, env["shown"]
+
+
+def test_invoice_item_made_on_another_device_can_be_returned(env, make):
+    from tests.test_purchase_returns import item
+
+    screen = make(new=False)
+    fresh = item(env["db"], "صنف من جهاز آخر")
+    box = env["db"].fetch_value("SELECT id FROM inv.units WHERE name_ar = 'كرتونة'")
+    env["db"].execute("INSERT INTO inv.item_units (item_id, unit_id, factor) VALUES (%s, %s, 12)", [fresh, box])
+    env["inv"].save_draft(None, {
+        "invoice_date": D1, "supplier_id": env["sup"], "warehouse_id": env["main"], "currency_code": "EGP", "due_date": D1,
+        "lines": [{"item_id": fresh, "unit_id": box, "qty": "2", "unit_price": "120"}]}, post=True)
+    screen.new_record()
+    screen.supplier_edit.set_value(env["sup"])
+    assert prices(screen) == [(10, 24)] and screen.add_unit.count() == 2
+    screen.add_line()
+    assert [(ln["qty"], ln["unit_cost"]) for ln in screen._lines] == [(2, 10)], env["shown"]
+    screen.post_return()
+    assert screen.current_record["status"] == "posted" and stock(env, fresh) == 0, env["shown"]
+
+
+def test_party_search_shows_the_currency(env, make):
+    assert [key for key, _title in make(new=False).supplier_edit._columns] == ["code", "name_ar", "currency_code"]
+
+
+def test_kind_change_during_an_outage_drops_the_unchecked_costs(env, make, monkeypatch):
+    stocked(env, ("5", "100"))
+    stocked(env, ("4", "90"), ("4", "95"), stock_kind="statement")
+    screen = make()
+    add(screen, env["item"], cost=100)
+    monkeypatch.setattr(env["service"], "cost_layers_many", broken)
+    screen._set_combo(screen.kind_combo, "statement")
+    assert any("انقطع" in t for t in env["shown"]) and screen._lines[0]["unit_cost"] is None
+    screen.post_return()
+    assert screen.mode == "new" and NO_COST in env["shown"][-1]
+
+
+def test_kind_change_tells_which_costs_changed(env, make):
+    stocked(env, ("5", "100"), ("5", "200"))
+    stocked(env, ("5", "200"), stock_kind="statement")
+    screen = make()
+    for cost in (200, 100):
+        add(screen, env["item"], cost=cost)
+    env["shown"].clear()
+    screen._set_combo(screen.kind_combo, "statement")
+    assert [ln["unit_cost"] for ln in screen._lines] == [200, 200]
+    assert len(env["shown"]) == 1 and "2" in env["shown"][0] and "سعر التكلفة" in env["shown"][0]
+
+
+def test_viewer_cannot_read_costs_from_the_service(env, remote_reader):
+    s = env["service"]
+    stocked(env, ("5", "137"))
+    remote_reader(f"{PERM}.view")
+    for read in (lambda: s.last_cost(env["item"]), lambda: s.cost_layers(env["item"], env["main"], "invoice", D2),
+                 lambda: s.cost_layers_many([(env["item"], env["main"], "invoice")], D2)):
+        with pytest.raises(PermissionDenied):
+            read()
+
+
+def test_item_without_a_price_does_not_keep_the_previous_one(env, make):
+    stocked(env, ("5", "97"))
+    screen = make()
+    free(screen, env["item"])
+    assert screen.add_price.text() == "97"
+    screen.item_edit.set_value(env["item2"])                                          # عمره ما اتشرى
+    assert screen.add_price.text() == ""
+    screen.add_price.setText("12")
+    screen.item_edit.set_value(env["svc"])
+    assert screen.add_price.text() == "12"                                            # المكتوب باليد يفضل
+
+
+def test_review_speaks_formal_arabic(env):
+    s = env["service"]
+    _i, lines = buy(env, [(env["item"], "5", "100"), (env["svc"], "1", "50")])
+    texts = []
+    for data in (ret(env, []), ret(env, [rline(lines[0], "9")]), ret(env, [rline(lines[1])], stock_kind="statement"),
+                 ret(env, [rline(lines[0]), rline(lines[1]), free_line(env)]), ret(env, [free_line(env)], sup=env["usd_sup"],
+                                                                                  currency_code="USD", fx_rate="50"),
+                 ret(env, [free_line(env, "0")]), {**ret(env, [free_line(env)]), "supplier_id": None}):
+        texts += [text for _level, text in s.review(data)["checks"]]
+    slang = ("اللي", "مش ", "مفيش", "اختار", "ضيف", "فاضي", "فاضل", "من غير ض", "من غير فا", "بت", "بيق", "أكتر", "قبل كده", "دي")
+    assert len(texts) > 20 and not [t for t in texts if any(word in t for word in slang)]

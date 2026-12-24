@@ -29,10 +29,10 @@ ROUNDS = 6
 
 def main() -> None:
     from app.database.db import Tx
+    from app.services import sales_return_service
     from app.services.purchase_invoice_service import PurchaseInvoiceService
     from app.services.purchase_return_service import PurchaseReturnService
     from app.services.sales_invoice_service import SalesInvoiceService
-    from app.services.sales_return_service import SalesReturnService
     from app.ui.common.return_screen import FREE
     from app.ui.common.theme import apply_app_theme
     from app.ui.screens.purchase_returns_screen import PurchaseReturnsScreen
@@ -43,12 +43,13 @@ def main() -> None:
     costs = int(next((a for a in args if a.isdigit()), 100))
     ref = next((a for a in args if not a.isdigit()), "567d982")
     doc, party, new = ("purchase", "supplier", (PurchaseReturnsScreen, PurchaseReturnService)) if purchase else (
-        "sales", "customer", (SalesReturnsScreen, SalesReturnService))
+        "sales", "customer", (SalesReturnsScreen, sales_return_service.SalesReturnService))
     app = QApplication.instance() or QApplication([])
     apply_app_theme(app)
     common.banner()
     db = common.open_db()
     common.login_admin(db)
+    sales_return_service.SHOW_COST = sales_return_service.SalesReturnService.SHOW_COST       # الشاشة القديمة بتستورده من الملف
     old_repository = base.original(f"app/repositories/{doc}_return_repository.py", f"{doc.title()}ReturnRepository", ref)
     old_service = base.original(f"app/services/{doc}_return_service.py", f"{doc.title()}ReturnService", ref)
     kinds = {"قبل": (base.original(f"app/ui/screens/{doc}_returns_screen.py", f"{doc.title()}ReturnsScreen", ref),
@@ -75,7 +76,8 @@ def main() -> None:
         best: dict[int, Decimal] = {}
         sales = SalesInvoiceService(db)
         engine.prepare(tx, sales.ledger, sorted({top, *many}), costs, wh, best)
-        party_id = tx.fetch_value(f"SELECT id FROM party.{party}s WHERE is_active AND seq > 0 ORDER BY id LIMIT 1")
+        party_id = tx.fetch_value(f"SELECT id FROM party.{party}s WHERE is_active AND "
+                                  f"{'seq > 0' if purchase else 'NOT is_system'} ORDER BY id LIMIT 1")
         day = tx.fetch_value("SELECT max(movement_date) FROM inv.stock_movements")
         invoice = (PurchaseInvoiceService(db) if purchase else sales).save_draft(None, {
             "invoice_date": day, f"{party}_id": party_id, "warehouse_id": wh, "currency_code": "EGP", "due_date": day,

@@ -170,14 +170,6 @@ class PurchaseReturnService(CostAccess):
         PermissionService.require(f"{PERM}.view")
         return self.invoices.rate_on(str(currency_code), day)
 
-    def supplier_defaults(self, supplier_id: int, day: dt.date) -> dict[str, Any]:
-        PermissionService.require(f"{PERM}.view")
-        s = self.invoices.supplier(int(supplier_id))
-        if s is None:
-            raise BusinessError("المورد مش موجود (ممكن يكون اتمسح).")
-        return {"currency_code": s["currency_code"], "fx_rate": self.rate_on(s["currency_code"], day),
-                "tax_reg_no": s["tax_reg_no"]}
-
     def supplier_invoices(self, supplier_id: int, stock_kind: str | None = None,
                           currency_code: str | None = None, exclude_return_id: int | None = None) -> list[dict]:
         """فواتير المورد المرحّلة اللي لسه فيها حاجة ترجع ومعاها ``remaining_lines`` (عدد السطور دي)."""
@@ -224,7 +216,7 @@ class PurchaseReturnService(CostAccess):
 
     def last_cost(self, item_id: int) -> Decimal | None:
         """سعر السطر الحر: آخر سعر شراء للصنف بالجنيه للوحدة الأساسية."""
-        PermissionService.require(f"{PERM}.view")
+        PermissionService.require_any(f"{PERM}.view", f"{PERM}.create", f"{PERM}.edit")
         return self.invoices.last_costs([int(item_id)]).get(int(item_id))
 
     def cost_layers(self, item_id: int, warehouse_id: int, stock_kind: str,
@@ -239,10 +231,6 @@ class PurchaseReturnService(CostAccess):
         PermissionService.require_any(f"{PERM}.view", f"{PERM}.create", f"{PERM}.edit")
         return self.ledger.issue_costs_many(places, return_date, self.can_negative())
 
-    def supplier_balance(self, supplier_id: int) -> Decimal:
-        PermissionService.require(f"{PERM}.view")
-        return self.invoices.supplier_balance(int(supplier_id))
-
     # ---- أسباب المرتجع (المستخدم بيزوّد ويعدّل) -------------------------------------
     def save_reason(self, reason_id: int | None, name: str, is_active: bool = True) -> int:
         PermissionService.require(f"{PERM}.create" if reason_id is None else f"{PERM}.edit")
@@ -250,7 +238,7 @@ class PurchaseReturnService(CostAccess):
         if not name:
             raise BusinessError("اكتب السبب.")
         if len(name) > 80:
-            raise BusinessError("السبب أطول من المسموح (80 حرف).")
+            raise BusinessError("السبب أطول من المسموح (80 حرفًا).")
         try:
             with self.db.atomic() as tx:
                 if reason_id is None:
@@ -259,13 +247,13 @@ class PurchaseReturnService(CostAccess):
                 else:
                     before = next((r for r in self.repository.reasons(ex=tx) if r["id"] == int(reason_id)), None)
                     if before is None or not self.repository.update_reason(int(reason_id), name, bool(is_active), tx):
-                        raise BusinessError("السبب ده مش موجود (ممكن يكون اتمسح).")
+                        raise BusinessError("هذا السبب غير موجود (ربما حُذف).")
                     action = "update"
                 self.audit.record(tx, action=action, entity="purch.return_reasons", entity_id=int(reason_id),
                                   entity_label="سبب مرتجع مشتريات", record_label=name, before=before,
                                   after={"name_ar": name, "is_active": bool(is_active)})
         except psycopg.errors.UniqueViolation as exc:
-            raise BusinessError(f"السبب «{name}» موجود قبل كده.") from exc
+            raise BusinessError(f"السبب «{name}» مسجّل من قبل.") from exc
         return int(reason_id)
 
     def delete_reason(self, reason_id: int) -> None:
@@ -276,7 +264,7 @@ class PurchaseReturnService(CostAccess):
             if row is None:
                 return
             if row["used"]:
-                raise BusinessError(f"السبب «{row['name_ar']}» متسجل على مرتجعات — اعمله «موقوف» بدل المسح.")
+                raise BusinessError(f"السبب «{row['name_ar']}» مستخدم في مرتجعات — أوقفه بدلًا من حذفه.")
             self.repository.delete_reason(int(reason_id), tx)
             self.audit.record(tx, action="delete", entity="purch.return_reasons", entity_id=int(reason_id),
                               entity_label="سبب مرتجع مشتريات", record_label=row["name_ar"], before=row, after=None)
@@ -290,7 +278,7 @@ class PurchaseReturnService(CostAccess):
     def _text(value: Any, label: str, limit: int) -> str | None:
         text = " ".join(str(value or "").split()) or None
         if text and len(text) > limit:
-            raise BusinessError(f"«{label}» أطول من المسموح ({limit} حرف).")
+            raise BusinessError(f"«{label}» أطول من المسموح ({limit} حرفًا).")
         return text
 
     def _header(self, data: dict[str, Any], *, relaxed: bool = False) -> dict[str, Any]:
@@ -318,29 +306,29 @@ class PurchaseReturnService(CostAccess):
             raise BusinessError("تاريخ المرتجع مطلوب.")
         supplier_id = self._id(data.get("supplier_id"))
         if supplier_id is None:
-            raise BusinessError("اختار المورد.")
+            raise BusinessError("اختر المورد.")
         kind = data.get("stock_kind") or "invoice"
         if kind not in KINDS:
-            raise BusinessError("نوع المرتجع لازم «فاتورة» أو «بيان».")
+            raise BusinessError("نوع المرتجع إما «فاتورة» أو «بيان».")
         base = self.invoices.base_currency()
         currency = str(data.get("currency_code") or base).strip().upper()
         rate = ONE if currency == base else parse_number(data.get("fx_rate"), "سعر الصرف", maximum=MAX_RATE)
         if rate <= 0:
-            raise BusinessError(f"اكتب سعر صرف {currency} بتاريخ المرتجع (مفيش سعر متسجل).")
+            raise BusinessError(f"اكتب سعر صرف {currency} بتاريخ المرتجع (لا يوجد سعر مسجّل).")
         pay = data.get("pay_kind") or "credit"
         if pay not in PAY_KINDS:
-            raise BusinessError("نوع المرتجع لازم «آجل» أو «نقدي».")
+            raise BusinessError("نوع المرتجع إما «آجل» أو «نقدي».")
         source = treasury = bank = None
         if pay == "cash":
             source = data.get("source_kind") or "treasury"
             if source not in SOURCE_KINDS:
-                raise BusinessError("القبض النقدي في خزنة أو بنك.")
+                raise BusinessError("القبض النقدي يكون في خزينة أو بنك.")
             treasury = self._id(data.get("treasury_id")) if source == "treasury" else None
             bank = self._id(data.get("bank_account_id")) if source == "bank" else None
             if source == "treasury" and treasury is None:
-                raise BusinessError("اختار الخزنة اللي الفلوس دخلت فيها.")
+                raise BusinessError("اختر الخزينة التي دخل فيها المبلغ.")
             if source == "bank" and bank is None:
-                raise BusinessError("اختار الحساب البنكي اللي الفلوس دخلت فيه.")
+                raise BusinessError("اختر الحساب البنكي الذي دخل فيه المبلغ.")
         return {"return_date": day, "supplier_id": supplier_id,
                 "supplier_note_no": self._text(data.get("supplier_note_no"), "رقم إشعار المورد", 40),
                 "reason_id": self._id(data.get("reason_id")), "stock_kind": kind, "pay_kind": pay,
@@ -355,7 +343,7 @@ class PurchaseReturnService(CostAccess):
         rows = [r for r in (raw or []) if self._id(r.get("item_id")) or self._id(r.get("source_line_id"))
                 or str(r.get("qty") or "").strip()]
         if len(rows) > MAX_LINES:
-            raise BusinessError(f"المرتجع الواحد لحد {MAX_LINES:,} صنف.")
+            raise BusinessError(f"الحد الأقصى للمرتجع الواحد {MAX_LINES:,} صنف.")
         inv = self.invoices
         sources = {int(s["id"]): self._source_info(s) for s in self.repository.invoice_lines_for(
             line_ids=[self._id(r.get("source_line_id")) for r in rows if self._id(r.get("source_line_id"))],
@@ -380,53 +368,53 @@ class PurchaseReturnService(CostAccess):
                 if source_id is not None:
                     src = sources.get(source_id)
                     if src is None:
-                        raise BusinessError(f"سطر {n}: سطر الفاتورة الأصلية مش موجود (ممكن تكون اتعدّلت) — دوس «تحديث».")
+                        raise BusinessError(f"سطر {n}: سطر الفاتورة الأصلية غير موجود (ربما عُدّلت) — اضغط «تحديث».")
                     item_id = int(src["item_id"])
                 else:
                     item_id = self._id(r.get("item_id"))
                 if item_id is None or item_id not in items:
-                    raise BusinessError(f"سطر {n}: اختار الصنف.")
+                    raise BusinessError(f"سطر {n}: اختر الصنف.")
                 item = items[item_id]
                 label = f"سطر {n} ({item['code']} {item['name']})"
                 if src is not None:
                     where = f"فاتورة {src['invoice_no']}"
                     if src["invoice_status"] != "posted":
-                        raise BusinessError(f"{label}: {where} مش مرحّلة.")
+                        raise BusinessError(f"{label}: {where} غير مرحّلة.")
                     if int(src["supplier_id"]) != int(header["supplier_id"] or 0):
-                        raise BusinessError(f"{label}: {where} لمورد تاني.")
+                        raise BusinessError(f"{label}: {where} لمورد آخر.")
                     if src["stock_kind"] != header["stock_kind"]:
                         raise BusinessError(f"{label}: {where} «{KINDS[src['stock_kind']]}» والمرتجع "
-                                            f"«{KINDS[header['stock_kind']]}» — لازم نفس النوع.")
+                                            f"«{KINDS[header['stock_kind']]}» — يجب أن يكونا من نفس النوع.")
                     if src["currency_code"] != header["currency_code"]:
                         raise BusinessError(f"{label}: {where} بعملة {src['currency_code']} والمرتجع بـ "
-                                            f"{header['currency_code']} — لازم نفس العملة.")
+                                            f"{header['currency_code']} — يجب أن تكونا بنفس العملة.")
                 warehouse_id = None
                 if not item["is_service"]:
                     default_wh = src["warehouse_id"] if src is not None else header["warehouse_id"]
                     warehouse_id = self._id(r.get("warehouse_id")) or default_wh
                     if warehouse_id is None or warehouse_id not in whs:
-                        raise BusinessError(f"{label}: اختار المخزن.")
+                        raise BusinessError(f"{label}: اختر المخزن.")
                     if whs[warehouse_id]["is_virtual"]:
-                        raise BusinessError(f"{label}: المخزن «{whs[warehouse_id]['name_ar']}» وهمي — مالوش مرتجع مشتريات.")
+                        raise BusinessError(f"{label}: المخزن «{whs[warehouse_id]['name_ar']}» وهمي — لا يُسجَّل منه مرتجع مشتريات.")
                 unit_cost = self._line_cost(label, item, r, src)
                 unit_id = self._id(r.get("unit_id")) or (int(src["unit_id"]) if src else int(item["unit_id"]))
                 factor = ONE if unit_id == int(item["unit_id"]) else units.get(item_id, {}).get(unit_id)
                 if factor is None:
-                    raise BusinessError(f"{label}: الوحدة دي مش من وحدات الصنف.")
+                    raise BusinessError(f"{label}: هذه الوحدة ليست من وحدات الصنف.")
                 qty = parse_number(r.get("qty"), f"{label} — الكمية", maximum=MAX_QTY)
                 if qty <= 0:
                     raise BusinessError(f"{label}: اكتب كمية أكبر من صفر.")
                 base_qty = (qty * factor).quantize(STEP6, rounding=ROUND_HALF_UP)
                 if base_qty <= 0:
-                    raise BusinessError(f"{label}: الكمية صغيرة أوي.")
+                    raise BusinessError(f"{label}: الكمية صغيرة جدًا.")
                 if src is not None:
                     used[source_id] = used.get(source_id, ZERO) + base_qty
                     left = src["remaining_base"] - used[source_id] + base_qty
                     if used[source_id] > src["remaining_base"]:
                         raise BusinessError(
-                            f"{label}: أكتر من اللي فاضل يرجع من {where} (فاضل {fmt_qty(max(ZERO, left) / factor)} "
-                            f"{'' if factor == 1 else 'من الوحدة دي '}— اتشرى {fmt_qty(Decimal(src['base_qty']))} "
-                            f"ورجع قبل كده {fmt_qty(Decimal(src['returned_qty'] or 0))} {item['unit_name']}).")
+                            f"{label}: الكمية أكثر من المتبقي للإرجاع من {where} (المتبقي {fmt_qty(max(ZERO, left) / factor)} "
+                            f"{'' if factor == 1 else 'من هذه الوحدة '}— شراء {fmt_qty(Decimal(src['base_qty']))} "
+                            f"وأُرجع سابقًا {fmt_qty(Decimal(src['returned_qty'] or 0))} {item['unit_name']}).")
                 price_raw = r.get("unit_price")
                 if src is not None and str(price_raw if price_raw is not None else "").strip() == "":
                     price = (src["base_price"] * factor).quantize(STEP6, rounding=ROUND_HALF_UP)
@@ -439,7 +427,7 @@ class PurchaseReturnService(CostAccess):
                 tax_rate = ZERO
                 if tax_id is not None:
                     if tax_id not in taxes:
-                        raise BusinessError(f"{label}: كود الضريبة مش لضريبة إضافة على المشتريات.")
+                        raise BusinessError(f"{label}: كود الضريبة ليس لضريبة القيمة المضافة على المشتريات.")
                     tax_rate = Decimal(taxes[tax_id]["rate"])
                 fx = Decimal(src["fx_rate"]) if src is not None else header["fx_rate"]
                 currency = header["currency_code"]
@@ -452,11 +440,12 @@ class PurchaseReturnService(CostAccess):
                     errors[n] = str(exc).split(": ", 1)[-1]
                 continue
             out.append({"source_line_id": source_id, "item_id": item_id, "warehouse_id": warehouse_id,
-                        "unit_cost": unit_cost, "unit_id": unit_id, "factor": factor, "qty": qty, "unit_price": price, "tax_code_id": tax_id,
+                        "unit_cost": unit_cost, "unit_id": unit_id, "factor": factor, "qty": qty, "unit_price": price,
+                        "tax_code_id": tax_id,
                         "tax_rate": tax_rate, "currency_code": currency, "fx_rate": fx, "item": item,
                         "is_service": bool(item["is_service"]), "line": n, "source": src})
         if strict and not out:
-            raise BusinessError("ضيف صنف واحد على الأقل للمرتجع.")
+            raise BusinessError("أضف صنفًا واحدًا على الأقل إلى المرتجع.")
         return out
 
     @staticmethod
@@ -565,19 +554,19 @@ class PurchaseReturnService(CostAccess):
         posted = bool(rec and rec["status"] == "posted")
         supplier = self.invoices.supplier(header["supplier_id"])
         if supplier is None:
-            checks.append(("no", "المورد مش موجود (ممكن يكون اتمسح)."))
+            checks.append(("no", "المورد غير موجود (ربما حُذف)."))
             return out
         checks.append(("ok", f"المورد: {supplier['code']} «{supplier['name_ar']}»") if supplier["is_active"] else
-                      ("no", f"المورد «{supplier['code']} {supplier['name_ar']}» موقوف — اختار مورد نشط."))
+                      ("no", f"المورد «{supplier['code']} {supplier['name_ar']}» موقوف — اختر موردًا نشطًا."))
         if not (data.get("lines") or []):
-            checks.append(("no", "ضيف صنف واحد على الأقل للمرتجع."))
+            checks.append(("no", "أضف صنفًا واحدًا على الأقل إلى المرتجع."))
         base = self.invoices.base_currency()
         invoices = sorted({ln["source"]["invoice_no"] for ln in calc["lines"] if ln["source"]})
         free = sum(1 for ln in calc["lines"] if not ln["source"])
         if invoices:
-            checks.append(("ok", "من فاتورة " + "، ".join(invoices) + (f" + {free} صنف من غير فاتورة" if free else "")))
+            checks.append(("ok", "من فاتورة " + "، ".join(invoices) + (f" + {free} صنف بدون فاتورة" if free else "")))
         elif free:
-            checks.append(("info", "من غير فاتورة أصلية — السعر من «آخر سعر شراء» أو مكتوب باليد، والتكلفة بالسعر المختار"))
+            checks.append(("info", "بدون فاتورة أصلية — السعر من آخر سعر شراء أو مكتوب يدويًا، والتكلفة بالسعر المختار"))
         kind = header["stock_kind"]
         negative, see_cost = self.can_negative(), self.can_see_cost_price()
         stock_rows = [(n, ln) for n, ln in enumerate(calc["lines"], start=1) if not ln["is_service"]]
@@ -621,36 +610,37 @@ class PurchaseReturnService(CostAccess):
             if not ln["is_service"] and not posted:
                 row = merged.get((ln["item_id"], ln["warehouse_id"], ln["unit_cost"]))
                 if row is None:
-                    mark = ("no", NO_COST)
+                    if see_cost:                       # المخفي عنه السعر مالوش يختاره، والترحيل نفسه بيتأكد
+                        mark = ("no", NO_COST)
                 elif row["qty_after"] < 0:
                     text = (f"رصيد سعر التكلفة {fmt_qty(row['cost'])} هو {fmt_qty(row['qty_before'])} {item['unit_name']} "
-                            "فقط، والباقي صُرف" if see_cost else "الكمية أكبر من رصيد سعر التكلفة")
+                            "فقط" if see_cost else "الكمية أكبر من رصيد سعر التكلفة")
                     mark = ("warn", text + " (يصبح بالسالب — مسموح بصلاحيتك)") if negative else \
                         ("no", text + " (يحتاج إلى صلاحية «من غير رصيد»)")
             if mark and n not in out["lines"]:
                 out["lines"][n] = mark
                 checks.append((mark[0], f"سطر {n} ({item['code']}): {mark[1]}"))
         if not header["supplier_note_no"]:
-            checks.append(("warn", "رقم إشعار المورد فاضي (اختياري)"))
+            checks.append(("warn", "رقم إشعار المورد غير مكتوب (اختياري)"))
         if header["currency_code"] != base:
             rates = " · ".join(f"× {r}" for r in calc["by_rate"])
             checks.append(("info", f"العملة {header['currency_code']} ({rates}) — القيد بالجنيه ({fmt(calc['total_base'])})"))
         if kind == "statement":
-            checks.append(("info", "«بيان»: من غير ض.ق.م، والبضاعة بتطلع من رصيد «بيان»"))
+            checks.append(("info", "«بيان»: بدون ض.ق.م، وتخرج البضاعة من رصيد «بيان»"))
         elif calc["vat_base"]:
-            checks.append(("info", f"ض.ق.م مدخلات بتتعكس {fmt(calc['vat_base'])}"))
+            checks.append(("info", f"تُعكس ض.ق.م المدخلات {fmt(calc['vat_base'])}"))
         if header["pay_kind"] == "credit":
-            checks.append(("info", f"آجل — رصيد المورد بيقل {fmt(calc['total_base'])}"))
+            checks.append(("info", f"آجل — يقل رصيد المورد {fmt(calc['total_base'])}"))
         else:
-            checks.append(("info", "نقدي — المورد رجّع الفلوس ← قيد قبض في " +
-                           ("الخزنة" if header["source_kind"] == "treasury" else "البنك") + " بيترحّل مع المرتجع"))
+            checks.append(("info", "نقدي — ردّ المورد المبلغ ← قيد قبض في " +
+                           ("الخزينة" if header["source_kind"] == "treasury" else "البنك") + " يُرحَّل مع المرتجع"))
         if calc["service_base"]:
-            checks.append(("info", f"صنف خدمي {fmt(calc['service_base'])} ← بيقلّل تكلفة الخدمات"))
+            checks.append(("info", f"صنف خدمي {fmt(calc['service_base'])} ← يقلّل تكلفة الخدمات"))
         year = self.invoices.year_of(header["return_date"])
         if year is None:
-            checks.append(("no", f"مفيش سنة مالية فيها تاريخ {header['return_date']:%d/%m/%Y}."))
+            checks.append(("no", f"لا توجد سنة مالية تشمل تاريخ {header['return_date']:%d/%m/%Y}."))
         elif year["status"] == "closed":
-            checks.append(("no", f"السنة المالية {year['year_code']} مقفولة."))
+            checks.append(("no", f"السنة المالية {year['year_code']} مقفلة."))
 
         if calc["lines"] and (calc["total_base"] or any(values.values())):
             try:
@@ -664,7 +654,7 @@ class PurchaseReturnService(CostAccess):
             except BusinessError as exc:
                 checks.append(("no", f"القيد: {exc}"))
         elif calc["lines"]:
-            checks.append(("info", "إجمالي المرتجع صفر — مفيش قيد"))
+            checks.append(("info", "إجمالي المرتجع صفر — لا يُنشأ قيد"))
         bal = self.invoices.supplier_balance(header["supplier_id"])
         effect = ZERO if posted or header["pay_kind"] == "cash" else calc["total_base"]
         out["supplier"] = {"before": bal, "after": bal - effect}
@@ -677,13 +667,13 @@ class PurchaseReturnService(CostAccess):
         before = self.repository.get_return(int(return_id), ex=tx, for_update=True)
         self.guard.check(tx, before, expected_version, entity=ENTITY, entity_id=return_id)
         if before is None:
-            raise BusinessError("المرتجع ده مش موجود (ممكن يكون اتمسح).")
+            raise BusinessError("هذا المرتجع غير موجود (ربما حُذف).")
         if before["year_status"] == "closed":
-            raise BusinessError(f"السنة المالية {before['year_code']} مقفولة — مرتجعاتها ماتتعدّلش.")
+            raise BusinessError(f"السنة المالية {before['year_code']} مقفلة — لا يمكن تعديل مرتجعاتها.")
         if draft_only and before["status"] != "draft":
-            raise BusinessError(f"المرتجع {return_label(before)} مرحّل — الغي ترحيله الأول عشان تعدّله.")
+            raise BusinessError(f"المرتجع {return_label(before)} مرحّل — ألغِ ترحيله أولًا لتعديله.")
         if posted_only and before["status"] != "posted":
-            raise BusinessError(f"المرتجع {return_label(before)} مش مرحّل.")
+            raise BusinessError(f"المرتجع {return_label(before)} غير مرحّل.")
         before["lines"] = self.repository.lines(int(return_id), ex=tx)
         return before
 
@@ -719,12 +709,12 @@ class PurchaseReturnService(CostAccess):
                 used[int(sid)] = used.get(int(sid), ZERO) + Decimal(ln["base_qty"])
                 src = left[int(sid)]
                 if src["invoice_status"] != "posted":
-                    raise BusinessError(f"فاتورة الشراء {src['invoice_no'] or ''} اتلغى ترحيلها — دوس «تحديث».")
+                    raise BusinessError(f"فاتورة الشراء {src['invoice_no'] or ''} أُلغي ترحيلها — اضغط «تحديث».")
                 if used[int(sid)] > src["remaining_base"]:
                     raise BusinessError(
-                        f"الصنف {ln['item_code']} «{ln['item_name']}»: المرتجع من فاتورة {src['invoice_no']} أكتر "
-                        f"من اللي فاضل ({fmt_qty(src['remaining_base'])} {ln['base_unit_name']}) — ممكن جهاز تاني "
-                        "رحّل مرتجع على نفس الفاتورة. دوس «تحديث» وعدّل الكمية.")
+                        f"الصنف {ln['item_code']} «{ln['item_name']}»: المرتجع من فاتورة {src['invoice_no']} أكثر "
+                        f"من المتبقي ({fmt_qty(src['remaining_base'])} {ln['base_unit_name']}) — ربما رحّل جهاز آخر "
+                        "مرتجعًا على نفس الفاتورة. اضغط «تحديث» وعدّل الكمية.")
         updated = self.repository.set_status(return_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=return_id)
@@ -784,7 +774,7 @@ class PurchaseReturnService(CostAccess):
                 if post:
                     self._post(tx, int(return_id), after)
         except psycopg.errors.UniqueViolation as exc:
-            raise BusinessError("المرتجع ده اتعدّل من جهاز تاني في نفس اللحظة — دوس «تحديث» وجرّب تاني.") from exc
+            raise BusinessError("عُدّل هذا المرتجع من جهاز آخر في اللحظة نفسها — اضغط «تحديث» وحاول مرة أخرى.") from exc
         except psycopg.errors.RaiseException as exc:
             raise _db_message(exc) from exc
         return int(return_id)
@@ -821,8 +811,8 @@ class PurchaseReturnService(CostAccess):
             with self.db.atomic() as tx:
                 before = self._lock(tx, int(return_id), expected_version, draft_only=True)
                 if before["return_no"]:
-                    raise BusinessError(f"المرتجع {before['return_no']} خد رقم رسمي قبل كده — مايتمسحش "
-                                        "عشان الأرقام ماتعملش فجوة (عدّله ورحّله تاني).")
+                    raise BusinessError(f"المرتجع {before['return_no']} له رقم رسمي — لا يُحذف "
+                                        "حتى لا تحدث فجوة في الأرقام (عدّله ورحّله من جديد).")
                 deleted = self.repository.delete_return(int(return_id), ex=tx, expected_version=expected_version)
                 self.guard.ensure(tx, deleted, expected_version, entity=ENTITY, entity_id=return_id)
                 self._record(tx, "delete", int(return_id), before, None)
