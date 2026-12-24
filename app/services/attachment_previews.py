@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import time
+from types import SimpleNamespace
 from uuid import uuid4
 
 from app.services.errors import BusinessError
@@ -13,6 +14,7 @@ from app.services.private_storage import check_dir, digest, exclusive, regular
 TTL = 24 * 3600
 MAX_COPIES = 128
 MAX_BYTES = 256 * 1024 * 1024
+GRACE = 120  # seconds a new copy is left alone when space runs out
 
 
 def _root():
@@ -47,39 +49,92 @@ def _matches(path, identity, checksum):
     return _identity(regular(path)) == identity
 
 
+def _copy(folder):
+    """Describe a copy this program made, or None when its marker is not trustworthy."""
+    check_dir(folder)
+    marker = folder / ".preview"
+    marker_id = _identity(regular(marker))
+    if marker_id[-1] > 2048:
+        return None
+    raw = marker.read_bytes()
+    meta = json.loads(raw)
+    name = meta["name"]
+    if (meta["slot"] != folder.name or not _safe(name)
+            or type(meta["created"]) not in (float, int) or not 0 < meta["created"] <= time.time()):
+        return None
+    path = folder / name
+    info = regular(path)
+    return SimpleNamespace(folder=folder, path=path, size=info.st_size, created=meta["created"],
+                           touched=max(info.st_mtime, meta["created"]), identity=meta.get("identity"),
+                           checksum=meta.get("sha256"), marker=marker, marker_id=marker_id,
+                           marker_checksum=hashlib.sha256(raw).hexdigest())
+
+
+def _discard(copy):
+    """Delete one untouched copy. Returns the bytes and the folders actually removed."""
+    freed = 0
+    try:
+        if not _matches(copy.path, copy.identity, copy.checksum):
+            return 0, 0
+        copy.path.unlink()  # a locked viewer copy stays intact for the next sweep
+        freed = copy.size
+        if not _matches(copy.marker, copy.marker_id, copy.marker_checksum):
+            return freed, 0
+        copy.marker.unlink()
+        copy.folder.rmdir()  # never recurse into a directory with unexpected files
+        return freed, 1
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        return freed, 0
+
+
 def _sweep(root):
+    """Drop expired copies. Returns how many folders and bytes remain, and the copies that are still ours."""
     count = size = 0
+    kept = []
     for folder in root.iterdir():
         if not re.fullmatch(r"view-[a-f0-9]{32}", folder.name):
             continue
         count += 1
         try:
-            check_dir(folder)
-            marker = folder / ".preview"
-            marker_id = _identity(regular(marker))
-            if marker_id[-1] > 2048:
-                continue
-            raw = marker.read_bytes()
-            meta = json.loads(raw)
-            name = meta["name"]
-            if (meta["slot"] != folder.name or not _safe(name)
-                    or type(meta["created"]) not in (float, int) or not 0 < meta["created"] <= time.time()):
-                continue
-            path = folder / name
-            info = regular(path)
-            size += info.st_size
-            if (time.time() - max(info.st_mtime, meta["created"]) < TTL
-                    or not _matches(path, meta["identity"], meta["sha256"])):
-                continue
-            path.unlink()  # a locked viewer copy stays intact for the next sweep
-            size -= info.st_size
-            if not _matches(marker, marker_id, hashlib.sha256(raw).hexdigest()):
-                continue
-            marker.unlink()
-            folder.rmdir()  # never recurse into a directory with unexpected files
-            count -= 1
+            copy = _copy(folder)
         except (OSError, ValueError, TypeError, KeyError, RecursionError):
             continue
+        if copy is None:
+            continue
+        size += copy.size
+        if time.time() - copy.touched < TTL:
+            kept.append(copy)
+            continue
+        freed, removed = _discard(copy)
+        size, count = size - freed, count - removed
+    return count, size, kept
+
+
+def _in_use(path):
+    """True while any program holds the file, even one that would let us delete it under its feet."""
+    if os.name != "nt":
+        return False  # unlink never takes the content away from a program that has the file open
+    import _winapi
+
+    try:
+        _winapi.CloseHandle(_winapi.CreateFile(str(path), _winapi.GENERIC_READ, 0, 0, _winapi.OPEN_EXISTING, 0, 0))
+    except OSError:
+        return True
+    return False
+
+
+def _make_room(count, size, kept, incoming):
+    """The space is full: drop the oldest closed, unmodified copies, and only as many as the new one needs."""
+    if incoming > MAX_BYTES:
+        return count, size
+    for copy in sorted(kept, key=lambda c: c.created):
+        if count < MAX_COPIES and size + incoming <= MAX_BYTES:
+            break
+        # A viewer that is still starting has not locked its file yet.
+        if time.time() - copy.touched < GRACE or _in_use(copy.path):
+            continue
+        freed, removed = _discard(copy)
+        size, count = size - freed, count - removed
     return count, size
 
 
@@ -99,7 +154,7 @@ def create(name, data, expected, authorize):
     try:
         root = _root()
         with exclusive(root, wait=3):
-            count, size = _sweep(root)
+            count, size = _make_room(*_sweep(root), len(data))
             if count >= MAX_COPIES or size + len(data) > MAX_BYTES:
                 raise BusinessError("مساحة معاينة المرفقات ممتلئة. اقفل الملفات المفتوحة أو استخدم «حفظ نسخة».")
             folder = root / ("view-" + uuid4().hex)

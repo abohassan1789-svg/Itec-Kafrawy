@@ -226,3 +226,77 @@ def test_sec01_open_user_form(env, monkeypatch):
             users.get_user(uid)
     finally:
         other.close()
+
+
+@pytest.fixture()
+def server(monkeypatch):
+    """السيرفر بيقع ويرجع: التحقق من الصلاحية نفسه بيفشل بخطأ اتصال (زي الحقيقي)."""
+    import psycopg
+
+    from app.repositories.security_repository import AuthorizationReader
+
+    state = {"down": False}
+    real = AuthorizationReader.__call__
+
+    def call(self, *args):
+        if state["down"]:
+            raise psycopg.OperationalError("connection is lost")
+        return real(self, *args)
+
+    monkeypatch.setattr(AuthorizationReader, "__call__", call)
+    return state
+
+
+def test_refresh_works_again_after_the_server_comes_back(env, server, monkeypatch):
+    errors: list[BaseException] = []
+    monkeypatch.setattr(messages, "show_error", lambda _p, _t, exc: errors.append(exc))
+    screen = make_screen(env["db"])
+    screen.table.select_index(0)
+    record_id = screen.current_id
+    server["down"] = True
+    screen.refresh_button.click()
+    assert [type(e).__name__ for e in errors] == ["OperationalError"]       # رسالة الاتصال مرة واحدة
+    assert screen.isEnabled() and screen.refresh_button.isEnabled() and screen.table.rows == []
+    assert not SESSION.can("sys.users.view")                               # السماح القديم اتمسح (SEC-01)
+    server["down"] = False
+    screen.refresh_button.click()
+    assert len(errors) == 1 and screen.current_id == record_id and screen.table.rowCount() == 1
+    assert screen.new_button.isEnabled() and screen.edit_button.isEnabled()
+    screen.deleteLater()
+
+
+def test_new_button_returns_when_the_outage_hit_an_unsaved_record(env, server, monkeypatch):
+    """«إلغاء» والسيرفر واقع بيقفل الأزرار (مفيش صلاحية متأكدة) — «تحديث» بعد رجوعه بيفتحها."""
+    monkeypatch.setattr(messages, "show_error", lambda *_a: None)
+    screen = make_screen(env["db"])
+    screen.new_record()
+    server["down"] = True
+    with pytest.raises(Exception):
+        PermissionService.require("sys.users.view")
+    screen.cancel()
+    assert screen.current_id is None and not screen.new_button.isEnabled()
+    server["down"] = False
+    screen.refresh_button.click()
+    assert screen.new_button.isEnabled()
+    screen.deleteLater()
+
+
+def test_refresh_still_locks_the_screen_when_permission_is_denied(env, server, monkeypatch):
+    from app.database.db import Database
+
+    monkeypatch.setattr(messages, "show_error", lambda *_a: None)
+    screen = make_screen(env["db"])
+    screen.table.select_index(0)
+    UserService(env["db"], hasher=FAST).create_user({"username": "second", "is_admin": True}, "pw")
+    other = Database(env["db"].settings)
+    try:
+        other.execute("UPDATE sec.app_users SET is_active = false WHERE id = %s", [SESSION.user_id])
+    finally:
+        other.close()
+    server["down"] = True
+    screen.refresh_screen()
+    assert screen.isEnabled()                                              # لسه مانعرفش
+    server["down"] = False
+    screen.refresh_screen()
+    assert not screen.isEnabled() and screen.current_id is None and screen.table.rows == []
+    screen.deleteLater()

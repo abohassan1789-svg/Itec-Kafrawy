@@ -280,6 +280,28 @@ def test_open_screen_without_permission_is_refused(qapp, monkeypatch):
     w.close()
 
 
+def test_open_screen_with_server_down_shows_the_connection_error(qapp, monkeypatch):
+    """السيرفر واقع: الشاشة مابتتفتحش، والرسالة بتقول الاتصال مش «ليس لديك صلاحية»."""
+    import psycopg
+
+    from app.services.permission_service import PermissionService
+    from app.ui.common import messages
+
+    def down(*_a, **_k):
+        raise psycopg.OperationalError("connection is lost")
+
+    SESSION.start(CLERK, {"sys.roles.view"})
+    errors = []
+    monkeypatch.setattr(messages, "show_error", lambda _p, _t, exc: errors.append(exc))
+    w = make_window(qapp, monkeypatch, factories={"roles": lambda: Screen("المجموعات")})
+    monkeypatch.setattr(PermissionService, "require", down)
+    before = list(w.infos)
+    assert w.open_screen("roles") is None and "roles" not in w.open_windows
+    assert w.infos == before and [type(e) for e in errors] == [psycopg.OperationalError]
+    w._quitting = True
+    w.close()
+
+
 def test_pending_close_message_is_cancelled_when_window_is_deleted(qapp, monkeypatch):
     from PySide6.QtCore import QCoreApplication, QEvent
 

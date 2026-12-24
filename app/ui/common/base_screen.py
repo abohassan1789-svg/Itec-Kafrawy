@@ -55,7 +55,7 @@ from PySide6.QtWidgets import (
 
 from app.security.session import SESSION
 from app.services import permission_registry as reg
-from app.services.errors import ConcurrentEditError
+from app.services.errors import ConcurrentEditError, PermissionDenied
 from app.services.permission_service import PermissionService, guarded_output
 from app.ui.common import messages
 from app.ui.common.date_edit import DateEdit, valid_input_dates
@@ -100,6 +100,7 @@ class BaseScreen(QWidget):
     VERSION_FIELD = "row_version"  # عمود الإصدار في السجل (Optimistic Locking — المرحلة 1ج)
 
     _timer: QTimer | None = None
+    _list_failed = False           # آخر «تحديث» مانجحش (الرسالة ظهرت) ← مايتحمّلش السجل فوقها
     record_saved = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -141,7 +142,11 @@ class BaseScreen(QWidget):
 
     def valid_document_dates(self) -> bool:
         """Check the editable form before either save or direct posting collects data."""
-        return valid_input_dates(self)
+        return valid_input_dates(self, self.unused_dates())
+
+    def unused_dates(self) -> tuple[DateEdit, ...]:
+        """خانات التاريخ اللي المستند الحالي مابيسجّلهاش (زي الاستحقاق مع «نقدي») ← غلطها مايوقفش الحفظ."""
+        return ()
 
     def invalid_filters(self) -> bool:
         return any(edit.date_error for edit in self._filter_dates)
@@ -365,13 +370,15 @@ class BaseScreen(QWidget):
             self.result = None
             self.table.set_rows([])
             return False
-        loaded = False
+        loaded, self._list_failed = False, False
         try:
             PermissionService.require(self.code("view"), owner=self._view_owner)
             rows = self.fetch_rows(self.search.text().strip())
             loaded = True
         except Exception as exc:  # noqa: BLE001
-            if not SESSION.is_authenticated or not self.can("view"):
+            self._list_failed = True
+            # القفل للرفض الفعلي بس: خطأ الاتصال بيمسح السماح من الجلسة، و«تحديث» بيتحقق من جديد لما السيرفر يرجع.
+            if isinstance(exc, PermissionDenied) and (not SESSION.is_authenticated or not self.can("view")):
                 self.current_id = self.current_record = self.current_version = None
                 self.setEnabled(False)
             messages.show_error(self, "تعذّر تحميل البيانات", exc)
@@ -388,10 +395,14 @@ class BaseScreen(QWidget):
         return loaded
 
     def refresh_screen(self) -> None:
-        if self.refresh_list() is False:
+        if self.refresh_list() is False or self._list_failed:
             return
-        if self.current_id is not None and self.mode == "view":
+        if self.mode != "view":
+            return
+        if self.current_id is not None:
             self.load(self.current_id)
+        else:
+            self.set_mode("view")                      # الأزرار اللي اتقفلت والسيرفر واقع ترجع بالصلاحية الحالية
 
     def _on_selection(self) -> None:
         if self.mode in EDITING:

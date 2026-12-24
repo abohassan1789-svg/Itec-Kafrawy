@@ -13,8 +13,10 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Callable
 
+import psycopg
 from PySide6.QtCore import QEvent, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QIcon
 from PySide6.QtWidgets import (
@@ -35,12 +37,16 @@ from shiboken6 import isValid
 from app import APP_NAME, APP_TITLE
 from app.security.session import SESSION
 from app.services.auth_service import AuthService
+from app.services.errors import PermissionDenied
 from app.services.permission_service import PermissionService
 from app.services.navigation_service import menu_tree, view_code
+from app.ui.common import messages
 from app.ui.common.home_page import COMPANY_LOGO, HomePage
 from app.ui.common.theme import BORDER, BORDER_CARD, GREEN, GREEN_DARK, TEXT, TEXT_MUTED
 from app.ui.common.user_header import UserHeader
 from app.ui.screen_registry import SCREEN_FACTORIES, ScreenFactory
+
+logger = logging.getLogger(__name__)
 
 HOME = "home"
 RAIL_WIDTH = 220          # النموذج 4: الاسم جنب الأيقونة
@@ -361,8 +367,16 @@ class MainWindow(QMainWindow):
         """يفتح الشاشة في شباك لوحدها مكبّر (أو يرجع لها لو مفتوحة) بعد التحقق من صلاحية «عرض»."""
         self.close_popup()
         module = self.module_of(key)
-        if module is None or not PermissionService.can_current(view_code(module, key)):
+        try:
+            if module is None:
+                raise PermissionDenied
+            PermissionService.require(view_code(module, key))
+        except PermissionDenied:
             _info(self, "الصلاحيات", NO_PERMISSION, QMessageBox.Warning)
+            return None
+        except psycopg.Error as exc:                                  # السيرفر واقع ← مابتتفتحش، بس مش «مفيش صلاحية»
+            logger.exception("تعذّر التحقق من صلاحية فتح الشاشة")
+            messages.show_error(self, "تعذّر فتح الشاشة", exc)
             return None
         window = self.open_windows.get(key)
         if window is not None and not window.isVisible():

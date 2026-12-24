@@ -595,6 +595,45 @@ def test_supplier_searched_on_demand(env, monkeypatch):
     screen.deleteLater()
 
 
+def test_hidden_due_date_does_not_block_a_cash_invoice(env):
+    """استحقاق غلط ثم «نقدي»: خانته مخفية فمايوقفش الحفظ — ومع «آجل» بيفضل يتفحص حتى لو تبويبه مش الظاهر."""
+    from PySide6.QtCore import QDate
+    from PySide6.QtTest import QTest
+
+    screen = _screen(env)
+    try:
+        screen.new_record()
+        screen.supplier_edit.set_value(env["sup"])
+        screen.sinv_edit.setText("9001")
+        _add(screen, env["item"], "10", "100")
+        screen.date_edit.setDate(QDate(2026, 1, 15))
+        due = screen.due_edit
+        due.setCurrentSection(due.Section.DaySection)
+        QTest.keyClicks(due, "31/02/2026")
+        assert due.date_error
+        screen.pages.setCurrentIndex(1)                                     # تبويب تاني قدامه
+        screen.save()
+        assert screen.mode == "new" and any("31/02/2026" in text for text in env["shown"])
+        screen.pay_combo.setCurrentIndex(screen.pay_combo.findData("cash"))
+        assert screen.valid_document_dates()
+        screen.pay_combo.setCurrentIndex(screen.pay_combo.findData("credit"))
+        assert not screen.valid_document_dates()                            # رجع آجل: لسه غلط
+        screen.pay_combo.setCurrentIndex(screen.pay_combo.findData("cash"))
+        screen._set_combo(screen.source_combo, f"treasury:{env['treasury']}")
+        screen.save()
+        rec = screen.current_record
+        assert screen.mode == "view" and (rec["pay_kind"], rec["due_date"]) == ("cash", None)
+        screen.edit_record()
+        assert screen.valid_document_dates()
+        day = screen.date_edit
+        day.setCurrentSection(day.Section.DaySection)
+        QTest.keyClicks(day, "31/02/2026")
+        screen.pages.setCurrentIndex(1)
+        assert not screen.valid_document_dates()                            # تاريخ الفاتورة نفسه لسه بيتفحص
+    finally:
+        screen.deleteLater()
+
+
 def test_sec01_expired_search(env):
     from app.services.errors import PermissionDenied
     from app.ui.screens.purchase_invoices_screen import InvoiceSearchDialog

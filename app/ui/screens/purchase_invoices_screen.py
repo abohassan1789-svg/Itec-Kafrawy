@@ -804,6 +804,9 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.source_box.setVisible(cash)
         self._changed()
 
+    def unused_dates(self) -> tuple[DateEdit, ...]:
+        return (self.due_edit,) if self.pay_combo.currentData() == "cash" else ()
+
     def _on_header_wh(self, *_args: Any) -> None:
         if self._editing() and self._sel < 0:
             self._set_combo(self.add_wh, self.wh_combo.currentData())
@@ -1367,7 +1370,8 @@ class PurchaseInvoicesScreen(InvoicePrintMixin, BaseScreen):
 
     def collect(self) -> dict:
         self.date_edit.require_valid()
-        self.due_edit.require_valid()
+        if self.due_edit not in self.unused_dates():
+            self.due_edit.require_valid()
         kind, _sep, sid = str(self.source_combo.currentData() or "").partition(":")
         source = (kind or None, int(sid) if sid else None)
         mode = self._mode()

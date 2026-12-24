@@ -31,6 +31,7 @@ class DateEdit(QDateEdit):
 
         self._origin = None
         self._error = ""
+        self._calendar = None                             # النتيجة اللي اتوصّلنا بيها (بتتعمل عند أول غلطة بس)
         self.dateChanged.connect(self._accepted)
 
     def _accepted(self, *_):
@@ -47,6 +48,11 @@ class DateEdit(QDateEdit):
         super().setDate(date)
         if corrected:
             self.dateChanged.emit(date)
+
+    def _picked(self, date):
+        # Qt sends no dateChanged when the picked day is the one already shown.
+        if self._error and date == self.date():
+            self.setDate(date)
 
     @property
     def date_error(self):
@@ -76,6 +82,10 @@ class DateEdit(QDateEdit):
             self._error = f"التاريخ {raw} غير صالح. أعد إدخال التاريخ أو اختره من التقويم."
             self.lineEdit().setStyleSheet(self._old_style + " QLineEdit {color:#b91c1c;background:#fee2e2;}")
             self.setToolTip(self._error)
+            if self.calendarPopup() and self._calendar is not self.calendarWidget():
+                self._calendar = self.calendarWidget()
+                self._calendar.clicked.connect(self._picked)
+                self._calendar.activated.connect(self._picked)
             QToolTip.showText(self.mapToGlobal(self.rect().bottomLeft()), self._error, self)
             self.rejectedDate.emit(self._error)
             return
@@ -125,10 +135,13 @@ class DateEdit(QDateEdit):
             self._finish(self._typed)
 
 
-def valid_input_dates(parent: QWidget) -> bool:
-    """Check active dates in this form, excluding child dialogs and disabled optional filters."""
+def valid_input_dates(parent: QWidget, unused: tuple[DateEdit, ...] = ()) -> bool:
+    """Check active dates in this form, excluding child dialogs and disabled optional filters.
+
+    ``unused`` = fields the document does not save right now. Visibility alone is no guide: a date on another tab is
+    hidden too and is still saved."""
     for edit in parent.findChildren(DateEdit):
-        if edit.date_error and edit.isEnabled() and edit.window() is parent.window():
+        if edit.date_error and edit not in unused and edit.isEnabled() and edit.window() is parent.window():
             messages.warn(parent, "راجع التاريخ", edit.date_error)
             edit.setFocus()
             return False

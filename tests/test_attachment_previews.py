@@ -174,3 +174,81 @@ def test_failed_open_cleanup_keeps_substitution():
         views.create("x.pdf", b"good", file_hash(b"good"), swap_then_deny)
     remaining, = views._root().glob("view-*/x.pdf")
     assert remaining.read_bytes() == b"evil"
+
+
+@pytest.fixture()
+def clock(monkeypatch):
+    """يقدّم الساعة من غير استنى."""
+    real, ahead = views.time.time, [0]
+    monkeypatch.setattr(views.time, "time", lambda: real() + ahead[0])
+    return lambda seconds: ahead.__setitem__(0, ahead[0] + seconds)
+
+
+@pytest.mark.parametrize("limit, value", [("MAX_BYTES", 12), ("MAX_COPIES", 3)])
+def test_full_previews_drop_the_oldest_closed_copies(monkeypatch, clock, limit, value):
+    monkeypatch.setattr(views, limit, value)
+    paths = []
+    for _ in range(8):                                                  # كان بيقف بعد 3 لحد بكرة
+        paths.append(create())
+        clock(views.GRACE + 1)
+    assert [p.exists() for p in paths] == [False] * 5 + [True] * 3
+    assert len(list(views._root().glob("view-*"))) == 3                 # الفولدر والعلامة اتمسحوا مع النسخة
+
+
+def test_full_previews_never_drop_a_copy_that_may_still_be_opening(monkeypatch, clock):
+    monkeypatch.setattr(views, "MAX_COPIES", 2)
+    first = create()
+    clock(views.GRACE + 1)
+    second = create()
+    third = create()
+    assert not first.exists() and second.exists() and third.exists()
+    with pytest.raises(BusinessError):                                  # الاتنين لسه مفتوحين حالاً (مش مقفولين بعد)
+        create()
+    assert second.exists() and third.exists()
+
+
+def test_full_previews_keep_changed_and_replaced_copies(monkeypatch, clock):
+    monkeypatch.setattr(views, "MAX_COPIES", 3)
+    changed, replaced, clean = (create() for _ in range(3))
+    changed.write_bytes(b"mine")
+    replaced.rename(replaced.parent.parent.parent / "old")
+    replaced.write_bytes(b"good")                                       # نفس المحتوى بس مش الملف بتاعنا
+    clock(views.GRACE + 60)
+    fresh = create()
+    assert not clean.exists() and fresh.exists()
+    clock(views.GRACE + 60)
+    changed_again = create()
+    assert not fresh.exists() and changed_again.exists()
+    changed_again.write_bytes(b"mine")
+    clock(views.GRACE + 60)
+    with pytest.raises(BusinessError):
+        create()
+    assert changed.read_bytes() == changed_again.read_bytes() == b"mine" and replaced.read_bytes() == b"good"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="قفل الملف المفتوح بتاع ويندوز")
+@pytest.mark.parametrize("sharing", [1, 7])                             # قراية بس · قراية وكتابة ومسح (زي المتصفح)
+def test_full_previews_keep_open_copies(monkeypatch, clock, sharing):
+    import _winapi
+
+    monkeypatch.setattr(views, "MAX_COPIES", 2)
+    opened, closed = create(), create()
+    handle = _winapi.CreateFile(str(opened), _winapi.GENERIC_READ, sharing, 0, _winapi.OPEN_EXISTING, 0, 0)
+    try:
+        clock(views.GRACE + 1)
+        fresh = create()
+        assert opened.exists() and not closed.exists()
+    finally:
+        _winapi.CloseHandle(handle)
+    clock(views.GRACE + 1)
+    create()
+    assert not opened.exists() and fresh.exists()                       # اتقفل ← بقى أقدم نسخة تتمسح
+
+
+def test_a_file_bigger_than_the_space_drops_nothing(monkeypatch, clock):
+    path = create()
+    clock(views.GRACE + 1)
+    monkeypatch.setattr(views, "MAX_BYTES", 3)
+    with pytest.raises(BusinessError):
+        create()
+    assert path.exists()

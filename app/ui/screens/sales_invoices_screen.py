@@ -62,7 +62,7 @@ from app.services.errors import BusinessError, ConcurrentEditError
 from app.services.sales_invoice_service import PAGE_SIZE, SalesInvoiceService, fmt_rate, invoice_label
 from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
-from app.ui.common.date_edit import valid_input_dates
+from app.ui.common.date_edit import DateEdit, valid_input_dates
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right, export_rows_to_excel
 from app.ui.common.data_table import DataTable
 from app.ui.common.invoice_print import InvoicePrintMixin
@@ -803,6 +803,9 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
         self.due_box.setVisible(not cash)
         self.source_box.setVisible(cash)
         self._changed()
+
+    def unused_dates(self) -> tuple[DateEdit, ...]:
+        return (self.due_edit,) if self.pay_combo.currentData() == "cash" else ()
 
     def _on_header_wh(self, *_args: Any) -> None:
         if self._editing() and self._sel < 0:
@@ -1597,7 +1600,8 @@ class SalesInvoicesScreen(InvoicePrintMixin, BaseScreen):
 
     def collect(self) -> dict:
         self.date_edit.require_valid()
-        self.due_edit.require_valid()
+        if self.due_edit not in self.unused_dates():
+            self.due_edit.require_valid()
         kind, _sep, sid = str(self.source_combo.currentData() or "").partition(":")
         source = (kind or None, int(sid) if sid else None)
         mode = self._mode()

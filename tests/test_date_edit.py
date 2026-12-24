@@ -5,9 +5,9 @@ import ast
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import QDate, QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDateEdit, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QDateEdit, QLineEdit, QTableView, QVBoxLayout, QWidget
 
 from app.database import db as db_module
 from app.database import migrator
@@ -205,3 +205,41 @@ def test_bug01_paste_nullable(field, rtl):
     assert not edit.date_error and events == [QDate(2024, 2, 29)]
     edit.setDate(empty)
     assert edit.text() == "بدون تاريخ"
+
+
+def open_calendar(edit):
+    """دوسة حقيقية على سهم الخانة (يمين أو شمال حسب الشكل) ← جدول أيام النتيجة."""
+    for x in (edit.width() - 8, 8):
+        QTest.mouseClick(edit, Qt.LeftButton, Qt.NoModifier, QPoint(x, edit.height() // 2))
+        if edit.calendarWidget().isVisible():
+            return edit.calendarWidget().findChild(QTableView, "qt_calendar_calendarview")
+    raise AssertionError("النتيجة مافتحتش")
+
+
+def click_day(view, day):
+    model = view.model()
+    cells = [model.index(r, c) for r in range(1, model.rowCount()) for c in range(model.columnCount())]
+    first = next(n for n, i in enumerate(cells) if str(i.data()) == "1")                  # أيام الشهر اللي قبله بتتساب
+    index = next(i for i in cells[first:] if str(i.data()) == str(day))
+    QTest.mouseClick(view.viewport(), Qt.LeftButton, Qt.NoModifier, view.visualRect(index).center())
+
+
+@pytest.mark.parametrize("pick, error, signals", [
+    (lambda view: click_day(view, 15), False, ["2026-01-15"]),                              # نفس التاريخ الظاهر
+    (lambda view: QTest.keyClick(view, Qt.Key_Return), False, ["2026-01-15"]),
+    (lambda view: click_day(view, 20), False, ["2026-01-20"]),
+    (lambda view: QTest.keyClick(view, Qt.Key_Escape), True, []),                           # قفلها من غير اختيار
+])
+def test_picking_from_the_calendar_clears_a_rejected_date(field, pick, error, signals):
+    edit = field(start=QDate(2026, 1, 15))
+    seen = []
+    edit.dateChanged.connect(lambda d: seen.append(d.toString("yyyy-MM-dd")))
+    for _ in range(2):                                                                      # وتاني مرة كمان
+        edit.setDate(QDate(2026, 1, 15))
+        edit.setCurrentSection(QDateEdit.DaySection)
+        typed(edit, "31/02/2026", leave=False)
+        assert edit.date_error
+        seen.clear()
+        pick(open_calendar(edit))
+        assert not edit.calendarWidget().isVisible()
+        assert (bool(edit.date_error), "#fee2e2" in edit.lineEdit().styleSheet(), seen) == (error, error, signals)
