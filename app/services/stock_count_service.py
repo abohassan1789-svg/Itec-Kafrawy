@@ -264,7 +264,7 @@ class StockCountService:
         usable = rec is not None and int(rec["warehouse_id"]) == int(warehouse_id) and \
             (rec["count_type"] == "direct") == direct
         lines = {(int(l["item_id"]), l["stock_kind"]): l for l in saved} if usable else {}
-        book = self.repository.book_layers(int(warehouse_id), count_date)
+        book = self.repository.book_layers(int(warehouse_id), count_date, [k[0] for k in lines] if direct else None)
         keys = set(lines) | (set() if direct else set(book))
         items = self.repository.items([k[0] for k in keys])
         known = self._known(keys, book)
@@ -332,7 +332,7 @@ class StockCountService:
         if stock_kind not in KINDS:
             raise BusinessError("نوع المخزون لازم «فاتورة» أو «بيان».")
         key = (int(item_id), stock_kind)
-        book = self.repository.book_layers(int(warehouse_id), count_date)
+        book = self.repository.book_layers(int(warehouse_id), count_date, [int(item_id)])
         base = {"item_id": int(item_id), "stock_kind": stock_kind, "item_code": item["code"],
                 "item_name": item["name"], "item_active": item["is_active"], "unit_name": item["unit_name"],
                 "category_name": item["category_name"]}
@@ -342,7 +342,7 @@ class StockCountService:
         """أسعار التكلفة اللي الفرق ممكن يتوزّع عليها ``[{"cost", "qty"}]``: رصيد كل سعر في المخزن آخر يوم الجرد (ومنه
         السالب عشان يتقفل)، وباقي أسعار الصنف برصيد صفر — للي بيشوف الدفتري بس."""
         PermissionService.require(f"{PERM}.show_book")
-        rows = self.repository.book_layers(int(warehouse_id), count_date).get((int(item_id), stock_kind), [])
+        rows = self.repository.book_layers(int(warehouse_id), count_date, [int(item_id)]).get((int(item_id), stock_kind), [])
         have = {r["cost"] for r in rows}
         rest = self.ledger.layer_repository.known_costs([int(item_id)]).get(int(item_id), [])
         return sorted([*rows, *({"cost": c, "qty": ZERO} for c in rest if c not in have)], key=lambda r: r["cost"])
@@ -472,7 +472,7 @@ class StockCountService:
         day = header["count_date"]
         virtual = bool(wh["is_virtual"])
         entered = {(l["item_id"], l["stock_kind"]): l for l in lines if not l["delete"]}
-        book = self.repository.book_layers(header["warehouse_id"], day)
+        book = self.repository.book_layers(header["warehouse_id"], day, [k[0] for k in entered] if direct else None)
         keys = set(entered) | (set() if direct else set(book))
         items = self.repository.items([k[0] for k in keys])
         known = self._known(entered, book)
@@ -762,7 +762,7 @@ class StockCountService:
         for _ in range(4):                 # الأصناف بتتقفل وبعدين الدفتري يتقرا — محدش يحرّكها وإحنا بنحسب
             if item_ids:
                 self.ledger.repository.lock_items(sorted(item_ids), tx)
-            book = self.repository.book_layers(wh, day, ex=tx)
+            book = self.repository.book_layers(wh, day, None if v["zero_uncounted"] else sorted(item_ids), ex=tx)
             extra = {k[0] for k in book} - item_ids if v["zero_uncounted"] else set()
             if not extra:
                 break
@@ -851,8 +851,8 @@ class StockCountService:
                         updated = self.repository.update_count(count_id, header, ex=tx,
                                                                expected_version=expected_version)
                         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=count_id)
-                book = self.repository.book_layers(header["warehouse_id"], header["count_date"], ex=tx) \
-                    if any(not c["delete"] for c in changes) else {}
+                book = self.repository.book_layers(header["warehouse_id"], header["count_date"],
+                                                   [c["item_id"] for c in changes if not c["delete"]], ex=tx)
                 applied = [r for r in (self._apply_line(tx, count_id, c, book) for c in changes) if r is not None]
                 after = self.repository.get_count(count_id, ex=tx)
                 if before is None or applied or any(before[k] != after[k] for k in FIELDS):

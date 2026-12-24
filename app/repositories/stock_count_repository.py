@@ -104,15 +104,17 @@ class StockCountRepository:
             "SELECT year_code, status FROM core.fiscal_years WHERE %s BETWEEN start_date AND end_date", [day])
 
     # ---- الرصيد الدفتري والمتوسط -----------------------------------------------------
-    def book_layers(self, warehouse_id: int, day: date, ex: Executor | None = None
+    def book_layers(self, warehouse_id: int, day: date, item_ids: list[int] | None = None, ex: Executor | None = None
                     ) -> dict[tuple[int, str], list[dict[str, Any]]]:
         """رصيد كل سعر تكلفة في المخزن آخر يوم ``day`` لكل (صنف + نوع): ``[{"cost", "qty"}]`` من الأرخص للأغلى (ومنه
-        السالب، والصفر بيتشال) — الدفتري = مجموعهم · الوهمي: صف واحد و``cost`` = ``None``."""
+        السالب، والصفر بيتشال) — الدفتري = مجموعهم · الوهمي: صف واحد و``cost`` = ``None`` ·
+        ``item_ids`` = أصناف معيّنة بس (من غيرها المخزن كله)."""
+        only, params = ("", []) if item_ids is None else (" AND item_id = ANY(%s)", [sorted({int(i) for i in item_ids})])
         out: dict[tuple[int, str], list[dict[str, Any]]] = {}
         for r in self._x(ex).fetch_all(
                 "SELECT item_id, stock_kind, layer_cost AS cost, sum(qty) AS qty FROM inv.stock_movements "
-                "WHERE warehouse_id = %s AND movement_date <= %s GROUP BY item_id, stock_kind, layer_cost "
-                "HAVING sum(qty) <> 0 ORDER BY item_id, stock_kind, layer_cost", [warehouse_id, day]):
+                f"WHERE warehouse_id = %s AND movement_date <= %s{only} GROUP BY item_id, stock_kind, layer_cost "
+                "HAVING sum(qty) <> 0 ORDER BY item_id, stock_kind, layer_cost", [warehouse_id, day, *params]):
             out.setdefault((int(r["item_id"]), r["stock_kind"]), []).append({"cost": r["cost"], "qty": r["qty"]})
         return out
 
