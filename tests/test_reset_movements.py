@@ -128,10 +128,31 @@ def test_trial_parties_are_deleted_only_when_asked(db):
     assert [p.split(" ")[0] + p.split(" ")[-1] for p in service.preview()["parties"]] == ["عميل«تجريبي»", "مورد«تجريبي»"]
     service.reset()
     assert db.fetch_one(parties) == before
-    service.reset(drop_local_parties=True)
+    service.reset(drop_trial=True)
     assert db.fetch_one(parties) == {k: n - 1 for k, n in before.items()}        # والنقديين والمنقولين فضلوا
     assert db.fetch_value("SELECT count(*) FROM party.customers WHERE is_system") == 1
     assert service.preview()["parties"] == []
+
+
+def test_trial_engineers_and_account_are_deleted_and_their_orders_stay(db):
+    AccessImportService(db).import_master({"customers": [], "suppliers": [], "employees": [], "banks": [], "projects": [
+        {"id": 50, "code": "IC-1", "customer_id": 1, "amount": 0, "name": "أمر"}]})
+    engineer = SalesEngineerService(db).save_engineer(None, {"name_ar": "مهندس", "is_active": True})
+    db.execute("UPDATE acc.projects SET engineer_id = %s, commission_percent = 5", [engineer])
+    db.execute("INSERT INTO acc.accounts (code, name_ar, parent_id, level, is_leaf, account_type, nature, statement, "
+               "classification, cash_flow, currency_code) SELECT '13', 'حساب تجريبي', id, 2, true, 'asset', 'dr', 'bs', "
+               "'current', 'none', 'EGP' FROM acc.accounts WHERE code = '1'")
+    service = MovementResetService(db)
+    assert service.preview()["parties"] == ["مهندس ENG-001 «مهندس»"]
+    for code, why in (("1", "«1»"), ("999", "«999»"), ("110101", "acc.accounts")):      # رئيسي · مش موجود · مربوط بالخزينة
+        with pytest.raises(BusinessError, match=why):
+            service.reset(drop_accounts=[code])
+    assert db.fetch_value("SELECT count(*) FROM sales.sales_invoices") == 1
+    service.reset(drop_trial=True, drop_accounts=["13"])
+    assert db.fetch_one("SELECT code, engineer_id, sales_engineer, commission_percent AS pct FROM acc.projects") == {
+        "code": "IC-1", "engineer_id": None, "sales_engineer": None, "pct": 0}
+    assert db.fetch_value("SELECT count(*) FROM party.sales_engineers") == 0
+    assert db.fetch_value("SELECT count(*) FROM acc.accounts WHERE code = '13'") == 0
 
 
 def test_broken_link_rolls_everything_back(db, monkeypatch):

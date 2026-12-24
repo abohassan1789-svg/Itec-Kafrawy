@@ -70,12 +70,18 @@ class MovementResetRepository:
 
     @staticmethod
     def local_parties(ex: Executor) -> list[str]:
-        """العملاء والموردين اللي اتضافوا من البرنامج (من غير «عميل نقدي» و«مورد نقدي» الأساسيين)."""
+        """العملاء والموردين ومهندسين المبيعات اللي اتضافوا من البرنامج (من غير «عميل نقدي» و«مورد نقدي» الأساسيين)."""
         return [r["label"] for r in ex.fetch_all(
             "SELECT 'عميل ' || code || ' «' || name_ar || '»' AS label, 1 AS n, id FROM party.customers "
             "WHERE access_id IS NULL AND NOT is_system UNION ALL "
             "SELECT 'مورد ' || code || ' «' || name_ar || '»', 2, id FROM party.suppliers "
-            "WHERE access_id IS NULL AND NOT is_system ORDER BY n, id")]
+            "WHERE access_id IS NULL AND NOT is_system UNION ALL "
+            "SELECT 'مهندس ' || code || ' «' || name_ar || '»', 3, id FROM party.sales_engineers ORDER BY n, id")]
+
+    @staticmethod
+    def deletable_account(ex: Executor, code: str) -> bool:
+        """حساب فرعي مش أساسي في البرنامج (واللي مربوط بأي إعداد بيوقفه فحص الـ FK)."""
+        return bool(ex.fetch_value("SELECT count(*) FROM acc.accounts WHERE code = %s AND is_leaf AND NOT is_system", [code]))
 
     @staticmethod
     def closed_years(ex: Executor) -> list[str]:
@@ -83,14 +89,20 @@ class MovementResetRepository:
             "SELECT year_code FROM core.fiscal_years WHERE status = 'closed' ORDER BY start_date")]
 
     @staticmethod
-    def wipe(ex: Executor, tables: list[str], drop_local_parties: bool = False) -> None:
+    def wipe(ex: Executor, tables: list[str], drop_trial: bool = False, drop_accounts: list[str] = ()) -> None:
         """يقفل الجداول ويفضّيها ويفتح السنين. الحماية (triggers والـ FK) متعطّلة جوه الـ transaction دي بس."""
         ex.execute(f"LOCK TABLE {', '.join(tables)} IN ACCESS EXCLUSIVE MODE")
         ex.execute("SET LOCAL session_replication_role = replica")
         for table in tables:
             ex.execute(f"DELETE FROM {table}")
-        for table in ("party.customers", "party.suppliers") if drop_local_parties else ():
-            ex.execute(f"DELETE FROM {table} WHERE access_id IS NULL AND NOT is_system")
+        if drop_trial:
+            for table in ("party.customers", "party.suppliers"):
+                ex.execute(f"DELETE FROM {table} WHERE access_id IS NULL AND NOT is_system")
+            ex.execute("UPDATE acc.projects SET engineer_id = NULL, sales_engineer = NULL, commission_percent = 0 "
+                       "WHERE engineer_id IS NOT NULL")
+            ex.execute("DELETE FROM party.sales_engineers")
+        if drop_accounts:
+            ex.execute("DELETE FROM acc.accounts WHERE code = ANY(%s)", [list(drop_accounts)])
         ex.execute("UPDATE core.fiscal_years SET status = 'open', closed_at = NULL, closed_by = NULL "
                    "WHERE status = 'closed'")
         ex.execute("SET LOCAL session_replication_role = origin")

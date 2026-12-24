@@ -77,9 +77,11 @@ class MovementResetService:
             tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             return self._view(tx)
 
-    def reset(self, backup: Path | None = None, drop_local_parties: bool = False) -> dict[str, Any]:
-        """المسح نفسه ← نفس بيانات ``preview`` (اللي كان موجود). ``drop_local_parties`` = ومعاه العملاء والموردين اللي اتضافوا
-        من البرنامج (بطلب صريح بس: بعد التشغيل الفعلي ممكن يكونوا حقيقيين)."""
+    def reset(self, backup: Path | None = None, drop_trial: bool = False,
+              drop_accounts: list[str] | None = None) -> dict[str, Any]:
+        """المسح نفسه ← نفس بيانات ``preview`` (اللي كان موجود). ``drop_trial`` = ومعاه العملاء والموردين والمهندسين
+        اللي اتضافوا من البرنامج (أوامر التوريد بتفضل من غير المهندس) · ``drop_accounts`` = أكواد حسابات تجريبية. الاتنين بطلب
+        صريح بس: بعد التشغيل الفعلي ممكن يكونوا حقيقيين."""
         self._admin()
         name = self.db.settings.db_name
         if name.lower() in self.protected:
@@ -87,14 +89,17 @@ class MovementResetService:
         with self.db.atomic() as tx:
             tx.execute("SET LOCAL statement_timeout = 0")
             view = self._view(tx)
-            self.repo.wipe(tx, list(view["wipe"]), drop_local_parties)
+            for code in drop_accounts or ():
+                if not self.repo.deletable_account(tx, code):
+                    raise BusinessError(f"الحساب «{code}» مايتمسحش: مش موجود أو رئيسي أو أساسي في البرنامج.")
+            self.repo.wipe(tx, list(view["wipe"]), drop_trial, drop_accounts or [])
             broken = self.repo.orphans(tx)
             if broken:
                 raise BusinessError("المسح اترجع كله: فيه سطور بتشاور على سجلات اتمسحت — " + " · ".join(broken[:10]))
             self.audit.record(tx, action="delete", entity="core.fiscal_years", entity_id=0, entity_label="مسح الحركات",
                               record_label="مسح كل الحركات قبل نقل الأكسس من جديد",
                               extra={"wiped": view["wipe"], "local": view["local"], "reopened": view["closed_years"],
-                                     "parties": view["parties"] if drop_local_parties else []})
+                                     "parties": view["parties"] if drop_trial else [], "accounts": drop_accounts or []})
         return view
 
     @staticmethod
