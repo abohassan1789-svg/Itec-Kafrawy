@@ -1,0 +1,996 @@
+{
+ "open": {
+  "devices": 20,
+  "failed": 0,
+  "messages": [],
+  "avg_ms": 522,
+  "max_ms": 660,
+  "connections": 20
+ },
+ "same_draft": {
+  "winners_each_round": [
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ok": true,
+  "messages": {
+   "السجل ده اتعدّل من جهاز تاني — دوس «تحديث» وعدّل تاني.": 95
+  },
+  "longest_wait_ms": 716,
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 0,
+   "refused": 0,
+   "saved_but_told_failed": 0
+  }
+ },
+ "last_qty": {
+  "sold_and_left": [
+   [
+    5,
+    0.0
+   ],
+   [
+    5,
+    0.0
+   ],
+   [
+    5,
+    0.0
+   ],
+   [
+    5,
+    0.0
+   ],
+   [
+    5,
+    0.0
+   ]
+  ],
+  "ok": true,
+  "messages": {
+   "الصنف ITM-2995 «حساس حركة حائط — فيليبس موديل 9095»: رصيد «فاتورة» بسعر التكلفة 100 في المخزن «المخزن الرئيسي» يصبح بالسالب آخر يوم 16/12/2026 (ناقص 1": 15,
+   "الصنف ITM-2996 «كشاف LED 150 وات — ليجراند موديل 2763»: رصيد «فاتورة» بسعر التكلفة 100 في المخزن «المخزن الرئيسي» يصبح بالسالب آخر يوم 16/12/2026 (ناق": 15,
+   "الصنف ITM-2997 «كابل نحاس 4×16 مم — شنايدر»: رصيد «فاتورة» بسعر التكلفة 100 في المخزن «المخزن الرئيسي» يصبح بالسالب آخر يوم 16/12/2026 (ناقص 1 عدد) — ": 15,
+   "الصنف ITM-2998 «كشاف LED 200 وات — فينوس موديل 725»: رصيد «فاتورة» بسعر التكلفة 100 في المخزن «المخزن الرئيسي» يصبح بالسالب آخر يوم 16/12/2026 (ناقص 1": 15,
+   "الصنف ITM-2999 «كونتاكتور 32 أمبير — السويدي موديل 4493»: رصيد «فاتورة» بسعر التكلفة 100 في المخزن «المخزن الرئيسي» يصبح بالسالب آخر يوم 16/12/2026 (ن": 15
+  },
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 25,
+   "refused": 75,
+   "saved_but_told_failed": 0
+  }
+ },
+ "day": {
+  "seconds": 50,
+  "docs_per_minute": 230,
+  "kinds": {
+   "فاتورة بيع": {
+    "count": 82,
+    "failed": 0,
+    "avg_ms": 341,
+    "p95_ms": 495,
+    "max_ms": 823
+   },
+   "سند قبض (نفس الخزنة)": {
+    "count": 27,
+    "failed": 0,
+    "avg_ms": 188,
+    "p95_ms": 275,
+    "max_ms": 631
+   },
+   "فاتورة شراء": {
+    "count": 27,
+    "failed": 0,
+    "avg_ms": 441,
+    "p95_ms": 880,
+    "max_ms": 960
+   },
+   "مصروف (خزن مختلفة)": {
+    "count": 19,
+    "failed": 0,
+    "avg_ms": 181,
+    "p95_ms": 227,
+    "max_ms": 612
+   },
+   "سند صرف (نفس الخزنة)": {
+    "count": 13,
+    "failed": 0,
+    "avg_ms": 250,
+    "p95_ms": 296,
+    "max_ms": 646
+   },
+   "تحويل مخزني": {
+    "count": 11,
+    "failed": 0,
+    "avg_ms": 334,
+    "p95_ms": 639,
+    "max_ms": 673
+   },
+   "حركة صنف": {
+    "count": 10,
+    "failed": 0,
+    "avg_ms": 59,
+    "p95_ms": 37,
+    "max_ms": 323
+   },
+   "كشف حساب عميل": {
+    "count": 9,
+    "failed": 0,
+    "avg_ms": 87,
+    "p95_ms": 117,
+    "max_ms": 124
+   },
+   "ملخص اليوم": {
+    "count": 9,
+    "failed": 0,
+    "avg_ms": 274,
+    "p95_ms": 558,
+    "max_ms": 577
+   },
+   "بحث الأصناف": {
+    "count": 9,
+    "failed": 0,
+    "avg_ms": 127,
+    "p95_ms": 166,
+    "max_ms": 191
+   },
+   "قايمة الفواتير": {
+    "count": 8,
+    "failed": 0,
+    "avg_ms": 20,
+    "p95_ms": 25,
+    "max_ms": 61
+   },
+   "تقييم المخزون": {
+    "count": 7,
+    "failed": 0,
+    "avg_ms": 426,
+    "p95_ms": 471,
+    "max_ms": 516
+   },
+   "تقرير المبيعات": {
+    "count": 7,
+    "failed": 0,
+    "avg_ms": 298,
+    "p95_ms": 378,
+    "max_ms": 505
+   },
+   "مرتجع مبيعات": {
+    "count": 6,
+    "failed": 0,
+    "avg_ms": 290,
+    "p95_ms": 330,
+    "max_ms": 367
+   },
+   "مصروف (نفس الخزنة)": {
+    "count": 5,
+    "failed": 0,
+    "avg_ms": 303,
+    "p95_ms": 266,
+    "max_ms": 799
+   },
+   "ميزان المراجعة": {
+    "count": 4,
+    "failed": 0,
+    "avg_ms": 137,
+    "p95_ms": 185,
+    "max_ms": 187
+   },
+   "مرتجع مشتريات": {
+    "count": 2,
+    "failed": 0,
+    "avg_ms": 273,
+    "p95_ms": 236,
+    "max_ms": 311
+   }
+  },
+  "errors": {},
+  "deadlocks": 0,
+  "connections": 40,
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 192,
+   "refused": 0,
+   "saved_but_told_failed": 0
+  }
+ },
+ "backup": {
+  "backup_seconds": 2.8,
+  "size_mb": 258,
+  "restore_seconds": 14.3,
+  "verified": true,
+  "sales_in_copy": 6977,
+  "saves_before": {
+   "فاتورة بيع": {
+    "count": 159,
+    "failed": 0,
+    "avg_ms": 420,
+    "p95_ms": 983,
+    "max_ms": 2522
+   },
+   "سند قبض (نفس الخزنة)": {
+    "count": 74,
+    "failed": 0,
+    "avg_ms": 248,
+    "p95_ms": 633,
+    "max_ms": 1036
+   },
+   "فاتورة شراء": {
+    "count": 60,
+    "failed": 0,
+    "avg_ms": 360,
+    "p95_ms": 826,
+    "max_ms": 960
+   },
+   "سند صرف (نفس الخزنة)": {
+    "count": 44,
+    "failed": 0,
+    "avg_ms": 228,
+    "p95_ms": 653,
+    "max_ms": 777
+   },
+   "تحويل مخزني": {
+    "count": 29,
+    "failed": 0,
+    "avg_ms": 280,
+    "p95_ms": 471,
+    "max_ms": 651
+   },
+   "مصروف (خزن مختلفة)": {
+    "count": 29,
+    "failed": 0,
+    "avg_ms": 186,
+    "p95_ms": 232,
+    "max_ms": 1205
+   },
+   "مصروف (نفس الخزنة)": {
+    "count": 18,
+    "failed": 0,
+    "avg_ms": 545,
+    "p95_ms": 1129,
+    "max_ms": 1304
+   },
+   "مرتجع مبيعات": {
+    "count": 10,
+    "failed": 0,
+    "avg_ms": 385,
+    "p95_ms": 391,
+    "max_ms": 1326
+   },
+   "مرتجع مشتريات": {
+    "count": 5,
+    "failed": 0,
+    "avg_ms": 231,
+    "p95_ms": 243,
+    "max_ms": 275
+   }
+  },
+  "saves_during": {
+   "فاتورة بيع": {
+    "count": 82,
+    "failed": 0,
+    "avg_ms": 280,
+    "p95_ms": 435,
+    "max_ms": 514
+   },
+   "فاتورة شراء": {
+    "count": 42,
+    "failed": 0,
+    "avg_ms": 268,
+    "p95_ms": 304,
+    "max_ms": 700
+   },
+   "سند قبض (نفس الخزنة)": {
+    "count": 30,
+    "failed": 0,
+    "avg_ms": 199,
+    "p95_ms": 636,
+    "max_ms": 882
+   },
+   "تحويل مخزني": {
+    "count": 14,
+    "failed": 0,
+    "avg_ms": 241,
+    "p95_ms": 367,
+    "max_ms": 419
+   },
+   "سند صرف (نفس الخزنة)": {
+    "count": 13,
+    "failed": 0,
+    "avg_ms": 166,
+    "p95_ms": 250,
+    "max_ms": 629
+   },
+   "مصروف (خزن مختلفة)": {
+    "count": 11,
+    "failed": 0,
+    "avg_ms": 108,
+    "p95_ms": 127,
+    "max_ms": 133
+   },
+   "مصروف (نفس الخزنة)": {
+    "count": 6,
+    "failed": 0,
+    "avg_ms": 228,
+    "p95_ms": 261,
+    "max_ms": 327
+   },
+   "مرتجع مشتريات": {
+    "count": 5,
+    "failed": 0,
+    "avg_ms": 216,
+    "p95_ms": 228,
+    "max_ms": 235
+   },
+   "مرتجع مبيعات": {
+    "count": 3,
+    "failed": 0,
+    "avg_ms": 238,
+    "p95_ms": 218,
+    "max_ms": 288
+   }
+  },
+  "errors": {},
+  "restored_check": {
+   "ok": true,
+   "problems": [],
+   "saved": 0,
+   "refused": 0,
+   "saved_but_told_failed": 0
+  },
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 1551,
+   "refused": 0,
+   "saved_but_told_failed": 0
+  }
+ },
+ "pressure_before_fix": {
+  "seconds": 40,
+  "docs_per_minute": 3963,
+  "kinds": {
+   "فاتورة بيع": {
+    "count": 991,
+    "failed": 0,
+    "avg_ms": 346,
+    "p95_ms": 649,
+    "max_ms": 1496
+   },
+   "سند قبض (نفس الخزنة)": {
+    "count": 443,
+    "failed": 1,
+    "avg_ms": 183,
+    "p95_ms": 575,
+    "max_ms": 1149
+   },
+   "فاتورة شراء": {
+    "count": 374,
+    "failed": 0,
+    "avg_ms": 280,
+    "p95_ms": 398,
+    "max_ms": 818
+   },
+   "سند صرف (نفس الخزنة)": {
+    "count": 231,
+    "failed": 0,
+    "avg_ms": 155,
+    "p95_ms": 311,
+    "max_ms": 1057
+   },
+   "مصروف (خزن مختلفة)": {
+    "count": 197,
+    "failed": 0,
+    "avg_ms": 136,
+    "p95_ms": 265,
+    "max_ms": 941
+   },
+   "تحويل مخزني": {
+    "count": 167,
+    "failed": 0,
+    "avg_ms": 234,
+    "p95_ms": 285,
+    "max_ms": 998
+   },
+   "تقييم المخزون": {
+    "count": 139,
+    "failed": 0,
+    "avg_ms": 275,
+    "p95_ms": 362,
+    "max_ms": 494
+   },
+   "حركة صنف": {
+    "count": 132,
+    "failed": 0,
+    "avg_ms": 22,
+    "p95_ms": 27,
+    "max_ms": 236
+   },
+   "ملخص اليوم": {
+    "count": 126,
+    "failed": 0,
+    "avg_ms": 95,
+    "p95_ms": 163,
+    "max_ms": 598
+   },
+   "تقرير المبيعات": {
+    "count": 109,
+    "failed": 0,
+    "avg_ms": 116,
+    "p95_ms": 189,
+    "max_ms": 483
+   },
+   "مصروف (نفس الخزنة)": {
+    "count": 108,
+    "failed": 0,
+    "avg_ms": 419,
+    "p95_ms": 950,
+    "max_ms": 1398
+   },
+   "ميزان المراجعة": {
+    "count": 107,
+    "failed": 0,
+    "avg_ms": 61,
+    "p95_ms": 72,
+    "max_ms": 261
+   },
+   "بحث الأصناف": {
+    "count": 104,
+    "failed": 0,
+    "avg_ms": 98,
+    "p95_ms": 133,
+    "max_ms": 342
+   },
+   "قايمة الفواتير": {
+    "count": 101,
+    "failed": 0,
+    "avg_ms": 16,
+    "p95_ms": 12,
+    "max_ms": 364
+   },
+   "مرتجع مبيعات": {
+    "count": 98,
+    "failed": 0,
+    "avg_ms": 274,
+    "p95_ms": 474,
+    "max_ms": 823
+   },
+   "كشف حساب عميل": {
+    "count": 95,
+    "failed": 0,
+    "avg_ms": 46,
+    "p95_ms": 93,
+    "max_ms": 118
+   },
+   "مرتجع مشتريات": {
+    "count": 34,
+    "failed": 0,
+    "avg_ms": 253,
+    "p95_ms": 284,
+    "max_ms": 388
+   }
+  },
+  "errors": {
+   "حصل تعارض مع جهاز تاني بيعدّل نفس البيانات في نفس اللحظة — جرّب تاني.": 1
+  },
+  "deadlocks": 1,
+  "connections": 40,
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 2642,
+   "refused": 1,
+   "saved_but_told_failed": 0
+  }
+ },
+ "cut_before_fix": {
+  "cases": {
+   "الاتصال اتقفل قبل الترقيم": {
+    "device_said": "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.",
+    "in_db": "مش موجود",
+    "next_save": "اتحفظ",
+    "fired": true
+   },
+   "الاتصال اتقفل بعد الترقيم وقبل آخر الحفظ": {
+    "device_said": "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.",
+    "in_db": "مش موجود",
+    "next_save": "اتحفظ",
+    "fired": true
+   },
+   "الاتصال اتقفل قبل أمر التثبيت": {
+    "device_said": "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.",
+    "in_db": "مش موجود",
+    "next_save": "اتحفظ",
+    "fired": true
+   },
+   "الاتصال اتقفل بعد التثبيت والرد ماوصلش": {
+    "device_said": "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.",
+    "in_db": "posted",
+    "next_save": "اتحفظ",
+    "fired": true
+   },
+   "السلك اتشال 3 ثواني ورجع": {
+    "device_said": "اتحفظ",
+    "in_db": "posted",
+    "next_save": "اتحفظ",
+    "fired": true
+   }
+  },
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 6,
+   "refused": 4,
+   "saved_but_told_failed": 1
+  }
+ },
+ "pulled_before_fix": {
+  "blocked_seconds": 59.9,
+  "refused": 169,
+  "devices_refused": 19,
+  "messages": {
+   "السجل ده مستخدم من جهاز تاني دلوقتي — جرّب كمان شوية.": 169
+  },
+  "victim_said": "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.",
+  "victim_next": "اتحفظ",
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 438,
+   "refused": 170,
+   "saved_but_told_failed": 0
+  }
+ },
+ "restart_fast_before_fix": {
+  "mode": "fast",
+  "restart_seconds": 2.8,
+  "back_devices": 20,
+  "gap_seconds": 3.3,
+  "last_device_back_seconds": 4.1,
+  "messages": {
+   "الاتصال بالسيرفر اتقطع — جرّب تاني (البرنامج بيعيد الاتصال لوحده).": 16,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56190 failed: FATAL: the database system is shutting down": 5,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56199 failed: FATAL: the database system is shutting down": 5,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56187 failed: FATAL: the database system is shutting down": 4,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56188 failed: FATAL: the database system is shutting down": 4,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56189 failed: FATAL: the database system is shutting down": 4,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56191 failed: FATAL: the database system is shutting down": 4,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56192 failed: FATAL: the database system is shutting down": 4
+  },
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 1876,
+   "refused": 89,
+   "saved_but_told_failed": 0
+  }
+ },
+ "restart_crash_before_fix": {
+  "mode": "immediate",
+  "restart_seconds": 2.2,
+  "back_devices": 20,
+  "gap_seconds": 2.5,
+  "last_device_back_seconds": 3.7,
+  "messages": {
+   "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.": 20,
+   "حصل تعارض مع جهاز تاني بيعدّل نفس البيانات في نفس اللحظة — جرّب تاني.": 4,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56550 failed: FATAL: the database system is not yet accept": 2,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56551 failed: FATAL: the database system is starting up": 2,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56552 failed: FATAL: the database system is not yet accept": 2,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56553 failed: FATAL: the database system is starting up": 2,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56554 failed: FATAL: the database system is not yet accept": 2,
+   "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 56555 failed: FATAL: the database system is not yet accept": 2
+  },
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 1860,
+   "refused": 72,
+   "saved_but_told_failed": 0
+  }
+ },
+ "security_before_fix": {
+  "tries": {
+   "جهاز من الشبكة": "دخل",
+   "جهاز برّه الشبكة": "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 55846 failed: FATAL: pg_hba.conf rejects connection for host \"127.0.0.200\", user \"itec_station\", database \"erp_perf_trial\", no e",
+   "كلمة سر غلط": "بيانات دخول قاعدة البيانات غير صحيحة: اسم المستخدم أو كلمة المرور خاطئة.",
+   "حساب المدير من جهاز موظف": "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 55852 failed: FATAL: pg_hba.conf rejects connection for host \"127.0.0.70\", user \"postgres\", database \"erp_perf_trial\", no encryp",
+   "حساب الأجهزة على قاعدة تانية": "تعذّر الاتصال بقاعدة البيانات: connection failed: connection to server at \"127.0.0.1\", port 55856 failed: FATAL: pg_hba.conf rejects connection for host \"127.0.0.70\", user \"itec_station\", database \"postgres\", no encrypti",
+   "إنشاء جدول": "اترفض",
+   "مسح جدول": "اترفض",
+   "تعديل هيكل": "اترفض",
+   "مسح السجل": "اترفض",
+   "تعديل السجل": "اترفض",
+   "تفريغ القيود": "اترفض",
+   "تعطيل الحماية": "اترفض",
+   "تعديل سجل السكريبتات": "اترفض",
+   "إنشاء حساب": "اترفض",
+   "قراية ملفات السيرفر": "اترفض"
+  },
+  "unexpected": [],
+  "ok": true
+ },
+ "pulled": {
+  "blocked_seconds": 3.8,
+  "refused": 0,
+  "devices_refused": 0,
+  "messages": {},
+  "victim_said": "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.",
+  "victim_next": "اتحفظ",
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 379,
+   "refused": 1,
+   "saved_but_told_failed": 0
+  }
+ },
+ "cut": {
+  "cases": {
+   "الاتصال اتقفل قبل الترقيم": {
+    "device_said": "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.",
+    "in_db": "مش موجود",
+    "next_save": "اتحفظ",
+    "fired": true
+   },
+   "الاتصال اتقفل بعد الترقيم وقبل آخر الحفظ": {
+    "device_said": "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.",
+    "in_db": "مش موجود",
+    "next_save": "اتحفظ",
+    "fired": true
+   },
+   "الاتصال اتقفل قبل أمر التثبيت": {
+    "device_said": "انقطع الاتصال بالخادم أثناء إتمام الحفظ، وقد تكون العملية حُفظت بالفعل. راجع القائمة أولًا، ولا تسجّل العملية مرة أخرى إلا إذا لم تجدها.",
+    "in_db": "مش موجود",
+    "next_save": "اتحفظ",
+    "fired": true
+   },
+   "الاتصال اتقفل بعد التثبيت والرد ماوصلش": {
+    "device_said": "انقطع الاتصال بالخادم أثناء إتمام الحفظ، وقد تكون العملية حُفظت بالفعل. راجع القائمة أولًا، ولا تسجّل العملية مرة أخرى إلا إذا لم تجدها.",
+    "in_db": "posted",
+    "next_save": "اتحفظ",
+    "fired": true
+   },
+   "السلك اتشال 3 ثواني ورجع": {
+    "device_said": "اتحفظ",
+    "in_db": "posted",
+    "next_save": "اتحفظ",
+    "fired": true
+   }
+  },
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 6,
+   "refused": 4,
+   "saved_but_told_failed": 1
+  }
+ },
+ "security": {
+  "tries": {
+   "جهاز من الشبكة": "دخل",
+   "جهاز برّه الشبكة": "الخادم لا يسمح لهذا الجهاز بالاتصال بقاعدة البيانات. راجع مسؤول الخادم لإضافة عنوان الجهاز إلى الشبكة المسموح بها، وتأكد من اسم المستخدم وقاعدة البيانات.",
+   "كلمة سر غلط": "بيانات دخول قاعدة البيانات غير صحيحة: اسم المستخدم أو كلمة المرور خاطئة.",
+   "حساب المدير من جهاز موظف": "الخادم لا يسمح لهذا الجهاز بالاتصال بقاعدة البيانات. راجع مسؤول الخادم لإضافة عنوان الجهاز إلى الشبكة المسموح بها، وتأكد من اسم المستخدم وقاعدة البيانات.",
+   "حساب الأجهزة على قاعدة تانية": "الخادم لا يسمح لهذا الجهاز بالاتصال بقاعدة البيانات. راجع مسؤول الخادم لإضافة عنوان الجهاز إلى الشبكة المسموح بها، وتأكد من اسم المستخدم وقاعدة البيانات.",
+   "إنشاء جدول": "اترفض",
+   "مسح جدول": "اترفض",
+   "تعديل هيكل": "اترفض",
+   "مسح السجل": "اترفض",
+   "تعديل السجل": "اترفض",
+   "تفريغ القيود": "اترفض",
+   "تعطيل الحماية": "اترفض",
+   "تعديل سجل السكريبتات": "اترفض",
+   "إنشاء حساب": "اترفض",
+   "قراية ملفات السيرفر": "اترفض"
+  },
+  "unexpected": [],
+  "ok": true
+ },
+ "pressure": {
+  "seconds": 40,
+  "docs_per_minute": 4030,
+  "kinds": {
+   "فاتورة بيع": {
+    "count": 994,
+    "failed": 0,
+    "avg_ms": 334,
+    "p95_ms": 564,
+    "max_ms": 1972
+   },
+   "سند قبض (نفس الخزنة)": {
+    "count": 416,
+    "failed": 0,
+    "avg_ms": 161,
+    "p95_ms": 369,
+    "max_ms": 1598
+   },
+   "فاتورة شراء": {
+    "count": 401,
+    "failed": 0,
+    "avg_ms": 294,
+    "p95_ms": 448,
+    "max_ms": 2376
+   },
+   "سند صرف (نفس الخزنة)": {
+    "count": 255,
+    "failed": 0,
+    "avg_ms": 168,
+    "p95_ms": 402,
+    "max_ms": 1049
+   },
+   "مصروف (خزن مختلفة)": {
+    "count": 217,
+    "failed": 0,
+    "avg_ms": 128,
+    "p95_ms": 199,
+    "max_ms": 831
+   },
+   "تحويل مخزني": {
+    "count": 185,
+    "failed": 0,
+    "avg_ms": 238,
+    "p95_ms": 300,
+    "max_ms": 1798
+   },
+   "تقييم المخزون": {
+    "count": 118,
+    "failed": 0,
+    "avg_ms": 339,
+    "p95_ms": 417,
+    "max_ms": 520
+   },
+   "كشف حساب عميل": {
+    "count": 115,
+    "failed": 0,
+    "avg_ms": 49,
+    "p95_ms": 97,
+    "max_ms": 345
+   },
+   "تقرير المبيعات": {
+    "count": 114,
+    "failed": 0,
+    "avg_ms": 169,
+    "p95_ms": 229,
+    "max_ms": 495
+   },
+   "ميزان المراجعة": {
+    "count": 110,
+    "failed": 0,
+    "avg_ms": 120,
+    "p95_ms": 188,
+    "max_ms": 202
+   },
+   "مصروف (نفس الخزنة)": {
+    "count": 107,
+    "failed": 0,
+    "avg_ms": 383,
+    "p95_ms": 831,
+    "max_ms": 1495
+   },
+   "بحث الأصناف": {
+    "count": 103,
+    "failed": 0,
+    "avg_ms": 97,
+    "p95_ms": 135,
+    "max_ms": 163
+   },
+   "حركة صنف": {
+    "count": 101,
+    "failed": 0,
+    "avg_ms": 23,
+    "p95_ms": 27,
+    "max_ms": 209
+   },
+   "قايمة الفواتير": {
+    "count": 96,
+    "failed": 0,
+    "avg_ms": 13,
+    "p95_ms": 11,
+    "max_ms": 364
+   },
+   "ملخص اليوم": {
+    "count": 85,
+    "failed": 0,
+    "avg_ms": 111,
+    "p95_ms": 141,
+    "max_ms": 533
+   },
+   "مرتجع مبيعات": {
+    "count": 80,
+    "failed": 0,
+    "avg_ms": 278,
+    "p95_ms": 522,
+    "max_ms": 1749
+   },
+   "مرتجع مشتريات": {
+    "count": 32,
+    "failed": 0,
+    "avg_ms": 253,
+    "p95_ms": 276,
+    "max_ms": 675
+   }
+  },
+  "errors": {},
+  "deadlocks": 0,
+  "connections": 40,
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 2687,
+   "refused": 0,
+   "saved_but_told_failed": 0
+  }
+ },
+ "ui": {
+  "first": [
+   [
+    {
+     "op": "sales_invoices",
+     "at": 1798219653.5603566,
+     "value": "SalesInvoicesScreen",
+     "ms": 3184.7121715545654,
+     "shown": []
+    },
+    {
+     "op": "customers",
+     "at": 1798219656.7450688,
+     "value": "CustomersScreen",
+     "ms": 2244.1790103912354,
+     "shown": []
+    },
+    {
+     "op": "customer_statement",
+     "at": 1798219658.9892478,
+     "value": "CustomerStatementScreen",
+     "ms": 2500.44846534729,
+     "shown": []
+    },
+    {
+     "op": "daily_summary",
+     "at": 1798219661.4896963,
+     "value": "DailySummaryScreen",
+     "ms": 2335.872173309326,
+     "shown": []
+    }
+   ],
+   [
+    {
+     "op": "sales_invoices",
+     "at": 1798219653.5670445,
+     "value": "SalesInvoicesScreen",
+     "ms": 3178.0242919921875,
+     "shown": []
+    },
+    {
+     "op": "customers",
+     "at": 1798219656.7450688,
+     "value": "CustomersScreen",
+     "ms": 2252.117156982422,
+     "shown": []
+    },
+    {
+     "op": "customer_statement",
+     "at": 1798219658.997186,
+     "value": "CustomerStatementScreen",
+     "ms": 2484.0502738952637,
+     "shown": []
+    },
+    {
+     "op": "daily_summary",
+     "at": 1798219661.4812362,
+     "value": "DailySummaryScreen",
+     "ms": 2344.973564147949,
+     "shown": []
+    }
+   ]
+  ],
+  "after_restart": [
+   [
+    {
+     "op": "sales_invoices",
+     "at": 1798219664.7304258,
+     "value": "SalesInvoicesScreen",
+     "ms": 2615.5471801757812,
+     "shown": []
+    },
+    {
+     "op": "customers",
+     "at": 1798219667.345973,
+     "value": "CustomersScreen",
+     "ms": 2105.9558391571045,
+     "shown": []
+    },
+    {
+     "op": "customer_statement",
+     "at": 1798219669.4519289,
+     "value": "CustomerStatementScreen",
+     "ms": 2330.989360809326,
+     "shown": []
+    },
+    {
+     "op": "daily_summary",
+     "at": 1798219671.7829182,
+     "value": "DailySummaryScreen",
+     "ms": 2445.9033012390137,
+     "shown": []
+    }
+   ],
+   [
+    {
+     "op": "sales_invoices",
+     "at": 1798219664.7402263,
+     "value": "SalesInvoicesScreen",
+     "ms": 2606.2710285186768,
+     "shown": []
+    },
+    {
+     "op": "customers",
+     "at": 1798219667.3464973,
+     "value": "CustomersScreen",
+     "ms": 2106.466054916382,
+     "shown": []
+    },
+    {
+     "op": "customer_statement",
+     "at": 1798219669.4529634,
+     "value": "CustomerStatementScreen",
+     "ms": 2297.783374786377,
+     "shown": []
+    },
+    {
+     "op": "daily_summary",
+     "at": 1798219671.7507467,
+     "value": "DailySummaryScreen",
+     "ms": 2467.0722484588623,
+     "shown": []
+    }
+   ]
+  ]
+ },
+ "restart_fast": {
+  "mode": "fast",
+  "restart_seconds": 1.6,
+  "back_devices": 20,
+  "gap_seconds": 2.0,
+  "last_device_back_seconds": 3.2,
+  "messages": {
+   "الخادم قيد إعادة تشغيل قاعدة البيانات الآن. انتظر دقيقة ثم حاول مرة أخرى، ولا حاجة إلى إغلاق البرنامج.": 36,
+   "الاتصال بالسيرفر اتقطع — جرّب تاني (البرنامج بيعيد الاتصال لوحده).": 18,
+   "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.": 8
+  },
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 1881,
+   "refused": 46,
+   "saved_but_told_failed": 0
+  }
+ },
+ "restart_crash": {
+  "mode": "immediate",
+  "restart_seconds": 2.1,
+  "back_devices": 20,
+  "gap_seconds": 2.5,
+  "last_device_back_seconds": 3.7,
+  "messages": {
+   "الخادم قيد إعادة تشغيل قاعدة البيانات الآن. انتظر دقيقة ثم حاول مرة أخرى، ولا حاجة إلى إغلاق البرنامج.": 60,
+   "الاتصال بالسيرفر اتقطع في نص العملية — جرّب تاني (البرنامج بيعيد الاتصال لوحده). لو الرسالة اتكررت: اتأكد إن الجهاز متصل بالشبكة وإن السيرفر شغال.": 20
+  },
+  "check": {
+   "ok": true,
+   "problems": [],
+   "saved": 1995,
+   "refused": 57,
+   "saved_but_told_failed": 0
+  }
+ }
+}

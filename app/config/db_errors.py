@@ -10,6 +10,13 @@
 
 from __future__ import annotations
 
+import psycopg
+
+
+class CommitUnknown(psycopg.OperationalError):
+    """الاتصال وقع وقت تثبيت الحفظ (``COMMIT``) — المستند ممكن يكون اتحفظ فعلاً، فماينفعش «جرّب تاني»."""
+
+
 _UNREACHABLE_MARKERS = (
     "timeout expired",
     "connection timeout",
@@ -44,6 +51,13 @@ def describe_connection_error(
     sqlstate = getattr(exc, "sqlstate", None)
     text = _scrub(str(exc), password)
     low = text.lower()
+
+    if "pg_hba.conf" in low:                             # عنوان الجهاز أو حسابه مش في الشبكة المسموحة على السيرفر
+        return ("الخادم لا يسمح لهذا الجهاز بالاتصال بقاعدة البيانات.\n"
+                "راجع مسؤول الخادم لإضافة عنوان الجهاز إلى الشبكة المسموح بها، وتأكد من اسم المستخدم وقاعدة البيانات.")
+
+    if "the database system is" in low:                  # بيقفل أو بيفتح
+        return "الخادم قيد إعادة تشغيل قاعدة البيانات الآن.\nانتظر دقيقة ثم حاول مرة أخرى، ولا حاجة إلى إغلاق البرنامج."
 
     if sqlstate in {"28P01", "28000"} or "password authentication failed" in low \
             or "authentication failed" in low or "no password supplied" in low:
@@ -100,6 +114,10 @@ _DROPPED_MESSAGE = ("الاتصال بالسيرفر اتقطع في نص الع
 
 def describe_db_error(exc: BaseException, *, password: str = "") -> str:
     """رسالة عربي لأي خطأ قاعدة بيانات أثناء الشغل العادي."""
+    if isinstance(exc, CommitUnknown):
+        return ("انقطع الاتصال بالخادم أثناء إتمام الحفظ، وقد تكون العملية حُفظت بالفعل.\n"
+                "راجع القائمة أولًا، ولا تسجّل العملية مرة أخرى إلا إذا لم تجدها.")
+
     sqlstate = getattr(exc, "sqlstate", None)
     diag = getattr(exc, "diag", None)
 

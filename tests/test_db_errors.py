@@ -48,3 +48,12 @@ def test_network_messages():
     dropped = describe_db_error(FakeError("consuming input failed: server closed the connection unexpectedly"))
     assert dropped.startswith("الاتصال بالسيرفر اتقطع في نص العملية") and "Firewall" not in dropped
     assert "Firewall" in describe_db_error(FakeError("connection refused"))     # مش متصل أصلاً ← نفس رسالة الاتصال
+
+
+def test_server_restarting_and_refused_device_are_explained():
+    for text in ("starting up", "shutting down", "not yet accepting connections"):
+        msg = describe_db_error(FakeError(f"connection failed: FATAL: the database system is {text}"))
+        assert "إعادة تشغيل" in msg and "FATAL" not in msg
+    msg = describe_connection_error(FakeError('FATAL: pg_hba.conf rejects connection for host "10.0.0.7", user "x"'))
+    assert "لا يسمح" in msg and "FATAL" not in msg
+    assert "لا يسمح" in describe_connection_error(FakeError('FATAL: no pg_hba.conf entry for host "10.0.0.7"', "28000"))

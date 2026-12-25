@@ -5,10 +5,11 @@
   - ``lock_timeout`` 5 ثواني: لو جهاز تاني ماسك السجل، العملية بتترفض برسالة عربي بدل ما الشاشة تهنّج.
   - ``statement_timeout`` 30 ثانية: أي أمر بيطوّل بيتلغي (التقارير التقيلة تعلّيه بـ ``SET LOCAL`` جوه الـ Tx).
   - ``idle_in_transaction_session_timeout`` دقيقة: transaction اتسابت مفتوحة مابتفضلش ماسكة أقفال.
+  - والمستند وقت ترقيمه 4 ثواني بس (``LateNumber``): جهاز سلكه اتشال مايوقفش الترقيم على الباقي.
   - TCP keepalive: الاتصال اللي وقع (الشبكة قطعت) بيتعرف في أقل من دقيقة.
   - لو الاتصال وقع، **القراية** (``SELECT``/``SHOW`` برّه transaction) بتتعاد لوحدها مرة على اتصال جديد.
     الكتابة عمرها ما بتتعاد (ممكن تكون اتنفذت قبل ما الاتصال يقع) — ولازم أي كتابة أو دالة بتكتب
-    (زي ``core.next_document_no``) تبقى جوه ``db.atomic()``.
+    (زي ``core.next_document_no``) تبقى جوه ``db.atomic()``. ولو وقع وقت التثبيت نفسه ← ``CommitUnknown``: «راجع القائمة».
 * ``with db.transaction() as cur:`` لأي عملية محتاجة كذا أمر يا كلهم يتنفذوا يا ولا واحد
   (زي حفظ مستند + قيده). أي خطأ جوه البلوك بيرجّع كل حاجة.
 * الصفوف بترجع dict.
@@ -21,9 +22,11 @@ from contextlib import contextmanager
 from typing import Any, Iterator, Sequence
 
 import psycopg
+from psycopg.pq import TransactionStatus
 from psycopg.rows import dict_row
 
 from app import APP_DIRNAME
+from app.config.db_errors import CommitUnknown
 from app.config.settings import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -32,6 +35,7 @@ CONNECT_TIMEOUT_SECONDS = 5
 LOCK_TIMEOUT_MS = 5_000                  # جهاز تاني ماسك السجل ← رسالة بعد 5 ثواني
 STATEMENT_TIMEOUT_MS = 30_000            # أقصى وقت لأمر واحد (التقارير تعلّيه بـ SET LOCAL)
 IDLE_IN_TX_TIMEOUT_MS = 60_000           # transaction مفتوحة من غير شغل ← السيرفر يقفلها ويفك أقفالها
+NUMBERING_IDLE_MS = 4_000                # نفس المهلة وعدّاد الترقيم مقفول: أقل من مهلة القفل ← باقي الأجهزة بتستنى ومابتترفضش
 KEEPALIVE = {"keepalives": 1, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3}
 _READ_PREFIXES = ("select", "show")
 APPLICATION_NAME = f"{APP_DIRNAME} Accounting"
@@ -121,12 +125,17 @@ class Database:
     def transaction(self) -> Iterator[psycopg.Cursor]:
         """بلوك transaction: كله يتنفذ أو كله يرجع."""
         conn = self.connection()
+        outer = conn.info.transaction_status == TransactionStatus.IDLE       # مش savepoint جوه transaction تانية
+        committing = False
         try:
             with conn.transaction():
                 with conn.cursor() as cur:
                     yield cur
-        except psycopg.OperationalError:
-            self._lost(conn)          # لو الاتصال وقع يتقفل (والمرة الجاية يتفتح جديد) — مفيش إعادة للكتابة
+                committing = outer
+        except psycopg.OperationalError as exc:
+            # لو الاتصال وقع يتقفل (والمرة الجاية يتفتح جديد) — مفيش إعادة للكتابة
+            if self._lost(conn) and committing and not isinstance(exc, psycopg.errors.IdleInTransactionSessionTimeout):
+                raise CommitUnknown(str(exc)) from exc
             raise
 
     @contextmanager

@@ -561,14 +561,18 @@ class VoucherService:
                                        f"{fmt(Decimal(row.get('amount') or 0))}",
                           before=head(before), after=head(after), lines=lines)
 
+    def _lock_party(self, tx: Executor, v: dict[str, Any]) -> None:
+        """قفل الفواتير الموزّع عليها وبعدها الطرف (نفس ترتيب المرتجع)."""
+        self.repository.lock_invoices([int(a[self.ik]) for a in v.get("allocations") or []], tx, kind=self.kind.code)
+        self.repository.lock_party(self.kind.code, int(v["party_id"]), tx)
+
     def _write_allocations(self, tx: Executor, voucher_id: int, v: dict[str, Any], *,
                            lock: bool = False) -> list[dict[str, Any]]:
         """بيكتب سطور التوزيع (بسعر الفاتورة والمبلغ بالجنيه) — ``lock`` = قفل الفواتير ثم الطرف الأول (وقت الترحيل:
         جهازين بيحصّلوا / بيدفعوا نفس الفاتورة أو لنفس الطرف ← واحد بيستنى التاني ويشوف شغله)."""
         code = self.kind.code
         if lock:
-            self.repository.lock_invoices([int(a[self.ik]) for a in v.get("allocations") or []], tx, kind=code)
-            self.repository.lock_party(code, int(v["party_id"]), tx)
+            self._lock_party(tx, v)
         rows = self._allocation_rows(v, ex=tx)
         self.repository.replace_allocations(voucher_id, rows, SESSION.user_id, ex=tx, kind=code)
         return rows
@@ -606,6 +610,8 @@ class VoucherService:
             with self.db.atomic() as tx:
                 before = None
                 if voucher_id is None:
+                    if post:                          # قبل FOR SHARE بتاع الـ trigger ← سندين لنفس الطرف مايعملوش deadlock
+                        self._lock_party(tx, clean)
                     voucher_id = self.repository.insert_voucher(self.kind.code, {**clean, "user_id": SESSION.user_id},
                                                                 ex=tx)
                 else:

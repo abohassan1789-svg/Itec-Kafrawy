@@ -10,7 +10,7 @@ import datetime as dt
 from collections.abc import Callable
 from typing import Any
 
-from app.database.db import Executor
+from app.database.db import NUMBERING_IDLE_MS, Executor
 from app.services.posting_service import DraftEntry, PostingService, provisional_no
 from app.services.stock_ledger_service import StockLedgerService, StockLine
 
@@ -24,6 +24,8 @@ class LateNumber:
         self._no = number or provisional_no(source_id)
         self._moved: str | None = None
         self._entries: list[tuple[DraftEntry, Callable[[str], str]]] = []
+        # جهاز سلكه اتشال وهو ماسك العدّاد: السيرفر يفكّه قبل ما حفظ الباقي يترفض (لآخر الـ transaction بس)
+        tx.execute(f"SET LOCAL idle_in_transaction_session_timeout = {NUMBERING_IDLE_MS}")
 
     def stock(self, doc_type: str, day: dt.date, lines: list[StockLine], *, allow_negative: bool) -> list[dict[str, Any]]:
         """حركات المستند في دفتر المخزون (أصنافه كلها لازم تكون مقفولة قبلها)."""
