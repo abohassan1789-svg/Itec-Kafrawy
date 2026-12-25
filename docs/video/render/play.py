@@ -100,6 +100,7 @@ def ch05(s: Stage, db) -> None:
     s.point(12, "المورد", kpi["party"], "رصيد المورد: قبل ← بعد")
     s.point(12, "الخزنه", kpi["source"], "رصيد الخزنة: قبل ← بعد")
     s.step(12, "نرحل", v.post_button, v.post_button.click, "ترحيل", nth=1)
+    s.point(12, "نرحل", v.status_label, "مرحّل", nth=1, shift=1.5)
     settle(.4)
     r = screen(s, "purchase_returns", "مرتجع المشتريات")
     r.new_button.click()
