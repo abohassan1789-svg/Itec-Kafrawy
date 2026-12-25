@@ -17,6 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
+from app.repositories.fx_revaluation_repository import REVALUED_LINES
 
 # المستندات اللي ليها مسودات بتاريخ السنة (نفس قايمة core.fiscal_years_voucher_guard — 0057 / 0060) + اسمها في الرسالة.
 DRAFT_DOCS: tuple[tuple[str, str], ...] = (
@@ -153,14 +154,14 @@ class YearClosingRepository:
             "AND e.source_type <> 'year_closing'", {"y": year["id"]})
 
     def foreign_balances(self, year: dict, ex: Executor | None = None) -> list[dict]:
-        """أرصدة بعملة أجنبية آخر السنة (حسابات الميزانية — من المبلغ بالعملة على سطور القيود)."""
+        """أرصدة بعملة أجنبية آخر السنة — نفس اللي «إعادة تقييم العملات» بتقيّمه (خزائن · بنوك · أطراف)."""
         return self._x(ex).fetch_all(
             "SELECT a.code, a.name_ar AS name, l.currency_code, "
             "       sum(CASE WHEN l.debit > 0 THEN l.amount_fc ELSE -l.amount_fc END) AS amount_fc "
             "FROM acc.journal_lines l "
             "JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted' "
-            "JOIN acc.accounts a ON a.id = l.account_id AND a.statement = 'bs' "
-            "WHERE l.currency_code IS NOT NULL AND e.entry_date <= %s "
+            "JOIN acc.accounts a ON a.id = l.account_id "
+            f"WHERE l.currency_code IS NOT NULL AND e.entry_date <= %s AND {REVALUED_LINES} "
             "GROUP BY a.code, a.name_ar, l.currency_code "
             "HAVING sum(CASE WHEN l.debit > 0 THEN l.amount_fc ELSE -l.amount_fc END) <> 0 "
             "ORDER BY a.code, l.currency_code", [year["end_date"]])

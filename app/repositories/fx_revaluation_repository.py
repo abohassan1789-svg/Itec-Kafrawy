@@ -4,7 +4,8 @@
   وتتكتب من جديد والمستند مسودة بس.
 * ``lock_runs`` = نفس الـ advisory lock اللي trigger المستند بياخده: الحساب والحفظ والترحيل بالدور بين الأجهزة.
 * ``foreign_balances`` = **الأرصدة بالعملة** من سطور القيود المرحّلة (``currency_code`` / ``amount_fc`` — 0048) لكل
-  (حساب + طرف + عملة) لحد تاريخ: الرصيد بالعملة والدفتري بالجنيه (بسعر يوم كل حركة). سطور التقييم والعكسي **من غير
+  (حساب + طرف + عملة) لحد تاريخ: الرصيد بالعملة والدفتري بالجنيه (بسعر يوم كل حركة) — **الخزائن والبنوك والأطراف
+  بس** (``REVALUED_LINES``). سطور التقييم والعكسي **من غير
   عملة** فمابتدخلش هنا — والتقييم اللي قبله اتعكس أول الشهر اللي بعده، فالدفتري دايماً بالسعر الأصلي.
 كل دالة بتاخد ``ex`` اختياري (``Tx`` من ``db.atomic()``).
 """
@@ -56,6 +57,13 @@ _DISPLAY = """
 """
 _KIND_ORDER = ("ORDER BY array_position(ARRAY['treasury', 'bank', 'customer', 'supplier', 'employee', 'partner', "
                "'other'], kind), ref_code, currency_code")
+
+# اللي بيتقيّم = اللي هيتقبض أو يتدفع بالعملة: سطر عليه طرف، أو حساب خزنة أو بنك (قرار المستخدم 2026-12-25).
+# الفواتير والمصروفات بتكتب العملة كمان على الإيراد والمخزون والضريبة والخصم والمصروف — ودول بسعر يوم المستند.
+# ``l`` = ``acc.journal_lines``. نفس الشرط في تنبيه «إقفال السنة».
+REVALUED_LINES = ("(num_nonnulls(l.customer_id, l.supplier_id, l.employee_id, l.partner_id) > 0 "
+                  "OR l.account_id IN (SELECT account_id FROM cash.treasuries "
+                  "UNION ALL SELECT account_id FROM cash.bank_accounts))")
 
 LINE_FIELDS = ("account_id", "customer_id", "supplier_id", "employee_id", "partner_id", "currency_code", "balance_fc",
                "book_amount", "rate", "new_amount", "diff")
@@ -150,7 +158,7 @@ class FxRevaluationRepository:
     # ---- الأرصدة والأسعار --------------------------------------------------------------
     def foreign_balances(self, as_of: dt.date, ex: Executor | None = None) -> list[dict]:
         """لكل (حساب + طرف + عملة) رصيده بالعملة ≠ صفر لحد ``as_of``: ``balance_fc`` (موجب مدين) · ``book_amount``
-        (المدين − الدائن بالجنيه) — من سطور القيود المرحّلة اللي عليها عملة غير الأساسية."""
+        (المدين − الدائن بالجنيه) — من سطور الخزائن والبنوك والأطراف المرحّلة اللي عليها عملة غير الأساسية."""
         inner = (
             "SELECT l.account_id, l.customer_id, l.supplier_id, l.employee_id, l.partner_id, l.currency_code, "
             "       sum(CASE WHEN l.debit > 0 THEN l.amount_fc ELSE -l.amount_fc END) AS balance_fc, "
@@ -158,7 +166,7 @@ class FxRevaluationRepository:
             "FROM acc.journal_lines l "
             "JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted' "
             "JOIN core.currencies c ON c.code = l.currency_code AND NOT c.is_base "
-            "WHERE l.currency_code IS NOT NULL AND e.entry_date <= %(d)s "
+            f"WHERE l.currency_code IS NOT NULL AND e.entry_date <= %(d)s AND {REVALUED_LINES} "
             "GROUP BY l.account_id, l.customer_id, l.supplier_id, l.employee_id, l.partner_id, l.currency_code "
             "HAVING sum(CASE WHEN l.debit > 0 THEN l.amount_fc ELSE -l.amount_fc END) <> 0")
         return self._x(ex).fetch_all("SELECT * FROM (" + _DISPLAY.format(inner=inner) + ") z " + _KIND_ORDER,
