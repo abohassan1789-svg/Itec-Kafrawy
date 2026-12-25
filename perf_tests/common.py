@@ -16,7 +16,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-TEST_DB = "erp_perf_test"
+# ITEC_PERF_DB = نسخة مؤقتة من قاعدة الاختبار (``perf_copy.py``) للتجارب اللي لازم تحفظ بجد.
+TEST_DB = os.environ.get("ITEC_PERF_DB") or "erp_perf_test"
+if not TEST_DB.startswith("erp_perf_"):
+    sys.exit(f"وقف: {TEST_DB} مش قاعدة اختبار (لازم الاسم يبدأ بـ erp_perf_).")
 
 from app.config import settings as settings_module  # noqa: E402
 from app.database import db as db_module  # noqa: E402

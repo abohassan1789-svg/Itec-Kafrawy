@@ -2,6 +2,8 @@
 إلغاء الترحيل والإلغاء والمسح · جهازين في نفس اللحظة · الكشوف والكروت والربحية · منع إلغاء صرف اتسدد منه."""
 from __future__ import annotations
 
+import contextlib
+import threading
 from decimal import Decimal as M
 
 import psycopg
@@ -421,6 +423,32 @@ def test_two_devices_empty_the_same_treasury_at_once(owed, device2):
     out = at_once(lambda: service(db).post(a), lambda: service(device2).post(b))
     late = next(x for x in out if isinstance(x, PaymentWarnings))
     assert sum(isinstance(x, str) for x in out) == 1 and (late.figures["over"], late.figures["short"]) == (0, 6000)
+
+
+@pytest.mark.parametrize("kind", ["treasury", "bank"])
+@pytest.mark.parametrize("saved", [False, True])
+def test_two_devices_save_and_post_from_the_same_source_at_once(owed, device2, monkeypatch, kind, saved):
+    """«ترحيل» من غير حفظ قبله: القاعدة بتاخد قفل مشترك على الخزنة مع الكتابة، فلازم البرنامج يقفلها قبلها (وإلا deadlock)."""
+    from app.repositories.engineer_payment_repository import EngineerPaymentRepository as Repo
+    db, e = owed["db"], owed["eng"]
+    other, extra = engineer(db, "محمد سعيد"), {"source_kind": kind, "source_id": treasury(db) if kind == "treasury" else bank(db)}
+    rows = [data(db, who, 100, **extra) for who in (e, other)]
+    ids = [service(db).save_payment(None, r) if saved else None for r in rows]
+    seen = [service(db).figures(r, i) for r, i in zip(rows, ids)]
+    meet, name = threading.Barrier(2), "update_payment" if saved else "insert_payment"
+    real = getattr(Repo, name)
+
+    def write(*args, **kw):                                                                # الاتنين كتبوا ومحدش رحّل لسه
+        got = real(*args, **kw)
+        with contextlib.suppress(threading.BrokenBarrierError):
+            meet.wait(0.7)
+        return got
+
+    monkeypatch.setattr(Repo, name, write)
+    out = at_once(*[lambda d=d, i=i, r=r, a=a: service(d).save_payment(i, r, post=True, accepted=a)
+                    for d, i, r, a in zip((db, device2), ids, rows, seen)])
+    assert [type(x) for x in out] == [int, int], out
+    assert (team(db, e)["paid"], team(db, other)["paid"]) == (100, 100)
 
 
 def test_paying_while_the_commission_is_unposted(owed, device2):

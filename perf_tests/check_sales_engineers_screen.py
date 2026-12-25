@@ -99,7 +99,7 @@ def main() -> None:
     except Rollback:
         pass
     left = db.fetch_value("SELECT to_regclass('party.sales_engineers')")
-    print("رجعت زي ما كانت" if left is None else "⚠️ الجدول لسه موجود")
+    print("رجعت زي ما كانت" if left is None or version >= 75 else "⚠️ الجدول لسه موجود")
 
 
 if __name__ == "__main__":

@@ -235,10 +235,14 @@ class EngineerPaymentService:
         def work(tx: Executor) -> int:
             self._lock_engineer(tx, clean["engineer_id"])
             before, saved = None, payment_id
+            if saved is not None:
+                before = self._lock(tx, int(saved), expected_version, "draft")
+            if post:
+                # قبل أي كتابة: القاعدة بتاخد قفل مشترك على الخزنة مع الحفظ، ولو جهازين خدوه وبعدين طلبوا الكامل يبقى deadlock.
+                self._lock_source(tx, clean["source_kind"], clean["treasury_id"] or clean["bank_account_id"])
             if saved is None:
                 saved = self.repository.insert_payment(clean, SESSION.user_id, ex=tx)
             else:
-                before = self._lock(tx, int(saved), expected_version, "draft")
                 updated = self.repository.update_payment(int(saved), clean, ex=tx, expected_version=expected_version)
                 self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=saved)
             after = self._load(int(saved), tx)
@@ -255,6 +259,9 @@ class EngineerPaymentService:
             raise BusinessError("المهندس مش موجود (ممكن يكون اتمسح) — دوس «تحديث».")
         if active and not row["is_active"]:
             raise BusinessError(f"المهندس «{row['name_ar']}» موقوف — فعّله الأول من شاشة «مهندسين المبيعات».")
+
+    def _lock_source(self, tx: Executor, kind: str, source_id: int) -> dict[str, Any] | None:
+        return ExpenseRepository(self.db).lock_source(kind, int(source_id), tx)
 
     def _lock(self, tx: Executor, payment_id: int, expected_version: int | None, needed: str) -> dict[str, Any]:
         """السداد نفسه (بعد قفل المهندس): لسه على نفس الإصدار وحالته ``needed``؟"""
@@ -283,7 +290,7 @@ class EngineerPaymentService:
     # ---- الترحيل --------------------------------------------------------------------------
     def _post(self, tx: Executor, row: dict[str, Any], expected_version: int | None, accepted: dict[str, Any] | None) -> dict[str, Any]:
         """المهندس مقفول ← قفل الخزنة / البنك ← الأرصدة والتنبيهات ← الحالة (القاعدة بتصرف الرقم) ← القيد."""
-        source = ExpenseRepository(self.db).lock_source(row["source_kind"], row["source_id"], tx)
+        source = self._lock_source(tx, row["source_kind"], row["source_id"])
         figures = self._figures(tx, row["engineer_id"], source, row["amount"], None)
         if not _covered(figures, accepted):
             raise PaymentWarnings(figures)
