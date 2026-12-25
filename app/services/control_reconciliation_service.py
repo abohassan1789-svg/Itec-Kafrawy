@@ -10,7 +10,10 @@ from app.services.permission_service import PermissionService
 from app.services.stock_valuation_service import ROUNDING_LABEL, StockValuationService, gap_state
 
 ZERO = Decimal("0.00")
-GROUPS = {"customers": "العملاء", "suppliers": "الموردين", "inventory": "المخزون", "cash": "الخزائن"}
+GROUPS = {"customers": "العملاء", "suppliers": "الموردين", "engineers": "مهندسين المبيعات", "inventory": "المخزون",
+          "cash": "الخزائن"}
+PARTIES = {"customers": "عميل", "suppliers": "مورد", "engineers": "مهندس مبيعات"}
+CREDIT = ("suppliers", "engineers")                # رصيدهم الطبيعي دائن
 STATES = {"ok": "مطابق", "gap": "فرق مالي", "review": "تنبيه ربط", "rounding": ROUNDING_LABEL}
 MATCHED = ("ok", "rounding")                       # مش محتاجين مراجعة
 
@@ -20,7 +23,7 @@ def _result(kind, title, ledger, detail, balances, note, missing=0, **details):
     gap = detail - ledger
     # التقريب للمخزون بس: أي قرش في الأطراف والخزائن سطر مش مربوط.
     state = gap_state(gap) if kind == "inventory" else "gap" if gap else "review" if missing else "ok"
-    return dict(item=title, kind=kind, group=GROUPS[kind], side="دائن" if kind == "suppliers" else "مدين",
+    return dict(item=title, kind=kind, group=GROUPS[kind], side="دائن" if kind in CREDIT else "مدين",
                 detail=detail, ledger=ledger, gap=gap, state=state, status=STATES[state], note=note,
                 balances=balances, missing=missing, **details)
 
@@ -32,7 +35,7 @@ def _link_note(kind, missing, examples, gap):
     if kind == "cash":
         reason = "الحساب غير مربوط بخزينة"
     else:
-        party = "عميل" if kind == "customers" else "مورد"
+        party = PARTIES[kind]
         if missing == 1:
             side = " مدين" if first.get("debit") else " دائن" if first.get("credit") else ""
             reason = f"سطر{side} بلا {party}"
@@ -219,7 +222,7 @@ class ControlReconciliationService:
         grouped = defaultdict(list)
         for line in lines:
             account = by_account[line["account_id"]]
-            sign = -1 if account["kind"] == "suppliers" else 1
+            sign = -1 if account["kind"] in CREDIT else 1
             line.update(amount=sign * (line["debit"] - line["credit"]), code=account["code"])
             grouped[line["account_id"], line.get("kind")].append(line)        # المجموع بنوع القسم، والسطر من غيره
         rows = []

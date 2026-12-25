@@ -23,6 +23,7 @@ SOURCE_NAMES = {
     "purchase_payment": "مشتريات نقدية", "purchase_refund": "استرداد من الموردين",
     "expense": "مصروفات", "custody_disb": "صرف عهدة", "custody_settle": "تسوية عهدة",
     "fixed_asset": "شراء أصول ثابتة", "asset_disposal": "متحصلات بيع أصول",
+    "engineer_payment": "سداد مهندسين المبيعات",
 }
 
 

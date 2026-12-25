@@ -13,6 +13,7 @@ CONTROLS = f"""
          WHERE is_leaf AND role_code IN ('customers','suppliers','cash')
         UNION SELECT control_account_id, 'customers' FROM party.customer_groups
         UNION SELECT control_account_id, 'suppliers' FROM party.supplier_groups
+        UNION SELECT id, 'engineers' FROM acc.accounts WHERE is_leaf AND party_kind = 'engineer'
         UNION SELECT account_id, 'cash' FROM cash.treasuries
         UNION SELECT account_id, 'inventory' FROM ({INVENTORY_ACCOUNTS}) inv
     )
@@ -27,10 +28,12 @@ POSTED = """
 """
 # السطر اللي مالوش طرف (أو حسابه مالوش خزينة) حسب نوع حساب الرقابة.
 UNLINKED = {"customers": "l.customer_id IS NULL", "suppliers": "l.supplier_id IS NULL",
+            "engineers": "l.engineer_id IS NULL",
             "cash": "NOT EXISTS (SELECT 1 FROM cash.treasuries t WHERE t.account_id = l.account_id)"}
 # الطرف (أو الخزينة) اللي بيتجمّع عليه كل قسم، ومنين اسمه.
 HOLDERS = {"customers": ("l.customer_id", "party.customers h ON h.id = s.holder_id"),
            "suppliers": ("l.supplier_id", "party.suppliers h ON h.id = s.holder_id"),
+           "engineers": ("l.engineer_id", "party.sales_engineers h ON h.id = s.holder_id"),
            "cash": ("NULL::int", "cash.treasuries h ON h.account_id = s.account_id")}
 STOCK_DAYS = """
     SELECT m.movement_date AS entry_date, sum(m.value) AS detail{documents}
@@ -106,11 +109,13 @@ class ControlReconciliationRepository:
                        coalesce(nullif(btrim(l.description), ''), e.description) AS description,
                        cu.code || ' — ' || cu.name_ar AS customers,
                        su.code || ' — ' || su.name_ar AS suppliers,
+                       en.code || ' — ' || en.name_ar AS engineers,
                        t.code || ' — ' || t.name_ar AS cash
                   FROM acc.journal_lines l
                   JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted'
                   LEFT JOIN party.customers cu ON cu.id = l.customer_id
                   LEFT JOIN party.suppliers su ON su.id = l.supplier_id
+                  LEFT JOIN party.sales_engineers en ON en.id = l.engineer_id
                   LEFT JOIN cash.treasuries t ON t.account_id = l.account_id
                  WHERE e.entry_date <= %s AND l.account_id = ANY(%s::int[])
                  ORDER BY e.entry_date, e.id, l.line_no
