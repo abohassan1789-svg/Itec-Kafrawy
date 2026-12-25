@@ -118,11 +118,11 @@ function windowOf(g, t0, t1, w, y) {
   const layer = el.querySelector('.layer'), shown = [];                     // [وقت، صورة، مكان الكتابة أو null]
   const add = (t, shot, box) => { if (shown.at(-1)?.shot === shot) return; const im = document.createElement('img'); im.src = `shots/${shot}.jpg`; im.className = 'pic'; layer.append(im); shown.push({ t, shot, box, im }); };
   add(-99, g[0].shot);
-  g.forEach(s => { add(s.t - .05, s.shot); add(s.t + .16, s.after, s.kind === 'type' ? s.rect : null); });
-  const marks = g.map((s, i) => { const m = document.createElement('div'), r = s.rect, px = .003, py = .005, low = r[1] + r[3] > .84; m.className = 'mark';
+  g.forEach((s, i) => { add(s.t - Math.min(s.early ?? .05, i ? Math.max(.05, s.t - g[i - 1].t - .45) : 9), s.shot); add(s.t + .16, s.after, s.kind === 'type' ? s.rect : null); });
+  const marks = g.map((s, i) => { const next = g[i + 1], m = document.createElement('div'), r = s.rect, px = .003, py = .005, low = r[1] + r[3] > .84; m.className = 'mark';
     m.style.cssText = `left:${(r[0] - px) * 100}%;top:${(r[1] - py) * 100}%;width:${(r[2] + 2 * px) * 100}%;height:${(r[3] + 2 * py) * 100}%`;
     if (s.label) m.innerHTML = `<em class="${low ? 'up' : ''}${r[0] + r[2] < .2 ? ' lft' : ''}">${s.label}</em>`; layer.append(m);
-    const next = g[i + 1]; return { m, a: s.t - .12, b: Math.min(s.t + (s.kind === 'click' ? 1.1 : 2.6), next ? next.t - .3 : t1) }; });
+    return { m, a: s.t - .12, b: Math.min(s.t + (s.kind !== 'click' ? 2.6 : s.focus && !next?.focus ? .3 : 1.1), next ? next.t - Math.max(.3, next.early ?? 0) : t1) }; });
   const ring = document.createElement('div'); ring.className = 'ring'; layer.append(ring);
   const mouse = document.createElement('div'); mouse.className = 'mouse'; mouse.innerHTML = CURSOR; layer.append(mouse);
   const at = s => { const r = s.rect; return [r[0] + r[2] * (r[2] > .3 ? .62 : .5), r[1] + r[3] * (r[3] > .2 ? .4 : .55)]; };
