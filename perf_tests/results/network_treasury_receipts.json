@@ -1,0 +1,30 @@
+[
+ {
+  "kind": "receipt",
+  "devices": 1,
+  "rtt_ms": 0,
+  "saves": 6,
+  "errors": [],
+  "avg_ms": 38.33835000007942,
+  "p95_ms": 24.181599999792525,
+  "max_ms": 121.91030000030878,
+  "locked_ms": 15.357400000084453,
+  "commands": 26.0,
+  "locked_commands": 18.0,
+  "per_sec": 25.995845346054164
+ },
+ {
+  "kind": "receipt",
+  "devices": 20,
+  "rtt_ms": 0,
+  "saves": 120,
+  "errors": [],
+  "avg_ms": 553.0313158333229,
+  "p95_ms": 1678.4922999995615,
+  "max_ms": 2490.4411000006803,
+  "locked_ms": 23.46734999991895,
+  "commands": 26.0,
+  "locked_commands": 18.0,
+  "per_sec": 26.50782226384031
+ }
+]

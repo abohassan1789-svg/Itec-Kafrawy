@@ -41,7 +41,7 @@ KEEP = (
     "exp.expense_types", "purch.return_reasons", "sales.return_reasons",
 )
 WIPE = (
-    "acc.journal_lines", "acc.journal_entries", "acc.year_end_closings", "acc.opening_balance_lines",
+    "acc.cash_balance_moves", "acc.journal_lines", "acc.journal_entries", "acc.year_end_closings", "acc.opening_balance_lines",
     "acc.opening_balances", "acc.profit_distribution_lines", "acc.profit_distributions",
     "acc.depreciation_lines", "acc.depreciation_runs", "acc.depreciation_free_numbers", "acc.asset_disposal_lines",
     "acc.asset_disposals", "acc.asset_disposal_free_numbers", "acc.fixed_asset_attachments", "acc.fixed_assets",

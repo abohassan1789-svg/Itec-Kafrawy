@@ -25,6 +25,8 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
@@ -74,6 +76,19 @@ class PostingLine:
     currency_code: str | None = None
     fx_rate: Any = None
     amount_fc: Any = None
+
+
+@dataclass(frozen=True)
+class DraftEntry:
+    """قيد مستند اتكتب ولسه مااترحّلش (``draft_document`` ← ``finish_document``)."""
+
+    id: int
+    before: dict[str, Any] | None
+
+
+def provisional_no(source_id: int) -> str:
+    """رقم مؤقت للمستند لحد ما رقمه الرسمي يتصرف آخر الترحيل — عمره ما يتسجل (0086)."""
+    return f"~{int(source_id)}"
 
 
 def money(value: Any) -> Decimal:
@@ -344,16 +359,25 @@ class PostingService:
                       reference: str | None = None, cost_center_id: int | None = None,
                       project_id: int | None = None, numbered: bool = False) -> int:
         """يعمل قيد المستند (أو يعدّل قيده القديم) ويرحّله ← رقم القيد. لازم يتنادى جوه ``db.atomic()`` المستند."""
+        entry = self.draft_document(tx, doc_type=doc_type, source_id=source_id, source_no=source_no,
+                                    entry_date=entry_date, description=description, lines=lines, reference=reference,
+                                    cost_center_id=cost_center_id, project_id=project_id, numbered=numbered)
+        return self.finish_document(tx, entry, numbered=numbered)
+
+    def draft_document(self, tx: Executor, *, doc_type: str, source_id: int, source_no: str,
+                       entry_date: dt.date, description: str, lines: list[PostingLine],
+                       reference: str | None = None, cost_center_id: int | None = None,
+                       project_id: int | None = None, numbered: bool = False) -> DraftEntry:
+        """نص ``post_document`` الأول: القيد بسطوره كله **مسودة** — ولازم ``finish_document`` في نفس الـ transaction.
+
+        للمستند اللي رقمه بيتصرف آخر خطوة: ``source_no`` = ``provisional_no`` (0086)."""
         if isinstance(entry_date, dt.datetime):
             entry_date = entry_date.date()
         if not isinstance(entry_date, dt.date):
             raise BusinessError("تاريخ المستند مطلوب عشان قيده.")
-        source_no = " ".join(str(source_no or "").split())[:40]
-        if not source_no:
-            raise BusinessError("رقم المستند مطلوب عشان قيده.")
-        description = " ".join(str(description or "").split())[:500] or source_no
+        source_no, description = self._names(source_no, description)
         reference = (" ".join(str(reference or "").split())[:100]) or None
-        try:
+        with self._writing():
             built = self.build(doc_type, lines, ex=tx, cost_center_id=cost_center_id, project_id=project_id)
             header = {"entry_date": entry_date, "description": description, "reference": reference,
                       "source_type": doc_type, "source_id": int(source_id), "source_no": source_no,
@@ -371,17 +395,38 @@ class PostingService:
                     self.journal.set_status(entry_id, "draft", None, ex=tx)
                 self.repository.update_header(entry_id, header, ex=tx)
             self.journal.replace_lines(entry_id, built, ex=tx)
+        return DraftEntry(entry_id, before)
+
+    def finish_document(self, tx: Executor, entry: DraftEntry, *, source_no: str | None = None,
+                        description: str = "", numbered: bool = False) -> int:
+        """ترحيل القيد المسودة وتسجيله ← رقم القيد. ``source_no`` = الرقم الرسمي (والبيان بيه) مكان المؤقت."""
+        with self._writing():
+            if source_no is not None:
+                self.repository.rename_source(entry.id, *self._names(source_no, description), ex=tx)
             if numbered:
-                if self.journal.post_numbered(entry_id, SESSION.user_id, ex=tx) != 1:
+                if self.journal.post_numbered(entry.id, SESSION.user_id, ex=tx) != 1:
                     raise BusinessError("تعذّر تخصيص رقم القيد.")
             else:
-                self.journal.set_status(entry_id, "posted", SESSION.user_id, ex=tx)
-            self._record(tx, "post", entry_id, before, self._snapshot(tx, entry_id))
+                self.journal.set_status(entry.id, "posted", SESSION.user_id, ex=tx)
+            self._record(tx, "post", entry.id, entry.before, self._snapshot(tx, entry.id))
+        return entry.id
+
+    @staticmethod
+    def _names(source_no: str, description: str) -> tuple[str, str]:
+        source_no = " ".join(str(source_no or "").split())[:40]
+        if not source_no:
+            raise BusinessError("رقم المستند مطلوب عشان قيده.")
+        return source_no, " ".join(str(description or "").split())[:500] or source_no
+
+    @staticmethod
+    @contextmanager
+    def _writing() -> Iterator[None]:
+        try:
+            yield
         except psycopg.errors.UniqueViolation as exc:
             raise BusinessError("المستند ده اترحّل من جهاز تاني في نفس اللحظة — دوس «تحديث» وجرّب تاني.") from exc
         except psycopg.errors.RaiseException as exc:
             raise _db_message(exc) from exc
-        return entry_id
 
     def unpost_document(self, tx: Executor, *, doc_type: str, source_id: int) -> bool:
         """إلغاء ترحيل المستند: قيده بيتمسح (السطور في سجل التعديلات) — ``False`` لو مالوش قيد."""

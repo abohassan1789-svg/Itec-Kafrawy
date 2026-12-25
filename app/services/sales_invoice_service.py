@@ -41,7 +41,7 @@ from app.services.concurrency import ConcurrencyGuard
 from app.services.cost_access import CostAccess
 from app.services.errors import BusinessError, PermissionDenied
 from app.services.permission_service import PermissionService
-from app.services.posting_service import PostingLine, PostingService
+from app.services.posting_service import DraftEntry, PostingLine, PostingService, provisional_no
 from app.services.purchase_invoice_service import (
     CURRENCY_MODES,
     MAX_LINES,
@@ -738,40 +738,50 @@ class SalesInvoiceService(CostAccess):
 
     def _post(self, tx: Executor, invoice_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """حد الائتمان ← الحالة ← مرحّلة (القاعدة بتصرف الرقم) ← حركات دفتر المخزون بالتكلفة المختارة ← القيد الواحد بالتكلفة
-        (+ قيد القبض) — في نفس الـ transaction."""
+        """حد الائتمان ← حركات دفتر المخزون بالتكلفة المختارة ← القيد الواحد بالتكلفة (+ قيد القبض) مسودة ← الحالة مرحّلة
+        (القاعدة بتصرف الرقم) ← الرقم الرسمي على الحركات والقيود وترحيلها — في نفس الـ transaction.
+
+        الرقم آخر خطوة (0086) لأن عدّاد الترقيم بيفضل مقفول على كل الأجهزة من ساعة ما يتصرف لحد آخر الحفظ."""
         for ln in before["lines"]:
             if not ln["is_service"] and ln["layer_cost"] is None:
                 raise BusinessError(f"سطر {ln['line_no']} ({ln['item_code']} {ln['item_name']}): {NO_COST}.")
         self._check_credit(tx, before)
-        updated = self.repository.set_status(invoice_id, "posted", SESSION.user_id, ex=tx,
-                                             expected_version=expected_version)
-        self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
-        v = self._snapshot(tx, invoice_id)
-        stock_lines = [ln for ln in v["lines"] if not ln["is_service"]]
+        self.repository.lock_items(invoice_id, tx)
+        no = before["invoice_no"] or provisional_no(invoice_id)
+        stock_lines = [ln for ln in before["lines"] if not ln["is_service"]]
         costs: list[tuple[int | None, Decimal]] = []
         if stock_lines:
-            moved = self.ledger.post(tx, doc_type=self.DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"],
-                                     movement_date=v["invoice_date"],
+            moved = self.ledger.post(tx, doc_type=self.DOC_TYPE, source_id=invoice_id, source_no=no,
+                                     movement_date=before["invoice_date"],
                                      lines=[StockLine(ln["item_id"], ln["warehouse_id"], -Decimal(ln["base_qty"]),
                                                       ln["stock_kind"], unit_cost=ln["layer_cost"])
                                             for ln in stock_lines],
                                      allow_negative=self.can_negative())
             by_no = {int(m["line_no"]): -Decimal(m["booked_value"]) for m in moved}
             costs = [(ln["category_id"], by_no.get(n, ZERO)) for n, ln in enumerate(stock_lines, start=1)]
-        if Decimal(v["total_base"]) or any(c for _k, c in costs):
-            note = v["description"] or "فاتورة بيع"
-            ref = v["customer_ref"] or v["e_invoice_no"]
-            self.posting.post_document(tx, doc_type=self.DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"],
-                                       entry_date=v["invoice_date"], description=f"{note} — {v['customer_name']}",
-                                       reference=ref, lines=self._posting_lines(v, v["lines"], costs),
-                                       cost_center_id=v["project_cost_center_id"], project_id=v["project_id"])
-            if v["pay_kind"] == "cash" and Decimal(v["total_base"]):
-                self.posting.post_document(tx, doc_type=RECEIPT_DOC, source_id=invoice_id, source_no=v["invoice_no"],
-                                           entry_date=v["invoice_date"],
-                                           description=f"قبض نقدي لفاتورة البيع {v['invoice_no']} — {v['customer_name']}",
-                                           reference=ref, lines=self._receipt_lines(v, v["lines"]),
-                                           project_id=v["project_id"])
+        entries: list[tuple[DraftEntry, str]] = []                       # (القيد، بيانه — الفاضي = قبض برقم الفاتورة)
+        if Decimal(before["total_base"]) or any(c for _k, c in costs):
+            shared = {"source_id": invoice_id, "source_no": no, "entry_date": before["invoice_date"],
+                      "reference": before["customer_ref"] or before["e_invoice_no"], "project_id": before["project_id"]}
+            text = f"{before['description'] or 'فاتورة بيع'} — {before['customer_name']}"
+            entries.append((self.posting.draft_document(
+                tx, doc_type=self.DOC_TYPE, description=text, lines=self._posting_lines(before, before["lines"], costs),
+                cost_center_id=before["project_cost_center_id"], **shared), text))
+            if before["pay_kind"] == "cash" and Decimal(before["total_base"]):
+                entries.append((self.posting.draft_document(
+                    tx, doc_type=RECEIPT_DOC, description=no, lines=self._receipt_lines(before, before["lines"]),
+                    **shared), ""))
+        # ---- من هنا بس عدّاد الترقيم مقفول ----
+        updated = self.repository.set_status(invoice_id, "posted", SESSION.user_id, ex=tx,
+                                             expected_version=expected_version)
+        self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
+        v = self._snapshot(tx, invoice_id)
+        if stock_lines and v["invoice_no"] != no:
+            self.ledger.rename_source(tx, doc_type=self.DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"])
+        for entry, text in entries:
+            self.posting.finish_document(
+                tx, entry, source_no=v["invoice_no"],
+                description=text or f"قبض نقدي لفاتورة البيع {v['invoice_no']} — {v['customer_name']}")
         self._record(tx, "post", invoice_id, before, v)
         return v
 

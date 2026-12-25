@@ -1,0 +1,30 @@
+[
+ {
+  "kind": "expense",
+  "devices": 5,
+  "rtt_ms": 0.5,
+  "saves": 30,
+  "errors": [],
+  "avg_ms": 237.3817266666568,
+  "p95_ms": 430.6851999999708,
+  "max_ms": 531.3279000001785,
+  "locked_ms": 29.088299999784795,
+  "commands": 28.0,
+  "locked_commands": 20.0,
+  "per_sec": 19.994698976215947
+ },
+ {
+  "kind": "expense",
+  "devices": 20,
+  "rtt_ms": 0.5,
+  "saves": 120,
+  "errors": [],
+  "avg_ms": 1288.3573900000179,
+  "p95_ms": 1782.2611000001416,
+  "max_ms": 2083.813000000191,
+  "locked_ms": 50.19485000048007,
+  "commands": 28.0,
+  "locked_commands": 20.0,
+  "per_sec": 14.5128014836309
+ }
+]

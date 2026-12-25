@@ -1,0 +1,44 @@
+[
+ {
+  "kind": "expense",
+  "devices": 1,
+  "rtt_ms": 0,
+  "saves": 6,
+  "errors": [],
+  "avg_ms": 69.19938333339815,
+  "p95_ms": 72.66820000040752,
+  "max_ms": 133.68230000014591,
+  "locked_ms": 50.96384999978909,
+  "commands": 28.0,
+  "locked_commands": 20.0,
+  "per_sec": 14.450917013165322
+ },
+ {
+  "kind": "expense",
+  "devices": 5,
+  "rtt_ms": 0,
+  "saves": 30,
+  "errors": [],
+  "avg_ms": 420.0832133332066,
+  "p95_ms": 655.7755000003453,
+  "max_ms": 845.5685999997513,
+  "locked_ms": 50.95870000013747,
+  "commands": 28.0,
+  "locked_commands": 20.0,
+  "per_sec": 11.323642550520061
+ },
+ {
+  "kind": "expense",
+  "devices": 20,
+  "rtt_ms": 0,
+  "saves": 120,
+  "errors": [],
+  "avg_ms": 2301.3324808333437,
+  "p95_ms": 3001.4963000003263,
+  "max_ms": 3352.0729000001666,
+  "locked_ms": 88.1777500003409,
+  "commands": 28.0,
+  "locked_commands": 20.0,
+  "per_sec": 8.15515988815434
+ }
+]
