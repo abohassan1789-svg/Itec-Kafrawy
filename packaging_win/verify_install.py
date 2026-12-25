@@ -57,7 +57,7 @@ def screenshot(hwnd, name):
         gui.DeleteObject(bitmap.GetHandle())
 
 
-def launch(exe, env, name, expected="تسجيل الدخول", login=False):
+def launch(exe, env, name, expected="تسجيل الدخول", login=False, alert=""):
     desktop_name = "ITEC_Test_" + uuid4().hex
     desk = win32service.CreateDesktop(desktop_name, 0, 0x000F01FF, None)
     si = win32process.STARTUPINFO()
@@ -101,6 +101,10 @@ def launch(exe, env, name, expected="تسجيل الدخول", login=False):
                 gui.PostMessage(h, wc.WM_KEYDOWN, wc.VK_RETURN, 0x1C0001)
                 gui.PostMessage(h, wc.WM_KEYUP, wc.VK_RETURN, 0xC01C0001)
                 sleep(.4)
+            if alert:                              # the default administrator password is still in use
+                box = wait_title(alert)
+                screenshot(box, "alert")
+                gui.PostMessage(box, wc.WM_CLOSE, 0, 0)
             main = wait_title("برنامج الحسابات")
             sleep(1)
             screenshot(main, "home")
@@ -142,35 +146,44 @@ def check_upgrade(exe, setup, env, db, before, config, original, logo):
             assert filecmp.cmp(item, installed, shallow=False), item.relative_to(bundle)
     print("PASS installed files match the current build", flush=True)
 
-    def row():
-        return db.fetch_one("SELECT * FROM party.customers WHERE code='987'")
+    def row(source=db):
+        # Columns added by the upgrade are ignored, every older value must survive.
+        found = source.fetch_one("SELECT * FROM party.customers WHERE code='987'")
+        return {k: found[k] for k in before}
 
+    target = {m.version: m.checksum for m in migrator.discover()}
+    assert history.items() <= target.items()
     # Force the installed program to use only the bundled client tools.
     env["ProgramFiles"] = str(config.parent)
-    launch(exe, env, "updated", login=True)
+    launch(exe, env, "updated", login=True, alert="تنبيه أمان للمدير")
     assert row() == before and config.read_bytes() == original
     assert db.fetch_value("SELECT logo FROM core.company_settings") == logo
-    assert migrator.applied(db) == history
-    files = list(set((config.parent / "exports").glob("*.sql")) - previous_files)
-    assert len(files) == 1 and "_startup_" in files[0].name
+    assert migrator.applied(db) == target
+    print("PASS database scripts", len(history), "->", len(target), flush=True)
+    files = {f.name.split("_")[2]: f for f in set((config.parent / "exports").glob("*.sql")) - previous_files}
+    # The copy taken before the scripts holds the old structure, the startup copy holds the new one.
+    expected = {"startup": target} | ({"upgrade": history} if history != target else {})
+    assert files.keys() == expected.keys(), files
     assert db.fetch_value("SELECT count(*) FROM sec.permissions WHERE permission_code LIKE 'sys.backup.%'") == 4
-    restore_name = "itec_test_restore_" + uuid4().hex[:12]
-    dest = Database(replace(db.settings, db_name=restore_name))
-    _create(db.settings, restore_name)
-    try:
-        subprocess.run([pg_tool("psql"), "-X", "-w", "-P", "pager=off", "-v", "ON_ERROR_STOP=1", "--single-transaction",
-                        "-f", str(files[0])], env=pg_environment(dest.settings), check=True,
-                       stdout=subprocess.DEVNULL, timeout=120)
-        assert dest.fetch_one("SELECT * FROM party.customers WHERE code='987'") == before
-        assert dest.fetch_value("SELECT logo FROM core.company_settings") == logo
-        assert migrator.applied(dest) == history
-        print(f"PASS upgrade to {APP_VERSION}, profile, customer, logo, backup permissions, bundled dump and actual restore", flush=True)
-    finally:
-        dest.close()
-        _drop(db.settings, restore_name)
+    for kind, versions in expected.items():
+        restore_name = "itec_test_restore_" + uuid4().hex[:12]
+        dest = Database(replace(db.settings, db_name=restore_name))
+        _create(db.settings, restore_name)
+        try:
+            subprocess.run([pg_tool("psql"), "-X", "-w", "-P", "pager=off", "-v", "ON_ERROR_STOP=1",
+                            "--single-transaction", "-f", str(files[kind])], env=pg_environment(dest.settings),
+                           check=True, stdout=subprocess.DEVNULL, timeout=120)
+            assert row(dest) == before
+            assert dest.fetch_value("SELECT logo FROM core.company_settings") == logo
+            assert migrator.applied(dest) == versions
+            print("PASS restore of the", kind, "copy", flush=True)
+        finally:
+            dest.close()
+            _drop(db.settings, restore_name)
+    print(f"PASS upgrade to {APP_VERSION}, profile, customer, logo, backup permissions and bundled dump", flush=True)
     subprocess.run([exe.parent / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
                    check=True, timeout=120)
-    assert row() == before and config.read_bytes() == original and not exe.exists() and files[0].is_file()
+    assert row() == before and config.read_bytes() == original and not exe.exists() and all(f.is_file() for f in files.values())
     print("PASS uninstall leaves the database and external profile intact", flush=True)
 
 
@@ -205,7 +218,8 @@ def main(exe):
                     finally:
                         hidden.rename(file)
                 launch(exe, env, "first")
-                assert migrator.current_version(db) == len(migrator.discover())
+                shipped = exe.parent / "_internal/app/database/migrations"
+                assert migrator.current_version(db) == len(migrator.discover(shipped))
                 assert db.fetch_value("SELECT logo FROM core.company_settings") == (ROOT/"app/assets/home/company_logo.png").read_bytes()
                 custom = (ROOT / "app/assets/home/company_logo.png").read_bytes()
                 from io import BytesIO
