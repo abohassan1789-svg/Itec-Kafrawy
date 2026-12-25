@@ -321,6 +321,10 @@ class StockLedgerService:
         except psycopg.errors.RaiseException as exc:
             raise _db_message(exc) from exc
 
+    def rename_source(self, tx: Executor, *, doc_type: str, source_id: int, source_no: str) -> None:
+        """الرقم الرسمي مكان المؤقت على حركات المستند (0086: القاعدة بتسمح بالتغيير ده بس)."""
+        self.repository.rename_source(doc_type, int(source_id), source_no, ex=tx)
+
     def remove(self, tx: Executor, *, doc_type: str, source_id: int, allow_negative: bool = False) -> bool:
         """يمسح حركات المستند (إلغاء الترحيل / المسح) ويعيد الحساب ← ``False`` لو مالوش حركات.
 

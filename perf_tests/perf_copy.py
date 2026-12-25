@@ -1,6 +1,6 @@
 """نسخة مؤقتة من ``erp_perf_test`` للتجارب اللي لازم تحفظ بجد (جهازين في نفس اللحظة)، والأصلية ماتتلمسش.
 
-    PYTHONUTF8=1 py -3.11 perf_tests/perf_copy.py create      # نسخة وعليها سكريبتات البرنامج كلها
+    ITEC_PERF_DB=erp_perf_copy PYTHONUTF8=1 py -3.11 perf_tests/perf_copy.py create      # نسخة وعليها سكريبتات البرنامج كلها
     ITEC_PERF_DB=erp_perf_copy PYTHONUTF8=1 py -3.11 perf_tests/check_engineer_devices.py
     PYTHONUTF8=1 py -3.11 perf_tests/perf_copy.py drop        # بيمسح ``erp_perf_copy`` بس
 """

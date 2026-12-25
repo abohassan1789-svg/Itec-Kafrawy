@@ -109,6 +109,11 @@ class PostingRepository:
             "WHERE id = %s AND status = 'draft'",
             [data["entry_date"], data["description"], data["reference"], data["source_no"], entry_id])
 
+    def rename_source(self, entry_id: int, source_no: str, description: str, ex: Executor) -> int:
+        """الرقم الرسمي مكان المؤقت (القيد لسه مسودة)."""
+        return ex.execute("UPDATE acc.journal_entries SET source_no = %s, description = %s "
+                          "WHERE id = %s AND status = 'draft'", [source_no, description, entry_id])
+
     def entry_date_year(self, d: date, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(
             "SELECT id, year_code, status FROM core.fiscal_years WHERE %s BETWEEN start_date AND end_date", [d])

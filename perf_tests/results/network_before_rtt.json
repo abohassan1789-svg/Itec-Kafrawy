@@ -1,0 +1,58 @@
+[
+ {
+  "kind": "sale",
+  "devices": 5,
+  "rtt_ms": 0.5,
+  "saves": 30,
+  "errors": [],
+  "avg_ms": 489.2517866667731,
+  "p95_ms": 837.6322000003711,
+  "max_ms": 1005.8824999996432,
+  "locked_ms": 96.97530000039478,
+  "commands": 85.0,
+  "locked_commands": 72.0,
+  "per_sec": 8.922935380491078
+ },
+ {
+  "kind": "sale",
+  "devices": 20,
+  "rtt_ms": 0.5,
+  "saves": 120,
+  "errors": [],
+  "avg_ms": 2165.43755916667,
+  "p95_ms": 7151.979999999639,
+  "max_ms": 11019.852100000207,
+  "locked_ms": 117.82164999976885,
+  "commands": 85.0,
+  "locked_commands": 72.0,
+  "per_sec": 7.361607660454866
+ },
+ {
+  "kind": "expense",
+  "devices": 5,
+  "rtt_ms": 0.5,
+  "saves": 30,
+  "errors": [],
+  "avg_ms": 553.4461800000524,
+  "p95_ms": 733.0389000007926,
+  "max_ms": 881.2428000001091,
+  "locked_ms": 79.86059999984718,
+  "commands": 28.0,
+  "locked_commands": 20.0,
+  "per_sec": 8.499468264467097
+ },
+ {
+  "kind": "expense",
+  "devices": 20,
+  "rtt_ms": 0.5,
+  "saves": 120,
+  "errors": [],
+  "avg_ms": 2683.1637866666597,
+  "p95_ms": 3680.1801999999952,
+  "max_ms": 3794.6445999996286,
+  "locked_ms": 107.19515000027968,
+  "commands": 28.0,
+  "locked_commands": 20.0,
+  "per_sec": 7.002957536112678
+ }
+]

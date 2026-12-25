@@ -60,6 +60,10 @@ class StockLedgerRepository:
         return ex.execute("DELETE FROM inv.stock_movements WHERE source_type = %s AND source_id = %s",
                           [source_type, source_id])
 
+    def rename_source(self, source_type: str, source_id: int, source_no: str, ex: Executor) -> int:
+        return ex.execute("UPDATE inv.stock_movements SET source_no = %s WHERE source_type = %s AND source_id = %s",
+                          [source_no, source_type, source_id])
+
     def insert_movement(self, data: dict[str, Any], ex: Executor) -> int:
         cols = ", ".join(_MOVEMENT_COLUMNS)
         marks = ", ".join(["%s"] * len(_MOVEMENT_COLUMNS))
