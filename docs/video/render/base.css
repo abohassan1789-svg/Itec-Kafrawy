@@ -1,0 +1,8 @@
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--g:#137A38;--gd:#0F6B30;--deep:#07341A;--ink:#111827;--mut:#64748B;--line:#D9E2EC;--gold:#E9A23B;--red:#DC2626;--blue:#19569A}
+html{overflow:hidden}
+body{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:Dubai,"Segoe UI",sans-serif;color:var(--ink);direction:ltr;background:#F3F7F4}
+.abs,.scene{position:absolute;direction:rtl}.scene{inset:0;overflow:hidden}
+svg{display:block;width:100%;height:100%}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.card{position:absolute;background:#fff;border-radius:26px;box-shadow:0 24px 60px rgba(7,52,26,.16)}
