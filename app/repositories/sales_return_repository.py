@@ -17,7 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.database.db import Database, Executor, get_db
-from app.repositories.item_locks import lock_items
+from app.repositories.item_locks import lock_items, lock_saved_items
 from app.repositories.versioning import version_clause
 
 TABLE = "sales.sales_returns"
@@ -308,6 +308,10 @@ class SalesReturnRepository:
         for n, line in enumerate(lines, start=1):
             ex.execute(f"INSERT INTO {LINES} ({cols}) VALUES ({marks})",
                        [return_id, n, *[line[k] for k in LINE_FIELDS]])
+
+    def lock_items(self, return_id: int, ex: Executor) -> None:
+        """أصناف المستند كلها (والخدمي) بالترتيب قبل أول حركة."""
+        lock_saved_items(LINES, "return_id", return_id, ex)
 
     def set_status(self, return_id: int, status: str, user_id: int | None, ex: Executor,
                    expected_version: int | None = None) -> int:

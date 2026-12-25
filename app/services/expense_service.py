@@ -33,6 +33,7 @@ from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.errors import BusinessError
 from app.services.journal_service import parse_money
+from app.services.late_number import LateNumber
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
 
@@ -520,8 +521,8 @@ class ExpenseService:
 
     def _post(self, tx: Executor, expense_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """شروط الترحيل ← **قفل الخزنة / البنك وفحص الرصيد** ← الحالة مرحّل (القاعدة بتصرف الرقم) ← القيد بمحرك
-        الترحيل — كله في نفس الـ transaction."""
+        """شروط الترحيل ← **قفل الخزنة / البنك وفحص الرصيد** ← القيد مسودة ← الحالة مرحّل (القاعدة بتصرف الرقم) ← الرقم
+        الرسمي على القيد وترحيله — كله في نفس الـ transaction (``LateNumber``)."""
         v = self._clean(self.record_data(before), strict=True, ex=tx)
         source_id = v["treasury_id"] or v["bank_account_id"]
         if self.repository.lock_source(v["source_kind"], int(source_id), tx) is None:
@@ -529,14 +530,16 @@ class ExpenseService:
         funds = self._funds(v, ex=tx)                          # جوه القفل: آخر رصيد مرحّل
         if funds["short"] and not self.can_overdraw():
             raise BusinessError(self._funds_message(v, funds) + " مالكش صلاحية «من غير رصيد» على المصروفات.")
+        late = LateNumber(tx, self.posting, source_id=expense_id, number=before["expense_no"])
+        text = before["description"] + (f" — {before['payee']}" if before.get("payee") else "")
+        late.entry(DOC_TYPE, lambda _no: text, entry_date=before["expense_date"], reference=before["receipt_no"],
+                   lines=self._posting_lines(before))
+        # ---- من هنا بس عدّاد الترقيم مقفول ----
         updated = self.repository.set_status(expense_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=expense_id)
         after = self._load(expense_id, ex=tx)
-        description = after["description"] + (f" — {after['payee']}" if after.get("payee") else "")
-        self.posting.post_document(tx, doc_type=DOC_TYPE, source_id=expense_id, source_no=after["expense_no"],
-                                   entry_date=after["expense_date"], description=description,
-                                   reference=after["receipt_no"], lines=self._posting_lines(after))
+        late.finish(after["expense_no"])
         self._record(tx, "post", expense_id, before, after)
         return after
 

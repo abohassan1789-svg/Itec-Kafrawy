@@ -1,0 +1,80 @@
+[
+ {
+  "kind": "sale",
+  "devices": 20,
+  "rtt_ms": 0,
+  "saves": 120,
+  "errors": [],
+  "avg_ms": 1845.762273333412,
+  "p95_ms": 2320.758500000011,
+  "max_ms": 2628.328999999212,
+  "locked_ms": 23.701700000856363,
+  "commands": 81.0,
+  "locked_commands": 8.0,
+  "per_sec": 10.084966618310638
+ },
+ {
+  "kind": "purchase",
+  "devices": 20,
+  "rtt_ms": 0,
+  "saves": 120,
+  "errors": [],
+  "avg_ms": 1818.6983666666038,
+  "p95_ms": 2168.3086000011826,
+  "max_ms": 2530.026500000531,
+  "locked_ms": 22.61335000002873,
+  "commands": 74.0,
+  "locked_commands": 8.0,
+  "per_sec": 10.184134370649804
+ },
+ {
+  "kind": "sale_return",
+  "devices": 20,
+  "rtt_ms": 0,
+  "saves": 120,
+  "errors": [],
+  "avg_ms": 2193.176443333338,
+  "p95_ms": 2627.2527999990416,
+  "max_ms": 2744.832000000315,
+  "locked_ms": 26.865799999541196,
+  "commands": 82.0,
+  "locked_commands": 8.0,
+  "per_sec": 8.504962406187827
+ },
+ {
+  "kind": "purchase_return",
+  "devices": 20,
+  "rtt_ms": 0,
+  "saves": 113,
+  "errors": [
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout",
+   "LockNotAvailable: canceling statement due to lock timeout"
+  ],
+  "avg_ms": 3462.653582300765,
+  "p95_ms": 5614.578700000493,
+  "max_ms": 5723.052800000005,
+  "locked_ms": 40.953200001240475,
+  "commands": 77,
+  "locked_commands": 8,
+  "per_sec": 4.982134428368574
+ },
+ {
+  "kind": "transfer",
+  "devices": 20,
+  "rtt_ms": 0,
+  "saves": 120,
+  "errors": [],
+  "avg_ms": 2076.511794166739,
+  "p95_ms": 4811.988800000108,
+  "max_ms": 4962.7135999999155,
+  "locked_ms": 8.225300000049174,
+  "commands": 66.0,
+  "locked_commands": 4.0,
+  "per_sec": 8.240230563040955
+ }
+]

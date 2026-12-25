@@ -402,8 +402,8 @@ class PostingService:
         """ترحيل القيد المسودة وتسجيله ← رقم القيد. ``source_no`` = الرقم الرسمي (والبيان بيه) مكان المؤقت."""
         with self._writing():
             if source_no is not None:
-                self.repository.rename_source(entry.id, *self._names(source_no, description), ex=tx)
-            if numbered:
+                self.repository.post_named(entry.id, *self._names(source_no, description), SESSION.user_id, ex=tx)
+            elif numbered:
                 if self.journal.post_numbered(entry.id, SESSION.user_id, ex=tx) != 1:
                     raise BusinessError("تعذّر تخصيص رقم القيد.")
             else:
