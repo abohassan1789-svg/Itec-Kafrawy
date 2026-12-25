@@ -6,6 +6,7 @@
 
 * ``sale`` فواتير بيع آجلة بأصناف وعملاء مختلفين ← بيتقابلوا على عدّاد الترقيم بس.
 * ``expense`` مصروفات من نفس الخزنة ← بيتقابلوا على صف الخزنة، وجوه القفل بيتجمع رصيدها.
+* ``receipt`` سندات قبض على نفس الخزنة ← مابتقفلهاش، فبيتقابلوا على عدّاد الترقيم بس.
 ``--rtt 0.5`` بيزوّد نص مللي على كل أمر (زمن الشبكة)، لأن الأوامر جوه القفل بتدفعه كله.
 «جوه القفل» = من أول ما الجهاز ياخد القفل المشترك لحد آخر الحفظ. القياس بيشمل المتوسط وp95 والأقصى والمرفوض.
 """
@@ -25,7 +26,7 @@ sys.path.insert(0, str(HERE))
 import common  # noqa: E402
 
 DAY = dt.date(2026, 12, 16)
-NAMES = {"sale": "فاتورة بيع", "expense": "مصروف (نفس الخزنة)"}
+NAMES = {"sale": "فاتورة بيع", "expense": "مصروف (نفس الخزنة)", "receipt": "سند قبض (نفس الخزنة)"}
 PROBE = {"commands": 0, "locked_at": None, "locked_commands": 0}
 
 
@@ -34,6 +35,7 @@ def instrument(rtt_ms: float) -> None:
     from app.database.db import Tx
     from app.repositories.expense_repository import ExpenseRepository
     from app.repositories.sales_invoice_repository import SalesInvoiceRepository
+    from app.repositories.voucher_repository import VoucherRepository
 
     def counted(real):                                # noqa: ANN001, ANN202
         def run(self, query, params=None):            # noqa: ANN001, ANN202
@@ -52,6 +54,7 @@ def instrument(rtt_ms: float) -> None:
     for name in ("execute", "fetch_all", "fetch_one"):          # fetch_value بينادي fetch_one
         setattr(Tx, name, counted(getattr(Tx, name)))
     SalesInvoiceRepository.set_status = locking(SalesInvoiceRepository.set_status)
+    VoucherRepository.set_status = locking(VoucherRepository.set_status)
     ExpenseRepository.lock_source = locking(ExpenseRepository.lock_source)
 
 
@@ -66,7 +69,8 @@ def device(args) -> tuple:                            # noqa: ANN001
     session(db)
     from app.services.expense_service import ExpenseService
     from app.services.sales_invoice_service import SalesInvoiceService
-    svc = (SalesInvoiceService if kind == "sale" else ExpenseService)(db)
+    from app.services.voucher_service import VoucherService
+    svc = {"sale": SalesInvoiceService, "expense": ExpenseService, "receipt": lambda d: VoucherService("receipt", d)}[kind](db)
     instrument(rtt)
     out, errors = [], []
     barrier.wait(timeout=120)
@@ -129,6 +133,9 @@ def job(ctx: dict, kind: str, n: int) -> dict:
     if kind == "expense":
         return {"expense_date": DAY, "expense_type_id": ctx["type"], "source_kind": "treasury", "alloc_mode": "none",
                 "treasury_id": ctx["treasury"], "amount": f"{n % 90 + 10}", "description": "اختبار أجهزة متعددة"}
+    if kind == "receipt":
+        return {"voucher_date": DAY, "party_id": ctx["customers"][n % len(ctx["customers"])], "source_kind": "treasury",
+                "treasury_id": ctx["treasury"], "bank_account_id": None, "amount": "150", "description": "اختبار أجهزة"}
     lines = [{**ctx["items"][(n * 3 + k) % len(ctx["items"])], "qty": "1", "unit_price": "100", "tax_code_id": ctx["vat"],
               "stock_kind": "invoice"} for k in range(3)]
     return {"invoice_date": DAY, "customer_id": ctx["customers"][n % len(ctx["customers"])], "currency_code": "EGP",
@@ -149,6 +156,16 @@ def numbers(db) -> None:                              # noqa: ANN001
     ok = row["last_no"] == row["used"] == row["different"] and not left
     print(f"{'✅' if ok else '❌'} العدّاد {row['last_no']:,} = فواتير {row['used']:,} = أرقام مختلفة {row['different']:,} · "
           f"أرقام مؤقتة متسجلة {left}")
+
+
+def cash_balances(db) -> None:                        # noqa: ANN001
+    """رصيد كل خزنة وبنك الجاهز (0087) = جمع دفتر اليومية، بالجنيه وبالعملة."""
+    from tests.helpers import cash_balance_gaps
+    if not db.fetch_value("SELECT to_regclass('acc.cash_balance_moves') IS NOT NULL"):
+        return
+    gaps = cash_balance_gaps(db)
+    most = db.fetch_value("SELECT max(n) FROM (SELECT count(*) AS n FROM acc.cash_balance_moves GROUP BY account_id) x")
+    print(f"{'❌ ' + str(gaps[:3]) if gaps else '✅ الأرصدة الجاهزة = دفتر اليومية'} · أكتر حساب عليه {most} سطر")
 
 
 def main() -> None:
@@ -197,6 +214,7 @@ def main() -> None:
         json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
     db = common.open_db()
     numbers(db)
+    cash_balances(db)
     db.close()
 
 

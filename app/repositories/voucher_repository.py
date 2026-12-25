@@ -243,12 +243,19 @@ class VoucherRepository:
 
     def account_balance(self, account_id: int, ex: Executor | None = None, *,
                         currency: str | None = None, base: bool = True) -> Decimal:
-        """رصيد حساب الخزنة / البنك (مدين − دائن) — بالجنيه، أو بعملة الخزنة لو مش الأساسية."""
-        expr, cond, params = self._amount_expr("l.debit - l.credit", None if base else currency, base)
-        return Decimal(self._x(ex).fetch_value(
-            f"SELECT coalesce(sum({expr}), 0) FROM acc.journal_lines l "
-            f"JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted' WHERE l.account_id = %s{cond}",
-            [account_id, *params]))
+        """رصيد حساب الخزنة / البنك (مدين − دائن) — بالجنيه، أو بعملة الخزنة لو مش الأساسية.
+
+        من ``acc.cash_balance_moves`` (0087) مش بجمع دفتر اليومية، فلازم الحساب يكون بتاع خزنة أو بنك."""
+        column, cond, params = "amount", "", [account_id, account_id, account_id]
+        if not base and currency is not None:
+            column, cond, params = "amount_fc", " AND currency_code = %s", [account_id, currency, account_id, account_id]
+        row = self._x(ex).fetch_one(
+            f"SELECT (SELECT coalesce(sum({column}), 0) FROM acc.cash_balance_moves WHERE account_id = %s{cond}) AS total, "
+            "EXISTS (SELECT 1 FROM cash.treasuries WHERE account_id = %s) "
+            "OR EXISTS (SELECT 1 FROM cash.bank_accounts WHERE account_id = %s) AS is_cash", params)
+        if not row["is_cash"]:
+            raise ValueError(f"account {account_id} is not a treasury or a bank account")
+        return Decimal(row["total"])
 
     # ---- العملات (0050 / 0054) ---------------------------------------------------
     def currencies(self, ex: Executor | None = None) -> list[dict]:

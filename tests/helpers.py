@@ -213,6 +213,20 @@ def check_print_guards(screen, shown, monkeypatch, tmp_path):
     assert not screen.print_button.isEnabled() and screen.result is None
 
 
+def cash_balance_gaps(db) -> list[dict]:
+    """كل (خزنة / بنك + عملة) رصيده الجاهز (0087) مش زي دفتر اليومية — لازم فاضية دايماً."""
+    return db.fetch_all(
+        "WITH cash AS (SELECT account_id FROM cash.treasuries UNION ALL SELECT account_id FROM cash.bank_accounts), "
+        "ledger AS (SELECT l.account_id, l.currency_code, sum(l.debit - l.credit) AS amount, "
+        " coalesce(sum(sign(l.debit - l.credit) * l.amount_fc), 0) AS fc FROM acc.journal_lines l "
+        " JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted' JOIN cash USING (account_id) GROUP BY 1, 2), "
+        "ready AS (SELECT account_id, currency_code, sum(amount) AS amount, sum(amount_fc) AS fc "
+        " FROM acc.cash_balance_moves GROUP BY 1, 2) "
+        "SELECT coalesce(l.account_id, r.account_id) AS account_id, l.amount AS ledger, r.amount AS ready, l.fc, r.fc AS ready_fc "
+        "FROM ledger l FULL JOIN ready r ON r.account_id = l.account_id AND r.currency_code IS NOT DISTINCT FROM l.currency_code "
+        "WHERE (coalesce(l.amount, 0), coalesce(l.fc, 0)) <> (coalesce(r.amount, 0), coalesce(r.fc, 0))")
+
+
 def run_two_devices(first, second) -> list[str]:
     """جهازين في نفس اللحظة: كل واحد ``(العملية، الكائن، اسم الخطوة)`` ← نتيجة كل واحد («ok» أو الخطأ) بالترتيب.
 

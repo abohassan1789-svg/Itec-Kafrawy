@@ -212,6 +212,10 @@ def temp_db(request, base_settings, _worker_db):
     db = Database(replace(base_settings, db_name=holder.name))
     try:
         yield db
+        from tests.helpers import cash_balance_gaps
+
+        # بعد كل اختبار: أي حاجة اترحّلت أو اتلغت فيه سابت رصيد الخزن والبنوك زي دفتر اليومية بالظبط (0087).
+        assert not (gaps := cash_balance_gaps(db)), f"رصيد الخزن والبنوك مش زي دفتر اليومية: {gaps}"
     finally:
         db.close()
 
