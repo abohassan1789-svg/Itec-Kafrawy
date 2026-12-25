@@ -1,10 +1,9 @@
-"""المرحلة 8: أعمار الديون وملخص اليوم قبل وبعد — نفس النتيجة بالظبط؟ وأسرع بقد إيه؟ (قراية بس).
+"""المرحلة 8: أعمار الديون قبل وبعد — نفس النتيجة بالظبط؟ وأسرع بقد إيه؟ (قراية بس).
 
-    py -3.11 perf_tests/check_debt_reports.py [full] [aging|daily]
+    py -3.11 perf_tests/check_debt_reports.py [full]
 
 الأصلي = ملفات آخر commit. كل قياس على اتصال جديد (السبب في ``check_sales_purchases.py``).
-ملخص اليوم الجديد بيرجّع إجمالي البطاقة وعدد فواتيرها بس، والفواتير نفسها من ``bills`` وقت فتح التفاصيل:
-بنقارن الإجمالي والعدد بالأصلي، وقايمة ``bills`` بقايمة الأصلي.
+ملخص اليوم بقى بأرصدة كشف الحساب (2026-12-25) وقياسه في ``check_daily_summary_balances.py``.
 """
 
 from __future__ import annotations
@@ -27,15 +26,12 @@ D = dt.date
 END, MID, EARLY, NONE = D(2026, 12, 31), D(2024, 6, 30), D(2022, 1, 5), D(2021, 1, 1)
 
 
-def old_services(db):
-    """الخدمتين والـ Repositories زي آخر commit."""
+def old_service(db):
+    """الخدمة والـ Repository زي آخر commit."""
     old_repo = original("app/repositories/debt_aging_repository.py", "DebtAgingRepository")
     aging = original("app/services/debt_aging_service.py", "DebtAgingService")(db)
     aging.repository = old_repo(db)
-    daily = original("app/services/daily_summary_service.py", "DailySummaryService")(db)
-    daily.repository = original("app/repositories/daily_summary_repository.py", "DailySummaryRepository")(db)
-    sys.modules["original_daily_summary_repository"].DebtAgingRepository = old_repo
-    return aging, daily
+    return aging
 
 
 def mark(value) -> str:
@@ -79,14 +75,11 @@ def aging_cases(db, full):
 def main() -> int:
     common.banner()
     full = "full" in sys.argv
-    wanted = [n for n in ("aging", "daily") if n in sys.argv] or ["aging", "daily"]
     db = common.open_db()
     common.login_admin(db)
-    from app.services.daily_summary_service import DailySummaryService
     from app.services.debt_aging_service import DebtAgingService
 
-    old_aging, old_daily = old_services(db)
-    new_aging, new_daily = DebtAgingService(db), DailySummaryService(db)
+    old_aging, new_aging = old_service(db), DebtAgingService(db)
     out, bad = [], 0
 
     def note(report, label, ok, before, after, size):
@@ -95,33 +88,12 @@ def main() -> int:
         out.append({"report": report, "case": label, "same": ok, "before": before, "after": after, "rows": size})
         print(f"  {'✅' if ok else '❌'} {label:36} قبل {before:7.2f}ث ← بعد {after:6.2f}ث · {size:,} سطر", flush=True)
 
-    if "aging" in wanted:
-        print("== أعمار الديون", flush=True)
-        for label, kw in aging_cases(db, full).items():
-            size = len(new_aging.report(**kw)["invoices"])           # تسخين: البيانات في الذاكرة للاتنين
-            b, after = measured(db, new_aging.report, kw)
-            a, before = measured(db, old_aging.report, kw)
-            note("aging", label, a == b, before, after, size)
-    if "daily" in wanted:
-        print("== ملخص اليوم", flush=True)
-        for label, day in ({"الفتح العادي (آخر 2026)": END} | ({"نص 2024": MID, "أول أسبوع": EARLY, "قبل أي حركة": NONE} if full else {})).items():
-            def split(result):
-                """(الملخص من غير قوايم الفواتير وعددها، {الطرف: (عدد الأطراف والفواتير، بصمة القايمة أو None)})."""
-                result.pop("updated")
-                counts = result.pop("counts", None)
-                lists = {p: result["rows"].pop(p, None) for p in ("customer", "supplier")}
-                return mark(result), {p: (counts[p] if counts else dict(parties=len({x["party_id"] for x in rows}), bills=len(rows)),
-                                          None if rows is None else mark(rows)) for p, rows in lists.items()}
-
-            new_daily.summary(day)
-            b, after = measured(db, new_daily.summary, {"today": day}, split)
-            a, before = measured(db, old_daily.summary, {"today": day}, split)
-            ok = a[0] == b[0] and all(a[1][p][0] == b[1][p][0] for p in a[1])
-            note("daily", label, ok, before, after, sum(c["bills"] for c, _ in a[1].values()))
-            for party, (count, digest) in a[1].items():
-                bills, took = measured(db, new_daily.bills, {"party": party, "today": day})
-                note("daily", f"  تفاصيل بطاقة {'العملاء' if party == 'customer' else 'الموردين'} · {label}",
-                     bills == digest, 0.0, took, count["bills"])
+    print("== أعمار الديون", flush=True)
+    for label, kw in aging_cases(db, full).items():
+        size = len(new_aging.report(**kw)["invoices"])               # تسخين: البيانات في الذاكرة للاتنين
+        b, after = measured(db, new_aging.report, kw)
+        a, before = measured(db, old_aging.report, kw)
+        note("aging", label, a == b, before, after, size)
     (HERE / "results" / f"debt_reports_p8{'_full' if full else ''}.json").write_text(
         json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print("كله مطابق ✅" if not bad else f"فيه {bad} فرق ❌")

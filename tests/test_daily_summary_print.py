@@ -6,11 +6,13 @@ import pytest
 from PySide6.QtGui import QPdfWriter
 from PySide6.QtWidgets import QFileDialog
 
-from app.repositories.debt_aging_repository import DebtAgingRepository
+from app.printing.daily_summary import CARD_WIDTH
+from app.printing.landscape import BOTTOM
+from app.repositories.party_statement_repository import PartyStatementRepository
 from app.security.session import SESSION
 from app.services.company_service import CompanyService
 from app.services.daily_summary_service import DailySummaryPrintService, DailySummaryService, SOURCES
-from app.services.errors import BusinessError, PermissionDenied
+from app.services.errors import PermissionDenied
 from app.services.permission_registry import find_target
 from app.ui.screens import daily_summary_screen as ui
 from tests.helpers import preview_pages
@@ -28,6 +30,7 @@ def opened(env, qapp, monkeypatch):
     iid, _ = sell(env, [(env["item"], "10", "100")], due=D3)
     sell(env, [(env["item"], "1", "200")], due=D3+timedelta(days=1))
     env["rv"].save_draft(None, receipt(env, "150.75", [(iid, "150.75")]), post=True)
+    env["rv"].save_draft(None, receipt(env, "300", cust=env["cust2"]), post=True)
     service = DailySummaryService(db)
     summary = service.summary
     monkeypatch.setattr(service, "summary", lambda: summary(D3))
@@ -53,22 +56,32 @@ def test_model_and_filter(opened, env):
     dlg = s._make_preview()
     s.filters["out"].click()
     full = "".join(preview_pages(dlg))
-    for label in ("ملخص اليوم", "إجمالي السيولة", "989.25", "150.75", "شيكات واردة", "40,000.00",
-                  "4,000.00", "عميل", "مورد", "شيكات صادرة", "بعد 3 أيام"):
+    for label in ("ملخص اليوم", "إجمالي السيولة", "رصيد العملاء", "رصيد الموردين", "أرصدة العملاء والموردين",
+                  "1,217.25", "شيكات واردة", "40,000.00", "4,000.00", "عميل", "مورد", "شيكات صادرة", "بعد 3 أيام"):
         assert label in full, full
-    assert "customer" not in full and "supplier" not in full
-    assert "228.00" not in full and full.count("10,000.00") == 4
+    assert "customer" not in full and "supplier" not in full and "فاتورة" not in full
+    r = s.result
+    for party in ("customer", "supplier"):
+        for amount in (r["totals"][party], *(x["amount"] for x in r["sides"][party] if x["count"])):
+            assert f"{amount:,.2f}" in full, (party, amount, full)
     out = "".join(preview_pages(s._make_preview()))
     assert "شيكات واردة" not in out and "40,000.00" not in out and "شيكات صادرة" in out
     s.filters["in"].click()
     inc = "".join(preview_pages(s._make_preview()))
     assert "شيكات صادرة" not in inc and "شيكات واردة" in inc
     r = DailySummaryPrintService(env["db"]).report(D3)
-    assert r["totals"] == s.result["totals"] and r["counts"] == s.result["counts"]
-    for party in r["counts"]:
-        rows = [b for b in r["bills"] if b["party"] == party]
-        ref = s.service.bills(party, D3)
-        assert rows == [dict(party=party, **{k: x[k] for k, _ in ui.BILL_COLUMNS}) for x in ref]
+    assert r["totals"] == s.result["totals"] and r["sides"] == s.result["sides"]
+    assert r["rows"]["customer"] == s.result["rows"]["customer"] and r["rows"]["supplier"] == s.result["rows"]["supplier"]
+
+
+def test_side_cards_stay_above_the_footer(opened, env):
+    """السبع بطاقات كلها ظاهرة: آخر بطاقة ماتنزلش على سطر التذييل."""
+    r = DailySummaryPrintService(env["db"]).report(D3)
+    columns = tuple(ui.ACCOUNT_COLUMNS), tuple(ui.CHEQUE_COLUMNS)
+    with pymupdf.open(stream=ui.daily_summary_pdf(r, CompanyService(env["db"]), columns), filetype="pdf") as pdf:
+        cards = [d["rect"] for d in pdf[0].get_drawings() if abs(d["rect"].width - CARD_WIDTH) < 1]
+    assert len(cards) == 7 and max(c.y1 for c in cards) <= BOTTOM
+    assert all(a.y1 < b.y0 for a, b in zip(cards, cards[1:]))
 
 
 def test_limited_scope_and_revocation(opened, monkeypatch, tmp_path):
@@ -76,10 +89,10 @@ def test_limited_scope_and_revocation(opened, monkeypatch, tmp_path):
     user = {"id": SESSION.user_id}
     SESSION.start(user, BASE | {SOURCES["treasury"]})
     s.refresh_screen()
-    monkeypatch.setattr(DebtAgingRepository, "stream_due_in", lambda *a: pytest.fail("hidden bills"))
+    monkeypatch.setattr(PartyStatementRepository, "balances", lambda *a: pytest.fail("hidden balances"))
     text = "".join(preview_pages(s._make_preview()))
     assert "رصيد الخزن" in text and "رصيد البنوك" not in text and "شيكات" not in text
-    assert "989.25" not in text and "مستحق للموردين" not in text
+    assert "1,217.25" not in text and "رصيد الموردين" not in text and "عليهم" not in text
     req = s._make_print_request()
     dlg = s._make_preview()
     try:
@@ -107,10 +120,6 @@ def test_empty_section_and_failure(opened, env, monkeypatch):
     db = env["db"]
     with pytest.raises(PermissionDenied):
         DailySummaryPrintService(db).report(D3, "bogus")
-    with monkeypatch.context() as m:
-        m.setattr(DebtAgingRepository, "stream_due_in", lambda *a: iter(()))
-        with pytest.raises(BusinessError, match="تطابق"):
-            DailySummaryPrintService(db).report(D3)
     SESSION.start({"id": SESSION.user_id}, BASE | {SOURCES["out"]})
     opened.refresh_screen()
     monkeypatch.setattr("app.repositories.cheque_repository.ChequeRepository.due_cheques", lambda *a: [])
@@ -125,12 +134,13 @@ def test_empty_section_and_failure(opened, env, monkeypatch):
 
 def test_long_batches_cancel_and_saved_output(opened, env, monkeypatch, tmp_path):
     r = DailySummaryPrintService(env["db"]).report(D3)
-    item = r["bills"][0]
-    r["bills"] = [dict(item, holder="شركة التوريدات " * (215 if i==1 else 1), invoice_no=f"INV-{i:05}")
-                  for i in range(410)]
-    r["counts"] = {"customer": dict(parties=2, bills=410)}
-    r["totals"]["customer"] = Decimal("989.25")*410
-    r["totals"].pop("supplier")
+    item = r["rows"]["customer"][0]
+    assert item["balance"] == Decimal("1217.25")
+    r["rows"]["customer"] = [dict(item, holder="شركة التوريدات " * (215 if i==1 else 1), code=f"C-{i:05}")
+                             for i in range(410)]
+    r["totals"]["customer"] = Decimal("1217.25")*410
+    for part in ("rows", "totals", "sides"):
+        r[part].pop("supplier")
     calls = []
     def load(self, **kw):
         calls.append(kw)
@@ -158,8 +168,8 @@ def test_long_batches_cancel_and_saved_output(opened, env, monkeypatch, tmp_path
             content = "".join(p.get_text() for p in pdf)
             # Count only the balance column. The same sum can appear in the carry strips.
             assert sum(1 for page in pdf for x, _, _, _, value, *_ in page.get_text("words")
-                       if x < 100 and value == "989.25") == 410
-            assert all(x["invoice_no"] in content for x in r["bills"])
+                       if x < 100 and value == "1,217.25") == 410
+            assert all(x["code"] in content for x in r["rows"]["customer"])
         for part, (_, count, _) in zip(paths, dlg.parts, strict=True):
             with pymupdf.open(part) as printed:
                 assert len(printed)==count

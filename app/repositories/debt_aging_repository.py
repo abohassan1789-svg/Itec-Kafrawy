@@ -4,7 +4,7 @@ from app.repositories.voucher_repository import ALLOC, PARTIES, TABLES
 _SOURCES = {"customer": ("receipt", "sales.sales"), "supplier": ("payment", "purch.purchase")}
 
 
-def _open_bills(party, movements, base):
+def _open_bills(party, base):
     """الفواتير الآجلة اللي لسه عليها متبقي: ``b`` الفاتورة و``a`` اللي اتخصم منها.
 
     فاتورة بالعملة الأساسية وعملة واحدة: إجماليها من رأسها، لأن القاعدة نفسها بتضمن إنه مجموع سطورها
@@ -16,12 +16,11 @@ def _open_bills(party, movements, base):
     spec = ALLOC[kind]
     bill = f"i.id, i.invoice_no, i.invoice_date, i.due_date, i.{spec.party_col} AS party_id"
     scope = "i.pay_kind = 'credit' AND i.status = 'posted' AND i.invoice_date <= %(day)s"
-    details = ("""SELECT invoice_id, sum(amount) AS amount,
+    details = """SELECT invoice_id, sum(amount) AS amount,
                        sum(amount) FILTER (WHERE kind = 'returned') AS returned,
                        sum(amount) FILTER (WHERE kind = 'paid') AS paid,
                        json_agg(json_build_object('day', day, 'kind', kind, 'doc_no', doc_no,
                                                   'amount', amount::text) ORDER BY day, doc_no) AS movements"""
-               if movements else "SELECT invoice_id, sum(amount) AS amount")
     # نجمع كل مصدر منفصل عشان تعدد السطور والمرتجعات والسندات مايضاعفش القيم.
     from_header = f"""
                 SELECT {bill}, i.total_base AS gross
@@ -70,15 +69,15 @@ class DebtAgingRepository:
             return self.open_invoices_in(tx, party, as_of, currency)
 
     @staticmethod
-    def _sql(tx, party, currency, movements):
+    def _sql(tx, party, currency):
         # التكرار في نفس الجلسة مايحوّلش القاعدة لخطة عامة محفوظة أبطأ.
         tx.execute("SET LOCAL plan_cache_mode = force_custom_plan")
         base = tx.fetch_value("SELECT code FROM core.currencies WHERE is_base")
-        return _open_bills(party, movements, currency == base)
+        return _open_bills(party, currency == base)
 
     @classmethod
     def open_invoices_in(cls, tx, party, as_of, currency):
-        rows = tx.fetch_all(f"""{cls._sql(tx, party, currency, True)}
+        rows = tx.fetch_all(f"""{cls._sql(tx, party, currency)}
             SELECT b.*, p.name_ar AS name, p.code AS code,
                    coalesce(a.returned, 0) AS returned, coalesce(a.paid, 0) AS paid, a.movements
               FROM bills b JOIN {PARTIES[_SOURCES[party][0]][1]} p ON p.id = b.party_id
@@ -89,28 +88,3 @@ class DebtAgingRepository:
             if row["movements"] is None:
                 row["movements"] = []
         return rows
-
-    @classmethod
-    def stream_due_in(cls, tx, party, as_of):
-        """Only fields needed on paper. Keep the server cursor in the summary snapshot."""
-        query = f"""{cls._sql(tx, party, "EGP", True)}
-            SELECT b.invoice_no, b.due_date, p.name_ar AS holder, b.gross,
-                   coalesce(a.returned, 0) AS returned, coalesce(a.paid, 0) AS paid
-              FROM bills b JOIN {PARTIES[_SOURCES[party][0]][1]} p ON p.id = b.party_id
-              LEFT JOIN applied a ON a.invoice_id = b.id
-             WHERE b.gross > coalesce(a.amount, 0) AND b.due_date <= %(day)s
-             ORDER BY b.due_date, b.id"""
-        with tx.cursor.connection.cursor(name="daily_bills") as cursor:
-            cursor.itersize = 1024
-            cursor.execute(query, {"day": as_of, "currency": "EGP"})
-            yield from cursor
-
-    @classmethod
-    def due_totals_in(cls, tx, party, as_of, currency):
-        """المستحق فعلاً في التاريخ ده لكل طرف: عدد فواتيره والمتبقي عليها — من غير سطر لكل فاتورة."""
-        return tx.fetch_all(f"""{cls._sql(tx, party, currency, False)}
-            SELECT b.party_id, count(*) AS bills, sum(b.gross - coalesce(a.amount, 0)) AS balance
-              FROM bills b LEFT JOIN applied a ON a.invoice_id = b.id
-             WHERE b.gross > coalesce(a.amount, 0) AND b.due_date <= %(day)s
-             GROUP BY b.party_id
-            """, {"day": as_of, "currency": currency})

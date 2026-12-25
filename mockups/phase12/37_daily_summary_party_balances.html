@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ملخص اليوم — رصيد العملاء والموردين</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;color:#132747;font:700 15px/1.45 "Segoe UI",Tahoma,Arial,sans-serif;padding:14px 16px}
+button{font:inherit;color:inherit;cursor:pointer}
+nav{display:flex;gap:8px;margin-bottom:10px}
+nav button,.chips button{border:1px solid #b8c5d3;background:#fff;border-radius:7px;padding:6px 16px}
+[aria-pressed=true]{background:#137a38!important;color:#fff!important;border-color:#137a38!important}
+.why{background:#fff;border-inline-start:4px solid #137a38;padding:9px 14px;border-radius:7px;margin:0 0 14px;font-weight:600}
+h1{font-size:22px;margin:0 0 12px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.card{background:#fff;border:1px solid #e2e8f0;border-top:4px solid var(--c);border-radius:9px;padding:10px;min-height:128px;text-align:center}
+.card b{display:block;font-size:23px;color:var(--c)}
+.card small{display:block;font-weight:600;font-size:13px;color:#64748b}
+.card.on{outline:2px solid var(--c)}
+.dialog{background:#fff;border:1px solid #b8c5d3;border-radius:9px;overflow:hidden;box-shadow:0 8px 24px #12284326}
+.dialog header{display:flex;align-items:center;gap:8px;padding:9px 14px}
+.dialog h2{font-size:17px;margin:0;flex:1}
+.chips{display:flex;gap:6px}
+table{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
+th{background:#137a38;color:#fff;padding:9px}
+td{padding:8px;border-bottom:1px solid #e4e9ef;font-weight:600}
+tr>:first-child{text-align:right;padding-right:14px}
+td:first-child{color:#19569a;text-decoration:underline}
+.neg{color:#dc2626}
+.foot{background:#132747;color:#fff;padding:10px;display:flex;justify-content:center;gap:34px;flex-wrap:wrap}
+bdi{direction:ltr;unicode-bidi:isolate}
+</style>
+</head>
+<body>
+<nav><button data-m="1">1 · المستحق في الواجهة</button><button data-m="2">2 · الصافي في الواجهة</button></nav>
+<p class="why" id="why"></p>
+<h1>لوحة المؤشرات  •  ملخص اليوم</h1>
+<div class="cards" id="cards"></div>
+<section class="dialog">
+<header><h2 id="title"></h2><div class="chips" id="chips"></div></header>
+<table><thead><tr><th>الحساب</th><th>الكود</th><th>أول اليوم</th><th>مدين اليوم</th><th>دائن اليوم</th><th>الرصيد</th></tr></thead><tbody id="rows"></tbody></table>
+<div class="foot" id="foot"></div>
+</section>
+<script>
+// بيانات وهمية
+const DATA={
+ customer:{color:'#19569A',own:'عليهم',other:'لهم',due:'المستحق على العملاء',net:'رصيد العملاء',word:'العملاء',sign:1,rows:[
+  ['عميل تجريبي 1','C-001',52000,3000,0],['عميل تجريبي 2','C-002',30000,0,5000],['عميل تجريبي 3','C-003',3000,0,1500],['عميل تجريبي 4','C-004',-20000,0,0],['عميل تجريبي 5','C-005',0,0,10000]]},
+ supplier:{color:'#DC2626',own:'لهم',other:'عليهم',due:'المستحق للموردين',net:'رصيد الموردين',word:'الموردين',sign:-1,rows:[
+  ['مورد تجريبي 1','S-001',41000,0,4000],['مورد تجريبي 2','S-002',18500,0,0],['مورد تجريبي 3','S-003',-6000,0,0]]}};
+const f=n=>`<bdi class="${n<0?'neg':''}">${n.toLocaleString('en',{minimumFractionDigits:2})}</bdi>`;
+const w=n=>`<bdi>${n.toLocaleString('en',{minimumFractionDigits:2})}</bdi>`;
+let model=1,party='customer',chip='all';
+function calc(p){const d=DATA[p],r=d.rows.map(x=>[...x,x[2]+d.sign*(x[3]-x[4])]).sort((a,b)=>b[5]-a[5]);
+ const pos=r.filter(x=>x[5]>0),neg=r.filter(x=>x[5]<0),s=a=>a.reduce((t,x)=>t+x[5],0);return{d,r,pos,neg,P:s(pos),N:-s(neg),net:s(r)}}
+function draw(){
+ document.querySelectorAll('nav button').forEach(b=>b.ariaPressed=b.dataset.m==model);
+ why.textContent=model==1?'الرقم الكبير = ما على العملاء فقط، وتحته ما لهم والصافي. الصافي يطابق كشف حساب «كل العملاء» وبطاقة «أرصدة العملاء» في المؤشرات الإجمالية.'
+  :'الرقم الكبير = الصافي بعد خصم ما للعملاء، وهو نفسه رقم كشف حساب «كل العملاء» وبطاقة «أرصدة العملاء» في المؤشرات الإجمالية. وتحته ما عليهم وما لهم.';
+ cards.innerHTML=`<div class="card" style="--c:#137A38">رصيد الخزن<b>${w(48500)}</b><small>عدد الحسابات 2</small></div><div class="card" style="--c:#132747">رصيد البنوك<b>${w(210000)}</b><small>عدد الحسابات 3</small></div>`+
+ ['customer','supplier'].map(p=>{const c=calc(p),d=c.d;
+  return `<button class="card ${p==party?'on':''}" data-p="${p}" style="--c:${d.color}">${model==1?d.due:d.net}<b>${w(model==1?c.P:c.net)}</b>`+
+  (model==1?`<small>عدد ${d.word} ${c.pos.length}</small><small>أرصدة ${d.other} ${w(c.N)} (${c.neg.length})  •  الصافي ${w(c.net)}</small>`
+   :`<small>${d.own} ${w(c.P)} (${c.pos.length})</small><small>${d.other} ${w(c.N)} (${c.neg.length})</small>`)+'</button>'}).join('');
+ const c=calc(party),d=c.d;
+ title.textContent=(model==1?d.due:d.net)+'  •  25/12/2026';
+ chips.innerHTML=[['all','الكل'],['own',d.own],['other',d.other]].map(([k,t])=>`<button data-c="${k}" aria-pressed="${k==chip}">${t}</button>`).join('');
+ rows.innerHTML=(chip=='all'?c.r:chip=='own'?c.pos:c.neg).map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td>${[2,3,4,5].map(i=>`<td>${f(x[i])}</td>`).join('')}</tr>`).join('');
+ foot.innerHTML=`<span>${d.own} (${c.pos.length})  ${w(c.P)}</span><span>${d.other} (${c.neg.length})  ${w(c.N)}</span><span>الصافي  ${w(c.net)} ج.م</span>`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-m],[data-p],[data-c]');if(!b)return;
+ if(b.dataset.m)model=+b.dataset.m;if(b.dataset.p){party=b.dataset.p;chip='all'}if(b.dataset.c)chip=b.dataset.c;draw()});
+draw();
+</script>
+</body></html>

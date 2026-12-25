@@ -62,8 +62,8 @@ def measure(screen, run):
             times.update(ready=clock()-start, pages=dlg.pages, batches=len(dlg.parts),
                          longest_tick=max((b-a for a,b in zip(beats, beats[1:])), default=0))
             r = screen.result
-            bills = sum(c["bills"] for c in r["counts"].values())
-            assert dlg.output_allowed() and dlg.done_rows == dlg.total_rows == len(r["accounts"])+bills+len(r["cheques"])
+            parties = sum(len(r["rows"][k]) for k in r["sides"])
+            assert dlg.output_allowed() and dlg.done_rows == dlg.total_rows == len(r["accounts"])+parties+len(r["cheques"])
             path = Path("tmp/daily-perf.pdf")
             t = clock()
             dlg.store.combine(str(path))
@@ -96,17 +96,15 @@ def main():
         screen = DailySummaryScreen(service)
     screen.show()
     app.processEvents()
-    print(day, screen.result["counts"], len(screen.result["accounts"]), len(screen.result["cheques"]), flush=True)
+    print(day, screen.result["sides"], len(screen.result["accounts"]), len(screen.result["cheques"]), flush=True)
     if "--cancel" in sys.argv:
         for _ in range(2):
             check_cancel(screen)
         svc = DailySummaryPrintService(db)
         with svc.print_snapshot():
             result = svc.report(day)
-            count = sum(1 for _ in result["bills"])
-            assert count == sum(c["bills"] for c in screen.result["counts"].values())
-            assert result["totals"] == screen.result["totals"]
-            print("verified all invoices", count, flush=True)
+            assert result["totals"] == screen.result["totals"] and result["rows"] == screen.result["rows"]
+            print("verified all parties", sum(len(result["rows"][k]) for k in result["sides"]), flush=True)
     else:
         for run in (1, 2):
             measure(screen, run)

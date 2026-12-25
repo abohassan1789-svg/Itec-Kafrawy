@@ -4,7 +4,10 @@ from decimal import Decimal
 
 from app.repositories.cash_statement_repository import HOLDERS
 from app.repositories.cheque_repository import ChequeRepository
-from app.repositories.debt_aging_repository import DebtAgingRepository
+from app.repositories.customer_statement_repository import CustomerStatementRepository
+from app.repositories.supplier_statement_repository import SupplierStatementRepository
+
+PARTIES = {"customer": CustomerStatementRepository, "supplier": SupplierStatementRepository}
 
 
 class DailySummaryRepository:
@@ -56,13 +59,10 @@ class DailySummaryRepository:
 
     def snapshot_in(self, tx, today, until, allowed):
         rows = self._balances(tx, [k for k in ("treasury", "bank") if k in allowed], today)
-        for party in ("customer", "supplier"):
-            if party in allowed:
-                rows[party] = DebtAgingRepository.due_totals_in(tx, party, today, "EGP")
+        for party, statement in PARTIES.items():
+            if party in allowed:                 # نفس أرصدة كشف الحساب بالجنيه: سطر لكل طرف
+                rows[party] = statement(self.db).balances({}, today, today, ["posted"], tx)
         for direction in ("in", "out"):
             if direction in allowed:
                 rows[direction] = ChequeRepository(tx).due_cheques(direction, until)
         return rows
-
-    def bills(self, party, today):
-        return DebtAgingRepository(self.db).open_invoices(party, today, "EGP")

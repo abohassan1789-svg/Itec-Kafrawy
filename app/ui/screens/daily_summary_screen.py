@@ -4,11 +4,11 @@ from decimal import Decimal
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QProgressBar, QPushButton,
+    QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QProgressBar, QPushButton,
     QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from app.printing.daily_summary import daily_summary_pdf
+from app.printing.daily_summary import daily_summary_pdf, sides_text
 from app.printing.statement_job import StatementRequest
 from app.security.session import SESSION
 from app.services.daily_summary_service import DailySummaryPrintService, DailySummaryService, SOURCES, TITLES
@@ -25,8 +25,6 @@ BLUE = "#19569A"
 COLORS = {"treasury": GREEN, "bank": NAVY, "customer": BLUE, "supplier": RED}
 ACCOUNT_COLUMNS = [("holder", "الحساب"), ("code", "الكود"), ("opening", "أول اليوم"),
                    ("received", "مدين اليوم"), ("paid", "دائن اليوم"), ("balance", "الرصيد")]
-BILL_COLUMNS = [("holder", "الطرف"), ("invoice_no", "الفاتورة"), ("due_date", "الاستحقاق"),
-                ("gross", "الأصل"), ("paid", "المسدّد"), ("returned", "المرتجع"), ("balance", "المتبقي")]
 CHEQUE_COLUMNS = [("party_name", "الطرف"), ("direction_name", "النوع"), ("due_date", "الاستحقاق"),
                   ("due_text", "الموعد"), ("amount", "المبلغ")]
 PAGE_SIZE = 50
@@ -80,8 +78,9 @@ def footer():
 
 
 class PagedTable(QWidget):
-    def __init__(self, columns, records, open_row, check_access):
+    def __init__(self, columns, records, open_row, check_access, unit="مستند"):
         super().__init__()
+        self.unit = unit
         self.check_access = check_access
         self.records = records
         self.page = 0
@@ -132,7 +131,7 @@ class PagedTable(QWidget):
         self.table.scrollToTop()
         self.prev.setEnabled(self.page > 0)
         self.next.setEnabled(self.page+1 < pages)
-        self.count.setText(f"صفحة {self.page+1} من {pages}  •  {len(self.records)} مستند")
+        self.count.setText(f"صفحة {self.page+1} من {pages}  •  {len(self.records)} {self.unit}")
         self.bar.setVisible(pages > 1)
 
 
@@ -181,10 +180,11 @@ class DailySummaryScreen(ReportPrintMixin, QWidget):
     def _about(self):
         messages.info(self, self.TITLE,
                       "أرصدة الخزن والبنوك بالجنيه من القيود المرحّلة حتى اليوم. صافي الحركة = مدين اليوم − دائن اليوم.\n"
-                      "المستحق هو المتبقي بالجنيه من الفواتير الآجلة المستحقة حتى اليوم بعد السداد والمرتجعات المرتبطة، "
-                      "زي تقرير أعمار الديون. مبالغ الفواتير بالعملات الأخرى خارج المؤشرين.\n"
-                      "الشيكات المفتوحة المتأخرة وحتى ٣ أيام جاية منفصلة عن السيولة والمستحقات. "
-                      "كل جزء بيظهر حسب صلاحية عرض الكشف أو التقرير أو شاشة الشيكات الخاصة بيه.")
+                      "رصيد العملاء ورصيد الموردين بالجنيه من القيود المرحّلة حتى اليوم، ويطابقان كشف حساب كل العملاء "
+                      "وكشف حساب كل الموردين. الرقم الكبير هو الصافي بعد خصم الأرصدة العكسية، وتحته إجمالي كل اتجاه.\n"
+                      "الشيكات المفتوحة المتأخرة وحتى ٣ أيام قادمة غير داخلة في السيولة، "
+                      "وتُخصم من رصيد الطرف عند ترحيلها.\n"
+                      "يظهر كل جزء حسب صلاحية عرض الكشف أو شاشة الشيكات الخاصة به.")
 
     def _clear(self):
         self.result = None
@@ -220,7 +220,7 @@ class DailySummaryScreen(ReportPrintMixin, QWidget):
         return StatementRequest(
             settings=self.service.db.settings, service_type=service, load=service.report,
             filters=dict(today=self.result["day"], direction=self.direction if self.filters else "all"),
-            columns=(tuple(ACCOUNT_COLUMNS), tuple(BILL_COLUMNS), tuple(CHEQUE_COLUMNS)),
+            columns=(tuple(ACCOUNT_COLUMNS), tuple(CHEQUE_COLUMNS)),
             render=daily_summary_pdf, options={}, scope_permissions=permissions,
         )
 
@@ -281,20 +281,20 @@ class DailySummaryScreen(ReportPrintMixin, QWidget):
         value = self.result["totals"][kind]
         color = COLORS[kind]
         if kind in ("treasury", "bank"):
-            caption = f"عدد الحسابات {len(self.result['rows'][kind])}"
+            captions = [f"عدد الحسابات {len(self.result['rows'][kind])}"]
         else:
-            count = self.result["counts"][kind]
-            caption = f"عدد الأطراف {count['parties']}  •  الفواتير {count['bills']}"
+            captions = sides_text(self.result["sides"][kind], money)
         card = button("", lambda: self._details(kind),
                       f"QPushButton {{background:white;border:1px solid {BORDER_CARD};border-radius:9px;"
                       f"border-top:4px solid {color};}} QPushButton:hover {{background:#F0FAF4;}}"
                       f"QPushButton:focus {{border-color:{color};}}")
         card.setAccessibleName(f"{TITLES[kind]} {value:,.2f}")
-        card.setMinimumHeight(104)
+        card.setMinimumHeight(124 if self.result["sides"] else 104)
         card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         box = QVBoxLayout(card)
         box.setSpacing(2)
-        for text in (label(TITLES[kind]), label(money(value), color, 23), label(caption, TEXT_MUTED, 13, False)):
+        for text in (label(TITLES[kind]), label(money(value), color, 23),
+                     *(label(caption, TEXT_MUTED, 13, False) for caption in captions)):
             text.setAttribute(Qt.WA_TransparentForMouseEvents)
             box.addWidget(text, 0, Qt.AlignCenter)
         return card
@@ -414,7 +414,7 @@ class DailySummaryScreen(ReportPrintMixin, QWidget):
         if not self._allowed():
             return
         dialog = QDialog(self)
-        dialog.setWindowTitle("تفاصيل " + (record.get("cheque_ref") or record.get("invoice_no") or record["code"]))
+        dialog.setWindowTitle("تفاصيل " + (record.get("cheque_ref") or record["code"]))
         dialog.resize(495, 320)
         layout = QVBoxLayout(dialog)
         if record.get("kind") == "bank":
@@ -434,34 +434,47 @@ class DailySummaryScreen(ReportPrintMixin, QWidget):
     def _details(self, kind):
         if not self._allowed() or kind not in self.cards:
             return
-        value = self.result["totals"][kind]
-        if kind in ("treasury", "bank"):
-            rows = self.result["rows"][kind]
-        else:                                     # فواتير البطاقة بتتسحب وقت ما المستخدم يطلبها
-            QApplication.setOverrideCursor(Qt.WaitCursor)
-            try:
-                rows, error = self.service.bills(kind, self.result["day"]), None
-            except Exception as exc:
-                error = exc
-            finally:
-                QApplication.restoreOverrideCursor()
-            if error:
-                messages.show_error(self, "تعذّر عرض التفاصيل", error)
-                return
-            value = sum((b["balance"] for b in rows), Decimal("0.00"))
+        value, rows = self.result["totals"][kind], self.result["rows"][kind]
+        sides = self.result["sides"].get(kind)
         dialog = QDialog(self)
         dialog.setWindowTitle(f"{TITLES[kind]}  •  {self.result['day']:%d/%m/%Y}")
         dialog.resize(min(self.width(), 1120), min(self.height(), 560))
         layout = QVBoxLayout(dialog)
-        columns = ACCOUNT_COLUMNS if kind in ("treasury", "bank") else BILL_COLUMNS
         if rows:
-            listing = PagedTable(columns, rows, lambda r: self._record(r, columns), self._allowed)
+            listing = PagedTable(ACCOUNT_COLUMNS, rows, lambda r: self._record(r, ACCOUNT_COLUMNS), self._allowed,
+                                 "طرف" if sides else "حساب")
+            if sides:
+                layout.addLayout(self._side_filters(listing, rows, sides))
             layout.addWidget(listing, 1)
         else:
-            layout.addWidget(label("مفيش بيانات للعرض.", TEXT_MUTED), 1, Qt.AlignCenter)
+            layout.addWidget(label("لا توجد بيانات للعرض.", TEXT_MUTED), 1, Qt.AlignCenter)
         total = footer()
-        total.setText(f"{TITLES[kind]}  •  كل الصفحات     {money(value)} ج.م")
+        total.setText("      |      ".join((*sides_text(sides, money), f"الصافي   {money(value)} ج.م")) if sides
+                      else f"{TITLES[kind]}  •  كل الصفحات     {money(value)} ج.م")
         layout.addWidget(total)
         layout.addWidget(button("إغلاق", dialog.accept), 0, Qt.AlignLeft)
         dialog.exec()
         dialog.deleteLater()
+
+    @staticmethod
+    def _side_filters(listing, rows, sides):
+        """الكل · الرصيد الطبيعي · الرصيد العكسي."""
+        line = QHBoxLayout()
+        chips = []
+
+        def show(chosen, records):
+            for chip in chips:
+                chip.setChecked(chip is chosen)
+            listing.records = records
+            listing.show_page(0)
+
+        for title, records in (("الكل", rows),
+                               *((s["title"], [r for r in rows if r["balance"]*s["side"] > 0]) for s in sides)):
+            chip = button(title, lambda checked=False, i=len(chips), r=records: show(chips[i], r))
+            chip.setCheckable(True)
+            chip.setChecked(not chips)
+            chip.setEnabled(bool(records))
+            chips.append(chip)
+            line.addWidget(chip)
+        line.addStretch(1)
+        return line

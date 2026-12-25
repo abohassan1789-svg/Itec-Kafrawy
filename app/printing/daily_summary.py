@@ -14,10 +14,10 @@ from app.services.daily_summary_service import TITLES
 FLOOR = H - BOTTOM
 CARD_WIDTH = 158
 WEIGHTS = dict(holder=21, code=11, opening=15, received=15, paid=14, balance=16,
-               party=7, invoice_no=17, due_date=13, gross=12, returned=11,
+               party=7, due_date=13,
                party_name=28, direction_name=11, due_text=19, amount=19)
 PARTIES = {"customer": "عميل", "supplier": "مورد"}
-MONEY = {"opening", "received", "paid", "balance", "gross", "returned", "amount"}
+MONEY = {"opening", "received", "paid", "balance", "amount"}
 
 
 def money(n):
@@ -29,6 +29,11 @@ def signed(n):
     return "\u200e" + money(n)
 
 
+def sides_text(sides, money=money):
+    """«عليهم (العدد) المبلغ» و«لهم (العدد) المبلغ»."""
+    return [f"{s['title']} ({s['count']:,})   {money(s['amount'])}" for s in sides]
+
+
 def _cards(r):
     if r["allowed"] & {"treasury", "bank"}:
         yield "إجمالي السيولة", r["liquidity"], "صافي الحركة   " + signed(r["change"]), WHITE, STOCK
@@ -36,9 +41,8 @@ def _cards(r):
         if k not in r["totals"]:
             continue
         title = TITLES[k]
-        if k in r["counts"]:
-            c = r["counts"][k]
-            note = f"الأطراف {c['parties']:,}   •   الفواتير {c['bills']:,}"
+        if k in r["sides"]:
+            note = "\n".join(sides_text(r["sides"][k]))
         elif k in ("in", "out"):
             title = "شيكات واردة" if k == "in" else "شيكات صادرة"
             note = f"عدد الشيكات {len(r['rows'][k]):,}"
@@ -59,12 +63,15 @@ class _Report:
     def sidebar(self):
         y = H - TABLE_TOP
         for label, amount, note, color, bg in _cards(self.r):
-            box(self.pdf, RIGHT-CARD_WIDTH, y, CARD_WIDTH, 60, bg)
-            box(self.pdf, RIGHT-3, y, 3, 60, GREEN if color == WHITE else color)
-            for s, offset, size, ink in ((label, 14, 10, color), (money(amount), 35, 15, color),
-                                         (note, 51, 9.5, WHITE if color == WHITE else MUTED)):
+            notes = note.split("\n")
+            height = 44 + 12*len(notes)
+            box(self.pdf, RIGHT-CARD_WIDTH, y, CARD_WIDTH, height, bg)
+            box(self.pdf, RIGHT-3, y, 3, height, GREEN if color == WHITE else color)
+            lines = [(label, 14, 10, color), (money(amount), 33, 15, color)]
+            lines += [(s, 48+12*i, 9.5, WHITE if color == WHITE else MUTED) for i, s in enumerate(notes)]
+            for s, offset, size, ink in lines:
                 text(self.pdf, RIGHT-10, y-offset, s, size, ink, True, max_width=CARD_WIDTH-17)
-            y -= 66
+            y -= height+6
 
     def page(self, first=False):
         if not first:
@@ -76,8 +83,8 @@ class _Report:
         frame(self.pdf, self.logo, self.pdf.getPageNumber()-1, title="ملخص اليوم", demo=self.demo,
               period=f"{r['day']:%d/%m/%Y}   •   آخر تحديث {r['updated']:%H:%M:%S}",
               side=("لوحة المؤشرات", "المبالغ بالجنيه المصري"), status=status,
-              scope="حسب صلاحيات العرض  •  القيود المرحّلة والفواتير الآجلة المستحقة حتى اليوم",
-              note="الشيكات المفتوحة مستقلة عن السيولة والمستحقات" if self.directions else "")
+              scope="حسب صلاحيات العرض  •  القيود المرحّلة حتى اليوم",
+              note="الشيكات المفتوحة غير داخلة في السيولة" if self.directions else "")
         self.y = H - TABLE_TOP
         self.sidebar()
 
@@ -156,7 +163,6 @@ class _Report:
             self.head()
             self.strip("لا توجد بيانات مطابقة", [], ZEBRA)
         elif self.y-39-18-19 < FLOOR:
-            # Publish the accounts page before opening the invoice cursor.
             self.page()
         for index, row in enumerate(tracked(rows)):
             if self.cancelled and self.cancelled():
@@ -176,7 +182,7 @@ class _Report:
                     self.head(True)
                     self.carry("منقول")
                     if start:
-                        ref = row.get("invoice_no") or row.get("code") or row.get("cheque_no")
+                        ref = row.get("code") or row.get("cheque_no")
                         self.strip(f"تكملة  •  {ref}", [], ZEBRA)
                 self.row(None if start else row, chunk, height, ZEBRA if index % 2 else WHITE)
                 if not start:
@@ -190,16 +196,17 @@ class _Report:
     def draw(self, columns):
         self.page(first=True)
         r = self.r
-        accounts, bills, cheques = columns
+        accounts, cheques = columns
         kinds = [k for k in ("treasury", "bank") if k in r["allowed"]]
         if kinds:
             title = "الخزن والبنوك" if len(kinds) == 2 else TITLES[kinds[0]]
             self.section(title, "صافي حركة اليوم   "+signed(r["change"]), accounts,
                          r["accounts"], len(r["accounts"]), True)
-        if r["counts"]:
-            count = sum(c["bills"] for c in r["counts"].values())
-            self.section("الفواتير الآجلة المستحقة حتى اليوم", f"عدد الفواتير  {count:,}",
-                         (("party", "النوع"), *bills), r["bills"], count)
+        if r["sides"]:
+            rows = [row for k in r["sides"] for row in r["rows"][k]]
+            title = "أرصدة العملاء والموردين" if len(r["sides"]) == 2 else TITLES[next(iter(r["sides"]))]
+            self.section(title, "     ".join(f"{TITLES[k]}   {signed(r['totals'][k])}" for k in r["sides"]),
+                         (("party", "النوع"), *accounts), rows, len(rows))
         if self.directions:
             note = "     ".join(f"{TITLES[k]} ({len(r['rows'][k])})   {money(r['totals'][k])}" for k in self.directions)
             self.section(f"الشيكات المفتوحة حتى {r['until']:%d/%m/%Y}", note, cheques, r["cheques"], len(r["cheques"]))
@@ -208,7 +215,7 @@ class _Report:
 def daily_summary_pdf(result, company, columns, *, demo=False, first_page=None, cancelled=None):
     register()
     logo = CompanyLogo(company)
-    count = len(result["accounts"]) + len(result["cheques"]) + sum(c["bills"] for c in result["counts"].values())
+    count = len(result["accounts"]) + len(result["cheques"]) + sum(len(result["rows"][k]) for k in result["sides"])
 
     def draw(pdf):
         _Report(pdf, logo, result, demo, cancelled).draw(columns)
