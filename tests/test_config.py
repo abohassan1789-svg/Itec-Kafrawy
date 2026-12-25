@@ -139,7 +139,7 @@ def test_stage2_connection_form(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     target = tmp_path / "profile.json"
     monkeypatch.setenv("ITEC_CONFIG_PATH", str(target))
-    assert not ConnectionSettingsWidget().txt_user.text()
+    assert ConnectionSettingsWidget().txt_user.text() == "postgres"
     assert cc.ConnectionProfile.from_dict({"database": {"runtime_only": True}}).validate()
     original = b'{"database":{"user":"workstation","password":"dpapi:!"}}'
     target.write_bytes(original)

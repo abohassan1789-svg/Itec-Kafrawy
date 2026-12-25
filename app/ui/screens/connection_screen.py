@@ -33,7 +33,7 @@ class ConnectionSettingsWidget(QWidget):
     def __init__(self, profile: cc.ConnectionProfile | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setLayoutDirection(Qt.RightToLeft)
-        self._profile = profile or cc.load() or cc.ConnectionProfile(db_user="")
+        self._profile = profile or cc.load() or cc.ConnectionProfile()
         self._build_ui()
         self._load_into_fields()
 
