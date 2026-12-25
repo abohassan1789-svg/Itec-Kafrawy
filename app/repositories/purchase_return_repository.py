@@ -290,10 +290,12 @@ class PurchaseReturnRepository:
             ex.execute(f"INSERT INTO {LINES} ({cols}) VALUES ({marks})",
                        [return_id, n, *[line[k] for k in LINE_FIELDS]])
 
+    def lock_items(self, return_id: int, ex: Executor) -> None:
+        """أصناف المستند كلها (والخدمي) بالترتيب قبل أول حركة."""
+        lock_saved_items(LINES, "return_id", return_id, ex)
+
     def set_status(self, return_id: int, status: str, user_id: int | None, ex: Executor,
                    expected_version: int | None = None) -> int:
-        if status == "posted":
-            lock_saved_items(LINES, "return_id", return_id, ex)
         clause, extra = version_clause(expected_version)
         return ex.execute(f"UPDATE {TABLE} SET status = %s, posted_by = %s WHERE id = %s" + clause,
                           [status, user_id if status == "posted" else None, return_id, *extra])

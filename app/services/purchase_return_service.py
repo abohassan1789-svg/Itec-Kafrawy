@@ -32,6 +32,7 @@ from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.cost_access import CostAccess
 from app.services.errors import BusinessError, PermissionDenied
+from app.services.late_number import LateNumber
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
 from app.services.purchase_invoice_service import MAX_PRICE, MAX_QTY, MAX_RATE, fmt, fmt_rate, parse_number
@@ -680,8 +681,8 @@ class PurchaseReturnService(CostAccess):
 
     def _post(self, tx: Executor, return_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """قفل الفواتير الأصلية ← التحقق من الكمية ← مرحّل (الرقم) ← حركات الخروج من سعر تكلفة كل سطر ← القيد
-        (+ القبض)."""
+        """قفل الفواتير الأصلية ← التحقق من الكمية ← قفل الأصناف ← حركات الخروج من سعر تكلفة كل سطر ← القيد (+ القبض)
+        مسودة ← مرحّل (القاعدة بتصرف الرقم) ← الرقم الرسمي عليهم وترحيلهم (``LateNumber``)."""
         for ln in before["lines"]:
             if not ln["is_service"] and ln["unit_cost"] is None:
                 raise BusinessError(f"سطر {ln['line_no']} ({ln['item_code']} {ln['item_name']}): {NO_COST}.")
@@ -704,33 +705,31 @@ class PurchaseReturnService(CostAccess):
                         f"الصنف {ln['item_code']} «{ln['item_name']}»: المرتجع من فاتورة {src['invoice_no']} أكثر "
                         f"من المتبقي ({fmt_qty(src['remaining_base'])} {ln['base_unit_name']}) — ربما رحّل جهاز آخر "
                         "مرتجعًا على نفس الفاتورة. اضغط «تحديث» وعدّل الكمية.")
+        self.repository.lock_items(return_id, tx)
+        late = LateNumber(tx, self.posting, self.ledger, source_id=return_id, number=before["return_no"])
+        stock_rows = [(n, ln) for n, ln in enumerate(before["lines"], start=1) if not ln["is_service"]]
+        values: dict[int, Decimal] = {}
+        if stock_rows:
+            result = late.stock(DOC_TYPE, before["return_date"],
+                                [StockLine(ln["item_id"], ln["warehouse_id"], -Decimal(ln["base_qty"]), before["stock_kind"],
+                                           unit_cost=ln["unit_cost"]) for _n, ln in stock_rows],
+                                allow_negative=self.can_negative())
+            by_line = {int(m["line_no"]): -Decimal(m["value"] or 0) for m in result}
+            values = {n: by_line.get(k, ZERO) for k, (n, _ln) in enumerate(stock_rows, start=1)}
+        if Decimal(before["total_base"]) or any(values.values()):
+            shared = {"entry_date": before["return_date"], "project_id": before["project_id"],
+                      "reference": before["supplier_note_no"]}
+            text = f"{before['description'] or 'مرتجع مشتريات'} — {before['supplier_name']}"
+            late.entry(DOC_TYPE, lambda _no: text, lines=self._posting_lines(before, before["lines"], values), **shared)
+            if before["pay_kind"] == "cash" and Decimal(before["total_base"]):
+                late.entry(REFUND_DOC, lambda no: f"قبض نقدي لمرتجع المشتريات {no} — {before['supplier_name']}",
+                           lines=self._refund_lines(before, before["lines"]), **shared)
+        # ---- من هنا بس عدّاد الترقيم مقفول ----
         updated = self.repository.set_status(return_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=return_id)
         v = self._snapshot(tx, return_id)
-        stock_rows = [(n, ln) for n, ln in enumerate(v["lines"], start=1) if not ln["is_service"]]
-        values: dict[int, Decimal] = {}
-        if stock_rows:
-            result = self.ledger.post(
-                tx, doc_type=DOC_TYPE, source_id=return_id, source_no=v["return_no"], movement_date=v["return_date"],
-                lines=[StockLine(ln["item_id"], ln["warehouse_id"], -Decimal(ln["base_qty"]), v["stock_kind"],
-                                 unit_cost=ln["unit_cost"]) for _n, ln in stock_rows],
-                allow_negative=self.can_negative())
-            by_line = {int(m["line_no"]): -Decimal(m["value"] or 0) for m in result}
-            values = {n: by_line.get(k, ZERO) for k, (n, _ln) in enumerate(stock_rows, start=1)}
-        if Decimal(v["total_base"]) or any(values.values()):
-            note = v["description"] or "مرتجع مشتريات"
-            ref = v["supplier_note_no"]
-            self.posting.post_document(tx, doc_type=DOC_TYPE, source_id=return_id, source_no=v["return_no"],
-                                       entry_date=v["return_date"], description=f"{note} — {v['supplier_name']}",
-                                       reference=ref, lines=self._posting_lines(v, v["lines"], values),
-                                       project_id=v["project_id"])
-            if v["pay_kind"] == "cash" and Decimal(v["total_base"]):
-                self.posting.post_document(tx, doc_type=REFUND_DOC, source_id=return_id, source_no=v["return_no"],
-                                           entry_date=v["return_date"],
-                                           description=f"قبض نقدي لمرتجع المشتريات {v['return_no']} — {v['supplier_name']}",
-                                           reference=ref, lines=self._refund_lines(v, v["lines"]),
-                                           project_id=v["project_id"])
+        late.finish(v["return_no"])
         self._record(tx, "post", return_id, before, v)
         return v
 

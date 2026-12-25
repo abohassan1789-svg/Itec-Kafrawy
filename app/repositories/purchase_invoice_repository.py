@@ -317,10 +317,12 @@ class PurchaseInvoiceRepository:
             ex.execute(f"INSERT INTO {LINES} ({cols}) VALUES ({marks})",
                        [invoice_id, n, *[line[k] for k in LINE_FIELDS]])
 
+    def lock_items(self, invoice_id: int, ex: Executor) -> None:
+        """أصناف المستند كلها (والخدمي) بالترتيب قبل أول حركة."""
+        lock_saved_items(LINES, "invoice_id", invoice_id, ex)
+
     def set_status(self, invoice_id: int, status: str, user_id: int | None, ex: Executor,
                    expected_version: int | None = None) -> int:
-        if status == "posted":
-            lock_saved_items(LINES, "invoice_id", invoice_id, ex)
         clause, extra = version_clause(expected_version)
         return ex.execute(f"UPDATE {TABLE} SET status = %s, posted_by = %s WHERE id = %s" + clause,
                           [status, user_id if status == "posted" else None, invoice_id, *extra])

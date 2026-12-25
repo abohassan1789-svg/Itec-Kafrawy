@@ -109,10 +109,10 @@ class PostingRepository:
             "WHERE id = %s AND status = 'draft'",
             [data["entry_date"], data["description"], data["reference"], data["source_no"], entry_id])
 
-    def rename_source(self, entry_id: int, source_no: str, description: str, ex: Executor) -> int:
-        """الرقم الرسمي مكان المؤقت (القيد لسه مسودة)."""
-        return ex.execute("UPDATE acc.journal_entries SET source_no = %s, description = %s "
-                          "WHERE id = %s AND status = 'draft'", [source_no, description, entry_id])
+    def post_named(self, entry_id: int, source_no: str, description: str, user_id: int | None, ex: Executor) -> int:
+        """ترحيل القيد المسودة بالرقم الرسمي مكان المؤقت (أمر واحد — عدّاد الترقيم مقفول وقتها)."""
+        return ex.execute("UPDATE acc.journal_entries SET source_no = %s, description = %s, status = 'posted', "
+                          "posted_by = %s WHERE id = %s AND status = 'draft'", [source_no, description, user_id, entry_id])
 
     def entry_date_year(self, d: date, ex: Executor | None = None) -> dict | None:
         return self._x(ex).fetch_one(

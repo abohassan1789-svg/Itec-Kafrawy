@@ -40,8 +40,9 @@ from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.cost_access import CostAccess
 from app.services.errors import BusinessError, PermissionDenied
+from app.services.late_number import LateNumber
 from app.services.permission_service import PermissionService
-from app.services.posting_service import DraftEntry, PostingLine, PostingService, provisional_no
+from app.services.posting_service import PostingLine, PostingService
 from app.services.purchase_invoice_service import (
     CURRENCY_MODES,
     MAX_LINES,
@@ -747,41 +748,31 @@ class SalesInvoiceService(CostAccess):
                 raise BusinessError(f"سطر {ln['line_no']} ({ln['item_code']} {ln['item_name']}): {NO_COST}.")
         self._check_credit(tx, before)
         self.repository.lock_items(invoice_id, tx)
-        no = before["invoice_no"] or provisional_no(invoice_id)
+        late = LateNumber(tx, self.posting, self.ledger, source_id=invoice_id, number=before["invoice_no"])
         stock_lines = [ln for ln in before["lines"] if not ln["is_service"]]
         costs: list[tuple[int | None, Decimal]] = []
         if stock_lines:
-            moved = self.ledger.post(tx, doc_type=self.DOC_TYPE, source_id=invoice_id, source_no=no,
-                                     movement_date=before["invoice_date"],
-                                     lines=[StockLine(ln["item_id"], ln["warehouse_id"], -Decimal(ln["base_qty"]),
-                                                      ln["stock_kind"], unit_cost=ln["layer_cost"])
-                                            for ln in stock_lines],
-                                     allow_negative=self.can_negative())
+            moved = late.stock(self.DOC_TYPE, before["invoice_date"],
+                               [StockLine(ln["item_id"], ln["warehouse_id"], -Decimal(ln["base_qty"]), ln["stock_kind"],
+                                          unit_cost=ln["layer_cost"]) for ln in stock_lines],
+                               allow_negative=self.can_negative())
             by_no = {int(m["line_no"]): -Decimal(m["booked_value"]) for m in moved}
             costs = [(ln["category_id"], by_no.get(n, ZERO)) for n, ln in enumerate(stock_lines, start=1)]
-        entries: list[tuple[DraftEntry, str]] = []                       # (القيد، بيانه — الفاضي = قبض برقم الفاتورة)
         if Decimal(before["total_base"]) or any(c for _k, c in costs):
-            shared = {"source_id": invoice_id, "source_no": no, "entry_date": before["invoice_date"],
-                      "reference": before["customer_ref"] or before["e_invoice_no"], "project_id": before["project_id"]}
+            shared = {"entry_date": before["invoice_date"], "project_id": before["project_id"],
+                      "reference": before["customer_ref"] or before["e_invoice_no"]}
             text = f"{before['description'] or 'فاتورة بيع'} — {before['customer_name']}"
-            entries.append((self.posting.draft_document(
-                tx, doc_type=self.DOC_TYPE, description=text, lines=self._posting_lines(before, before["lines"], costs),
-                cost_center_id=before["project_cost_center_id"], **shared), text))
+            late.entry(self.DOC_TYPE, lambda _no: text, lines=self._posting_lines(before, before["lines"], costs),
+                       cost_center_id=before["project_cost_center_id"], **shared)
             if before["pay_kind"] == "cash" and Decimal(before["total_base"]):
-                entries.append((self.posting.draft_document(
-                    tx, doc_type=RECEIPT_DOC, description=no, lines=self._receipt_lines(before, before["lines"]),
-                    **shared), ""))
+                late.entry(RECEIPT_DOC, lambda no: f"قبض نقدي لفاتورة البيع {no} — {before['customer_name']}",
+                           lines=self._receipt_lines(before, before["lines"]), **shared)
         # ---- من هنا بس عدّاد الترقيم مقفول ----
         updated = self.repository.set_status(invoice_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
         self.guard.ensure(tx, updated, expected_version, entity=self.ENTITY, entity_id=invoice_id)
         v = self._snapshot(tx, invoice_id)
-        if stock_lines and v["invoice_no"] != no:
-            self.ledger.rename_source(tx, doc_type=self.DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"])
-        for entry, text in entries:
-            self.posting.finish_document(
-                tx, entry, source_no=v["invoice_no"],
-                description=text or f"قبض نقدي لفاتورة البيع {v['invoice_no']} — {v['customer_name']}")
+        late.finish(v["invoice_no"])
         self._record(tx, "post", invoice_id, before, v)
         return v
 

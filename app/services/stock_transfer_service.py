@@ -31,6 +31,7 @@ from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.cost_access import CostAccess
 from app.services.errors import BusinessError
+from app.services.late_number import LateNumber
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
 from app.services.purchase_invoice_service import parse_number
@@ -512,35 +513,37 @@ class StockTransferService(CostAccess):
 
     def _post(self, tx: Executor, transfer_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """الحالة ← مرحّل (القاعدة بتصرف الرقم) ← حركات دفتر المخزون ← القيد لو الوهمي داخل — كله في نفس الـ transaction."""
+        """قفل الأصناف ← حركات دفتر المخزون ← القيد لو الوهمي داخل (مسودة) ← الحالة مرحّل (القاعدة بتصرف الرقم) ← الرقم
+        الرسمي عليهم وترحيل القيد — كله في نفس الـ transaction (``LateNumber``)."""
         from_v, to_v = bool(before["from_virtual"]), bool(before["to_virtual"])
         for line in before["lines"]:
             if line["layer_cost"] is None and not (from_v and to_v):
                 raise BusinessError(f"سطر {line['line_no']} ({line['item_code']} {line['item_name']}): {NO_COST}.")
+        self.repository.lock_items(transfer_id, tx)
+        late = LateNumber(tx, self.posting, self.ledger, source_id=transfer_id, number=before["transfer_no"])
+        stock: list[StockLine] = []
+        for line in before["lines"]:
+            qty = Decimal(line["base_qty"])
+            out_index = len(stock)
+            stock.append(StockLine(line["item_id"], before["from_warehouse_id"], -qty, before["from_kind"],
+                                   unit_cost=None if from_v else line["layer_cost"]))
+            stock.append(StockLine(line["item_id"], before["to_warehouse_id"], qty, before["to_kind"],
+                                   transfer_of=out_index, unit_cost=line["layer_cost"] if from_v and not to_v else None))
+        late.stock(STOCK_DOC, before["transfer_date"], stock, allow_negative=self.can_negative())
+        if from_v != to_v:
+            values = self._moved_values(self.repository.movements(transfer_id, ex=tx))
+            lines = [{"item": {"category_id": ln["category_id"]}} for ln in before["lines"]]
+            posting = self._value_lines(from_v, to_v, lines, values)
+            if posting:
+                route = f"{before['from_name']} ← {before['to_name']}"
+                text = f"{before['description'] or f'تحويل {route}'} — {route}"
+                late.entry(DOC_TYPE, lambda _no: text, entry_date=before["transfer_date"], lines=posting)
+        # ---- من هنا بس عدّاد الترقيم مقفول ----
         updated = self.repository.set_status(transfer_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=transfer_id)
         v = self._snapshot(tx, transfer_id)
-        stock: list[StockLine] = []
-        for line in v["lines"]:
-            qty = Decimal(line["base_qty"])
-            out_index = len(stock)
-            stock.append(StockLine(line["item_id"], v["from_warehouse_id"], -qty, v["from_kind"],
-                                   unit_cost=None if from_v else line["layer_cost"]))
-            stock.append(StockLine(line["item_id"], v["to_warehouse_id"], qty, v["to_kind"], transfer_of=out_index,
-                                   unit_cost=line["layer_cost"] if from_v and not to_v else None))
-        self.ledger.post(tx, doc_type=STOCK_DOC, source_id=transfer_id, source_no=v["transfer_no"],
-                         movement_date=v["transfer_date"], lines=stock, allow_negative=self.can_negative())
-        if from_v != to_v:
-            values = self._moved_values(self.repository.movements(transfer_id, ex=tx))
-            lines = [{"item": {"category_id": ln["category_id"]}} for ln in v["lines"]]
-            posting = self._value_lines(from_v, to_v, lines, values)
-            if posting:
-                note = v["description"] or f"تحويل {v['from_name']} ← {v['to_name']}"
-                self.posting.post_document(tx, doc_type=DOC_TYPE, source_id=transfer_id, source_no=v["transfer_no"],
-                                           entry_date=v["transfer_date"],
-                                           description=f"{note} — {v['from_name']} ← {v['to_name']}",
-                                           lines=posting)
+        late.finish(v["transfer_no"])
         self._record(tx, "post", transfer_id, before, v)
         return v
 

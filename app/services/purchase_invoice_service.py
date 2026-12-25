@@ -33,6 +33,7 @@ from app.security.session import SESSION
 from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.errors import BusinessError
+from app.services.late_number import LateNumber
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
 from app.services.stock_ledger_service import KINDS, StockLedgerService, StockLine, fmt_qty
@@ -648,30 +649,28 @@ class PurchaseInvoiceService:
 
     def _post(self, tx: Executor, invoice_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """الحالة ← مرحّلة (القاعدة بتصرف الرقم) ← حركات دفتر المخزون ← القيد (+ قيد الصرف) — في نفس الـ transaction."""
+        """قفل الأصناف ← حركات دفتر المخزون ← القيد (+ قيد الصرف) مسودة ← الحالة مرحّلة (القاعدة بتصرف الرقم) ← الرقم الرسمي
+        على الحركات والقيود وترحيلها — في نفس الـ transaction (``LateNumber``)."""
+        self.repository.lock_items(invoice_id, tx)
+        late = LateNumber(tx, self.posting, self.ledger, source_id=invoice_id, number=before["invoice_no"])
+        stock = [StockLine(ln["item_id"], ln["warehouse_id"], Decimal(ln["base_qty"]), before["stock_kind"],
+                           unit_cost=Decimal(ln["unit_cost"])) for ln in before["lines"] if not ln["is_service"]]
+        if stock:
+            late.stock(DOC_TYPE, before["invoice_date"], stock, allow_negative=SESSION.can(f"{PERM}.negative"))
+        if Decimal(before["total_base"]):
+            shared = {"entry_date": before["invoice_date"], "project_id": before["project_id"],
+                      "reference": before["supplier_invoice_no"] or before["e_invoice_no"]}
+            text = f"{before['description'] or 'فاتورة شراء'} — {before['supplier_name']}"
+            late.entry(DOC_TYPE, lambda _no: text, lines=self._posting_lines(before, before["lines"]), **shared)
+            if before["pay_kind"] == "cash":
+                late.entry(PAY_DOC, lambda no: f"صرف نقدي لفاتورة الشراء {no} — {before['supplier_name']}",
+                           lines=self._payment_lines(before, before["lines"]), **shared)
+        # ---- من هنا بس عدّاد الترقيم مقفول ----
         updated = self.repository.set_status(invoice_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
         self.guard.ensure(tx, updated, expected_version, entity=ENTITY, entity_id=invoice_id)
         v = self._snapshot(tx, invoice_id)
-        stock = [StockLine(ln["item_id"], ln["warehouse_id"], Decimal(ln["base_qty"]), v["stock_kind"],
-                           unit_cost=Decimal(ln["unit_cost"])) for ln in v["lines"] if not ln["is_service"]]
-        if stock:
-            self.ledger.post(tx, doc_type=DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"],
-                             movement_date=v["invoice_date"], lines=stock,
-                             allow_negative=SESSION.can(f"{PERM}.negative"))
-        if Decimal(v["total_base"]):
-            note = v["description"] or "فاتورة شراء"
-            ref = v["supplier_invoice_no"] or v["e_invoice_no"]
-            self.posting.post_document(tx, doc_type=DOC_TYPE, source_id=invoice_id, source_no=v["invoice_no"],
-                                       entry_date=v["invoice_date"], description=f"{note} — {v['supplier_name']}",
-                                       reference=ref, lines=self._posting_lines(v, v["lines"]),
-                                       project_id=v["project_id"])
-            if v["pay_kind"] == "cash":
-                self.posting.post_document(tx, doc_type=PAY_DOC, source_id=invoice_id, source_no=v["invoice_no"],
-                                           entry_date=v["invoice_date"],
-                                           description=f"صرف نقدي لفاتورة الشراء {v['invoice_no']} — {v['supplier_name']}",
-                                           reference=ref, lines=self._payment_lines(v, v["lines"]),
-                                           project_id=v["project_id"])
+        late.finish(v["invoice_no"])
         self._record(tx, "post", invoice_id, before, v)
         return v
 

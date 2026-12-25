@@ -6,7 +6,10 @@
 
 * ``sale`` فواتير بيع آجلة بأصناف وعملاء مختلفين ← بيتقابلوا على عدّاد الترقيم بس.
 * ``expense`` مصروفات من نفس الخزنة ← بيتقابلوا على صف الخزنة، وجوه القفل بيتجمع رصيدها.
-* ``receipt`` سندات قبض على نفس الخزنة ← مابتقفلهاش، فبيتقابلوا على عدّاد الترقيم بس.
+* ``expense_many`` مصروفات وكل جهاز من خزنته / بنكه ← بيتقابلوا على عدّاد الترقيم بس.
+* ``receipt`` / ``payment`` سندات قبض وصرف على نفس الخزنة ← مابتقفلهاش، فبيتقابلوا على عدّاد الترقيم بس.
+* ``purchase`` · ``sale_return`` · ``purchase_return`` · ``transfer`` بأصناف وأطراف مختلفين (الفواتير الأصلية قبل القياس).
+``--items 3`` = كل الأجهزة على نفس 3 أصناف (بيستنوا بعض على الصنف نفسه — المهم مفيش مرفوض).
 ``--rtt 0.5`` بيزوّد نص مللي على كل أمر (زمن الشبكة)، لأن الأوامر جوه القفل بتدفعه كله.
 «جوه القفل» = من أول ما الجهاز ياخد القفل المشترك لحد آخر الحفظ. القياس بيشمل المتوسط وp95 والأقصى والمرفوض.
 """
@@ -18,6 +21,8 @@ import json
 import multiprocessing as mp
 import sys
 import time
+from dataclasses import dataclass, replace
+from importlib import import_module
 from pathlib import Path
 from statistics import mean, median
 
@@ -26,16 +31,60 @@ sys.path.insert(0, str(HERE))
 import common  # noqa: E402
 
 DAY = dt.date(2026, 12, 16)
-NAMES = {"sale": "فاتورة بيع", "expense": "مصروف (نفس الخزنة)", "receipt": "سند قبض (نفس الخزنة)"}
-PROBE = {"commands": 0, "locked_at": None, "locked_commands": 0}
+RETURNS = {"sale_return": "sale", "purchase_return": "purchase"}      # المرتجع ← نوع فاتورته الأصلية
+
+
+@dataclass(frozen=True)
+class Doc:
+    """نوع المستند: اسمه · عدّاده · جدوله وعمود رقمه وتاريخه · الـ service."""
+
+    name: str
+    counter: str
+    table: str
+    no: str
+    day: str
+    service: str                                      # الملف:الكلاس (والسندات بالنوع)
+
+    def open(self, db):                               # noqa: ANN001, ANN201
+        module, cls, *kind = self.service.split(":")
+        return getattr(import_module(f"app.services.{module}"), cls)(*kind, db)
+
+
+DOCS = {
+    "sale": Doc("فاتورة بيع", "sales_invoice", "sales.sales_invoices", "invoice_no", "invoice_date",
+                "sales_invoice_service:SalesInvoiceService"),
+    "purchase": Doc("فاتورة شراء", "purchase_invoice", "purch.purchase_invoices", "invoice_no", "invoice_date",
+                    "purchase_invoice_service:PurchaseInvoiceService"),
+    "sale_return": Doc("مرتجع مبيعات", "sales_return", "sales.sales_returns", "return_no", "return_date",
+                       "sales_return_service:SalesReturnService"),
+    "purchase_return": Doc("مرتجع مشتريات", "purchase_return", "purch.purchase_returns", "return_no", "return_date",
+                           "purchase_return_service:PurchaseReturnService"),
+    "transfer": Doc("تحويل مخزني", "stock_transfer", "inv.stock_transfers", "transfer_no", "transfer_date",
+                    "stock_transfer_service:StockTransferService"),
+    "receipt": Doc("سند قبض (نفس الخزنة)", "customer_receipt", "cash.customer_receipts", "voucher_no", "voucher_date",
+                   "voucher_service:VoucherService:receipt"),
+    "payment": Doc("سند صرف (نفس الخزنة)", "supplier_payment", "cash.supplier_payments", "voucher_no", "voucher_date",
+                   "voucher_service:VoucherService:payment"),
+    "expense": Doc("مصروف (نفس الخزنة)", "expense", "exp.expenses", "expense_no", "expense_date",
+                   "expense_service:ExpenseService"),
+}
+DOCS["expense_many"] = replace(DOCS["expense"], name="مصروف (خزن مختلفة)")
+PROBE = {"commands": 0, "locked_at": None, "locked_commands": 0, "ready": False}
 
 
 def instrument(rtt_ms: float) -> None:
     """في الذاكرة بس: عدّ الأوامر، وزمن الشبكة، ولحظة أخد القفل."""
     from app.database.db import Tx
     from app.repositories.expense_repository import ExpenseRepository
+    from app.repositories.purchase_invoice_repository import PurchaseInvoiceRepository
+    from app.repositories.purchase_return_repository import PurchaseReturnRepository
     from app.repositories.sales_invoice_repository import SalesInvoiceRepository
+    from app.repositories.sales_return_repository import SalesReturnRepository
+    from app.repositories.stock_transfer_repository import StockTransferRepository
     from app.repositories.voucher_repository import VoucherRepository
+    if PROBE["ready"]:                                # نفس العملية بتشتغل كذا نوع
+        return
+    PROBE["ready"] = True
 
     def counted(real):                                # noqa: ANN001, ANN202
         def run(self, query, params=None):            # noqa: ANN001, ANN202
@@ -48,13 +97,15 @@ def instrument(rtt_ms: float) -> None:
     def locking(real):                                # noqa: ANN001, ANN202
         def run(*args, **kwargs):                     # noqa: ANN002, ANN003, ANN202
             got = real(*args, **kwargs)
-            PROBE.update(locked_at=time.perf_counter(), locked_commands=PROBE["commands"])
+            if PROBE["locked_at"] is None:            # أول قفل مشترك (خزنة المصروف قبل العدّاد)
+                PROBE.update(locked_at=time.perf_counter(), locked_commands=PROBE["commands"])
             return got
         return run
     for name in ("execute", "fetch_all", "fetch_one"):          # fetch_value بينادي fetch_one
         setattr(Tx, name, counted(getattr(Tx, name)))
-    SalesInvoiceRepository.set_status = locking(SalesInvoiceRepository.set_status)
-    VoucherRepository.set_status = locking(VoucherRepository.set_status)
+    for repo in (SalesInvoiceRepository, PurchaseInvoiceRepository, SalesReturnRepository, PurchaseReturnRepository,
+                 StockTransferRepository, VoucherRepository, ExpenseRepository):
+        repo.set_status = locking(repo.set_status)
     ExpenseRepository.lock_source = locking(ExpenseRepository.lock_source)
 
 
@@ -67,10 +118,7 @@ def device(args) -> tuple:                            # noqa: ANN001
     kind, jobs, rtt, barrier = args
     db = common.open_db()
     session(db)
-    from app.services.expense_service import ExpenseService
-    from app.services.sales_invoice_service import SalesInvoiceService
-    from app.services.voucher_service import VoucherService
-    svc = {"sale": SalesInvoiceService, "expense": ExpenseService, "receipt": lambda d: VoucherService("receipt", d)}[kind](db)
+    svc = DOCS[kind].open(db)
     instrument(rtt)
     out, errors = [], []
     barrier.wait(timeout=120)
@@ -107,6 +155,14 @@ def context(db) -> dict:                              # noqa: ANN001
     return {"items": list(items.values()),
             "customers": [r["id"] for r in db.fetch_all("SELECT id FROM party.customers WHERE NOT is_system "
                                                         "AND is_active ORDER BY id LIMIT 500")],
+            "suppliers": [r["id"] for r in db.fetch_all("SELECT id FROM party.suppliers WHERE is_active ORDER BY id LIMIT 500")],
+            "sources": [(r["kind"], r["id"]) for r in db.fetch_all(
+                "SELECT 'treasury' AS kind, id FROM cash.treasuries WHERE is_active AND currency_code = 'EGP' UNION ALL "
+                "SELECT 'bank', id FROM cash.bank_accounts WHERE is_active AND currency_code = 'EGP' ORDER BY 1 DESC, 2")],
+            "to_warehouse": db.fetch_value("SELECT id FROM inv.warehouses WHERE is_active AND NOT is_virtual "
+                                           "AND NOT is_default ORDER BY id LIMIT 1"),
+            "reasons": {"sale_return": db.fetch_value("SELECT id FROM sales.return_reasons WHERE is_active ORDER BY id LIMIT 1"),
+                        "purchase_return": db.fetch_value("SELECT id FROM purch.return_reasons WHERE is_active ORDER BY id LIMIT 1")},
             "vat": db.fetch_value("SELECT id FROM acc.tax_codes WHERE code = 'VAT14'"),
             "treasury": db.fetch_value("SELECT id FROM cash.treasuries ORDER BY seq LIMIT 1"),
             "type": db.fetch_value("SELECT id FROM exp.expense_types t WHERE is_active AND NOT EXISTS (SELECT 1 FROM "
@@ -129,33 +185,61 @@ def prepare(db) -> None:                              # noqa: ANN001
         db.execute(f"VACUUM ANALYZE {table}")
 
 
-def job(ctx: dict, kind: str, n: int) -> dict:
-    if kind == "expense":
-        return {"expense_date": DAY, "expense_type_id": ctx["type"], "source_kind": "treasury", "alloc_mode": "none",
-                "treasury_id": ctx["treasury"], "amount": f"{n % 90 + 10}", "description": "اختبار أجهزة متعددة"}
-    if kind == "receipt":
-        return {"voucher_date": DAY, "party_id": ctx["customers"][n % len(ctx["customers"])], "source_kind": "treasury",
+def job(ctx: dict, kind: str, n: int, each: int, qty: str = "1") -> dict:
+    """بيانات حفظة رقم ``n`` (كل جهاز ``each`` حفظة ورا بعض)."""
+    supplier, customer = (ctx[k][n % len(ctx[k])] for k in ("suppliers", "customers"))
+    if kind.startswith("expense"):
+        source, source_id = ctx["sources"][n // each % len(ctx["sources"]) if kind == "expense_many" else 0]
+        return {"expense_date": DAY, "expense_type_id": ctx["type"], "source_kind": source, "alloc_mode": "none",
+                ("treasury_id" if source == "treasury" else "bank_account_id"): source_id,
+                "amount": f"{n % 90 + 10}", "description": "اختبار أجهزة متعددة"}
+    if kind in ("receipt", "payment"):
+        return {"voucher_date": DAY, "party_id": customer if kind == "receipt" else supplier, "source_kind": "treasury",
                 "treasury_id": ctx["treasury"], "bank_account_id": None, "amount": "150", "description": "اختبار أجهزة"}
-    lines = [{**ctx["items"][(n * 3 + k) % len(ctx["items"])], "qty": "1", "unit_price": "100", "tax_code_id": ctx["vat"],
-              "stock_kind": "invoice"} for k in range(3)]
-    return {"invoice_date": DAY, "customer_id": ctx["customers"][n % len(ctx["customers"])], "currency_code": "EGP",
-            "warehouse_id": lines[0]["warehouse_id"], "pay_kind": "credit", "due_date": DAY, "lines": lines}
+    items = [ctx["items"][(n * 3 + k) % len(ctx["items"])] for k in range(3)]
+    warehouse = items[0]["warehouse_id"]
+    if kind == "transfer":
+        return {"transfer_date": DAY, "from_warehouse_id": warehouse, "to_warehouse_id": ctx["to_warehouse"],
+                "from_kind": "invoice", "to_kind": "invoice", "description": "اختبار أجهزة",
+                "lines": [{"item_id": i["item_id"], "qty": qty, "unit_id": None, "layer_cost": i["layer_cost"]} for i in items]}
+    lines = [{**i, "qty": qty, "unit_price": "100", "tax_code_id": ctx["vat"], "stock_kind": "invoice"} for i in items]
+    head = {"invoice_date": DAY, "currency_code": "EGP", "warehouse_id": warehouse, "pay_kind": "credit", "due_date": DAY,
+            "stock_kind": "invoice", "lines": lines}
+    return {**head, "customer_id": customer} if kind == "sale" else {**head, "supplier_id": supplier}
+
+
+def device_jobs(db, ctx: dict, kind: str, first: int, each: int) -> list[dict]:      # noqa: ANN001
+    """شغل جهاز واحد. المرتجعات: فاتورة أصلية بتتعمل هنا (برّه القياس) وكل مرتجع حتة من كل صنف فيها."""
+    if kind not in RETURNS:
+        return [job(ctx, kind, first + k, each) for k in range(each)]
+    source = RETURNS[kind]
+    data = job(ctx, source, first, each, qty=str(each))
+    made = DOCS[source].open(db).save_draft(None, data, post=True)
+    rows = db.fetch_all(f"SELECT id FROM {DOCS[source].table[:-1]}_lines WHERE invoice_id = %s ORDER BY line_no", [made])
+    party = "customer_id" if source == "sale" else "supplier_id"
+    return [{"return_date": DAY, "warehouse_id": data["warehouse_id"], "currency_code": "EGP", party: data[party],
+             "reason_id": ctx["reasons"][kind], "lines": [{"source_line_id": r["id"], "qty": "1"} for r in rows]}
+            for _ in range(each)]
 
 
 def numbers(db) -> None:                              # noqa: ANN001
-    """بعد الأجهزة: أرقام فواتير السنة متسلسلة من غير فجوات، ومفيش رقم مؤقت (0086) اتسجل."""
-    row = db.fetch_one(
-        "SELECT s.last_no, count(v.id) AS used, count(DISTINCT v.invoice_no) AS different FROM core.document_sequences s "
-        "JOIN core.fiscal_years y ON y.id = s.fiscal_year_id AND %s BETWEEN y.start_date AND y.end_date "
-        "LEFT JOIN sales.sales_invoices v ON v.invoice_no IS NOT NULL AND v.invoice_date BETWEEN y.start_date AND y.end_date "
-        "WHERE s.doc_type = 'sales_invoice' GROUP BY 1", [DAY])
+    """بعد الأجهزة: أرقام كل نوع في السنة متسلسلة من غير فجوات، ومفيش رقم مؤقت (0086) اتسجل."""
+    for kind, doc in DOCS.items():
+        if kind == "expense_many":                    # نفس جدول المصروفات
+            continue
+        row = db.fetch_one(
+            f"SELECT s.last_no, count(v.id) AS used, count(DISTINCT v.{doc.no}) AS different FROM core.document_sequences s "
+            "JOIN core.fiscal_years y ON y.id = s.fiscal_year_id AND %s BETWEEN y.start_date AND y.end_date "
+            f"LEFT JOIN {doc.table} v ON v.{doc.no} IS NOT NULL AND v.{doc.day} BETWEEN y.start_date AND y.end_date "
+            "WHERE s.doc_type = %s GROUP BY 1", [DAY, doc.counter]) or {"last_no": 0, "used": 0, "different": 0}
+        ok = row["last_no"] == row["used"] == row["different"]
+        print(f"{'✅' if ok else '❌'} {doc.counter}: العدّاد {row['last_no']:,} = مستندات {row['used']:,} = أرقام مختلفة "
+              f"{row['different']:,}")
     left = db.fetch_value(
         "SELECT (SELECT count(*) FROM inv.stock_movements WHERE source_no LIKE '~%%' AND movement_date = %s) + "
         "(SELECT count(*) FROM acc.journal_entries WHERE (source_no LIKE '~%%' OR description LIKE '%%~%%') "
         "AND entry_date = %s)", [DAY, DAY])
-    ok = row["last_no"] == row["used"] == row["different"] and not left
-    print(f"{'✅' if ok else '❌'} العدّاد {row['last_no']:,} = فواتير {row['used']:,} = أرقام مختلفة {row['different']:,} · "
-          f"أرقام مؤقتة متسجلة {left}")
+    print(f"{'❌' if left else '✅'} أرقام مؤقتة متسجلة {left}")
 
 
 def cash_balances(db) -> None:                        # noqa: ANN001
@@ -171,9 +255,10 @@ def cash_balances(db) -> None:                        # noqa: ANN001
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--devices", default="1,5,20")
-    ap.add_argument("--kinds", default="sale,expense")
+    ap.add_argument("--kinds", default=",".join(DOCS))
     ap.add_argument("--each", type=int, default=6)
     ap.add_argument("--rtt", type=float, default=0)
+    ap.add_argument("--items", type=int, default=0, help="كل الأجهزة على أول كام صنف بس (0 = أصناف مختلفة)")
     ap.add_argument("--prepare", action="store_true")
     ap.add_argument("--tag", default="")
     a = ap.parse_args()
@@ -185,37 +270,44 @@ def main() -> None:
     if a.prepare:
         return prepare(db)
     ctx = context(db)
-    db.close()
-    print(f"أصناف متاحة {len(ctx['items'])}", flush=True)
+    ctx["items"] = ctx["items"][-a.items:]            # 0 = الكل
+    print(f"أصناف متاحة {len(ctx['items'])} · خزن وبنوك {len(ctx['sources'])}", flush=True)
     results, n = [], 0
-    for kind in a.kinds.split(","):
-        for count in map(int, a.devices.split(",")):
-            jobs = [[job(ctx, kind, n + i * a.each + k) for k in range(a.each)] for i in range(count)]
-            n += count * a.each
-            with mp.Manager() as mgr, mp.get_context("spawn").Pool(count) as pool:
-                barrier = mgr.Barrier(count)
+    for count in map(int, a.devices.split(",")):      # الأجهزة بتفتح مرة واحدة وتمشي على الأنواع (كل نوع باتصال جديد)
+        with mp.Manager() as mgr, mp.get_context("spawn").Pool(count) as pool:
+            barrier = mgr.Barrier(count)
+            for kind in a.kinds.split(","):
+                jobs = [device_jobs(db, ctx, kind, n + i * a.each, a.each) for i in range(count)]
+                n += count * a.each
                 got = pool.map(device, [(kind, j, a.rtt, barrier) for j in jobs], chunksize=1)
-            rows = sorted(x for g in got for x in g[0])
-            errors = [e for g in got for e in g[1]]
-            if not rows:
-                print(f"{NAMES[kind]} {count}: كله فشل {errors[:2]}")
-                continue
-            wall = max(g[3] for g in got) - min(g[2] for g in got)
-            row = {"kind": kind, "devices": count, "rtt_ms": a.rtt, "saves": len(rows), "errors": errors,
-                   "avg_ms": mean(r[0] for r in rows) * 1000, "p95_ms": rows[int(len(rows) * .95) - 1][0] * 1000,
-                   "max_ms": rows[-1][0] * 1000, "locked_ms": median(r[1] for r in rows) * 1000,
-                   "commands": median(r[2] for r in rows), "locked_commands": median(r[3] for r in rows),
-                   "per_sec": len(rows) / wall}
-            results.append(row)
-            print(f"{NAMES[kind]:20} {count:2} جهاز · شبكة {a.rtt} · متوسط {row['avg_ms']:.0f} · p95 {row['p95_ms']:.0f} · "
-                  f"أقصى {row['max_ms']:.0f} مللي · جوه القفل {row['locked_ms']:.0f} مللي و{row['locked_commands']:.0f} من "
-                  f"{row['commands']:.0f} أمر · {row['per_sec']:.0f}/ث · مرفوض {len(errors)} {errors[:1]}", flush=True)
+                row = summary(kind, count, a.rtt, got)
+                if row:
+                    results.append(row)
+    db.close()
     (HERE / "results" / f"network_{a.tag or 'run'}.json").write_text(
         json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
     db = common.open_db()
     numbers(db)
     cash_balances(db)
     db.close()
+
+
+def summary(kind: str, count: int, rtt: float, got: list) -> dict | None:
+    """أرقام نوع واحد بعدد أجهزة واحد — وسطر على الشاشة."""
+    rows, errors = sorted(x for g in got for x in g[0]), [e for g in got for e in g[1]]
+    if not rows:
+        print(f"{DOCS[kind].name} {count}: كله فشل {errors[:2]}")
+        return None
+    wall = max(g[3] for g in got) - min(g[2] for g in got)
+    row = {"kind": kind, "devices": count, "rtt_ms": rtt, "saves": len(rows), "errors": errors,
+           "avg_ms": mean(r[0] for r in rows) * 1000, "p95_ms": rows[int(len(rows) * .95) - 1][0] * 1000,
+           "max_ms": rows[-1][0] * 1000, "locked_ms": median(r[1] for r in rows) * 1000,
+           "commands": median(r[2] for r in rows), "locked_commands": median(r[3] for r in rows),
+           "per_sec": len(rows) / wall}
+    print(f"{DOCS[kind].name:20} {count:2} جهاز · شبكة {rtt} · متوسط {row['avg_ms']:.0f} · p95 {row['p95_ms']:.0f} · "
+          f"أقصى {row['max_ms']:.0f} مللي · جوه القفل {row['locked_ms']:.0f} مللي و{row['locked_commands']:.0f} من "
+          f"{row['commands']:.0f} أمر · {row['per_sec']:.0f}/ث · مرفوض {len(errors)} {errors[:1]}", flush=True)
+    return row
 
 
 if __name__ == "__main__":

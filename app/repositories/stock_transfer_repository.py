@@ -190,10 +190,12 @@ class StockTransferRepository:
                        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                        [transfer_id, n, line["item_id"], line["unit_id"], line["factor"], line["qty"], line["layer_cost"]])
 
+    def lock_items(self, transfer_id: int, ex: Executor) -> None:
+        """أصناف المستند كلها (والخدمي) بالترتيب قبل أول حركة."""
+        lock_saved_items(LINES, "transfer_id", transfer_id, ex)
+
     def set_status(self, transfer_id: int, status: str, user_id: int | None, ex: Executor,
                    expected_version: int | None = None) -> int:
-        if status == "posted":
-            lock_saved_items(LINES, "transfer_id", transfer_id, ex)
         clause, extra = version_clause(expected_version)
         return ex.execute(f"UPDATE {TABLE} SET status = %s, posted_by = %s WHERE id = %s" + clause,
                           [status, user_id if status == "posted" else None, transfer_id, *extra])

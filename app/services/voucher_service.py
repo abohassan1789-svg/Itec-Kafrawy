@@ -48,6 +48,7 @@ from app.services.audit_service import AuditService
 from app.services.concurrency import ConcurrencyGuard
 from app.services.errors import BusinessError
 from app.services.journal_service import parse_money
+from app.services.late_number import LateNumber
 from app.services.permission_service import PermissionService
 from app.services.posting_service import PostingLine, PostingService
 
@@ -574,18 +575,20 @@ class VoucherService:
 
     def _post(self, tx: Executor, voucher_id: int, before: dict[str, Any],
               expected_version: int | None = None) -> dict[str, Any]:
-        """الحالة ← مرحّل (القاعدة بتصرف الرقم) ← القيد بمحرك الترحيل — كله في نفس الـ transaction."""
+        """التوزيع النهائي ← القيد مسودة ← الحالة مرحّل (القاعدة بتصرف الرقم) ← الرقم الرسمي على القيد وترحيله — كله في نفس
+        الـ transaction (``LateNumber``)."""
         # قفل الفواتير والطرف ← المتبقي من جديد ← سطور التوزيع النهائية (قبل ما السند يتقفل على التعديل).
         rows = self._write_allocations(tx, voucher_id, before, lock=True)
+        late = LateNumber(tx, self.posting, source_id=voucher_id, number=before["voucher_no"])
+        late.entry(self.kind.doc_type, lambda _no: f"{before['description']} — {before['party_name']}",
+                   entry_date=before["voucher_date"], reference=before["paper_no"], project_id=before["project_id"],
+                   lines=self._posting_lines(before, rows))
+        # ---- من هنا بس عدّاد الترقيم مقفول ----
         updated = self.repository.set_status(self.kind.code, voucher_id, "posted", SESSION.user_id, ex=tx,
                                              expected_version=expected_version)
         self.guard.ensure(tx, updated, expected_version, entity=self.kind.entity, entity_id=voucher_id)
         v = self._load(voucher_id, ex=tx)
-        self.posting.post_document(tx, doc_type=self.kind.doc_type, source_id=voucher_id,
-                                   source_no=v["voucher_no"], entry_date=v["voucher_date"],
-                                   description=f"{v['description']} — {v['party_name']}",
-                                   reference=v["paper_no"], lines=self._posting_lines(v, rows),
-                                   project_id=v["project_id"])
+        late.finish(v["voucher_no"])
         self._record(tx, "post", voucher_id, before, v)
         return v
 
