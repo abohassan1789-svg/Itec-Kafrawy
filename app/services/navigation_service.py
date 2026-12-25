@@ -3,6 +3,7 @@
 * الشاشة اللي مالكش عليها «عرض» **مابتظهرش**.
 * قسم كل شاشاته ممنوعة عليك **مابيظهرش**.
 * قسم لسه مالوش شاشات خالص (هيتملى في المراحل الجاية) بيظهر بعلامة «قريباً».
+* الشاشات اللي في ``HIDDEN`` مابتظهرش لحد (كودها وصلاحيتها موجودين — للرجوع تتشال من هنا بس).
 """
 
 from __future__ import annotations
@@ -12,6 +13,9 @@ from typing import Any, Callable
 from app.services import permission_registry as reg
 
 CanFn = Callable[[str], bool]
+
+# أعمار الديون: السداد عندهم عام مش على فاتورة، فالتقرير بيطلّع فواتير مدفوعة كأنها مفتوحة (طلب المستخدم 2026-12-25).
+HIDDEN = frozenset({"debt_aging"})
 
 
 def view_code(module_code: str, target_code: str) -> str:
@@ -26,7 +30,7 @@ def menu_tree(can: CanFn) -> list[dict[str, Any]]:
         for g in s.groups:
             items = [{"key": t.code, "module": s.id, "title": t.name_ar, "icon": t.icon or s.icon,
                       "kind": t.kind}
-                     for t in g.targets if can(view_code(s.id, t.code))]
+                     for t in g.targets if t.code not in HIDDEN and can(view_code(s.id, t.code))]
             if items:
                 groups.append({"title": g.title, "icon": g.icon, "items": items})
         if has_targets and not groups:

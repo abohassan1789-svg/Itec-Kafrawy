@@ -78,7 +78,7 @@ def test_menu_tree_admin_sees_everything():
     inv = tree[4]
     assert not inv["coming_soon"] and inv["count"] == 8                 # «المخازن» ← المخازن + الوحدات والماركات + أنواع الأصناف + الأصناف + بضاعة أول المدة + التحويل بين المخازن + الجرد والتسويات + فروق التكلفة
     rep = tree[6]
-    assert not rep["coming_soon"] and rep["count"] == 33                # «التقارير» ← خزينة · بنك · عميل إجمالي / تفصيلي · مورد إجمالي / تفصيلي · كشف حساب مهندسي المبيعات · أعمار الديون · مطابقة حسابات الرقابة · دفتر الأستاذ · تقرير المشتريات · تقرير المبيعات · إقرار ضريبة القيمة المضافة · تكلفة وربحية أمر التوريد · تقرير صرف نسب المهندسين · تقرير سندات الصرف · تقرير سندات القبض · تقرير المصروفات · قائمة الدخل · الميزانية العمومية · التدفقات النقدية · حقوق الملكية · ميزان المراجعة · تقرير المخزن · حركة الصنف · أرصدة الأصناف في كل المخازن · أرصدة مخزن · حركة التحويلات · تقييم المخزون · أعلى الأصناف صرفاً · الأصناف الراكدة · تقرير الإهلاك · كشف إعادة تقييم العملات (المرحلة 12)
+    assert not rep["coming_soon"] and rep["count"] == 32                # «التقارير» ← خزينة · بنك · عميل إجمالي / تفصيلي · مورد إجمالي / تفصيلي · كشف حساب مهندسي المبيعات · مطابقة حسابات الرقابة · دفتر الأستاذ · تقرير المشتريات · تقرير المبيعات · إقرار ضريبة القيمة المضافة · تكلفة وربحية أمر التوريد · تقرير صرف نسب المهندسين · تقرير سندات الصرف · تقرير سندات القبض · تقرير المصروفات · قائمة الدخل · الميزانية العمومية · التدفقات النقدية · حقوق الملكية · ميزان المراجعة · تقرير المخزن · حركة الصنف · أرصدة الأصناف في كل المخازن · أرصدة مخزن · حركة التحويلات · تقييم المخزون · أعلى الأصناف صرفاً · الأصناف الراكدة · تقرير الإهلاك · كشف إعادة تقييم العملات (المرحلة 12)
 
 
 def test_menu_tree_hides_what_user_cannot_view():
@@ -259,12 +259,12 @@ def test_long_sections_open_in_two_columns(qapp, monkeypatch):
 def test_few_allowed_reports_stay_in_one_column(qapp, monkeypatch):
     from app.ui.main_window import POPUP_WIDTH
 
-    SESSION.start(CLERK, {"rep.debt_aging.view", "rep.cash_flow.view"})
+    SESSION.start(CLERK, {"rep.control_reconciliation.view", "rep.cash_flow.view"})
     w = make_window(qapp, monkeypatch)
     w.show()
     w.show_popup("rep")
     qapp.processEvents()
-    assert columns(w) == [["debt_aging", "cash_flow"]]
+    assert columns(w) == [["control_reconciliation", "cash_flow"]]
     assert w._popup.width() == POPUP_WIDTH
     w._quitting = True
     w.close()

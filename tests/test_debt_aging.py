@@ -121,7 +121,8 @@ def test_permissions_and_menu(env):
     with pytest.raises(PermissionDenied):
         svc.choices()
     SESSION.reload_permissions({svc.PERM + ".view"})
-    assert nav.find_item(nav.menu_tree(SESSION.can), "debt_aging")["title"] == "أعمار الديون"
+    svc.require_access()                                      # الصلاحية شغالة، والتقرير مخفي من القائمة (المستخدم 2026-12-25)
+    assert nav.menu_tree(SESSION.can) == []
     with pytest.raises(PermissionDenied):
         svc.require_access(export=True)
 
