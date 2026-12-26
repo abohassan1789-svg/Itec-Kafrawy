@@ -62,6 +62,7 @@ from app.services.stock_ledger_service import KINDS, fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right
 from app.ui.common.cost_entry import CostEntryMixin
+from app.ui.common.currency_edit import CurrencyEdit, currency_settled
 from app.ui.common.document_style import MARK_COLORS, _cell, _date_edit, _dec, _pydate, _qdate, button_qss, money, num
 from app.ui.common.invoice_print import InvoicePrintMixin
 from app.ui.common.lookup_edit import LookupEdit
@@ -102,6 +103,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
     # ---- اللي كل شاشة بتحدده -------------------------------------------------------------
     PARTY: ReturnParty
     SERVICE: type
+    CURRENCY_SEARCH = False                    # العملة بأيقونة بحث 🔍 بدل القايمة المنسدلة
     KIND_ON_LINE = True                        # نوع البضاعة على السطر (وإلا على المستند كله)
     DOC_NAME: str                              # عنوان الطباعة
     NUMBER_SAMPLE: str
@@ -336,9 +338,17 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         self.source_combo.setToolTip(self.SOURCE_TIP)
         self.source_combo.currentIndexChanged.connect(self._changed)
         self.source_box = self._field(self.SOURCE_LABEL, self.source_combo)
-        self.currency_combo = QComboBox()
-        self.currency_combo.setToolTip("عملة المرتجع — الأصناف المرتبطة بفاتورة تأخذ سعر صرف فاتورتها")
-        self.currency_combo.currentIndexChanged.connect(self._on_currency)
+        tip = "عملة المرتجع — الأصناف المرتبطة بفاتورة تأخذ سعر صرف فاتورتها"
+        self.currency_edit = CurrencyEdit(lambda: self._choices["currencies"]) if self.CURRENCY_SEARCH else None
+        if self.currency_edit:
+            self.currency_edit.value_changed.connect(self._on_currency)
+            self.currency_button = self._small_button("🔍", self.currency_edit.open_search, tip)
+            self._currency_widgets = [self.currency_edit, self.currency_button]
+        else:
+            self.currency_combo = QComboBox()
+            self.currency_combo.setToolTip(tip)
+            self.currency_combo.currentIndexChanged.connect(self._on_currency)
+            self._currency_widgets = [self.currency_combo]
         self.rate_edit = QLineEdit()
         self.rate_edit.setPlaceholderText("سعر الصرف")
         self.rate_edit.setToolTip("للأصناف التي بدون فاتورة (قيمة وحدة العملة بالجنيه)")
@@ -348,7 +358,8 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         cur_lay = QHBoxLayout(cur_row)
         cur_lay.setContentsMargins(0, 0, 0, 0)
         cur_lay.setSpacing(4)
-        cur_lay.addWidget(self.currency_combo, 2)
+        for n, widget in enumerate(self._currency_widgets):
+            cur_lay.addWidget(widget, 0 if n else 2)
         cur_lay.addWidget(self.rate_edit, 1)
         page2 = self._grid([self._field("نوع المرتجع", self.pay_combo), self.source_box,
                             self._field("العملة وسعر الصرف", cur_row), *self._more_pay_fields()])
@@ -555,6 +566,9 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             if b["is_active"] and b["is_base_currency"]:
                 self.source_combo.addItem(f"🏦 {b['bank_name']} — {b['code']}", f"bank:{int(b['id'])}")
         self.source_combo.blockSignals(False)
+        if self.currency_edit:
+            self.currency_edit.set_party(None)
+            return
         self.currency_combo.blockSignals(True)
         self.currency_combo.clear()
         for c in self._choices["currencies"]:
@@ -594,7 +608,16 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             self._timer.start()
 
     def _currency(self) -> str:
-        return str(self.currency_combo.currentData() or self._base)
+        return str((self.currency_edit or self.currency_combo).currentData() or self._base)
+
+    def _set_currency(self, code: str, saved: bool = False) -> None:
+        """``saved`` = عملة مستند محفوظ (بتظهر حتى لو موقوفة)."""
+        if not self.currency_edit:
+            self._set_combo(self.currency_combo, code, code if saved else None)
+        elif saved:
+            self.currency_edit.set_saved(code)
+        else:
+            self.currency_edit.set_value(code)
 
     def _on_party(self, party_id: Any) -> None:
         row = self.party_edit.row() if party_id else None
@@ -609,7 +632,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
                 self._show_lines()
                 messages.info(self, f"تغيير {self.PARTY.name}",
                               f"أُزيل {len(linked)} صنف مرتبط بفواتير {self.PARTY.name} السابق.")
-            self._set_combo(self.currency_combo, row["currency_code"])
+            self._set_currency(row["currency_code"])
         self._fill_invoices()
         self._reprice()
         self._changed()
@@ -993,7 +1016,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
         if dialog.result_party != party:
             self.party_edit.set_value(dialog.result_party)       # بيشيل أصناف فواتير الطرف القديم
         if dialog.result_currency and dialog.result_currency != self._currency():
-            self._set_combo(self.currency_combo, dialog.result_currency)
+            self._set_currency(dialog.result_currency)
         for src, qty in dialog.result:
             self._learn_item(src)
             self._put_line({**self._source_line(src), "qty": qty})
@@ -1175,7 +1198,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
     # ---- الأوضاع -----------------------------------------------------------
     def editable_widgets(self) -> list[QWidget]:
         return [self.date_edit, self.party_edit, self.party_button, self.note_no_edit, self.kind_combo,
-                self.wh_combo, self.reason_combo, self.pay_combo, self.source_combo, self.currency_combo,
+                self.wh_combo, self.reason_combo, self.pay_combo, self.source_combo, *self._currency_widgets,
                 self.project_edit, self.project_button, self.note_edit, self.inv_edit, self.inv_button, self.src_combo,
                 self.item_edit, self.item_button, self.add_wh, self.add_unit, self.add_kind, self.add_qty, self.add_price]
 
@@ -1223,10 +1246,14 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             self.clear_entry()                           # سطر الفاتورة المختار بكميته وسعره ومخزنه (العرض مابيملاش)
         self._fill_missing_costs()                       # مسودة قديمة من غير سعر تكلفة
 
+    def _header_settled(self) -> bool:
+        return order_settled(self, self.project_edit) and (
+            self.currency_edit is None or currency_settled(self, self.currency_edit))
+
     def save(self) -> None:
         if not self._cost_settled():
             return
-        if self.mode in EDITING and not order_settled(self, self.project_edit):
+        if self.mode in EDITING and not self._header_settled():
             return
         super().save()
 
@@ -1235,7 +1262,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             return
         if not self.post_button.isEnabled() or not self._cost_settled():
             return
-        if self.mode in EDITING and not order_settled(self, self.project_edit):
+        if self.mode in EDITING and not self._header_settled():
             return
         self._refresh_review()
         problems = self._problems()
@@ -1334,7 +1361,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             if record.get("pay_kind") == "cash":
                 source = f"{record['source_kind']}:{record['treasury_id'] or record['bank_account_id']}"
                 self._set_combo(self.source_combo, source, record.get("treasury_name") or record.get("bank_name"))
-            self._set_combo(self.currency_combo, record["currency_code"], record["currency_code"])
+            self._set_currency(record["currency_code"], saved=True)
             self.rate_edit.setText(num(record.get("fx_rate")))
             self.project_edit.set_party(record.get("project_id"))
             self.note_edit.setText(record.get("description") or "")
@@ -1371,7 +1398,7 @@ class ReturnScreen(CostEntryMixin, InvoicePrintMixin, BaseScreen):
             self.pay_combo.setCurrentIndex(0)
             if self.source_combo.count():
                 self.source_combo.setCurrentIndex(0)
-            self._set_combo(self.currency_combo, self._base)
+            self._set_currency(self._base)
             self.rate_edit.setText("1")
             self.project_edit.set_party(None)
             self.note_edit.clear()

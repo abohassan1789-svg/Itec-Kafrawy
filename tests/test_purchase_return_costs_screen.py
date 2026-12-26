@@ -624,7 +624,7 @@ def test_filled_price_follows_the_currency(env, make):
     screen.rate_edit.setText("50")
     assert screen.add_price.text() == "1.94"
     screen.add_price.setText("7")
-    screen._set_combo(screen.currency_combo, "EUR")
+    screen._set_currency("EUR")
     assert screen.add_price.text() == "7"
     screen.rate_edit.clear()
     screen.item_edit.set_value(None)
@@ -719,9 +719,9 @@ def test_outage_leaves_the_header_and_reopens_the_line(env, make, monkeypatch):
     assert screen.supplier_edit.currentData() == env["sup"] and screen.wh_combo.count() and screen._items
     screen.edit_record()
     screen._on_row(0)
-    screen._set_combo(screen.currency_combo, "USD")                                   # من غير استثناء
+    screen._set_currency("USD")                                   # من غير استثناء
     assert screen.rate_edit.text() == "" and any("انقطع" in t for t in env["shown"])
-    screen._set_combo(screen.currency_combo, "EGP")
+    screen._set_currency("EGP")
     monkeypatch.undo()
     screen._on_row(0)
     assert screen._src() and screen.cost_panel.cost() == 100

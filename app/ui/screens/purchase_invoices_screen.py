@@ -60,6 +60,7 @@ from app.services.purchase_invoice_service import (
 from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right
+from app.ui.common.currency_edit import CurrencyEdit, currency_settled
 from app.ui.common.date_edit import DateEdit
 from app.ui.common.document_style import (
     INVOICE_STATUS,
@@ -81,6 +82,7 @@ from app.ui.common.party_edit import SUPPLIER_COLUMNS, PartyEdit, order_edit, or
 from app.ui.dialogs.document_search_dialog import DocumentSearchDialog, format_invoice
 
 MULTI = "__multi__"
+MULTI_ROW = {"id": MULTI, "code": "🌐", "name_ar": "متعدد العملات"}      # آخر صف في نافذة العملات
 # أعمدة جدول التفاصيل
 (C_CODE, C_NAME, C_WH, C_UNIT, C_QTY, C_PRICE, C_DISC, C_CUR, C_PRE, C_TAXR, C_VAT, C_TOTAL) = range(12)
 HEADERS = ["رقم الصنف", "اسم الصنف", "المخزن", "الوحدة", "الكمية", "السعر", "الخصم %", "العملة",
@@ -327,9 +329,10 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         self.source_combo.currentIndexChanged.connect(self._changed)
         self.due_box = self._field("تاريخ الاستحقاق", self.due_edit)
         self.source_box = self._field("الدفع من", self.source_combo)
-        self.currency_combo = QComboBox()
-        self.currency_combo.setToolTip("عملة واحدة للفاتورة كلها (بسعرها بتاريخ الفاتورة) — أو «متعدد العملات»")
-        self.currency_combo.currentIndexChanged.connect(self._on_currency)
+        self.currency_edit = CurrencyEdit(lambda: [*self._currencies(), MULTI_ROW])
+        self.currency_edit.value_changed.connect(self._on_currency)
+        self.currency_button = self._lookup_button(self.currency_edit.open_search)
+        self.currency_button.setToolTip("عملة واحدة للفاتورة كلها (بسعرها بتاريخ الفاتورة) — أو «متعدد العملات» (كل صنف بعملته)")
         self.rate_edit = QLineEdit()
         self.rate_edit.setPlaceholderText("سعر الصرف")
         self.rate_edit.setToolTip("1 من العملة = كام جنيه (من «أسعار الصرف» بتاريخ الفاتورة ويتعدّل)")
@@ -338,7 +341,8 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         cur_lay = QHBoxLayout(cur_row)
         cur_lay.setContentsMargins(0, 0, 0, 0)
         cur_lay.setSpacing(4)
-        cur_lay.addWidget(self.currency_combo, 2)
+        cur_lay.addWidget(self.currency_edit, 2)
+        cur_lay.addWidget(self.currency_button)
         cur_lay.addWidget(self.rate_edit, 1)
         self.incl_combo = QComboBox()
         self.incl_combo.addItem("غير شاملة الضريبة", False)
@@ -479,8 +483,10 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
             edit.setMaximumWidth(95)
             edit.returnPressed.connect(self.add_line)
         self.add_tax = QComboBox()
-        self.add_cur = QComboBox()
-        self.add_cur.currentIndexChanged.connect(self._on_line_currency)
+        self.add_cur = CurrencyEdit(self._currencies, short=True)
+        self.add_cur.setFixedWidth(50)
+        self.add_cur.value_changed.connect(self._on_line_currency)
+        self.add_cur_button = self._lookup_button(self.add_cur.open_search)
         self.add_rate = QLineEdit()
         self.add_rate.setMaximumWidth(80)
         self.add_rate.setPlaceholderText("السعر")
@@ -502,7 +508,7 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         cl = QHBoxLayout(self.add_cur_box)
         cl.setContentsMargins(0, 0, 0, 0)
         cl.setSpacing(4)
-        cl.addWidget(self._field("العملة", self.add_cur))
+        cl.addWidget(self._field("العملة", self.add_cur, self.add_cur_button))
         cl.addWidget(self._field("سعر الصرف", self.add_rate))
         row.addWidget(self.add_cur_box)
         column = QVBoxLayout()
@@ -535,13 +541,7 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
             if b["is_active"] and b["is_base_currency"]:
                 self.source_combo.addItem(f"🏦 {b['bank_name']} — {b['code']}", f"bank:{int(b['id'])}")
         self.source_combo.blockSignals(False)
-        self.currency_combo.blockSignals(True)
-        self.currency_combo.clear()
-        for c in self._choices["currencies"]:
-            if c["is_active"]:
-                self.currency_combo.addItem(f"{c['code']} — {c['name_ar']}", c["code"])
-        self.currency_combo.addItem("🌐 متعدد العملات (كل صنف بعملته)", MULTI)
-        self.currency_combo.blockSignals(False)
+        self.currency_edit.set_party(None)
 
     def _fill_add_choices(self) -> None:
         self.item_edit.set_items([(int(i["id"]), i["code"], f"{i['code']} — {i['name']}")
@@ -557,23 +557,21 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         for t in self._choices["tax_codes"]:
             if t["is_active"]:
                 self.add_tax.addItem(t["name_ar"], int(t["id"]))
-        self.add_cur.blockSignals(True)
-        self.add_cur.clear()
-        for c in self._choices["currencies"]:
-            if c["is_active"]:
-                self.add_cur.addItem(c["code"], c["code"])
-        self.add_cur.blockSignals(False)
+        self.add_cur.set_party(None)
 
     # ---- الأحداث (الرأس) -----------------------------------------------------
     def _changed(self, *_args: Any) -> None:
         if not self._filling:
             self._timer.start()
 
+    def _currencies(self) -> list[dict]:
+        return self._choices["currencies"]
+
     def _mode(self) -> str:
-        return "multi" if self.currency_combo.currentData() == MULTI else "single"
+        return "multi" if self.currency_edit.currentData() == MULTI else "single"
 
     def _currency(self) -> str:
-        data = self.currency_combo.currentData()
+        data = self.currency_edit.currentData()
         return self._base if data in (None, MULTI) else str(data)
 
     def _on_supplier(self, supplier_id: Any) -> None:
@@ -584,7 +582,7 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
             self._supplier_tax = int(sup["vat_tax_code_id"])
         if self._editing() and sup:
             if self._mode() == "single":
-                self._set_combo(self.currency_combo, sup["currency_code"])
+                self.currency_edit.set_value(sup["currency_code"])
             self.due_edit.setDate(self.date_edit.date().addDays(self._terms))
         self._changed()
 
@@ -751,6 +749,8 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         price = _dec(self.add_price.text())
         if price < 0:
             raise BusinessError("السعر مايبقاش بالسالب.")
+        if self._mode() == "multi" and not self.add_cur.settled():
+            raise BusinessError("عملة الصنف غير موجودة. اكتب كودها أو اخترها بالبحث 🔍.")
         line = {"item_id": int(item_id), "warehouse_id": None if item["is_service"] else self.add_wh.currentData(),
                 "unit_id": self.add_unit.currentData() or int(item["unit_id"]), "qty": qty, "unit_price": price,
                 "discount_pct": _dec(self.add_disc.text()),
@@ -771,7 +771,7 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         self.add_price.clear()
         self.add_disc.clear()
         self._set_combo(self.add_wh, keep_wh)
-        self._set_combo(self.add_cur, self._base)
+        self.add_cur.set_value(self._base)
         self._entry_buttons()
         self._update_info()
 
@@ -788,7 +788,7 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         self.add_disc.setText(num(ln.get("discount_pct")) if _dec(ln.get("discount_pct")) else "")
         self._set_combo(self.add_tax, ln.get("tax_code_id"))
         if self._mode() == "multi":
-            self._set_combo(self.add_cur, ln.get("currency_code"))
+            self.add_cur.set_saved(ln.get("currency_code") or self._base)
             self.add_rate.setText(num(ln.get("fx_rate")))
         self._entry_buttons()
         self._update_info()
@@ -894,9 +894,9 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         return [self.date_edit, self.supplier_edit, self.supplier_button, self.sinv_edit, self.kind_combo,
                 self.wh_combo, self.project_edit, self.project_button, self.pay_combo, self.due_edit,
                 self.source_combo,
-                self.currency_combo, self.incl_combo, self.einv_edit, self.note_edit, self.item_edit,
+                self.currency_edit, self.currency_button, self.incl_combo, self.einv_edit, self.note_edit, self.item_edit,
                 self.item_button, self.code_edit, self.add_wh, self.add_unit, self.add_qty, self.add_price,
-                self.add_disc, self.add_tax, self.add_cur, self.add_rate]
+                self.add_disc, self.add_tax, self.add_cur, self.add_cur_button, self.add_rate]
 
     def set_mode(self, mode: str) -> None:
         super().set_mode(mode)
@@ -959,7 +959,8 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         return "\n".join(f"✖ {b}" for b in bad)
 
     def save(self) -> None:
-        if self.mode in EDITING and not order_settled(self, self.project_edit):
+        if self.mode in EDITING and not (order_settled(self, self.project_edit)
+                                         and currency_settled(self, self.currency_edit)):
             return
         super().save()
 
@@ -968,7 +969,8 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
             return
         if not self.post_button.isEnabled():
             return
-        if self.mode in EDITING and not order_settled(self, self.project_edit):
+        if self.mode in EDITING and not (order_settled(self, self.project_edit)
+                                         and currency_settled(self, self.currency_edit)):
             return
         self._refresh_review()
         problems = self._problems()
@@ -1055,8 +1057,10 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
         if rec.get("pay_kind") == "cash":
             source = f"{rec['source_kind']}:{rec['treasury_id'] or rec['bank_account_id']}"
             self._set_combo(self.source_combo, source, rec.get("treasury_name") or rec.get("bank_name"))
-        self._set_combo(self.currency_combo, MULTI if rec.get("currency_mode") == "multi" else rec["currency_code"],
-                        rec["currency_code"])
+        if rec.get("currency_mode") == "multi":
+            self.currency_edit.set_value(MULTI)
+        else:
+            self.currency_edit.set_saved(rec["currency_code"])
         self.rate_edit.setText(num(rec.get("fx_rate")) if rec.get("currency_mode") != "multi" else "")
         self._set_combo(self.incl_combo, bool(rec.get("prices_include_vat")))
         self.einv_edit.setText(rec.get("e_invoice_no") or "")
@@ -1099,7 +1103,7 @@ class PurchaseInvoicesScreen(LineEntryMixin, InvoicePrintMixin, BaseScreen):
             self.due_edit.setDate(_qdate(today))
             if self.source_combo.count():
                 self.source_combo.setCurrentIndex(0)
-            self._set_combo(self.currency_combo, self._base)
+            self.currency_edit.set_value(self._base)
             self.rate_edit.setText("1")
             self.incl_combo.setCurrentIndex(0)
             self.einv_edit.clear()

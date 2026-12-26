@@ -167,7 +167,7 @@ class PartyEdit(LookupEdit):
     def _hits(self, text: str, rows: list[dict]) -> list[tuple[Any, dict | None]]:
         """المطابقين: كود كامل أو النص كله الأول، وإلا اللي فيه الكلام."""
         needle = " ".join(text.split()).casefold()
-        items = [(int(r["id"]), str(r["code"]), " ".join(self._text_for(r).split()), r) for r in rows if self._usable(r)]
+        items = [(r["id"], str(r["code"]), " ".join(self._text_for(r).split()), r) for r in rows if self._usable(r)]
         texts = [(v, "", t, None) for v, t in self._extras] + items
         exact = [i for i in texts if i[2].casefold() == needle or (i[1] and i[1].casefold() == needle)]
         return [(i[0], i[3]) for i in exact or [i for i in texts if needle in i[2].casefold()]]
@@ -216,7 +216,7 @@ class PartyEdit(LookupEdit):
 
         rows = [r for r in rows if self._usable(r)]
         shown = [{"id": v, "code": "—", self._columns[1][0]: t} for v, t in self._extras]
-        shown += [(self._to_row(r) if self._to_row else {**r, "name": party_name(r)}) | {"id": int(r["id"])}
+        shown += [(self._to_row(r) if self._to_row else {**r, "name": party_name(r)}) | {"id": r["id"]}
                   for r in rows]
         self._searching = True                       # النافذة بتاخد التركيز ← ``editingFinished`` مايحكمش قبل الاختيار
         try:
@@ -228,7 +228,7 @@ class PartyEdit(LookupEdit):
         finally:
             self._searching = False
         if picked is not None:
-            self._pick(picked, next((r for r in rows if int(r["id"]) == picked), None)
+            self._pick(picked, next((r for r in rows if r["id"] == picked), None)
                        if all(v != picked for v, _t in self._extras) else None)
             self.setFocus()
         elif text:

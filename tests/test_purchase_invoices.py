@@ -492,15 +492,15 @@ def test_screen_currency_multi_and_duplicate(env):
     screen = _screen(env)
     screen.new_record()
     screen.supplier_edit.set_value(env["usd_sup"])
-    assert screen.currency_combo.currentData() == "USD" and screen.rate_edit.text() == "48.5"
+    assert screen.currency_edit.currentData() == "USD" and screen.rate_edit.text() == "48.5"
     _add(screen, env["item"], "2", "100")
     screen._refresh_review()
     assert screen.egp_box.isVisibleTo(screen) and "9,700.00" in screen.egp_label.text()
     assert "(USD)" in screen.net_caption.text()
     from app.ui.screens.purchase_invoices_screen import MULTI
-    screen._set_combo(screen.currency_combo, MULTI)
+    screen.currency_edit.set_value(MULTI)
     assert screen.add_cur_box.isVisibleTo(screen) and not screen.disc_amount_edit.isEnabled()
-    screen._set_combo(screen.add_cur, "EUR")
+    screen.add_cur.set_value("EUR")
     assert screen.add_rate.text() == "52.8"
     _add(screen, env["item2"], "1", "10")
     screen._lines[0]["currency_code"], screen._lines[0]["fx_rate"] = "USD", D_("48.5")
@@ -571,10 +571,10 @@ def test_supplier_searched_on_demand(env, monkeypatch):
     screen = _screen(env)
     screen.new_record()
     enter(code[env["usd_sup"]])
-    assert screen.supplier_edit.currentData() == env["usd_sup"] and screen.currency_combo.currentData() == "USD"
+    assert screen.supplier_edit.currentData() == env["usd_sup"] and screen.currency_edit.currentData() == "USD"
     assert screen._supplier_tax == env["exempt"]
     enter(code[env["sup"]])
-    assert screen.currency_combo.currentData() == "EGP" and screen._supplier_tax is None
+    assert screen.currency_edit.currentData() == "EGP" and screen._supplier_tax is None
     assert screen.due_edit.date() == screen.date_edit.date().addDays(45) and not windows
     screen.cancel()
 

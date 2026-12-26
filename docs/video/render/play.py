@@ -58,7 +58,7 @@ def ch05(s: Stage, db) -> None:
     s.step(4, "والنقدي", w.pay_combo, lambda: w.pay_combo.setCurrentIndex(1), "نقدي")
     s.point(4, "الخزنه", w.source_combo, "الخزنة")
     s.step(4, "هنخليها", w.pay_combo, lambda: w.pay_combo.setCurrentIndex(0), "آجل")
-    s.point(5, "نختار", w.currency_combo, "العملة")
+    s.point(5, "نختار", w.currency_edit, "العملة")
     s.point(5, "الصرف", w.rate_edit, "سعر الصرف")
     s.point(6, "اضافه", [w.item_edit, w.add_button], "إضافة صنف", zoom=1)
     s.step(6, "نختار", w.item_edit, lambda: w.item_edit.set_value(item_id(db)), "الصنف", "type")
