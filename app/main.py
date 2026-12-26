@@ -129,6 +129,7 @@ def run_app() -> int:
     from app.ui.main_window import MainWindow, year_closing_alert
 
     from app.security.session import SESSION
+    from app.services.home_cards_service import HomeCardsService
     from app.ui.screens.backup_screen import ask_backup_dir_first_time
 
     notices = _admin_notices(login, get_db().settings)
@@ -137,7 +138,7 @@ def run_app() -> int:
     operator = SESSION.username
     if ask_backup_dir_first_time(backups):
         automatic_notice(backups, "startup", operator)
-    window = MainWindow(auth, alert_provider=year_closing_alert)
+    window = MainWindow(auth, alert_provider=year_closing_alert, cards_service=HomeCardsService(get_db()))
     window.showMaximized()
     from app.ui.common import print_preload
 

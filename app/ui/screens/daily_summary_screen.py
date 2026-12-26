@@ -78,19 +78,29 @@ def footer():
 
 
 class PagedTable(QWidget):
-    def __init__(self, columns, records, open_row, check_access, unit="مستند"):
+    """``link`` = العمود الأزرق العريض (الافتراضي الأول) · ``double`` = الفتح بالدبل كليك بدل الضغطة ·
+    ``roomy`` = خط أكبر وأعمدة وصفوف أوسع (للنافذة الكبيرة)."""
+
+    def __init__(self, columns, records, open_row, check_access, unit="مستند", link=None, double=False,
+                 roomy=False):
         super().__init__()
         self.unit = unit
+        self.link = link or columns[0][0]
+        self.min_section = 170 if roomy else 64
         self.check_access = check_access
         self.records = records
         self.page = 0
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.table = DataTable(columns, formatter=format_cell)
-        self.table.verticalHeader().setDefaultSectionSize(36)
+        self.table.verticalHeader().setDefaultSectionSize(42 if roomy else 36)
+        if roomy:
+            self.table.setStyleSheet("QTableWidget {font-size:17px;}")
         self.table.setCursor(Qt.PointingHandCursor)
-        self.table.cellClicked.connect(lambda i, _: open_row(self.table.rows[i]))
-        self.table.cellActivated.connect(lambda i, _: open_row(self.table.rows[i]))
+        opening = self.table.cellDoubleClicked if double else self.table.cellClicked
+        opening.connect(lambda i, _: open_row(self.table.rows[i]))
+        if not double:                                     # الدبل كليك بيطلّع cellActivated كمان ← كان هيفتح مرتين
+            self.table.cellActivated.connect(lambda i, _: open_row(self.table.rows[i]))
         layout.addWidget(self.table, 1)
         self.bar = QWidget()
         nav = QHBoxLayout(self.bar)
@@ -112,12 +122,12 @@ class PagedTable(QWidget):
         start = self.page*PAGE_SIZE
         fill_table(self.table, self.records[start:start+PAGE_SIZE])
         header = self.table.horizontalHeader()
-        header.setMinimumSectionSize(64)
+        header.setMinimumSectionSize(self.min_section)
         for j, (key, _) in enumerate(self.table.columns):
-            header.setSectionResizeMode(j, QHeaderView.Stretch if not j else QHeaderView.ResizeToContents)
+            header.setSectionResizeMode(j, QHeaderView.Stretch if key == self.link else QHeaderView.ResizeToContents)
             for i, row in enumerate(self.table.rows):
                 cell = self.table.item(i, j)
-                if not j:
+                if key == self.link:
                     cell.setForeground(QColor(BLUE))
                     font = cell.font()
                     font.setUnderline(True)

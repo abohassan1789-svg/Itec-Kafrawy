@@ -28,6 +28,23 @@ PARTIES = {"customer": (CustomerStatementService.SIGN, "عليهم", "لهم"),
            "supplier": (SupplierStatementService.SIGN, "لهم", "عليهم")}
 
 
+def party_balances(party, found, sign, *titles):
+    """(سطر لكل طرف عليه رصيد، الأكبر الأول والعكسي في الآخر · إجمالي كل اتجاه). اللي رصيده صفر مايظهرش."""
+    rows = []
+    for r in found:
+        opening = sign * r["opening"] or ZERO
+        balance = opening + sign * (r["debit"] - r["credit"])
+        if balance:
+            rows.append(dict(id=r["id"], party=party, code=r["code"], holder=r["name"], opening=opening,
+                             received=r["debit"], paid=r["credit"], balance=balance))
+    rows.sort(key=lambda r: -r["balance"])                          # المتساويين بترتيب الكود
+    sides = []
+    for title, side in zip(titles, (1, -1)):
+        amounts = [side * r["balance"] for r in rows if side * r["balance"] > 0]
+        sides.append(dict(title=title, side=side, count=len(amounts), amount=sum(amounts, ZERO)))
+    return rows, sides
+
+
 class DailySummaryService:
     PERM = "dashboard.daily_summary.view"
 
@@ -58,7 +75,7 @@ class DailySummaryService:
                 accounts.append(r)
         for party in PARTIES:
             if party in rows:
-                rows[party], sides[party] = DailySummaryService._party_balances(party, rows[party])
+                rows[party], sides[party] = party_balances(party, rows[party], *PARTIES[party])
         for direction in ("in", "out"):
             for r in rows.get(direction, []):
                 r.update(direction=direction, direction_name=TITLES[direction], state=status_name(r["status"]),
@@ -71,24 +88,6 @@ class DailySummaryService:
                     totals=totals, sides=sides, accounts=accounts, cheques=cheques,
                     liquidity=sum((r["balance"] for r in accounts), ZERO),
                     change=sum((r["received"]-r["paid"] for r in accounts), ZERO))
-
-    @staticmethod
-    def _party_balances(party, found):
-        """(سطر لكل طرف عليه رصيد، الأكبر الأول والعكسي في الآخر · إجمالي كل اتجاه). اللي رصيده صفر مايظهرش."""
-        sign, *titles = PARTIES[party]
-        rows = []
-        for r in found:
-            opening = sign * r["opening"] or ZERO
-            balance = opening + sign * (r["debit"] - r["credit"])
-            if balance:
-                rows.append(dict(id=r["id"], party=party, code=r["code"], holder=r["name"], opening=opening,
-                                 received=r["debit"], paid=r["credit"], balance=balance))
-        rows.sort(key=lambda r: -r["balance"])                      # المتساويين بترتيب الكود
-        sides = []
-        for title, side in zip(titles, (1, -1)):
-            amounts = [side * r["balance"] for r in rows if side * r["balance"] > 0]
-            sides.append(dict(title=title, side=side, count=len(amounts), amount=sum(amounts, ZERO)))
-        return rows, sides
 
 
 class DailySummaryPrintService:

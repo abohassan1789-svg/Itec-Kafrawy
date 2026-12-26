@@ -136,6 +136,15 @@ class CustodyRepository:
             "JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted' WHERE l.employee_id = %s",
             [employee_id]))
 
+    def balances(self, date_to: date, ex: Executor | None = None) -> list[dict]:
+        """سطر لكل موظف عليه حركة لحد ``date_to``: ``debit`` المصروف له · ``credit`` اللي اتسوّى (نفس ``ledger_balance``)."""
+        return self._x(ex).fetch_all(
+            "SELECT x.*, em.code, em.name_ar AS name FROM (SELECT l.employee_id AS id, 0::numeric AS opening, "
+            "       sum(l.debit) AS debit, sum(l.credit) AS credit FROM acc.journal_lines l "
+            "       JOIN acc.journal_entries e ON e.id = l.entry_id AND e.status = 'posted' AND e.entry_date <= %s "
+            "       WHERE l.employee_id IS NOT NULL GROUP BY 1) x "
+            "JOIN party.employees em ON em.id = x.id ORDER BY em.code", [date_to])
+
     # ---- القوائم ------------------------------------------------------------------
     @staticmethod
     def _where(kind: str, date_from: date | None, date_to: date | None, status: str, keyword: str,

@@ -102,6 +102,7 @@ class Section:
     icon: str
     groups: tuple[Group, ...] = field(default_factory=tuple)
     bottom: bool = False           # «النظام والصلاحيات» تحت لوحده في الشريط
+    menu: bool = True              # ``False`` = صلاحيات بس من غير قسم في الشريط (كروت الواجهة الرئيسية)
 
     def targets(self) -> list[Target]:
         return [t for g in self.groups for t in g.targets]
@@ -421,6 +422,14 @@ SECTIONS: tuple[Section, ...] = (
             Target("fx_revaluation_report", "كشف إعادة تقييم العملات", "FX Revaluation Report",
                    kind="report", icon="💱", actions=("view", "export")),
         ), icon="💱"),
+    )),
+    # كروت الأرصدة في الواجهة الرئيسية (2026-12-26): كل كارت بصلاحية لوحده، ومن غيرها مايظهرش ورقمه مايتحسبش.
+    Section("home", "الرئيسية", "Home", "🏠", menu=False, groups=(
+        Group("كروت الأرصدة", (
+            Target("suppliers_due", "مستحقات الموردين", "Suppliers Due", icon="🏭", actions=("view",)),
+            Target("customers_due", "مستحقاتنا لدى العملاء", "Customers Due", icon="👥", actions=("view",)),
+            Target("employees_custody", "عهد الموظفين", "Employees Custody", icon="💼", actions=("view",)),
+        ), icon="💳"),
     )),
     Section("dashboard", "لوحة المؤشرات", "Dashboard", "📊", groups=(
         Group(None, (

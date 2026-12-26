@@ -2,6 +2,7 @@
 
 * الشاشة اللي مالكش عليها «عرض» **مابتظهرش**.
 * قسم كل شاشاته ممنوعة عليك **مابيظهرش**.
+* قسم ``menu=False`` صلاحيات بس (كروت الواجهة الرئيسية) ومابيظهرش في الشريط.
 * قسم لسه مالوش شاشات خالص (هيتملى في المراحل الجاية) بيظهر بعلامة «قريباً».
 * الشاشات اللي في ``HIDDEN`` مابتظهرش لحد (كودها وصلاحيتها موجودين — للرجوع تتشال من هنا بس).
 """
@@ -25,6 +26,8 @@ def view_code(module_code: str, target_code: str) -> str:
 def menu_tree(can: CanFn) -> list[dict[str, Any]]:
     tree: list[dict[str, Any]] = []
     for s in reg.SECTIONS:
+        if not s.menu:
+            continue
         has_targets = bool(s.targets())
         groups = []
         for g in s.groups:

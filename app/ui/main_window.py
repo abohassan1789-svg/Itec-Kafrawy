@@ -38,9 +38,11 @@ from app import APP_NAME, APP_TITLE
 from app.security.session import SESSION
 from app.services.auth_service import AuthService
 from app.services.errors import PermissionDenied
+from app.services.home_cards_service import HomeCardsService
 from app.services.permission_service import PermissionService
 from app.services.navigation_service import menu_tree, view_code
 from app.ui.common import messages
+from app.ui.common.home_cards import HomeCards
 from app.ui.common.home_page import COMPANY_LOGO, HomePage
 from app.ui.common.theme import BORDER, BORDER_CARD, GREEN, GREEN_DARK, TEXT, TEXT_MUTED
 from app.ui.common.user_header import UserHeader
@@ -139,8 +141,10 @@ class MainWindow(QMainWindow):
     def __init__(self, auth_service: AuthService | None = None,
                  factories: dict[str, ScreenFactory] | None = None,
                  photo_provider: Callable[[], bytes | None] | None = None,
-                 alert_provider: Callable[[], dict | None] | None = None) -> None:
+                 alert_provider: Callable[[], dict | None] | None = None,
+                 cards_service: HomeCardsService | None = None) -> None:
         super().__init__()
+        self._cards_service = cards_service        # من غيره الرئيسية من غير كروت أرصدة
         self._alert_provider = alert_provider
         self._badges: dict[str, str] = {}          # مفتاح الشاشة ← علامة جنبها في القايمة (زي «!» لإقفال السنة)
         self.auth_service = auth_service or AuthService()
@@ -183,6 +187,7 @@ class MainWindow(QMainWindow):
         root.addWidget(self._build_content(), 1)
         self._highlight(HOME)
         self.refresh_alerts()
+        self.refresh_cards()
 
     # ---- من غير ✕ ---------------------------------------------------------
     def _hide_close_button(self) -> None:
@@ -315,7 +320,7 @@ class MainWindow(QMainWindow):
         self.user_header = UserHeader(lambda: SESSION.user, self._photo_provider)
         line.addWidget(self.user_header)
         box.addWidget(bar)
-        self.home_page = HomePage()
+        self.home_page = HomePage(cards=HomeCards(self._cards_service) if self._cards_service else None)
         box.addWidget(self.home_page, 1)
         return area
 
@@ -338,6 +343,12 @@ class MainWindow(QMainWindow):
                 f"{'الربح' if net >= 0 else 'الخسارة'} {abs(net):,.2f} · {state}")
         self.home_page.set_alert(text, "🔒 افتح إقفال السنة", lambda: self.open_screen("year_closing"))
 
+    # ---- كروت الأرصدة ----------------------------------------------------------------
+    def refresh_cards(self, only_stale: bool = False) -> None:
+        cards = self.home_page.cards
+        if cards is not None and not self._quitting:
+            cards.refresh_if_stale() if only_stale else cards.refresh()
+
     def _load_photo(self) -> bytes | None:
         if SESSION.user_id is None:
             return None
@@ -352,6 +363,7 @@ class MainWindow(QMainWindow):
     def show_home(self) -> None:
         self.close_popup()
         self._highlight(HOME)
+        self.refresh_cards()
         self.raise_()
         self.activateWindow()
 
@@ -402,6 +414,7 @@ class MainWindow(QMainWindow):
     def _screen_closed(self, key: str) -> None:
         self.open_windows.pop(key, None)
         if not self._quitting and isValid(self):
+            self.refresh_cards()                                      # الشاشة ممكن تكون غيّرت رصيد
             QTimer.singleShot(0, self, lambda: self._reopen_section(key))
 
     def _reopen_section(self, key: str) -> None:
@@ -657,6 +670,7 @@ class MainWindow(QMainWindow):
             self.close_popup()
         elif event.type() == QEvent.WindowActivate and not self.popup_open():
             self._highlight(HOME)                                     # رجع للرئيسية ← القسم مايفضلش منوّر
+            self.refresh_cards(only_stale=True)
         return result
 
     # ---- التلوين -----------------------------------------------------------
@@ -709,6 +723,8 @@ class MainWindow(QMainWindow):
 
     def quit_after_logout(self) -> None:
         self._quitting = True
+        if self.home_page.cards is not None:
+            self.home_page.cards.stop()
         for window in list(self.open_windows.values()):
             window.close()
         self.close()

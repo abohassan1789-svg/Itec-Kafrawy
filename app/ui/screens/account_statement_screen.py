@@ -357,11 +357,19 @@ class AccountStatementScreen(BaseScreen):
                 "grouping": self.grouping_combo.currentData() if self._grouping_on else "main"}
 
     def show_account(self, account_id: int, date_from: dt.date, date_to: dt.date, grouping: str = "main") -> None:
-        """يفتح كشف حساب معيّن على فترة معيّنة (من «ميزان المراجعة» بالدبل كليك) — عرض واحد بس في الآخر."""
+        """يفتح كشف حساب معيّن على فترة معيّنة (من «ميزان المراجعة» بالدبل كليك)."""
+        self.show_target("account", account_id, date_from, date_to, grouping)
+
+    def show_target(self, kind: str, target_id: int, date_from: dt.date, date_to: dt.date,
+                    grouping: str = "main") -> None:
+        """يفتح كشف أي نوع لاسم معيّن على فترة معيّنة — عرض واحد بس في الآخر."""
         self._ready = False
         try:
-            self.kind_combo.setCurrentIndex(self.kind_combo.findData("account"))
-            self.target_edit.set_value(account_id)
+            self.kind_combo.setCurrentIndex(self.kind_combo.findData(kind))
+            if kind in PARTY_TITLES:
+                self.target_edit.set_party(target_id)
+            else:
+                self.target_edit.set_value(target_id)
             self.from_edit.setDate(_qdate(date_from))
             self.to_edit.setDate(_qdate(date_to))
             self._update_grouping()

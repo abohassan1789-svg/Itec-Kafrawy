@@ -1,5 +1,7 @@
 """الصفحة الرئيسية — زي Hr GAD: لوجو الشركة (ITEC) في النص، و«A-H CODE / للحلول البرمجية» +
-رقم التواصل في كبسولة خضرا صغير تحت على الشمال. الصفحة مابتقراش أي بيانات.
+رقم التواصل في كبسولة خضرا صغير تحت على الشمال. الصفحة نفسها مابتقراش أي بيانات.
+
+* **كروت الأرصدة** فوق الشعار (2026-12-26): ``HomeCards`` بتحسبها في الخلفية للي عنده صلاحيتها بس.
 
 * **شريط تنبيه أصفر فوق** (المرحلة 10 — «إقفال السنة» النموذج 10): «السنة 2026 خلصت من 20 يوم ولسه مااتقفلتش» +
   زرار يفتح الشاشة — الواجهة الرئيسية هي اللي بتحدد النص (``set_alert``) للي عنده الصلاحية بس.
@@ -23,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.config.paths import company_logo_path
+from app.ui.common.home_cards import HomeCards
 from app.ui.common.theme import BG_CONTENT, GREEN, TEXT_MUTED
 
 COMPANY_LOGO = company_logo_path()
@@ -61,7 +64,7 @@ class LogoView(QWidget):
 
 
 class HomePage(QWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, cards: HomeCards | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("homePage")
         self.setLayoutDirection(Qt.RightToLeft)
@@ -91,6 +94,9 @@ class HomePage(QWidget):
         self._alert_slot: Callable[[], None] | None = None
         self.alert_button.clicked.connect(self._alert_clicked)
         outer.addWidget(self.alert)
+        self.cards = cards
+        if cards is not None:
+            outer.addWidget(cards)
 
         pixmap = QPixmap(str(COMPANY_LOGO))
         self.logo_view: LogoView | None = None
