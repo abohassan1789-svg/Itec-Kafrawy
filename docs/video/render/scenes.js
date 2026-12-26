@@ -123,13 +123,13 @@ function windowOf(g, t0, t1, w, y, vh, ui, bar) {
   g.forEach((s, i) => { add(s.t - Math.min(s.early ?? .05, i ? Math.max(.05, s.t - g[i - 1].t - .45) : 9), s.shot); add(s.t + .16, s.after, s.kind === 'type' ? s.rect : null); });
   const marks = g.map((s, i) => { const next = g[i + 1], m = document.createElement('div'), r = s.rect, px = .003, py = .005, low = r[1] + r[3] > .84; m.className = 'mark';
     m.style.cssText = `left:${(r[0] - px) * 100}%;top:${(r[1] - py) * 100}%;width:${(r[2] + 2 * px) * 100}%;height:${(r[3] + 2 * py) * 100}%`;
-    if (s.label) m.innerHTML = `<em class="${low ? 'up' : ''}${r[0] + r[2] < .2 ? ' lft' : ''}">${s.label}</em>`; layer.append(m);
+    if (s.label) m.innerHTML = `<em class="${low || (vh && r[1] >= .14) ? 'up' : vh ? (r[3] > .5 ? 'in' : 'down') : ''}${vh && r[2] > .55 ? ' mid' : r[0] + r[2] < .2 ? ' lft' : ''}">${s.label}</em>`; layer.append(m);
     return { m, a: s.t - .12, b: Math.min(s.t + (s.kind !== 'click' ? 2.6 : s.focus && !next?.focus ? .3 : 1.1), next ? next.t - Math.max(.3, next.early ?? 0) : t1) }; });
   const ring = document.createElement('div'); ring.className = 'ring'; layer.append(ring);
   const mouse = document.createElement('div'); mouse.className = 'mouse'; mouse.innerHTML = CURSOR; layer.append(mouse);
   const at = s => { const r = s.rect; return [r[0] + r[2] * (r[2] > .3 ? .62 : .5), r[1] + r[3] * (r[3] > .2 ? .4 : vh ? .9 : .55)]; };
   const fit = f => clamp(Math.min(.86 / f[2], .6 * zMin / f[3]), zMin, 3.4);
-  const cam = [[-99, .5, .5, zMin]]; g.forEach((s, i) => { const z = vh ? fit(s.focus ?? s.rect) : s.zoom ?? (w < 1400 ? 1 : 1.38), gap = i ? s.t - g[i - 1].t : 9; const f = s.focus ?? s.rect; cam.push([s.t - Math.min(.95, gap * .7), f[0] + f[2] / 2, f[1] + f[3] / 2, z, Math.min(.95, gap * .7)]); });
+  const cam = [[-99, .5, .5, zMin]]; g.forEach((s, i) => { const z = vh ? Math.min(fit(s.rect), s.focus ? 2.1 : 9) : s.zoom ?? (w < 1400 ? 1 : 1.38), gap = i ? s.t - g[i - 1].t : 9; const f = vh ? s.rect : s.focus ?? s.rect; cam.push([s.t - Math.min(.95, gap * .7), f[0] + f[2] / 2, f[1] + f[3] / 2, z, Math.min(.95, gap * .7)]); });
   on(T => {
     if (T < t0 - .2 || T > t1 + .6) return;
     for (const { t, box, im } of shown) {

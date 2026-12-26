@@ -18,6 +18,13 @@ HOOK, LAST = 2.0, 2.4                       # جملة الشدّ قبل الك�
 #        id: (اسم الملف، الفصل، من جملة، لحد جملة، جملة الشدّ)
 REELS = {
     "cost": ("سعرين للتكلفة", "06", 4, 6, "نفس الصنف <em>بسعرين</em><br>تبيع من أنهي؟"),
+    "draft": ("مسودة ولا ترحيل", "04", 7, 8, "مسودة ولا <em>ترحيل</em>؟<br>إيه الفرق؟"),
+    "posted": ("3 حاجات لحظة الترحيل", "06", 11, 11, "<em>3 حاجات</em> بتحصل<br>لحظة الترحيل"),
+    "find": ("فاتورة من شهرين", "06", 13, 13, "عميل بيسأل عن<br>فاتورة <em>من شهرين</em>؟"),
+    "count": ("الجرد لقى عجز", "07", 3, 5, "الجرد لقى <em>عجز</em><br>تعمل إيه؟"),
+    "fix": ("غلطت بعد الترحيل", "08", 8, 10, "<em>غلطت</em><br>بعد الترحيل؟"),
+    "endorse": ("سدد المورد بشيك العميل", "08", 5, 5, "سدّد المورد<br><em>بشيك العميل</em>"),
+    "today": ("ملخص اليوم", "10", 3, 3, "شركتك واقفة فين؟<br><em>في نظرة واحدة</em>"),
 }
 
 
@@ -52,7 +59,7 @@ async def video(chromium, r: dict, folder: Path) -> None:
         await asyncio.gather(*(render.shoot(chromium, r, f, o) for o, f in parts))
         (t / "list.txt").write_text("".join(f"file '{o.as_posix()}'\n" for o, _ in parts), encoding="utf-8")
         sound(r, t / "sound.wav")
-        out = folder / f"{r['name'].replace(' ', '_')}.mp4"
+        out = folder / f"{list(REELS).index(r['key']) + 1:02d}_{r['name'].replace(' ', '_')}.mp4"
         length = total / FPS
         render.run("ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(t / "list.txt"), "-i", str(t / "sound.wav"), "-map", "0:v",
                    "-map", "1:a", "-c:v", "copy", "-af", f"afade=t=in:d=0.4,afade=t=out:st={length - 1.2:.2f}:d=1.2", "-c:a", "aac", "-b:a", "192k",

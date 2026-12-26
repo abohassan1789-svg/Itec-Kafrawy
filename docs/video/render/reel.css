@@ -6,5 +6,7 @@ body{width:1080px;height:1920px;background:radial-gradient(1100px 1300px at 50% 
 #bar{top:1386px;left:20px;width:1040px;height:10px;border-radius:5px;background:rgba(255,255,255,.18)}#bar u{position:absolute;right:0;height:10px;border-radius:5px;background:#E9A23B}
 #say{top:1420px;left:50px;width:980px;text-align:center;font-size:70px;font-weight:700;line-height:1.3;text-shadow:0 4px 14px rgba(0,0,0,.35)}
 #last{top:760px;width:1080px;text-align:center}#last b{display:block;font-size:150px;line-height:1.2;direction:ltr}#last span{font-size:64px;color:#CFEBD9;font-weight:700}
+.card{color:var(--ink)}
+.mark em.down{top:calc(100% + 58px*var(--z,1))}.mark em.in{top:0}.mark em.mid{right:50%;transform:translateX(50%)}
 .win{border:0;box-shadow:0 30px 80px rgba(0,0,0,.45)}.win .bar{height:52px;font-size:30px;background:#0A4722}
 .lines{width:1080px;height:1920px}
