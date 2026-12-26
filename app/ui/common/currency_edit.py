@@ -1,4 +1,4 @@
-"""خانة العملة بأيقونة بحث 🔍 من غير قايمة منسدلة (طلب المستخدم 2026-12-26 — زي خانة العميل في فاتورة البيع).
+"""خانة العملة بأيقونة بحث 🔍 من غير قايمة منسدلة في الفواتير والمرتجعات (طلب المستخدم 2026-12-26 — زي خانة العميل).
 
 نفس :class:`PartyEdit` (كود أو اسم ثم Enter · 🔍 · سهم ↓) بفرقين:
 
@@ -17,6 +17,8 @@ from app.ui.common import messages
 from app.ui.common.lookup_edit import BAD_STYLE
 from app.ui.common.party_edit import PartyEdit
 
+MULTI = "__multi__"
+MULTI_ROW = {"id": MULTI, "code": "🌐", "name_ar": "متعدد العملات"}      # آخر صف في نافذة عملات الفاتورة
 COLUMNS = (("code", "الكود"), ("name", "العملة"))
 
 
@@ -34,10 +36,17 @@ class CurrencyEdit(PartyEdit):
         if short:
             self.setClearButtonEnabled(False)
 
-    def set_saved(self, code: str) -> None:
+    def set_party(self, value: Any, row: dict | None = None) -> None:
+        """من غير إشارة (``None`` = الأساسية)."""
+        if value is None:
+            self._set(None, emit=False)
+        else:
+            self.set_saved(value, emit=False)
+
+    def set_saved(self, code: str, emit: bool = True) -> None:
         """عملة مستند محفوظ: بتظهر حتى لو موقوفة، أو اتضافت من جهاز تاني بعد فتح الشاشة."""
         row = next((r for r in self._load(None) or [] if r["id"] == code), None)
-        self._put(code, row or {"id": code, "code": code, "name_ar": code}, emit=True)
+        self._put(code, row or {"id": code, "code": code, "name_ar": code}, emit)
 
     # ---- القيمة مابتفضاش ------------------------------------------------------
     def _set(self, value: Any, emit: bool) -> None:
@@ -74,4 +83,4 @@ def currency_settled(screen: QWidget, edit: CurrencyEdit) -> bool:
     return False
 
 
-__all__ = ["CurrencyEdit", "currency_settled"]
+__all__ = ["MULTI", "MULTI_ROW", "CurrencyEdit", "currency_settled"]

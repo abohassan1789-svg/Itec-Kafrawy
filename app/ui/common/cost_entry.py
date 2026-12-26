@@ -28,6 +28,7 @@ from app.services.stock_ledger_service import KINDS, NO_COST, fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING
 from app.ui.common.cost_panel import CostPanel, cost_text
+from app.ui.common.currency_edit import CurrencyEdit
 from app.ui.common.document_style import MARK_COLORS, _cell, _dec, num
 from app.ui.common.line_entry import LineEntryMixin
 
@@ -507,6 +508,8 @@ class CostEntryMixin(LineEntryMixin):
                 for widget, value in zip(values[::2], values[1::2]):
                     if isinstance(widget, QComboBox):
                         self._set_combo(widget, value)
+                    elif isinstance(widget, CurrencyEdit):
+                        widget.set_value(value)
                     else:
                         widget.setText(num(value))
             finally:

@@ -754,7 +754,7 @@ def test_outage_leaves_the_invoice_header(env, make, monkeypatch):
     screen.refresh_screen()
     assert screen.customer_edit.currentData() == env["cust"] and screen.wh_combo.count() and screen._items
     screen.edit_record()
-    screen._set_combo(screen.currency_combo, "USD")
+    screen.currency_edit.set_value("USD")
     assert screen.rate_edit.text() == "" and any("انقطع" in t for t in env["shown"])
 
 

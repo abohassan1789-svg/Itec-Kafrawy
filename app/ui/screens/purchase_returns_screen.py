@@ -38,7 +38,6 @@ class PurchaseReturnsScreen(ReturnScreen):
     COLUMNS = SUPPLIER.columns
 
     KIND_ON_LINE = False
-    CURRENCY_SEARCH = True
     NO_COSTS_HINT = "\nالإرجاع بدون رصيد يحتاج إلى صلاحية «من غير رصيد»."
     OVER_HINT = "الإرجاع بأكثر من الرصيد يحتاج إلى صلاحية «من غير رصيد»."
     PICK_COST_TEXT = "اختر سعر التكلفة الذي تخرج به البضاعة"

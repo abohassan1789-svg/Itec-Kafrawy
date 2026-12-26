@@ -1,4 +1,4 @@
-"""العملة في فاتورة الشراء ومرتجعها (طلب المستخدم 2026-12-26): خانة وأيقونة بحث 🔍 زي العميل بدل القايمة المنسدلة —
+"""العملة في فواتير الشراء والبيع والصرف الوهمي والمرتجعين (طلب المستخدم 2026-12-26): خانة وأيقونة بحث 🔍 زي العميل بدل القايمة المنسدلة —
 والمستند مابيبقاش من غير عملة، ولا بيتحفظ بعملة غير اللي مكتوبة."""
 
 from __future__ import annotations
@@ -8,10 +8,16 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QComboBox
 
 from app.ui.common import messages
-from app.ui.screens.purchase_invoices_screen import MULTI, PurchaseInvoicesScreen
+from app.ui.common.currency_edit import MULTI, CurrencyEdit
+from app.ui.screens.fake_dispatches_screen import FakeDispatchesScreen
+from app.ui.screens.purchase_invoices_screen import PurchaseInvoicesScreen
 from app.ui.screens.purchase_returns_screen import PurchaseReturnsScreen
+from app.ui.screens.sales_invoices_screen import C_CUR, SalesInvoicesScreen
+from app.ui.screens.sales_returns_screen import SalesReturnsScreen
 from tests.test_purchase_returns import buy, env, qapp, ret, rline  # noqa: F401 - fixtures
 from tests.test_return_invoice_search import dialogs, enter, leave, write  # noqa: F401 - fixtures
+from tests.test_sales_returns import buy as sales_buy
+from tests.test_sales_returns import env as sales_env  # noqa: F401 - fixtures
 
 
 @pytest.fixture()
@@ -21,14 +27,25 @@ def warned(monkeypatch):
     return shown
 
 
-@pytest.fixture(params=["invoice", "return"])
-def screen(env, request, warned):  # noqa: F811
-    if request.param == "invoice":
-        from app.services.purchase_invoice_service import PurchaseInvoiceService
+SCREENS = {"invoice": (PurchaseInvoicesScreen, "env", "inv"), "return": (PurchaseReturnsScreen, "env", "service"),
+           "sale": (SalesInvoicesScreen, "sales_env", "sales"), "sale_return": (SalesReturnsScreen, "sales_env", "service"),
+           "fake": (FakeDispatchesScreen, "sales_env", None)}
 
-        screen = PurchaseInvoicesScreen(service=PurchaseInvoiceService(env["db"]))
+
+@pytest.fixture(params=list(SCREENS))
+def screen(request):
+    build, env_name, key = SCREENS[request.param]
+    data = request.getfixturevalue(env_name)
+    request.getfixturevalue("warned")                                     # بعد القاعدة: هي كمان بتبدّل الرسايل
+    if env_name == "sales_env":
+        sales_buy(data)                                                   # رصيد بسعر تكلفة للبيع
+    if key is None:
+        from app.services.fake_dispatch_service import FakeDispatchService
+
+        screen = build(service=FakeDispatchService(data["db"]))
     else:
-        screen = PurchaseReturnsScreen(service=env["service"])
+        screen = build(service=data[key])
+    screen.data = data
     screen.new_record()
     yield screen
     screen.mode = "view"
@@ -92,8 +109,8 @@ def test_stopped_currency_stays_on_its_document_only(env, dialogs):  # noqa: F81
     screen.deleteLater()
 
 
-@pytest.mark.parametrize("screen", ["invoice"], indirect=True)
-def test_invoice_multi_currency_and_line_currency(screen, dialogs, env):  # noqa: F811
+@pytest.mark.parametrize("screen", ["invoice", "sale"], indirect=True)
+def test_invoice_multi_currency_and_line_currency(screen, dialogs, warned):  # noqa: F811
     dialogs.pick = MULTI
     screen.currency_button.click()
     assert screen._mode() == "multi" and "متعدد العملات" in screen.currency_edit.text()
@@ -101,7 +118,7 @@ def test_invoice_multi_currency_and_line_currency(screen, dialogs, env):  # noqa
     dialogs.pick = "USD"
     screen.add_cur_button.click()
     assert screen.add_cur.text() == "USD" and screen.add_rate.text() == "48.5"
-    screen.item_edit.set_value(env["item"])
+    screen.item_edit.set_value(screen.data["item"])
     screen.add_price.setText("10")
     write(screen.add_cur, "XYZ")
     screen.add_line()
@@ -109,6 +126,28 @@ def test_invoice_multi_currency_and_line_currency(screen, dialogs, env):  # noqa
     screen.add_cur.set_value("EUR")
     screen.add_line()
     assert [ln["currency_code"] for ln in screen._lines] == ["EUR"] and screen.add_cur.text() == "EGP"
+
+
+@pytest.mark.parametrize("screen", ["sale"], indirect=True)
+def test_sale_line_currency_from_the_table(screen, dialogs, warned):  # noqa: F811
+    """عملة السطر جوه الجدول: 🔍 جوه الخانة، ومابتعطّلش حساب الإجماليات، والسطر المفتوح تحت بيتغيّر معاها."""
+    screen.currency_edit.set_value(MULTI)
+    assert screen.add_items([screen.data["item"], screen.data["item2"]]) == 2
+    screen._refresh_review()
+    screen._select_row(0)
+    boxes = [screen.lines_table.cellWidget(r, C_CUR) for r in range(2)]
+    assert all(isinstance(b, CurrencyEdit) and b.isReadOnly() and b.text() == "EGP" for b in boxes)
+    dialogs.pick = "USD"
+    boxes[0]._icon.trigger()
+    assert [ln["currency_code"] for ln in screen._lines] == ["USD", "EGP"] and screen._lines[0]["fx_rate"] == 48.5
+    assert screen.add_cur.text() == "USD" and screen.add_rate.text() == "48.5"
+    screen._refresh_review()
+    assert [screen.lines_table.cellWidget(r, C_CUR).text() for r in range(2)] == ["USD", "EGP"]
+    write(screen.add_cur, "XYZ")
+    assert screen.add_items([screen.data["item2"]]) == 0 and warned == ["العملة"]
+    screen.currency_edit.set_value("EGP")
+    screen._refresh_review()
+    assert screen.lines_table.cellWidget(0, C_CUR) is None
 
 
 def test_fits_beside_the_field(screen):
@@ -119,6 +158,13 @@ def test_fits_beside_the_field(screen):
     QApplication.processEvents()
     edit, button, rate = (w.geometry() for w in (screen.currency_edit, screen.currency_button, screen.rate_edit))
     assert button.right() < edit.left() and rate.right() < button.left() and edit.width() >= 110
+    if hasattr(screen, "add_items"):                                      # عملة السطر جوه الجدول في ارتفاع السطر
+        screen.currency_edit.set_value(MULTI)
+        screen.add_items([screen.data["item"]])
+        screen._refresh_review()
+        QApplication.processEvents()
+        box = screen.lines_table.cellWidget(0, C_CUR)
+        assert box is None or box.height() <= screen.lines_table.rowHeight(0) and 60 <= box.width() <= 78
     if hasattr(screen, "add_cur"):                                        # «متعدد العملات»: سطر الإضافة من غير قص
         screen.currency_edit.set_value(MULTI)
         screen.add_cur.set_value("USD")

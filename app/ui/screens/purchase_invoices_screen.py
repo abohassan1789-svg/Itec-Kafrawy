@@ -60,7 +60,7 @@ from app.services.purchase_invoice_service import (
 from app.services.stock_ledger_service import fmt_qty
 from app.ui.common import messages
 from app.ui.common.base_screen import EDITING, MODE_NAMES, BaseScreen, align_form_right
-from app.ui.common.currency_edit import CurrencyEdit, currency_settled
+from app.ui.common.currency_edit import MULTI, MULTI_ROW, CurrencyEdit, currency_settled
 from app.ui.common.date_edit import DateEdit
 from app.ui.common.document_style import (
     INVOICE_STATUS,
@@ -81,8 +81,6 @@ from app.ui.common.lookup_edit import LookupEdit
 from app.ui.common.party_edit import SUPPLIER_COLUMNS, PartyEdit, order_edit, order_settled
 from app.ui.dialogs.document_search_dialog import DocumentSearchDialog, format_invoice
 
-MULTI = "__multi__"
-MULTI_ROW = {"id": MULTI, "code": "🌐", "name_ar": "متعدد العملات"}      # آخر صف في نافذة العملات
 # أعمدة جدول التفاصيل
 (C_CODE, C_NAME, C_WH, C_UNIT, C_QTY, C_PRICE, C_DISC, C_CUR, C_PRE, C_TAXR, C_VAT, C_TOTAL) = range(12)
 HEADERS = ["رقم الصنف", "اسم الصنف", "المخزن", "الوحدة", "الكمية", "السعر", "الخصم %", "العملة",

@@ -170,7 +170,7 @@ def test_list_follows_party_kind_and_currency(screen, env):
     screen._set_combo(screen.kind_combo, "statement")
     assert screen._invoices == [] and screen.inv_edit.currentData() == FREE
     screen._set_combo(screen.kind_combo, "invoice")
-    screen._set_combo(screen.currency_combo, "USD")
+    screen.currency_edit.set_value("USD")
     assert screen._invoices == []
 
 

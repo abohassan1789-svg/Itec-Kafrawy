@@ -889,7 +889,7 @@ def test_screen_unit_combo_currency_and_cash_customer(env):
     screen.customer_edit.set_value(env["cash_cust"])
     assert screen.pay_combo.currentData() == "cash"                            # «عميل نقدي» ← نقدي
     screen.customer_edit.set_value(env["usd_cust"])
-    assert screen.currency_combo.currentData() == "USD" and screen.rate_edit.text() == "48.5"
+    assert screen.currency_edit.currentData() == "USD" and screen.rate_edit.text() == "48.5"
     screen._set_combo(screen.pay_combo, "credit")
     screen.add_items([env["item"]])
     assert screen._lines[0]["unit_price"] == D_("3.09")
@@ -897,11 +897,11 @@ def test_screen_unit_combo_currency_and_cash_customer(env):
     assert combo is not None and combo.count() == 2
     combo.setCurrentIndex(combo.findData(box))                                  # الوحدة من الجدول
     assert screen._lines[0]["unit_id"] == box and screen._lines[0]["unit_price"] == D_("30.90")
-    screen._set_combo(screen.currency_combo, MULTI)
+    screen.currency_edit.set_value(MULTI)
     screen._refresh_review()
     cur = screen.lines_table.cellWidget(0, C_CUR)
     assert cur is not None
-    cur.setCurrentIndex(cur.findData("EUR"))                                    # العملة من الجدول
+    cur.set_value("EUR")                                                        # العملة من الجدول
     assert screen._lines[0]["currency_code"] == "EUR" and screen._lines[0]["fx_rate"] == D_("52.8")
     assert screen._lines[0]["unit_price"] == D_("28.41")                        # 150 × 10 ÷ 52.8
     screen.save()
