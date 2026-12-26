@@ -1,6 +1,6 @@
 """يربط جمل السكريبت بتوقيت الصوت: cues/<فصل>.json = جمل الفصل (سطور ف/ع)، وكل جملة كلماتها [كلمة، بداية، نهاية].
 
-py -3.11 docs/video/render/align.py          (بعد asr.py) وبيطبع أي كلام في الصوت مش في السكريبت أو ناقص منه.
+py -3.11 docs/video/render/align.py [d2 …]   (بعد asr.py، والأسماء = ريلز الداشبورد بدل الفصول) وبيطبع أي كلام في الصوت مش في السكريبت أو ناقص منه.
 """
 import difflib
 import json
@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from build_script import load  # noqa: E402
+from build_script import dashboard, load  # noqa: E402
 
 
 def norm(word: str) -> str:
@@ -20,11 +20,11 @@ def norm(word: str) -> str:
     return word
 
 
-def main() -> None:
+def main(names: list[str]) -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     (HERE / "cues").mkdir(exist_ok=True)
-    for number, chapter in enumerate(load(), 1):
-        name = f"{number:02d}"
+    reels = dashboard()
+    for name, chapter in [(n, reels[n]) for n in names] or [(f"{n:02d}", c) for n, c in enumerate(load(), 1)]:
         lines = [line["text"].split() for scene in chapter["scenes"] for line in scene["lines"]]
         words = [w for line in lines for w in line]
         heard = [h for h in json.loads((HERE / "asr" / f"{name}.json").read_text(encoding="utf-8")) if norm(h[0])]
@@ -51,4 +51,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

@@ -63,6 +63,7 @@ on(t => {
   if (!c || t > T1 + .35) { el.innerHTML = ''; return; }
   const at = c.findLastIndex(x => t >= x.t - .04);
   el.innerHTML = c.map((x, n) => `<span class="${n === at ? 'now' : ''}">${x.w}</span>`).join(' ');
+  if (REEL.line) el.style.fontSize = Math.min(70, 2170 / c.map(x => x.w).join(' ').length) + 'px';      // سطر واحد: السطر التاني بيغطّيه إنستجرام
   el.style.transform = `scale(${(.94 + .06 * prog(t, c[0].t - .08, .16)).toFixed(4)})`;
 });
 on(t => { $('#bar u').style.width = (clamp((t - T0) / (T1 - T0)) * 100).toFixed(2) + '%'; });

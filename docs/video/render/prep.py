@@ -1,6 +1,7 @@
 """صوت الفيديو من ملفات الفصول الأصلية (قراءة بس): قصّ الكلام الزيادة + سكتة بين كل مشهد والتاني عشان الشاشة تلحق.
 
 VOICE_DIR=<فولدر ملفات الصوت>  py -3.11 docs/video/render/prep.py     ← voice/<فصل>.wav و time/<فصل>.json
+py -3.11 docs/video/render/prep.py d2 …      ← ريلز الداشبورد من voice/raw، من غير السكتة الزيادة بين المشاهد
 time = نفس cues بالتوقيت الجديد · scenes = [رقم أول جملة في كل مشهد] · dur.
 """
 import json
@@ -13,21 +14,20 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from build_script import load  # noqa: E402
+from build_script import dashboard, load  # noqa: E402
 
 CUTS = {"05": [(112.15, 114.85)]}          # «سكون الأسهم العام المصنعة لدينا»: كلام من أداة الصوت مش من السكريبت
 GAP = 1.3                                  # ثانية زيادة بين المشاهد
 HOLD = {("05", 8): 1.6, ("05", 7): .8}      # وقفة قبل جملة معينة عشان خطوات كتير على الشاشة: (فصل، رقم الجملة): ثواني
 
 
-def main() -> None:
+def main(names: list[str]) -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     for name in ("voice", "time"):
         (HERE / name).mkdir(exist_ok=True)
-    total = 0.0
-    for number, chapter in enumerate(load(), 1):
-        no = f"{number:02d}"
-        with wave.open(str(next(Path(os.environ["VOICE_DIR"]).glob(f"{no}_*.wav")))) as w:
+    total, reels = 0.0, dashboard()
+    for no, chapter in [(n, reels[n]) for n in names] or [(f"{n:02d}", c) for n, c in enumerate(load(), 1)]:
+        with wave.open(str(HERE / "voice" / "raw" / f"{no}.wav" if names else next(Path(os.environ["VOICE_DIR"]).glob(f"{no}_*.wav")))) as w:
             rate, channels = w.getframerate(), w.getnchannels()
             data = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, channels)
         lines = json.loads((HERE / "cues" / f"{no}.json").read_text(encoding="utf-8"))
@@ -37,7 +37,7 @@ def main() -> None:
             n += len(scene["lines"])
         edits = [(a, b - a, 0.0) for a, b in CUTS.get(no, [])]             # (وقت، اللي يتشال، اللي يتزوّد)
         for line in range(2, len(lines) + 1):
-            extra = (GAP if line in starts else 0) + HOLD.get((no, line), 0)
+            extra = (GAP if line in starts and not names else 0) + HOLD.get((no, line), 0)
             if extra:
                 a, b = lines[line - 2][-1][2], lines[line - 1][0][1]
                 if b - a < .12:                                            # نهاية الكلمة ساعات بتتحسب لحد اللي بعدها ← أهدى نقطة
@@ -67,4 +67,4 @@ def main() -> None:
     print(f"المجموع {total / 60:.1f} دقيقة")
 
 
-main()
+main(sys.argv[1:])

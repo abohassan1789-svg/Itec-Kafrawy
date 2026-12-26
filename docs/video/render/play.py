@@ -1,6 +1,6 @@
 """بيشغّل سيناريو فصل أو أكتر ويصوّره.  py -3.11 docs/video/render/play.py 01 05
 
-الفصول: هنا 1 و5 · play_setup (2–4) · play_trade (6–7) · play_close (8–10).
+الفصول: هنا 1 و5 · play_setup (2–4) · play_trade (6–7) · play_close (8–10) · play_dash (ريلز الداشبورد d1–d5).
 """
 from __future__ import annotations
 
@@ -114,10 +114,11 @@ def ch05(s: Stage, db) -> None:
 
 def main(names: list[str]) -> None:
     import play_close
+    import play_dash
     import play_setup
     import play_trade
     from app.ui.common.theme import apply_app_theme
-    chapters = {**vars(play_setup), **vars(play_trade), **vars(play_close), **globals()}
+    chapters = {**vars(play_setup), **vars(play_trade), **vars(play_close), **vars(play_dash), **globals()}
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     app = QApplication.instance() or QApplication([])
     app.setQuitOnLastWindowClosed(False)

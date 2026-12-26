@@ -26,9 +26,9 @@ NOT_IN_APP = {"الضياء", "المخزن الرئيسي", "الواحة"}    
 GREEN, BLUE, GRAY = "146C36", "1D4ED8", "5B6470"
 
 
-def load() -> list[dict]:
+def load(name: str = "script.txt") -> list[dict]:
     chapters: list[dict] = []
-    for n, raw in enumerate((HERE / "script.txt").read_text(encoding="utf-8").splitlines(), 1):
+    for n, raw in enumerate((HERE / name).read_text(encoding="utf-8").splitlines(), 1):
         if not raw.strip():
             continue
         head, text = raw[:1], raw[2:].strip()
@@ -51,6 +51,11 @@ def load() -> list[dict]:
         else:
             sys.exit(f"سطر {n} مش مفهوم: {raw[:40]}")
     return chapters
+
+
+def dashboard() -> dict[str, dict]:
+    """ريلز الداشبورد: كل «#» في dashboard.txt ريل باسم d1 و d2…"""
+    return {f"d{n}": reel for n, reel in enumerate(load("dashboard.txt"), 1)}
 
 
 def seconds(scene: dict) -> float:

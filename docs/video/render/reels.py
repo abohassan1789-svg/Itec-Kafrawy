@@ -1,7 +1,7 @@
 """ريلز طولية 1080×1920 من فصول الفيديو (بعد play): نفس الشاشات والصوت، بتقريب أكبر وترجمة مكتوبة.
 
 NO_LOGO=1 py -3.11 docs/video/render/reels.py stills cost          ← out/reel_cost.jpg للمراجعة
-NO_LOGO=1 py -3.11 docs/video/render/reels.py video cost [<فولدر>]  ← <فولدر>/<اسم>.mp4 (من غير أسماء = كلهم)
+NO_LOGO=1 py -3.11 docs/video/render/reels.py video cost [<فولدر>]  ← <فولدر>/<اسم>.mp4 (من غير أسماء = الـ 8 بتوع الفيديو · dash = ريلز الداشبورد)
 """
 from __future__ import annotations
 
@@ -28,12 +28,24 @@ REELS = {
 }
 
 
+# ريلز الداشبورد: كلام جديد في ../dashboard.txt، وكل ريل ملفه لوحده (d1–d5) من أول جملة لآخر جملة
+DASH = {
+    "board": ("الداشبورد فيه إيه", "d1", 1, 0, "شركتك كلها<br>في <em>4 شاشات</em>"),
+    "card": ("الكارت وتفاصيله", "d2", 1, 0, "الرقم ده<br><em>جاي منين؟</em>"),
+    "filter": ("فلتر واحد يغيّر كل الأرقام", "d3", 1, 0, "<em>فلتر واحد</em><br>يغيّر كل الأرقام"),
+    "map": ("خريطة البضاعة والنقدية", "d4", 1, 0, "البضاعة رايحة فين؟<br><em>والفلوس فين؟</em>"),
+    "orders": ("أنهي أمر توريد كسب", "d5", 1, 0, "أنهي أمر توريد كسب؟<br><em>وأنهي خسر؟</em>"),
+}
+ALL = {**REELS, **DASH}
+
+
 def reel(key: str) -> dict:
-    name, no, first, last, hook = REELS[key]
-    ch = render.chapters()[no]
+    name, no, first, last, hook = ALL[key]
+    ch = render.chapters("d*" if no[0] == "d" else "[0-9]*")[no]
+    last = last or len(ch["cues"])
     begin, finish = ch["cues"][first - 1][0][1], ch["cues"][last - 1][-1][2]
     return {**ch, "key": key, "name": name, "page": "reel.html", "size": (1080, 1920), "begin": begin, "finish": finish, "lead": HOOK - begin,
-            "data": {"REEL": {"id": key, "from": first, "to": last, "hook": hook}, "WIDTH": 1080}}
+            "data": {"REEL": {"id": key, "from": first, "to": last, "hook": hook, **({"line": 1} if key in DASH else {})}, "WIDTH": 1080}}
 
 
 def sound(r: dict, out: Path) -> None:
@@ -59,7 +71,7 @@ async def video(chromium, r: dict, folder: Path) -> None:
         await asyncio.gather(*(render.shoot(chromium, r, f, o) for o, f in parts))
         (t / "list.txt").write_text("".join(f"file '{o.as_posix()}'\n" for o, _ in parts), encoding="utf-8")
         sound(r, t / "sound.wav")
-        out = folder / f"{list(REELS).index(r['key']) + 1:02d}_{r['name'].replace(' ', '_')}.mp4"
+        out = folder / f"{list(DASH if r['key'] in DASH else REELS).index(r['key']) + 1:02d}_{r['name'].replace(' ', '_')}.mp4"
         length = total / FPS
         render.run("ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(t / "list.txt"), "-i", str(t / "sound.wav"), "-map", "0:v",
                    "-map", "1:a", "-c:v", "copy", "-af", f"afade=t=in:d=0.4,afade=t=out:st={length - 1.2:.2f}:d=1.2", "-c:a", "aac", "-b:a", "192k",
@@ -85,11 +97,11 @@ async def stills(browser, r: dict) -> None:
 async def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     mode, *args = sys.argv[1:]
-    folder = Path(args.pop()) if args and args[-1] not in REELS else render.OUT
+    folder = Path(args.pop()) if args and args[-1] not in (*ALL, "dash") else render.OUT
     folder.mkdir(parents=True, exist_ok=True)
     async with async_playwright() as p:
         browser = await p.chromium.launch(channel="chrome")
-        for key in args or REELS:
+        for key in DASH if args == ["dash"] else args or REELS:
             await (stills(browser, reel(key)) if mode == "stills" else video(p.chromium, reel(key), folder))
         await browser.close()
 

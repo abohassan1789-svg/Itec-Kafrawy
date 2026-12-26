@@ -33,8 +33,8 @@ def seconds(path: Path) -> float:
     return float(run("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)))
 
 
-def chapters() -> dict[str, dict]:
-    info = {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in sorted((HERE / "time").glob("*.json"))}
+def chapters(names: str = "[0-9]*") -> dict[str, dict]:
+    info = {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in sorted((HERE / "time").glob(f"{names}.json"))}          # الفصول بس · «d*» = ريلز الداشبورد
     total, done, out = sum(c["dur"] for c in info.values()), 0.0, {}
     for no, c in info.items():
         out[no] = {"no": no, "title": c["title"], "dur": c["dur"], "from": done / total, "part": c["dur"] / total, "lead": LEAD,
