@@ -18,6 +18,8 @@
 * «حفظ مسودة» بيبعت السطور اللي اتغيّرت بس (كل سطر بإصداره — كذا جهاز يعدّوا نفس الجرد).
 * اللي مالوش «إظهار الدفتري» بيعدّ أعمى (من غير الدفتري والفروق والأسعار والكروت اللي تحت) · واللي بيعرض أو بيرحّل بس من غير
   «إظهار التكلفة والربح» بيشوف الكميات من غير السعر والقيمة · «ورقة العدّ» إكسل و«استيراد الفعلي» منها.
+* «ورقة العدّ» بسطر لكل سعر تكلفة: المكتوب قصاد كل سعر ← إجمالي الصنف وتوزيع فرقه لوحدهم (``split_counts``)، والسعر الفاضي
+  يفضل برصيده. الأعمى والمخزن الوهمي: سطر للصنف من غير أسعار.
 """
 
 from __future__ import annotations
@@ -56,10 +58,12 @@ from app.services.stock_count_service import (
     ZERO,
     StockCountService,
     count_label,
+    counts_of,
     line_state,
     parse_adjust,
     parse_cost,
     parse_counted,
+    split_counts,
 )
 from app.services.stock_ledger_service import KINDS, fmt_qty
 from app.ui.common import messages
@@ -948,8 +952,9 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         if counts:
             messages.info(self, "الباقي مطابق", f"سُجِّلت أصناف «مطابقة» (الفعلي = الدفتري): {len(counts):,} — راجع ثم احفظ.")
 
-    def _set_counts(self, counts: dict[int, Decimal]) -> None:
-        """«الفعلي» لكذا سطر مرة واحدة. العدد اتغيّر ← توزيعه القديم بيتلغي (زي الكتابة)."""
+    def _set_counts(self, counts: dict[int, Decimal], splits: dict[int, list[dict[str, Decimal]]] | None = None) -> None:
+        """«الفعلي» لكذا سطر مرة واحدة. العدد اتغيّر ← توزيعه القديم بيتلغي (زي الكتابة) · ``splits`` = توزيع الفرق الجاي
+        من ورقة العدّ."""
         self._filling = True
         try:
             for r, qty in counts.items():
@@ -957,12 +962,21 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
                 if cell.text().strip() != text:
                     cell.setText(text)
                     self.rows[r]["costs"], self.rows[r]["_bad"], self.rows[r]["_texts"] = [], "", None
+                if splits and r in splits:
+                    self._put_split(self.rows[r], splits[r], qty)
                 self._mark(r)
         finally:
             self._filling = False
         self._refresh_rows()
         self._apply_filter()
         self._changed()
+
+    @staticmethod
+    def _put_split(row: dict[str, Any], split: list[dict[str, Decimal]], counted: Decimal) -> None:
+        """توزيع جاهز في السطر: الفرق كله على سعر واحد = ``unit_cost`` · غير كده ``costs``."""
+        whole = len(split) == 1 and split[0]["qty"] == counted - row["book_qty"]
+        row["_cost"] = num(split[0]["cost"]) if whole else ""
+        row["costs"], row["_bad"], row["_texts"] = [] if whole else split, "", None
 
     # ---- إضافة صنف ---------------------------------------------------------------------------
     def _on_add(self) -> None:
@@ -1248,7 +1262,7 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
 
     # ---- إكسل ---------------------------------------------------------------------
     def export_excel(self, path: str | None = None) -> None:
-        """«ورقة العدّ»: أصناف الجدول في ملف إكسل (بالدفتري لو مش أعمى) — يتعدّ عليه ويتستورد تاني."""
+        """«ورقة العدّ»: أصناف الجدول في ملف إكسل (سطر لكل سعر تكلفة، بالدفتري لو مش أعمى) — يتعدّ عليه ويتستورد تاني."""
         owner = self.export_owner()
         if not self.can("export") or not self.rows:
             return
@@ -1262,16 +1276,21 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
                 counted = None if self._direct_grid else parse_counted(self.grid.item(r, C_COUNT).text())
             except BusinessError:
                 counted = None
-            rows.append({**row, "counted_qty": counted})
+            state = self._states[r]
+            shares = {c["cost"]: c["qty"] for c in state["costs"]}
+            rows.append({**row, "counted_qty": counted, "counted_costs":
+                         counts_of(row.get("layers") or (), shares) if counted is not None and not state["need"] else {}})
+        by_cost = not (self._virtual() or self._direct_grid or any(row["posted"] for row in self.rows))
         try:
-            n = self.service.export_sheet(path, rows, blind=self._blind())
+            n = self.service.export_sheet(path, rows, blind=self._blind(), by_cost=by_cost)
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر التصدير", exc)
             return
         messages.info(self, "ورقة العدّ", f"عدد السطور المصدَّرة: {n:,} — اكتب «الفعلي» في الملف ثم استورده من «استيراد الفعلي».")
 
     def import_excel(self, path: str | None = None) -> None:
-        """«استيراد الفعلي»: بيحط عمود «الفعلي» من الملف في الجدول (من غير حفظ) — أي غلط في الملف ← مفيش حاجة بتتحط."""
+        """«استيراد الفعلي»: بيحط عمود «الفعلي» من الملف في الجدول (من غير حفظ)، ومعاه توزيع الفرق لو الملف بسطر لكل سعر
+        تكلفة — أي غلط في الملف ← مفيش حاجة بتتحط."""
         if self.mode not in EDITING or not self.can("import") or self._direct_grid:
             return
         if not path:
@@ -1283,19 +1302,55 @@ class StockCountsScreen(ReviewCardMixin, LineEntryMixin, BaseScreen):
         except Exception as exc:  # noqa: BLE001
             messages.show_error(self, "تعذّر الاستيراد", exc)
             return
-        if errors:
-            more = f"\n… وأخطاء أخرى: {len(errors) - 12:,}" if len(errors) > 12 else ""
-            messages.warn(self, "أخطاء في الملف", "لم يُستورد شيء — صحّح الملف ثم استورده من جديد:\n\n"
-                          + "\n".join(f"✖ {e}" for e in errors[:12]) + more)
+        priced = any(line["counts"] for line in good)
+        if priced and self._virtual():
+            errors.append("المخزن الوهمي كميات فقط بدون أسعار تكلفة — صدّر «ورقة العدّ» منه واستوردها.")
+        if self._sheet_errors(errors):
             return
         if not good:
             messages.warn(self, "استيراد الفعلي", "لا يوجد في الملف أي صف مكتوب فيه «الفعلي».")
             return
-        if not self._add_rows([(line["item_id"], line["stock_kind"]) for line in good]):
+        keys = [(line["item_id"], line["stock_kind"]) for line in good]
+        fresh: dict[tuple[int, str], dict[str, Any]] = {}
+        if priced:                                                # توزيع الفرق على رصيد كل سعر دلوقتي
+            try:
+                fresh = {self._key(row): row for row in self.service.item_states(
+                    keys, self.warehouse.currentData(), _pydate(self.date_edit.date()))}
+            except Exception as exc:  # noqa: BLE001
+                messages.show_error(self, "تعذّر تحميل أسعار التكلفة", exc)
+                return
+        totals, shares, new = {}, {}, []
+        for key, line in zip(keys, good, strict=True):
+            if not line["counts"]:
+                totals[key] = line["counted_qty"]
+                continue
+            layers = fresh[key]["layers"] or []
+            totals[key], shares[key] = split_counts(line["counts"], layers, self.zero_check.isChecked())
+            if totals[key] < 0:
+                errors.append(f"الصنف «{line['item_code']}» ({KINDS[line['stock_kind']]}): مجموع أسعاره بالسالب "
+                              f"({fmt_qty(totals[key])}) — اكتب «الفعلي» للسعر الذي رصيده بالسالب.")
+            have = {layer["cost"] for layer in layers}
+            new += [f"{line['item_code']} بسعر {cost_text(c['cost'])}" for c in shares[key] if c["cost"] not in have]
+        if self._sheet_errors(errors) or not self._add_rows(keys):
             return
         index = {self._key(row): r for r, row in enumerate(self.rows)}
-        self._set_counts({index[(line["item_id"], line["stock_kind"])]: line["counted_qty"] for line in good})
-        messages.info(self, "استيراد الفعلي", f"عدد السطور المستوردة: {len(good):,} — راجع الفروق ثم احفظ.")
+        for key, row in fresh.items():
+            self.rows[index[key]].update({k: row[k] for k in ("layers", "known_costs", "book_qty")}, _known=None)
+        self._set_counts({index[key]: qty for key, qty in totals.items()},
+                         {index[key]: split for key, split in shares.items()})
+        text = f"عدد الأصناف المستوردة: {len(good):,} — راجع الفروق ثم احفظ."
+        if new:
+            more = f" · وأسعار أخرى: {len(new) - 8:,}" if len(new) > 8 else ""
+            text += f"\n\n⚠ أسعار تكلفة ليس لها رصيد في المخزن، تأكد منها ({len(new):,}):\n" + " · ".join(new[:8]) + more
+        messages.info(self, "استيراد الفعلي", text)
+
+    def _sheet_errors(self, errors: list[str]) -> bool:
+        """أغلاط ملف الاستيراد في رسالة واحدة ← فيه أغلاط؟"""
+        if errors:
+            more = f"\n… وأخطاء أخرى: {len(errors) - 12:,}" if len(errors) > 12 else ""
+            messages.warn(self, "أخطاء في الملف", "لم يُستورد شيء — صحّح الملف ثم استورده من جديد:\n\n"
+                          + "\n".join(f"✖ {e}" for e in errors[:12]) + more)
+        return bool(errors)
 
     # ---- البحث --------------------------------------------------------------------------------
     def _document_label(self) -> str:

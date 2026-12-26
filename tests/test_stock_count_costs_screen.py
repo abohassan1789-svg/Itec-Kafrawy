@@ -867,3 +867,232 @@ def test_grid_and_cards_stay_on_the_same_item(env, make):
         QApplication.processEvents()
         chosen = [index.row() for index in screen.grid.selectionModel().selectedRows()]
         assert (screen.grid.currentRow(), chosen, screen._sel) == (r, [r], r)
+
+
+# ---- ورقة العدّ بسطر لكل سعر تكلفة ------------------------------------------------------------
+HEADS = ["كود الصنف", "اسم الصنف", "النوع", "الوحدة", "سعر التكلفة", "الدفتري", "الفعلي"]
+
+
+@pytest.fixture()
+def sheet_file(tmp_path):
+    """يصدّر من الشاشة، يكتب «الفعلي» قصاد كل سعر (ومعاه سطور زيادة)، ويرجّع مسار الملف."""
+    from openpyxl import load_workbook
+
+    def fill(screen, counted, extra=()):
+        path = tmp_path / "count.xlsx"
+        screen.export_excel(str(path))
+        wb = load_workbook(path)
+        ws = wb.worksheets[0]
+        for r in range(2, ws.max_row + 1):
+            ws.cell(r, 7).value = counted.get(str(ws.cell(r, 5).value))
+        for values in extra:
+            ws.append(values)
+        wb.save(path)
+        return str(path)
+
+    return fill
+
+
+def rows_of(path):
+    from openpyxl import load_workbook
+
+    return [list(r) for r in load_workbook(path).worksheets[0].iter_rows(values_only=True)]
+
+
+def test_sheet_has_a_row_for_each_cost(env, make, tmp_path):
+    three(env)
+    screen = make()
+    path = tmp_path / "count.xlsx"
+    screen.export_excel(str(path))
+    head, *rows = rows_of(path)
+    assert head == HEADS
+    assert [r[4:] for r in rows] == [[149.76, 25, None], [156.81, 61, None], [159.91, 104, None]]
+
+
+def test_counts_by_cost_fill_total_and_split(env, make, sheet_file):
+    three(env)
+    screen = make()
+    screen.import_excel(sheet_file(screen, {"149.76": 20, "156.81": 61, "159.91": 106}))
+    assert cell(screen, "C_COUNT") == "187" and cell(screen, "C_DIFF") == "-3"
+    assert pairs(screen) == [(D("149.76"), -5), (D("159.91"), 2)] and not screen._states[0]["need"]
+    screen.post_count()
+    assert screen.current_record["status"] == "posted", env["shown"]
+    assert layers(env) == [(D("149.76"), 20), (D("156.81"), 61), (D("159.91"), 106)]
+
+
+def test_blank_cost_keeps_its_balance(env, make, sheet_file):
+    three(env)
+    screen = make()
+    screen.import_excel(sheet_file(screen, {"156.81": 60}))
+    assert cell(screen, "C_COUNT") == "189" and pairs(screen) == [(D("156.81"), -1)]
+    screen.post_count()
+    assert layers(env) == [(D("149.76"), 25), (D("156.81"), 60), (D("159.91"), 104)], env["shown"]
+
+
+def test_blank_cost_is_zero_when_uncounted_is_zero(env, make, sheet_file):
+    three(env)
+    screen = make()
+    screen.zero_check.setChecked(True)
+    screen.import_excel(sheet_file(screen, {"156.81": 60}))
+    assert cell(screen, "C_COUNT") == "60"
+    assert pairs(screen) == [(D("149.76"), -25), (D("156.81"), -1), (D("159.91"), -104)]
+
+
+def test_item_with_no_counts_stays_uncounted(env, make, sheet_file):
+    three(env)
+    buy(env, 200, 5, "30", it=env["item2"])
+    screen = make()
+    screen.import_excel(sheet_file(screen, {"30": 4}))
+    assert (cell(screen, "C_COUNT", 0), cell(screen, "C_COUNT", 1)) == ("", "4")
+
+
+def test_equal_total_with_moved_costs_and_all_zero(env, make, sheet_file):
+    """المجموع زي الدفتري والأسعار متبدّلة ← توزيع مجموعه صفر · وكل الأسعار صفر ← كلها بتتصفّر."""
+    three(env)
+    screen = make()
+    screen.import_excel(sheet_file(screen, {"149.76": 24, "156.81": 62}))
+    assert cell(screen, "C_COUNT") == "190" and pairs(screen) == [(D("149.76"), -1), (D("156.81"), 1)]
+    screen.import_excel(sheet_file(screen, {"149.76": 0, "156.81": 0, "159.91": 0}))
+    assert cell(screen, "C_COUNT") == "0" and not screen._states[0]["need"]
+    screen.post_count()
+    assert layers(env) == [], env["shown"]
+
+
+def test_new_cost_row_is_added_and_reported(env, make, sheet_file):
+    three(env)
+    screen = make()
+    code = screen.rows[0]["item_code"]
+    screen.import_excel(sheet_file(screen, {"149.76": 25}, [[code, "", "", "", 170, None, 3]]))
+    assert cell(screen, "C_COUNT") == "193" and pairs(screen) == [(D(170), 3)]
+    assert "170" in env["shown"][-1] and code in env["shown"][-1]
+
+
+def test_import_uses_the_balance_of_now(env, make, sheet_file):
+    """حركة من جهاز تاني والشاشة مفتوحة: الفرق بيتحسب على الرصيد الحالي، والترحيل مايقفش."""
+    three(env)
+    screen = make()
+    path = sheet_file(screen, {"149.76": 30})
+    buy(env, 300, 5, "149.76")
+    screen.import_excel(path)
+    assert cell(screen, "C_COUNT") == "195" and cell(screen, "C_DIFF") == "مطابق"
+    screen.post_count()
+    assert screen.current_record["status"] == "posted", env["shown"]
+
+
+def test_counted_costs_are_exported_again(env, make, sheet_file, tmp_path):
+    three(env)
+    screen = make()
+    screen.import_excel(sheet_file(screen, {"149.76": 20}, [[screen.rows[0]["item_code"], "", "", "", 170, None, 3]]))
+    path = tmp_path / "again.xlsx"
+    screen.export_excel(str(path))
+    assert [r[4:] for r in rows_of(path)[1:]] == [[149.76, 25, 20], [156.81, 61, 61], [159.91, 104, 104], [170, 0, 3]]
+    before = pairs(screen)
+    screen.import_excel(str(path))
+    assert pairs(screen) == before
+
+
+def test_old_total_sheet_still_imports(env, make, tmp_path):
+    from openpyxl import Workbook
+
+    three(env)
+    screen = make()
+    wb = Workbook()
+    wb.active.append(["كود الصنف", "الفعلي"])
+    wb.active.append([screen.rows[0]["item_code"], 183])
+    wb.save(tmp_path / "old.xlsx")
+    screen.import_excel(str(tmp_path / "old.xlsx"))
+    assert cell(screen, "C_COUNT") == "183" and screen.split_panel.left == -7
+
+
+def test_bad_cost_rows_stop_the_file(env, make, sheet_file):
+    three(env)
+    screen = make()
+    code = screen.rows[0]["item_code"]
+    for extra, word in (([code, "", "", "", 149.76, None, 3], "مكرر"), ([code, "", "", "", None, None, 3], "بدون سعر"),
+                        ([code, "", "", "", "غلط", None, 3], "ليس رقمًا"), ([code, "", "", "", -4, None, 3], "بالسالب")):
+        screen.import_excel(sheet_file(screen, {"149.76": 20}, [extra]))
+        assert word in env["shown"][-1] and cell(screen, "C_COUNT") == ""
+
+
+def test_negative_cost_balance(env, make, sheet_file):
+    """السعر السالب: الفاضي يفضل زي ما هو، ولو المجموع بقى سالب الملف بيقف، والصفر بيقفله."""
+    buy(env, 1, 2, "10")
+    buy(env, 2, 10, "20")
+    sell(env, 1, 5, d=D2, allow=True)
+    screen = make()
+    assert [x["qty"] for x in screen.rows[0]["layers"]] == [-3, 10]
+    screen.import_excel(sheet_file(screen, {"20": 1}))
+    assert "بالسالب" in env["shown"][-1] and cell(screen, "C_COUNT") == ""
+    screen.import_excel(sheet_file(screen, {"10": 0, "20": 7}))
+    assert cell(screen, "C_COUNT") == "7" and pairs(screen) == [(D(10), 3), (D(20), -3)]
+
+
+def test_costs_stay_hidden_in_the_sheet(env, make, sheet_file, tmp_path, monkeypatch):
+    three(env)
+    screen = make()
+    priced = sheet_file(screen, {"149.76": 20})
+    screen.blind_check.setChecked(True)
+    path = tmp_path / "blind.xlsx"
+    screen.export_excel(str(path))
+    assert rows_of(path)[0] == [h for h in HEADS if h not in ("سعر التكلفة", "الدفتري")] and len(rows_of(path)) == 2
+    deny(monkeypatch, "show_book")
+    blind = make()
+    blind.export_excel(str(path))
+    assert "سعر التكلفة" not in rows_of(path)[0] and len(rows_of(path)) == 2
+    blind.import_excel(priced)
+    assert "صلاحية" in env["shown"][-1] and cell(blind, "C_COUNT") == ""
+
+
+def test_imported_split_survives_saving(env, make, sheet_file):
+    three(env)
+    screen = make()
+    screen.import_excel(sheet_file(screen, {"149.76": 20, "159.91": 106}))
+    screen.save()
+    again = make(new=False)
+    again.load(screen.current_id)
+    assert cell(again, "C_COUNT") == "187" and pairs(again) == [(D("149.76"), -5), (D("159.91"), 2)]
+    again.edit_record()
+    again.import_excel(sheet_file(again, {"149.76": 24, "156.81": 61, "159.91": 104}))
+    again.save()                                                            # الفرق بقى على سعر واحد
+    rec = saved(env, again.current_id)[(env["item"], "invoice")]
+    assert (rec["counted_qty"], rec["unit_cost"], rec["costs"]) == (189, D("149.76"), [])
+
+
+def test_virtual_warehouse_sheet_has_no_costs(env, make, sheet_file, tmp_path):
+    three(env)
+    buy(env, 400, 10, "20", wh=env["virtual"])
+    screen = make()
+    priced = sheet_file(screen, {"149.76": 20})
+    screen.warehouse.setCurrentIndex(screen.warehouse.findData(env["virtual"]))
+    path = tmp_path / "virtual.xlsx"
+    screen.export_excel(str(path))
+    assert "سعر التكلفة" not in rows_of(path)[0] and len(rows_of(path)) == 2
+    screen.import_excel(priced)
+    assert "الوهمي" in env["shown"][-1] and cell(screen, "C_COUNT") == ""
+
+
+def test_file_limit_counts_items_not_costs(env, monkeypatch):
+    """الحد على الأصناف: صفوف الأسعار ماتتحسبش أصناف زيادة."""
+    from app.services import stock_count_service as module
+
+    s, codes = env["service"], [i["item_code"] for i in env["service"].item_states(
+        [(env["item"], "invoice"), (env["item2"], "invoice")], env["main"], D2)]
+    monkeypatch.setattr(module, "MAX_LINES", 1)
+    rows = [{"row": n, "code": codes[0], "cost": n, "counted": 1} for n in range(2, 7)]
+    good, errors = s.match_sheet(rows)
+    assert not errors and len(good) == 1 and len(good[0]["counts"]) == 5
+    with pytest.raises(BusinessError, match="الحد الأقصى"):
+        s.match_sheet([*rows, {"row": 9, "code": codes[1], "cost": 5, "counted": 1}])
+
+
+def test_big_file_reads_the_whole_warehouse(env, make, sheet_file, monkeypatch):
+    """ملف بأصناف كتير: أرصدة المخزن كله مرة واحدة بنفس النتيجة، ومن غير ما أصناف زيادة تدخل الجدول."""
+    from app.services import stock_count_service as module
+
+    monkeypatch.setattr(module, "WHOLE_WAREHOUSE", 0)
+    three(env)
+    buy(env, 200, 5, "30", it=env["item2"])
+    screen = make()
+    screen.import_excel(sheet_file(screen, {"149.76": 20}))
+    assert pairs(screen) == [(D("149.76"), -5)] and [cell(screen, "C_COUNT", r) for r in (0, 1)] == ["185", ""]
+    assert len(screen.service.item_states([(env["item"], "invoice")], env["main"], D2)) == 1

@@ -51,7 +51,8 @@ QTY_STEP = Decimal("0.000001")
 MAX_QTY = Decimal("999999999999")
 MAX_COST = Decimal("999999999999")
 MAX_LINES = 20000
-MAX_IMPORT = 20000
+WHOLE_WAREHOUSE = 1000               # أصناف أكتر من كده ← أرصدة المخزن كله أسرع من البحث صنف صنف
+MAX_IMPORT = 200000                 # صفوف ملف الاستيراد (الصنف بصف لكل سعر تكلفة) — والأصناف نفسها بحد MAX_LINES
 BIG_DIFF = Decimal("0.2")            # فرق أكبر من 20% من الرصيد ← تنبيه
 DOC_TYPE = STOCK_DOC                 # القيد (acc.posting_doc_types) ودفتر المخزون (inv.stock_doc_types)
 ENTITY, ENTITY_LABEL = "inv.stock_counts", "جرد وتسوية مخزون"
@@ -61,8 +62,10 @@ COUNT_TYPES: dict[str, str] = {"periodic": "دوري", "annual": "سنوي", "pa
 REASONS: dict[str, str] = {"damaged": "تالف", "broken": "كسر", "samples": "عينات", "count_diff": "فرق عد",
                            "expired": "منتهي الصلاحية"}
 KIND_WORDS = {"فاتورة": "invoice", "invoice": "invoice", "بيان": "statement", "statement": "statement", "": "invoice"}
-SHEET_COLUMNS = ("كود الصنف", "اسم الصنف", "النوع", "الوحدة", "الدفتري", "الفعلي")
+SHEET_COLUMNS = ("كود الصنف", "اسم الصنف", "النوع", "الوحدة", "سعر التكلفة", "الدفتري", "الفعلي")
+SHEET_WIDTHS = {"اسم الصنف": 40, "النوع": 12, "الوحدة": 12}
 _HEADER_WORDS = {"code": ("كود الصنف", "الكود", "كود", "code"), "kind": ("النوع", "فاتورة / بيان", "kind"),
+                 "cost": ("سعر التكلفة", "التكلفة", "cost"),
                  "counted": ("الفعلي", "العدّ", "العد", "الكمية", "counted", "qty")}
 
 
@@ -199,6 +202,24 @@ def line_state(*, direct: bool, book: Decimal, counted: Decimal | None = None, a
         elif diff and book > 0 and abs(diff) > book * BIG_DIFF:
             out["warning"] = "الفرق أكبر من 20% من الرصيد — راجع العدّ"
     return out
+
+
+def counts_of(layers: Sequence[dict[str, Any]], shares: dict[Decimal, Decimal]) -> dict[Decimal, Decimal | None]:
+    """الفعلي لكل سعر من توزيع الفرق (لورقة العدّ) — السعر اللي لسه بالسالب ``None`` (الفاضي يفضل برصيده)."""
+    out: dict[Decimal, Decimal | None] = {layer["cost"]: layer["qty"] for layer in layers}
+    for cost, qty in shares.items():
+        out[cost] = (out.get(cost) or ZERO) + qty
+    return {cost: None if qty is not None and qty < 0 else qty for cost, qty in out.items()}
+
+
+def split_counts(counts: dict[Decimal, Decimal], layers: Sequence[dict[str, Any]], zero_uncounted: bool = False
+                 ) -> tuple[Decimal, list[dict[str, Decimal]]]:
+    """الفعلي المكتوب لكل سعر ← (فعلي الصنف كله، توزيع الفرق على الأسعار). السعر اللي مااتكتبش يفضل برصيده الدفتري،
+    ومع «غير المعدود = صفر» يتحسب صفر."""
+    book = {layer["cost"]: layer["qty"] for layer in layers}
+    final = {**({cost: ZERO for cost in book} if zero_uncounted else book), **counts}
+    split = [{"cost": cost, "qty": qty - book.get(cost, ZERO)} for cost, qty in sorted(final.items())]
+    return sum(final.values(), ZERO), [c for c in split if c["qty"]]
 
 
 def book_of(layers: Sequence[dict[str, Any]]) -> Decimal:
@@ -357,7 +378,7 @@ class StockCountService(CostAccess):
         PermissionService.require(f"{PERM}.view")
         ids = [int(i) for i, _ in keys]
         items = self.repository.items(ids)
-        book = self.repository.book_layers(int(warehouse_id), count_date, ids)
+        book = self.repository.book_layers(int(warehouse_id), count_date, ids if len(ids) <= WHOLE_WAREHOUSE else None)
         known = self._known([(int(i), kind) for i, kind in keys], book)
         return [self._item_state(int(i), kind, items, book, known) for i, kind in keys]
 
@@ -1003,16 +1024,31 @@ class StockCountService(CostAccess):
         return self.posting.entry_for(DOC_TYPE, int(count_id))
 
     # ---- إكسل: نموذج العدّ + استيراد الفعلي ------------------------------------------------
-    def export_sheet(self, path: str | Path, rows: list[dict[str, Any]], blind: bool = False) -> int:
-        """ورقة العدّ: الكود · الاسم · النوع · الوحدة · (الدفتري) · الفعلي ← عدد السطور. ``blind`` (أو من غير صلاحية
-        «إظهار الدفتري») = من غير عمود الدفتري. نفس الملف بيتملى ويتستورد تاني."""
+    @staticmethod
+    def _sheet_lines(row: dict[str, Any], by_cost: bool) -> Iterator[tuple[Any, Any, Any]]:
+        """سطور الصنف في الورقة (سعر التكلفة · الدفتري · الفعلي): سطر لكل سعر، أو سطر واحد للصنف كله."""
+        layers = row.get("layers") or []
+        if not by_cost or not layers:
+            yield None, row.get("book_qty"), row.get("counted_qty")
+            return
+        book, counted = {layer["cost"]: layer["qty"] for layer in layers}, row.get("counted_costs") or {}
+        for cost in sorted({*book, *counted}):
+            yield cost, book.get(cost, ZERO), counted.get(cost)
+
+    def export_sheet(self, path: str | Path, rows: list[dict[str, Any]], blind: bool = False,
+                     by_cost: bool = False) -> int:
+        """ورقة العدّ: الكود · الاسم · النوع · الوحدة · (سعر التكلفة) · (الدفتري) · الفعلي ← عدد السطور. ``blind`` (أو من
+        غير صلاحية «إظهار الدفتري») = من غير الدفتري ولا الأسعار · ``by_cost`` = سطر لكل سعر تكلفة عليه رصيد (للي يشوف
+        السعر)، والفعلي من ``counted_costs``. نفس الملف بيتملى ويتستورد تاني."""
         owner = SESSION.identity
         PermissionService.require(f"{PERM}.view", f"{PERM}.export", owner=owner)
         from openpyxl import Workbook  # noqa: PLC0415
         from openpyxl.styles import Alignment, Font, PatternFill  # noqa: PLC0415
 
         with_book = not blind and self.can_show_book()
-        heads = [c for c in SHEET_COLUMNS if with_book or c != "الدفتري"]
+        with_cost = by_cost and with_book and self.can_see_cost_price()
+        hidden = {c for c, shown in (("الدفتري", with_book), ("سعر التكلفة", with_cost)) if not shown}
+        heads = [c for c in SHEET_COLUMNS if c not in hidden]
         wb = Workbook()
         ws = wb.active
         ws.title = "ورقة العدّ"
@@ -1023,28 +1059,33 @@ class StockCountService(CostAccess):
             cell.fill = PatternFill("solid", fgColor="1F4E79")
             cell.alignment = Alignment(horizontal="center")
         for r in rows:
-            values = [r["item_code"], r["item_name"], KINDS[r["stock_kind"]], r.get("unit_name") or ""]
-            if with_book:
-                values.append(float(r["book_qty"]) if r.get("book_qty") is not None else None)
-            values.append(float(r["counted_qty"]) if r.get("counted_qty") is not None else None)
-            ws.append(values)
-        for col, width in zip("ABCDEF", (14, 40, 12, 12, 14, 14), strict=True):
-            ws.column_dimensions[col].width = width
+            for cost, book, counted in self._sheet_lines(r, with_cost):
+                numbers = [*([cost] if with_cost else []), *([book] if with_book else []), counted]
+                ws.append([r["item_code"], r["item_name"], KINDS[r["stock_kind"]], r.get("unit_name") or "",
+                           *(None if n is None else float(n) for n in numbers)])
+        for col, head in zip("ABCDEFG", heads, strict=False):
+            ws.column_dimensions[col].width = SHEET_WIDTHS.get(head, 14)
+        written = ws.max_row - 1
         info = wb.create_sheet("طريقة الملء")
         info.sheet_view.rightToLeft = True
         info.append(["اكتب الكمية المعدودة في عمود «الفعلي» بالوحدة الأساسية · الفارغ = لم يُعدّ · "
                      "النوع: فاتورة / بيان (الفارغ = فاتورة) · يمكنك إضافة صفوف بأكواد أصناف غير موجودة في الورقة."])
+        if with_cost:
+            info.append(["لكل سعر تكلفة صف: اكتب الموجود فعلًا من هذا السعر، ويحسب البرنامج إجمالي الصنف والفرق · السعر "
+                         "الفارغ يبقى برصيده الدفتري (أو صفرًا مع «غير المعدود = صفر») · لسعر جديد أضف صفًا بكود الصنف وسعره."])
         info.column_dimensions["A"].width = 110
         def authorize():
             PermissionService.require(f"{PERM}.view", f"{PERM}.export", owner=owner,
                                       scope=((f"{PERM}.show_book", True),) if with_book else ())
+            if with_cost:
+                PermissionService.require_any(f"{PERM}.view", self.SHOW_COST, f"{PERM}.create", f"{PERM}.edit")
 
         with guarded_output(path, authorize) as staged:
             wb.save(staged)
-        return len(rows)
+        return written
 
     def read_sheet(self, path: str | Path) -> list[dict[str, Any]]:
-        """يقرا ورقة العدّ ← صفوف (رقم الصف + الكود + النوع + الفعلي زي ما هم) — أول صف فيه العناوين."""
+        """يقرا ورقة العدّ ← صفوف (رقم الصف + الكود + النوع + السعر + الفعلي زي ما هم) — أول صف فيه العناوين."""
         PermissionService.require(f"{PERM}.import")
         from openpyxl import load_workbook  # noqa: PLC0415
 
@@ -1074,19 +1115,30 @@ class StockCountService(CostAccess):
                     return values[i] if i is not None and i < len(values) else None
                 if all(v in (None, "") for v in values):
                     continue
-                out.append({"row": n, "code": cell("code"), "kind": cell("kind"), "counted": cell("counted")})
+                out.append({"row": n, "code": cell("code"), "kind": cell("kind"), "cost": cell("cost"),
+                            "counted": cell("counted")})
                 if len(out) > MAX_IMPORT:
                     raise BusinessError(f"في الملف أكثر من {MAX_IMPORT:,} صف.")
             return out
         finally:
             wb.close()
 
+    @staticmethod
+    def _sheet_number(value: Any) -> Any:
+        """رقم إكسل العشري ← نصه من غير صيغة الأس (1e-05)."""
+        return format(Decimal(str(value)), "f") if isinstance(value, float) else value
+
     def match_sheet(self, rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
-        """صفوف الملف ← (السطور السليمة بالصنف والفعلي، الأغلاط) · الصف اللي «الفعلي» فيه فاضي بيتساب (مااتعدّش)."""
+        """صفوف الملف ← (السطور السليمة بالصنف والفعلي، الأغلاط) · الصف اللي «الفعلي» فيه فاضي بيتساب (مااتعدّش) ·
+        الصفوف اللي فيها سعر تكلفة: سطر واحد للصنف بـ ``counts`` = الفعلي لكل سعر (إجماليه من ``split_counts``)."""
+        if any(r.get("cost") not in (None, "") and r.get("counted") not in (None, "") for r in rows) \
+                and not self.can_see_cost_price():
+            raise BusinessError("في الملف أسعار تكلفة، واستيرادها يحتاج إلى صلاحية «إظهار الدفتري» وسعر التكلفة.")
         items = self.repository.items_by_code()
         good: list[dict[str, Any]] = []
         errors: list[str] = []
-        seen: dict[tuple[int, str], int] = {}
+        seen: dict[tuple[int, str], dict[Decimal | None, int]] = {}
+        lines: dict[tuple[int, str], dict[str, Any]] = {}
         for r in rows:
             where = f"صف {r['row']}"
             if r.get("counted") in (None, ""):
@@ -1104,16 +1156,28 @@ class StockCountService(CostAccess):
                 errors.append(f"{where}: النوع «{r.get('kind')}» يجب أن يكون «فاتورة» أو «بيان».")
                 continue
             try:
-                counted = parse_counted(r["counted"] if not isinstance(r["counted"], float)
-                                        else format(Decimal(str(r["counted"])), "f"), f"{where} — الفعلي")
+                counted = parse_counted(self._sheet_number(r["counted"]), f"{where} — الفعلي")
+                cost = parse_cost(self._sheet_number(r.get("cost")), f"{where} — سعر التكلفة")
             except BusinessError as exc:
                 errors.append(str(exc))
                 continue
             key = (int(item["id"]), kind)
-            if key in seen:
-                errors.append(f"{where}: الصنف «{code}» ({KINDS[kind]}) مكرر في الملف (صف {seen[key]}).")
+            before = seen.setdefault(key, {})
+            if cost in before:
+                price = "" if cost is None else f" بسعر التكلفة {_plain(cost)}"
+                errors.append(f"{where}: الصنف «{code}» ({KINDS[kind]}){price} مكرر في الملف (صف {before[cost]}).")
                 continue
-            seen[key] = r["row"]
-            good.append({"item_id": int(item["id"]), "item_code": item["code"], "item_name": item["name"],
-                         "stock_kind": kind, "counted_qty": counted})
+            if before and (cost is None or None in before):
+                errors.append(f"{where}: الصنف «{code}» ({KINDS[kind]}) له صف بسعر تكلفة وصف بدون سعر "
+                              f"(صف {next(iter(before.values()))}) — اكتب السعر في كل صفوفه.")
+                continue
+            before[cost] = r["row"]
+            if key not in lines:
+                lines[key] = {"item_id": int(item["id"]), "item_code": item["code"], "item_name": item["name"],
+                              "stock_kind": kind, "counted_qty": counted if cost is None else None, "counts": {}}
+                good.append(lines[key])
+            if cost is not None:
+                lines[key]["counts"][cost] = counted
+        if len(good) > MAX_LINES:
+            raise BusinessError(f"الحد الأقصى للجرد الواحد {MAX_LINES:,} سطر، وفي الملف {len(good):,} صنف.")
         return good, errors
