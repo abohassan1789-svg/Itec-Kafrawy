@@ -155,6 +155,11 @@ class ProjectsScreen(BaseScreen):
         except Exception:  # noqa: BLE001 - الرسالة بتطلع مع تحميل القائمة
             return [], []
 
+    def _center_rows(self, center_id: int | None = None) -> list[dict]:
+        """خانة المركز: الفرعية بس (وقت البحث)، أو مركز واحد."""
+        return [c for c in self.projects.center_choices()
+                if (c["is_leaf"] if center_id is None else c["id"] == center_id)]
+
     def build_form(self, box: QGroupBox) -> None:
         self._centers, self._currencies = self._load_choices()
         form = self._form(box)
@@ -186,12 +191,12 @@ class ProjectsScreen(BaseScreen):
         for key, text in COMMISSION_BASES.items():
             self.basis.addItem(text, key)
         self.basis.setToolTip("النسبة بتتحسب من إيه")
-        self.center = QComboBox()
-        self.center.addItem("— اختار المركز —", None)
-        for c in self._centers:
-            if c["is_leaf"] and c["is_active"]:
-                self.center.addItem(f"{c['code']} — {c['name_ar']}", int(c["id"]))
+        self.center = PartyEdit("اكتب كود أو اسم المركز… ثم Enter", self._center_rows, "مراكز التكلفة",
+                                columns=[("code", "الكود"), ("name", "المركز")],
+                                label=lambda c: f"{c['code']} — {c['name_ar']}" + (
+                                    " (بقى رئيسي)" if c.get("is_active") and c.get("is_leaf") is False else ""))
         self.center.setToolTip("مركز تكلفة فرعي نشط (من شاشة «مراكز التكلفة»)")
+        self.center_find = self.center.search_button()
         self.status_combo = QComboBox()
         for key, text in STATUS_NAMES.items():
             self.status_combo.addItem(text, key)
@@ -207,7 +212,7 @@ class ProjectsScreen(BaseScreen):
         form.addRow("العميل", self._with_button(self.customer, self.customer_find))
         form.addRow("مهندس المبيعات", self._with_button(self.engineer, self.engineer_find))
         form.addRow("النسبة", rate_row)
-        form.addRow("مركز التكلفة *", self.center)
+        form.addRow("مركز التكلفة *", self._with_button(self.center, self.center_find))
         form.addRow("الحالة", self.status_combo)
 
     def _build_value(self) -> QGroupBox:
@@ -359,7 +364,8 @@ class ProjectsScreen(BaseScreen):
 
     def editable_widgets(self) -> list[QWidget]:
         return [self.code_edit, self.name_edit, self.customer, self.customer_find, self.engineer,
-                self.engineer_find, self.center, self.status_combo, self.amount, self.currency, self.tax_combo, self.kind_combo, self.order_date,
+                self.engineer_find, self.center, self.center_find, self.status_combo, self.amount, self.currency,
+                self.tax_combo, self.kind_combo, self.order_date,
                 self.has_start, self.has_end, self.notes]
 
     def set_mode(self, mode: str) -> None:
@@ -519,12 +525,9 @@ class ProjectsScreen(BaseScreen):
             "is_active": record.get("engineer_active")})
         self.percent.setValue(float(record.get("commission_percent") or 0))
         self._set_combo(self.basis, record.get("commission_basis"))
-        label = f"{record.get('center_code')} — {record.get('center_name')}"
-        if not record.get("center_active"):
-            label += " (موقوف)"
-        elif not record.get("center_leaf"):
-            label += " (بقى رئيسي)"
-        self._set_combo(self.center, record.get("cost_center_id"), label)
+        self.center.set_party(record.get("cost_center_id"), {
+            "code": record.get("center_code"), "name_ar": record.get("center_name"),
+            "is_active": record.get("center_active"), "is_leaf": record.get("center_leaf")})
         self._set_combo(self.status_combo, record.get("status"))
         self.amount.setValue(float(record.get("amount") or 0))
         self._set_combo(self.currency, record.get("currency_code"), record.get("currency_code") or "")
@@ -547,7 +550,7 @@ class ProjectsScreen(BaseScreen):
         self.engineer.set_party(None)
         self.percent.setValue(0)
         self.basis.setCurrentIndex(0)
-        self.center.setCurrentIndex(0)
+        self.center.set_party(None)
         self.status_combo.setCurrentIndex(0)
         self.amount.setValue(0)
         self.currency.setCurrentIndex(0)
@@ -559,12 +562,12 @@ class ProjectsScreen(BaseScreen):
             edit.setDate(QDate.currentDate())
 
     @staticmethod
-    def _picked(edit: PartyEdit, label: str) -> int | None:
-        """القيمة من خانة بيتكتب فيها: لازم تبقى من القايمة أو فاضية."""
+    def _picked(edit: PartyEdit, label: str, hint: str = "اختاره من القايمة أو سيب الخانة فاضية") -> int | None:
+        """القيمة من خانة بيتكتب فيها: لازم تبقى من القايمة أو فاضية (والمطلوب فاضي ← الـ Service بيرفضه)."""
         edit.resolve()
         text = edit.text().strip()
         if text and edit.currentData() is None:
-            raise BusinessError(f"{label} «{text}» مش في القايمة — اختاره من القايمة أو سيب الخانة فاضية.")
+            raise BusinessError(f"{label} «{text}» مش في القايمة — {hint}.")
         return edit.currentData()
 
     def collect(self) -> dict:
@@ -573,7 +576,8 @@ class ProjectsScreen(BaseScreen):
                 "name": self.name_edit.text(), "customer_id": self._picked(self.customer, "العميل"),
                 "engineer_id": self._picked(self.engineer, "المهندس"),
                 "commission_percent": Decimal(str(round(self.percent.value(), 2))),
-                "commission_basis": self.basis.currentData(), "cost_center_id": self.center.currentData(),
+                "commission_basis": self.basis.currentData(),
+                "cost_center_id": self._picked(self.center, "مركز التكلفة", "اكتب كوده أو اختره بالبحث 🔍"),
                 "status": self.status_combo.currentData(),
                 "amount": Decimal(str(round(self.amount.value(), 2))),
                 "currency_code": self.currency.currentData(), "tax_inclusive": self.tax_combo.currentData(),

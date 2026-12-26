@@ -240,7 +240,7 @@ def ch03(s: Stage, db) -> None:
     s.step(18, "جديد", w.new_button, w.new_button.click, "أمر جديد")
     s.type(18, "اسم", w.name_edit, PROJECT, "اسم المشروع")
     s.step(18, "العميل", w.customer, lambda: pick(w.customer, "الواحة"), "العميل", "type")
-    s.choose(18, "ومركز", w.center, "توريد", "مركز التكلفة")
+    s.step(18, "ومركز", w.center, lambda: pick(w.center, "توريد"), "مركز التكلفة", "type")
     s.type(18, "قيمه", w.amount, "250000", "قيمة الأمر")
     s.step(18, "مهندس", w.engineer, lambda: pick(w.engineer, "كريم"), "مهندس المبيعات", "type")
     s.type(18, "نسبته", w.percent, "2", "النسبة")

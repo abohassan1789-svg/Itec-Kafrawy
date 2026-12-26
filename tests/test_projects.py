@@ -319,7 +319,7 @@ def test_screen_new_save_edit_delete(env, monkeypatch):
         screen.name_edit.setText("BMS Controllers for City Tower")
         screen.customer.set_value(env["c2"])
         assert screen.currency.currentData() == "USD"                   # عملة العميل في «جديد»
-        screen.center.setCurrentIndex(screen.center.findData(cc["2202"]))
+        screen.center.set_value(cc["2202"])
         screen.amount.setValue(64000)
         screen.tax_combo.setCurrentIndex(screen.tax_combo.findData(False))
         screen.has_end.setChecked(True)
@@ -337,14 +337,14 @@ def test_screen_new_save_edit_delete(env, monkeypatch):
         assert screen.code_edit.text() == "Itec-002"
         screen.code_edit.setText("IC26-310")
         screen.name_edit.setText("Medical Simulation Building")
-        screen.center.setCurrentIndex(screen.center.findData(cc["2101"]))
+        screen.center.set_value(cc["2101"])
         screen.save()
         assert shown[-1] == "saved" and proj(db, "IC26-310")["customer_id"] is None
         # عميل مكتوب غلط ← رسالة والفورم بيفضل
         screen.new_record()
         assert screen.code_edit.text() == "Itec-002"
         screen.name_edit.setText("x")
-        screen.center.setCurrentIndex(screen.center.findData(cc["2101"]))
+        screen.center.set_value(cc["2101"])
         screen.customer.setText("عميل مش موجود")
         screen.save()
         assert "مش في القايمة" in shown[-1] and screen.mode == "new"
@@ -416,3 +416,55 @@ def test_menu_and_registry():
     target = reg.find_target("sales", "projects")
     assert target.name_ar == "أوامر التوريد"
     assert "projects" in SCREEN_FACTORIES
+
+
+def test_cost_center_is_picked_by_search(env, monkeypatch):
+    """مركز التكلفة (طلب المستخدم 2026-12-26): كود أو اسم ثم Enter، أو 🔍 — الفرعية النشطة بس، والقديم يفضل على أمره."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    import app.ui.dialogs.lookup_dialog as lookup
+
+    db, cc, shown = env["db"], env["cc"], env["shown"]
+    windows, picks = [], []
+
+    def run(self):
+        windows.append({r["code"] for r in self.table.rows})
+        self.selected_id = picks.pop() if picks else None
+        return int(self.selected_id is not None)
+
+    monkeypatch.setattr(lookup.LookupDialog, "exec", run)
+    stopped = ins(db, "OLD-1", cc["2102"])
+    became_main = ins(db, "OLD-2", cc["2101"])
+    db.execute("UPDATE acc.cost_centers SET is_active = false WHERE id = %s", [cc["2102"]])
+    general = db.fetch_value("SELECT acc.split_cost_center(%s)", [cc["2101"]])
+    screen = make_screen(db)
+    try:
+        assert not screen.center.isEnabled() and not screen.center_find.isEnabled()      # العرض بس
+        screen.new_record()
+        assert screen.center.currentData() is None
+        screen.name_edit.setText("مشروع")
+        picks.append(cc["2202"])
+        screen.center_find.click()
+        assert screen.center.currentData() == cc["2202"] and screen.center.text().startswith("2202")
+        assert "2202" in windows[0] and not windows[0] & {"2", "21", "2101", "2102"}       # من غير الرئيسي والموقوف
+        screen.center.setText("24")
+        QTest.keyClick(screen.center, Qt.Key_Return)
+        assert screen.center.currentData() == cc["24"]
+        screen.center.setText("مركز مش موجود")
+        screen.save()
+        assert "مركز التكلفة «مركز مش موجود» مش في القايمة" in shown[-1] and screen.mode == "new"
+        screen.center.set_value(None)
+        screen.save()
+        assert "مركز التكلفة" in shown[-1] and screen.mode == "new"                        # إلزامي
+        screen.center.set_value(cc["2202"])
+        screen.save()
+        assert shown[-1] == "saved" and screen.current_record["cost_center_id"] == cc["2202"]
+        screen.load(stopped)
+        assert screen.center.currentData() == cc["2102"] and "موقوف" in screen.center.text()
+        screen.load(became_main)
+        assert screen.center.currentData() == general and "رئيسي" not in screen.center.text()
+    finally:
+        screen.mode = "view"
+        screen.close()
+        screen.deleteLater()

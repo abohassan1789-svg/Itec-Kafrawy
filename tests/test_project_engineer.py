@@ -299,7 +299,7 @@ def test_screen_shows_and_saves_the_rate(env, screen, asked):
 def test_screen_new_order_does_not_take_a_stopped_engineer(env, screen):
     screen.new_record()
     screen.name_edit.setText("مشروع")
-    screen.center.setCurrentIndex(1)
+    screen.center.set_value(screen._center_rows()[0]["id"])
     screen.engineer.setText("مهندس تالت")
     screen.save()
     assert "المهندس «مهندس تالت» مش في القايمة" in env["shown"][-1] and screen.mode == "new"
