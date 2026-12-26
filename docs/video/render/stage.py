@@ -16,10 +16,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "docs" / "guide")]
 
+from paths import NO_LOGO, WORK  # noqa: E402
+
 from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QFont, QPainter  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
-    QAbstractSpinBox, QApplication, QComboBox, QDialog, QHeaderView, QLineEdit, QScrollArea, QTabBar, QTableView, QWidget,
+    QAbstractItemView, QAbstractSpinBox, QApplication, QComboBox, QDialog, QHeaderView, QLabel, QLineEdit, QListView, QScrollArea, QTabBar, QTableView,
+    QWidget,
 )
 
 SIZE = (1536, 864)
@@ -38,8 +41,8 @@ class Stage:
         self.no, self.steps, self.shots, self.win, self.title = chapter, [], {}, None, ""
         self.problems: list[str] = []
         for name in ("shots", "steps"):
-            (HERE / name).mkdir(exist_ok=True)
-        for old in (HERE / "shots").glob(f"{chapter}_*.jpg"):
+            (WORK / name).mkdir(parents=True, exist_ok=True)
+        for old in (WORK / "shots").glob(f"{chapter}_*.jpg"):
             old.unlink()
         self._patch()
         self.expecting, self._stuck = False, [None, 0]
@@ -59,7 +62,7 @@ class Stage:
     def _patch(self) -> None:
         from app.ui.common import messages
         self.show_questions = False
-        real = messages.ask_yes_no
+        real = messages.video_real = getattr(messages, "video_real", messages.ask_yes_no)      # كام فصل في نفس التشغيل ← السؤال الأصلي مش بتاع الفصل اللي قبله
         messages.ask_yes_no = lambda *a, **k: real(*a, **k) if self.show_questions else True
         for name in ("info", "show_saved"):
             setattr(messages, name, lambda *a, **k: None)
@@ -73,6 +76,10 @@ class Stage:
             self.win.hide()
             self.win.deleteLater()
         self.win, self.title = factory(), title
+        if NO_LOGO:                                  # كلمة ITEC تتفضّى مكانها ← باقي العناصر ماتتحركش
+            for label in self.win.findChildren(QLabel):
+                if label.text().strip().upper() == "ITEC":
+                    label.setText("")
         if not isinstance(self.win, QDialog):
             self.win.resize(*size)
         self.win.move(20, 20)
@@ -111,11 +118,27 @@ class Stage:
         image = pix.toImage()
         key = hashlib.md5(bytes(image.constBits())).hexdigest()
         if key not in self.shots:
+            if NO_LOGO:
+                self._no_name([self.win, *extra])
             name = f"{self.no}_{len(self.shots):03d}"
-            pix.save(str(HERE / "shots" / f"{name}.jpg"), "JPG", 92)
+            pix.save(str(WORK / "shots" / f"{name}.jpg"), "JPG", 92)
             self.shots[key] = name
             self.size = [round(pix.width() / ratio), round(pix.height() / ratio)]
         return self.shots[key]
+
+    def _no_name(self, windows: list[QWidget]) -> None:
+        """نسخة من غير شعار: أي نص ظاهر فيه اسم ITEC بيتكتب في المشاكل."""
+        texts = []
+        for w in (w for win in windows for w in win.findChildren(QWidget) if w.isVisible()):
+            for name in ("text", "currentText", "toPlainText", "placeholderText", "title"):
+                if callable(getattr(w, name, None)):
+                    texts.append(str(getattr(w, name)()))
+            if isinstance(w, QAbstractItemView) and w.model():
+                m = w.model()
+                texts += [str(m.index(r, c).data() or "") for r in range(min(m.rowCount(), 200)) for c in range(1 if isinstance(w, QListView) else m.columnCount())]
+        found = {t[:60] for t in texts if "itec" in t.lower() or "آي تيك" in t}
+        if found:
+            self.problems.append(f"اسم ITEC ظاهر في «{self.title}»: {sorted(found)}")
 
     def rect(self, target) -> list[float]:
         """مكان العنصر كنسبة من الشاشة. (ويدجت) · (جدول، صف، عمود) · (تبويبات، رقم) · قايمة = اللي يضمهم · QRect جاهز."""
@@ -255,7 +278,7 @@ class Stage:
     def save(self) -> None:
         self.finish()
         self._times()
-        (HERE / "steps" / f"{self.no}.json").write_text(json.dumps(self.steps, ensure_ascii=False, indent=0), encoding="utf-8")
+        (WORK / "steps" / f"{self.no}.json").write_text(json.dumps(self.steps, ensure_ascii=False, indent=0), encoding="utf-8")
         print(f"{self.no}: {len(self.steps)} خطوة · {len(self.shots)} صورة", self.problems or "")
 
 

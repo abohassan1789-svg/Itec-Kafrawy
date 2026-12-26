@@ -102,21 +102,23 @@ function frame() {
 
 // ---- walk: شاشات البرنامج الحقيقية خطوة بخطوة بالماوس (STEPS من play.py)
 const CURSOR = '<svg viewBox="0 0 28 40"><path d="M3 2v29l7-6.500 4.500 11 5-2-4.500-10.700H25z" fill="#111827" stroke="#fff" stroke-width="2.400" stroke-linejoin="round"/></svg>';
-/** خطوات الجمل من p0 لـ p1، وكل شاشة نافذة لوحدها. until = الشاشة الأخيرة تختفي إمتى · small = عرض نافذة صغيرة (الدخول) */
-function walk(p0, p1, { from = cur.t0, until = cur.t1, w = 1720, y = 12 } = {}) {
+/** خطوات الجمل من p0 لـ p1، وكل شاشة نافذة لوحدها. until = الشاشة الأخيرة تختفي إمتى · small = عرض نافذة صغيرة (الدخول)
+ *  vh = ارتفاع الجزء اللي باين (ريل طولي: التقريب بيتحسب من مقاس العنصر) · k = تكبير الماوس والكلام · bar = ارتفاع الشريط */
+function walk(p0, p1, { from = cur.t0, until = cur.t1, w = 1720, y = 12, vh = 0, k = 1, bar = 40 } = {}) {
   const all = STEPS.filter(s => s.p >= p0 && s.p <= p1), groups = [];
   all.forEach(s => { const g = groups.at(-1); if (g && g[0].win === s.win) g.push(s); else groups.push([s]); });
   groups.forEach((g, i) => {
     const t0 = i ? Math.max(groups[i - 1].at(-1).t + .55, g[0].t - 1.3) : from, t1 = i < groups.length - 1 ? Math.max(g.at(-1).t + .55, groups[i + 1][0].t - 1.3) : until;
-    windowOf(g, t0, t1, w, y);
+    windowOf(g, t0, t1, w, y, vh, k, bar);
   });
 }
-function windowOf(g, t0, t1, w, y) {
-  const [W, H] = g[0].size, h = Math.round(w * H / W), top = y + Math.max(0, (1010 - h - 40) / 2);
-  const el = put(`<div class="bar"><i></i><i></i><i></i><span>${g[0].win}</span></div><div class="view" style="height:${h}px"><div class="layer" style="height:${h}px"></div></div>`, (1920 - w) / 2, top, w, h + 40, 'win');
+const SW = window.WIDTH ?? 1920;
+function windowOf(g, t0, t1, w, y, vh, ui, bar) {
+  const [W, H] = g[0].size, h = Math.round(w * H / W), top = vh ? y : y + Math.max(0, (1010 - h - 40) / 2), view = vh || h, zMin = view / h;
+  const el = put(`<div class="bar"><i></i><i></i><i></i><span>${g[0].win}</span></div><div class="view" style="height:${view}px"><div class="layer" style="height:${h}px"></div></div>`, (SW - w) / 2, top, w, view + bar, 'win');
   tw(el, t0, .5, { o: [0, 1], s: [.96, 1], y: [26, 0] }); if (t1 < CH.dur - .1) tw(el, t1 - .05, .4, { o: [1, 0], s: [1, .97] }, 'in');
   const layer = el.querySelector('.layer'), shown = [];                     // [وقت، صورة، مكان الكتابة أو null]
-  const add = (t, shot, box) => { if (shown.at(-1)?.shot === shot) return; const im = document.createElement('img'); im.src = `shots/${shot}.jpg`; im.className = 'pic'; layer.append(im); shown.push({ t, shot, box, im }); };
+  const add = (t, shot, box) => { if (shown.at(-1)?.shot === shot) return; const im = document.createElement('img'); im.src = `${SHOTS}/${shot}.jpg`; im.className = 'pic'; layer.append(im); shown.push({ t, shot, box, im }); };
   add(-99, g[0].shot);
   g.forEach((s, i) => { add(s.t - Math.min(s.early ?? .05, i ? Math.max(.05, s.t - g[i - 1].t - .45) : 9), s.shot); add(s.t + .16, s.after, s.kind === 'type' ? s.rect : null); });
   const marks = g.map((s, i) => { const next = g[i + 1], m = document.createElement('div'), r = s.rect, px = .003, py = .005, low = r[1] + r[3] > .84; m.className = 'mark';
@@ -125,8 +127,9 @@ function windowOf(g, t0, t1, w, y) {
     return { m, a: s.t - .12, b: Math.min(s.t + (s.kind !== 'click' ? 2.6 : s.focus && !next?.focus ? .3 : 1.1), next ? next.t - Math.max(.3, next.early ?? 0) : t1) }; });
   const ring = document.createElement('div'); ring.className = 'ring'; layer.append(ring);
   const mouse = document.createElement('div'); mouse.className = 'mouse'; mouse.innerHTML = CURSOR; layer.append(mouse);
-  const at = s => { const r = s.rect; return [r[0] + r[2] * (r[2] > .3 ? .62 : .5), r[1] + r[3] * (r[3] > .2 ? .4 : .55)]; };
-  const cam = [[-99, .5, .5, 1]]; g.forEach((s, i) => { const z = s.zoom ?? (w < 1400 ? 1 : 1.38), gap = i ? s.t - g[i - 1].t : 9; const f = s.focus ?? s.rect; cam.push([s.t - Math.min(.95, gap * .7), f[0] + f[2] / 2, f[1] + f[3] / 2, z, Math.min(.95, gap * .7)]); });
+  const at = s => { const r = s.rect; return [r[0] + r[2] * (r[2] > .3 ? .62 : .5), r[1] + r[3] * (r[3] > .2 ? .4 : vh ? .9 : .55)]; };
+  const fit = f => clamp(Math.min(.86 / f[2], .6 * zMin / f[3]), zMin, 3.4);
+  const cam = [[-99, .5, .5, zMin]]; g.forEach((s, i) => { const z = vh ? fit(s.focus ?? s.rect) : s.zoom ?? (w < 1400 ? 1 : 1.38), gap = i ? s.t - g[i - 1].t : 9; const f = s.focus ?? s.rect; cam.push([s.t - Math.min(.95, gap * .7), f[0] + f[2] / 2, f[1] + f[3] / 2, z, Math.min(.95, gap * .7)]); });
   on(T => {
     if (T < t0 - .2 || T > t1 + .6) return;
     for (const { t, box, im } of shown) {
@@ -134,13 +137,13 @@ function windowOf(g, t0, t1, w, y) {
       im.style.clipPath = box && k < 1 ? `inset(${box[1] * 100}% ${(1 - box[0] - box[2] * 1) * 100}% ${(1 - box[1] - box[3]) * 100}% ${(box[0] + box[2] * (1 - k)) * 100}%)` : 'none';
     }
     let [, cx, cy, z] = cam[0]; for (let i = 1; i < cam.length; i++) { const k = prog(T, cam[i][0], cam[i][4], 'io'); cx += (cam[i][1] - cx) * k; cy += (cam[i][2] - cy) * k; z += (cam[i][3] - z) * k; }
-    cx = clamp(cx, .5 / z, 1 - .5 / z); cy = clamp(cy, .5 / z, 1 - .5 / z);
-    layer.style.transform = `translate(${((.5 - cx * z) * w).toFixed(2)}px,${((.5 - cy * z) * h).toFixed(2)}px) scale(${z.toFixed(4)})`;
-    layer.style.setProperty('--z', (1 / z).toFixed(4));
+    cx = clamp(cx, .5 / z, 1 - .5 / z); cy = clamp(cy, .5 * zMin / z, 1 - .5 * zMin / z);
+    layer.style.transform = `translate(${((.5 - cx * z) * w).toFixed(2)}px,${((.5 * zMin - cy * z) * h).toFixed(2)}px) scale(${z.toFixed(4)})`;
+    layer.style.setProperty('--z', (ui / z).toFixed(4));
     for (const b of marks) { const o = clamp((T - b.a) / .18) * (1 - clamp((T - b.b) / .2)); b.m.style.opacity = o; b.m.style.visibility = o ? 'visible' : 'hidden'; }
     let x = .55, yy = .72; g.forEach((s, i) => { const gap = i ? s.t - g[i - 1].t : 9, d = Math.min(.8, gap * .65), k = prog(T, s.t - d, d, 'io'), q = at(s); x += (q[0] - x) * k; yy += (q[1] - yy) * k; });
     const hit = g.find(s => s.kind !== 'point' && T >= s.t && T < s.t + .5), c = hit ? (T - hit.t) / .5 : 1;
-    mouse.style.left = x * 100 + '%'; mouse.style.top = yy * 100 + '%'; mouse.style.transform = `scale(${((1 - (hit ? Math.sin(Math.PI * Math.min(1, c * 2)) * .2 : 0)) / z).toFixed(4)})`;
-    ring.style.left = x * 100 + '%'; ring.style.top = yy * 100 + '%'; ring.style.opacity = hit ? 1 - c : 0; ring.style.transform = `translate(-50%,-50%) scale(${((.3 + c * 1.1) / z).toFixed(4)})`;
+    mouse.style.left = x * 100 + '%'; mouse.style.top = yy * 100 + '%'; mouse.style.transform = `scale(${((1 - (hit ? Math.sin(Math.PI * Math.min(1, c * 2)) * .2 : 0)) * ui / z).toFixed(4)})`;
+    ring.style.left = x * 100 + '%'; ring.style.top = yy * 100 + '%'; ring.style.opacity = hit ? 1 - c : 0; ring.style.transform = `translate(-50%,-50%) scale(${((.3 + c * 1.1) * ui / z).toFixed(4)})`;
   });
 }

@@ -6,7 +6,7 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import replace
 
-from stage import Stage, button, pick, settle  # noqa: F401, I001  (بيظبط Qt والمسارات)
+from stage import NO_LOGO, Stage, button, pick, settle  # noqa: F401, I001  (بيظبط Qt والمسارات)
 
 import psycopg
 from PySide6.QtCore import Qt
@@ -18,6 +18,15 @@ from app.database.db import Database
 
 COMPANY = "شركة المثال للأنظمة الكهربائية"
 PANEL, CUSTOMER, SUPPLIER = "لوحة توزيع 36 خط", "شركة الواحة للمقاولات", "مؤسسة الضياء للتوريدات"
+
+
+def blank_png() -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+    out = BytesIO()
+    Image.new("RGBA", (400, 400), (255, 255, 255, 0)).save(out, "PNG")
+    return out.getvalue()
 
 
 @contextmanager
@@ -45,7 +54,11 @@ def company_db():
         SESSION.clear()
         assert auth_service.AuthService(db).login(auth_service.DEFAULT_ADMIN_USERNAME, auth_service.DEFAULT_ADMIN_PASSWORD).ok
         company = CompanyService(db)
-        company.seed_logo()
+        if NO_LOGO:                                        # صورة شفافة (الطباعة لازم لها شعار متسجّل) · ورقم أمر التوريد 001 بدل Itec-001
+            company.repository.seed_logo(db, COMPANY, blank_png())
+            db.execute("UPDATE acc.project_numbering SET pattern = '{SEQ}' WHERE id = 1")
+        else:
+            company.seed_logo()
         company.save_company({**company.get_company_or_default(), "name_ar": COMPANY})
         db.execute("UPDATE inv.item_categories SET name = name_ar WHERE name_ar IS NOT NULL")
         yield db
@@ -218,6 +231,9 @@ def fill(*pairs) -> None:
 
 
 def main_window():
+    from app.ui.common.home_page import LogoView
+    if NO_LOGO:
+        LogoView.paintEvent = lambda *_a: None             # المكان فاضي والتوزيع زي ما هو
     from app.ui.main_window import MainWindow
     from app.ui.screen_registry import SCREEN_FACTORIES
     window = MainWindow(factories=SCREEN_FACTORIES, photo_provider=lambda: None)

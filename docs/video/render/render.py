@@ -16,10 +16,10 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from paths import HERE, WORK
 from playwright.async_api import Error, async_playwright
 
-HERE = Path(__file__).resolve().parent
-OUT = HERE / "out"
+OUT = WORK / "out"
 FPS, WORKERS = 30, 14
 LEAD, TAIL = 2.4, 0.8                      # كارت اسم الفصل والموسيقى قبل الكلام · هدوء في الآخر
 MUSIC = 0.30                               # مستوى الموسيقى قبل ما تنزل تحت الصوت
@@ -44,14 +44,16 @@ def chapters() -> dict[str, dict]:
 
 
 async def open_page(browser, ch: dict):
-    page = await browser.new_page(viewport={"width": 1920, "height": 1080})
+    width, height = ch.get("size", (1920, 1080))
+    page = await browser.new_page(viewport={"width": width, "height": height})
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    steps = HERE / "steps" / f"{ch['no']}.json"
+    steps = WORK / "steps" / f"{ch['no']}.json"
     data = {"CUES": ch["cues"], "STEPS": json.loads(steps.read_text(encoding="utf-8")) if steps.exists() else [],
-            "CH": {k: v for k, v in ch.items() if k not in ("audio", "cues")}}
+            "SHOTS": (WORK / "shots").relative_to(HERE).as_posix(),
+            "CH": {k: ch[k] for k in ("no", "title", "dur", "from", "part", "lead")}, **ch.get("data", {})}
     await page.add_init_script(f"Object.assign(window, {json.dumps(data, ensure_ascii=False)});")
-    await page.goto((HERE / "chapter.html").as_uri())
+    await page.goto((HERE / ch.get("page", "chapter.html")).as_uri())
     await page.evaluate("Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())])")
     if errors:
         raise RuntimeError(f"الفصل {ch['no']}: {errors}")
@@ -130,7 +132,7 @@ def join(out: str, only: list[str]) -> None:
 
 async def video(chromium, ch: dict) -> None:
     total = frames_of(ch)
-    images = len({s[k] for s in json.loads((HERE / "steps" / f"{ch['no']}.json").read_text(encoding="utf-8")) for k in ("shot", "after")})
+    images = len({s[k] for s in json.loads((WORK / "steps" / f"{ch['no']}.json").read_text(encoding="utf-8")) for k in ("shot", "after")})
     workers = max(4, min(WORKERS, 260 // max(images, 1)))              # كل صورة ~12 ميجا في كل متصفح ← الفصل المليان صور بعمال أقل
     with tempfile.TemporaryDirectory() as tmp:
         size = -(-total // workers)
@@ -163,7 +165,7 @@ async def stills(browser, ch: dict, at: list[float]) -> None:
 async def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     mode, *args = sys.argv[1:]
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     if mode == "join":
         join(args[0], args[1:])
         return
