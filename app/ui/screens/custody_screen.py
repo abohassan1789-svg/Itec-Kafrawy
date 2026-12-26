@@ -62,6 +62,7 @@ from app.ui.common.base_screen import EDITING, BaseScreen
 from app.ui.common.data_table import default_format
 from app.ui.common.date_edit import DateEdit
 from app.ui.common.lookup_edit import LookupEdit
+from app.ui.common.party_edit import PartyEdit
 from app.ui.screens.journal_entries_screen import BADGE, CHIP_STYLE, STATUS_BADGES, ltr, money
 from app.ui.screens.vouchers_screen import BAD, BLUE, DRAFT_COLOR, MUTED, OK_COLOR, WARN_STYLE, _pydate, _qdate
 
@@ -413,9 +414,17 @@ class CustodyScreen(BaseScreen):
         row.addWidget(QLabel("الحالة"))
         row.addWidget(self.status_label)
         top.addRow("الرقم", row)
-        self.employee_edit = LookupEdit("اكتب كود الموظف أو اسمه… *")
+        self.employee_edit = PartyEdit(
+            "اكتب كود الموظف أو اسمه… ثم Enter", self.employee_rows, "الموظفين",
+            columns=[("code", "الكود"), ("name", "الاسم"), ("job_title", "الوظيفة")],
+            label=lambda e: f"{e['code']} — {e['name_ar']}" + (f" ({e['job_title']})" if e.get("job_title") else ""))
         self.employee_edit.value_changed.connect(self._on_employee)
-        top.addRow("الموظف *", self.employee_edit)
+        self.employee_find = self.employee_edit.search_button()
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        row.addWidget(self.employee_edit, 1)
+        row.addWidget(self.employee_find)
+        top.addRow("الموظف *", row)
         col.addLayout(top)
 
         self.stack = QStackedWidget()
@@ -713,10 +722,10 @@ class CustodyScreen(BaseScreen):
             return False
         return True
 
-    def employee_rows(self) -> list[tuple[int, str, str]]:
-        return [(e["id"], e["code"], f"{e['code']} — {e['name_ar']}" + (f" ({e['job_title']})" if e.get("job_title")
-                                                                         else ""))
-                for e in self._choices["employees"] if e["is_active"] and e["takes_custody"]]
+    def employee_rows(self, employee_id: int | None = None) -> list[dict[str, Any]]:
+        """خانة الموظف: اللي عليهم دور «عهدة» (وقت البحث)، أو موظف واحد."""
+        return [e for e in self._choices["employees"]
+                if (e["takes_custody"] if employee_id is None else e["id"] == employee_id)]
 
     def source_rows(self, kind: str) -> list[tuple[int, str, str]]:
         if kind == "treasury":
@@ -1039,7 +1048,7 @@ class CustodyScreen(BaseScreen):
 
     # ---- الأوضاع ----------------------------------------------------------------
     def editable_widgets(self) -> list[QWidget]:
-        common = [self.date_edit, self.employee_edit, self.description, self.reference_no]
+        common = [self.date_edit, self.employee_edit, self.employee_find, self.description, self.reference_no]
         if self.kind == "disb":
             return common + [self.purpose_combo, self.source_kind, self.source_edit, self.amount_edit,
                              self.project_edit]
@@ -1303,8 +1312,10 @@ class CustodyScreen(BaseScreen):
         rec = record or {}
         self._filling = True
         try:
-            self.employee_edit.set_items(self.employee_rows(), rec.get("employee_id"),
-                                         f"{rec.get('employee_code', '')} — {rec.get('employee_name', '')}")
+            employee_id = rec.get("employee_id")
+            row = next(iter(self.employee_rows(employee_id)), None) if employee_id else None
+            self.employee_edit.set_party(employee_id, row or {"code": rec.get("employee_code", ""),
+                                                              "name_ar": rec.get("employee_name", "")})
             if self.kind == "disb":
                 self.purpose_combo.setCurrentIndex(1 if rec.get("purpose") == "payback" else 0)
                 self.source_kind.setCurrentIndex(1 if rec.get("source_kind") == "bank" else 0)
@@ -1376,6 +1387,7 @@ class CustodyScreen(BaseScreen):
                 "lines": rec.get("lines") or [], "custody_ids": [int(lk["id"]) for lk in rec.get("links") or []]}
 
     def collect(self) -> dict:
+        self.employee_edit.resolve()                          # اسم اتكتب ولسه مااتختارش ← مايتحفظش على الموظف القديم
         return self._data()
 
     def save_record(self, payload: dict, record_id: Any) -> Any:

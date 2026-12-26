@@ -461,6 +461,62 @@ def test_screen(env, monkeypatch):
         screen.close()
 
 
+def test_employee_is_picked_by_search(env, monkeypatch):
+    """اسم الموظف (طلب المستخدم 2026-12-26): كود أو اسم ثم Enter، أو 🔍 — في صرف العهدة وتسويتها."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    import app.ui.dialogs.lookup_dialog as lookup
+
+    db, windows, picks = env["db"], [], []
+
+    def run(self):
+        windows.append([r["code"] for r in self.table.rows])
+        self.selected_id = picks.pop() if picks else None
+        return int(self.selected_id is not None)
+
+    monkeypatch.setattr(lookup.LookupDialog, "exec", run)
+    disb = env["cs"].save_disbursement(None, {
+        "disb_date": D1, "employee_id": emp(db), "purpose": "custody", "source_kind": "treasury",
+        "treasury_id": treasury(db), "amount": "2000", "description": "عهدة"}, post=True)
+    screen = make_screen(db)
+    chosen = []
+    monkeypatch.setattr(screen, "_exec", lambda dialog: chosen.append(len(dialog.checks)) or False)
+    try:
+        for kind in ("disb", "settle"):
+            screen.kind_tabs[kind].click()
+            assert not screen.employee_edit.isEnabled() and not screen.employee_find.isEnabled()
+            screen.new_record()
+            picks.append(emp(db))
+            screen.employee_find.click()
+            assert windows.pop() == ["EMP-001", "EMP-002"]                 # اللي عليهم دور «عهدة» بس
+            assert screen.employee_edit.currentData() == emp(db) and "أحمد سامي" in screen.employee_edit.text()
+            screen._refresh_side()
+            assert "2,000.00" in plain(screen.card_label.text())
+            assert chosen == ([1] if kind == "settle" else [])             # التسوية بتفتح عهده المفتوحة لوحدها
+            screen.employee_edit.setText("محمود")
+            QTest.keyClick(screen.employee_edit, Qt.Key_Return)
+            assert screen.employee_edit.currentData() == emp(db, "EMP-002") and not windows
+            screen.employee_edit.setText("مش موجود")
+            screen.amount_edit.setText("100")
+            screen.save()                                                  # مايتحفظش على «محمود» القديم
+            assert screen.mode == "new" and screen.employee_edit.currentData() is None
+            assert "اختار الموظف" in env["shown"][-1] or kind == "settle"
+            screen.cancel()
+        # الموظف الموقوف يفضل على مستنده بعلامته، ومش بيظهر في البحث
+        monkeypatch.setattr(messages, "ask_yes_no", lambda *_a: True)
+        db.execute("UPDATE party.employees SET is_active = false WHERE id = %s", [emp(db, "EMP-002")])
+        screen.kind_tabs["disb"].click()
+        screen.new_record()
+        screen.employee_find.click()
+        assert windows.pop() == ["EMP-001"]
+        screen.cancel()
+        screen.load(disb)
+        assert screen.employee_edit.currentData() == emp(db) and "موقوف" not in screen.employee_edit.text()
+    finally:
+        screen.close()
+
+
 def test_menu_and_registry():
     from app.services import permission_registry as reg
     from app.ui.screen_registry import SCREEN_FACTORIES
